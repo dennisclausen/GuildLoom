@@ -15,6 +15,7 @@ end
 
 function W:OnLogin()
     local a = ns.Access
+    if a.loading then return end
     if not a.store or not a.scope or a.problem or a.store.accounts[a.scope] then
         ns.AccessUI:Open()
     elseif type(a.store.welcome) ~= "table" or a.store.welcome[a.scope] ~= true then
@@ -45,7 +46,6 @@ function W:Exit()
     anchor(v.status,20,605)
     anchor(v.panels.join.join,20,176)
     anchor(v.panels.create.create,20,352)
-    anchor(v.panels.invite.days,296,40)
     anchor(v.panels.invite.tip,20,220)
     if v.panels.join.code.SetEnabled then v.panels.join.code:SetEnabled(true) end
     v.panels.join.join:SetEnabled(true)
@@ -65,7 +65,6 @@ function W:Open()
     anchor(v.status,24,541)
     anchor(v.panels.join.join,646,478)
     anchor(v.panels.create.create,630,478)
-    anchor(v.panels.invite.days,562,173)
     self.header:Show()
     self.footer:Show()
     v:Open(true)
@@ -249,11 +248,7 @@ function W:Build(v,surface,label,button)
     caption(join,L["Use a character in a listed guild for a member key. A personal invitation also works for a guildless main. Start with your main so other players can recognize your alts. Guests only have access on the invited character."],20,305,808,13,83)
     caption(self.pages.create,L["Create the alliance on your main in one of these guilds. Only give players the invitations you issue in the next step."],20,351,808,13,58,"muted")
     local invite=self.pages.invite
-    self.kinds={}
-    for i,item in ipairs({{"member",L["Member key"]},{"personal",L["Personal invitation"]},{"guest",L["Guest invitation"]}}) do
-        local id=item[1]
-        self.kinds[id]=button(invite,item[2],20+271*(i-1),40,260,function() v:SelectKind(id) end)
-    end
+    self.kinds=v.panels.invite.kinds
     self.issueHint=caption(invite,L["Issue a member key once, reveal it and copy it privately to your guild members. Choose a personal invitation above for individual access."],20,194,780,14,66,"muted")
     caption(invite,L["Optional · You can invite more players later under /guildloom access."],20,388,808,13,nil,"accent")
 

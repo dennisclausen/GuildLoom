@@ -81,8 +81,8 @@ local function fixture(style)
     env.ChatFrameUtil={OpenChat=function() state.chat=state.chat+1 end}
     ns.Access={Active=function() return state.active end,Role=function() return state.role end,
         Status=function() return state.active and "Active" or "Access blocked" end,
-        Can=function(_,cap) return state.active and ((cap=="invite" or cap=="manage") and (state.role=="admin" or state.role=="officer") or (cap=="roster" or cap=="events") and state.role~="guest") end,
-        Members=function() return ns.Copy(state.members) end}
+        Can=function(_,cap) return state.active and (cap=="invite" and (state.role=="admin" or state.role=="officer") or cap=="manage" and state.role=="admin" or (cap=="roster" or cap=="events") and state.role~="guest") end,
+        Members=function() state.reads=(state.reads or 0)+1;return ns.Copy(state.members) end}
     local function count(name,...) state.calls[name]=state.calls[name] or {};state.calls[name][#state.calls[name]+1]={...} end
     function ns.Access:Create(...) count("Create",...);state.active=true;state.role="admin";return true,"Alliance created." end
     function ns.Access:Join(code) count("Join",code);if code=="invalid" then return nil,"Invalid key." end;if not state.pending then state.active=true;state.role="member" end;return true,state.pending and "Waiting for the issuer." or "Joined." end
@@ -122,20 +122,24 @@ for _,style in ipairs({"modern","classic"}) do
     check(not state.calls.Create,style.." duplicate guilds rejected before creation")
     V.panels.create.guilds:SetText("stories\nZDF Fernsehgarten");click(V.panels.create.create)
     check(state.calls.Create[1][3]==string.rep("a",64) and V.page=="members" and V.panels.create.master:GetText()=="",style.." create submits complete master and clears it on activation")
+    click(V.panels.members.rows[1])
+    check(not V.panels.members.block:IsEnabled() and not V.panels.members.officer:IsEnabled(),style.." owner actions disabled")
     click(V.panels.members.rows[2]);click(V.panels.members.block)
     check(state.members[2].blocked and V.panels.members.block.label:GetText()==ns.L["Unblock"],style.." selected member can be blocked")
     click(V.panels.members.block);check(not state.members[2].blocked,style.." selected member can be unblocked")
+    check(not V.panels.members.officer:IsEnabled(),style.." an alt cannot be promoted")
+    state.members[2].role="member";state.members[2].main=state.members[2].name;V:Refresh()
     click(V.panels.members.officer);check(state.members[2].role=="officer",style.." administrator can appoint officer")
     click(V.panels.members.officer);check(state.members[2].role=="member",style.." administrator can remove officer role")
     click(V.nav.invite);local p=V.panels.invite;click(p.issue)
     check(V.pendingCode and not V.copy and not V.status:GetText():find("TEST-PRIVATE",1,true),style.." issued invitation is hidden until explicit reveal")
     click(p.reveal)
     check(V.copy:IsShown() and V.copy.edit:GetText()==V.pendingCode and not V.copy.edit.password,style.." explicit confidential reveal shows complete copyable key")
-    click(p.kind);check(V.kind=="personal" and not V.copy:IsShown() and V.copy.edit:GetText()=="",style.." changing invitation parameters clears shown secret")
+    click(p.kinds.personal);check(V.kind=="personal" and not V.copy:IsShown() and V.copy.edit:GetText()=="",style.." changing invitation parameters clears shown secret")
     p.target:SetText("BareName");click(p.issue);check(#state.calls.Invite==1,style.." personal invitation requires complete target realm")
     p.target:SetText("Personal Target-TestRealm");click(p.issue)
     check(state.calls.Invite[2][1]=="personal" and state.calls.Invite[2][2]=="Personal Target-TestRealm",style.." personal invitation preserves full character identity")
-    click(p.kind);p.target:SetText("Guest Target-OtherRealm");click(p.roster);click(p.days);click(p.days);click(p.issue)
+    click(p.kinds.guest);p.target:SetText("Guest Target-OtherRealm");click(p.roster);click(p.days);click(p.days);click(p.issue)
     local guest=state.calls.Invite[3]
     check(guest[1]=="guest" and guest[2]=="Guest Target-OtherRealm" and guest[3]==1 and guest[4]==true and guest[5]==false,style.." guest target duration roster and event options reach API exactly")
     click(p.reveal);state.role="member";V:Refresh()
@@ -144,6 +148,10 @@ for _,style in ipairs({"modern","classic"}) do
     check(#state.calls.Invite==previous,style.." stale invite callback rechecks permission")
     state.role="officer";V:Refresh()
     check(V.nav.invite:IsShown() and V.panels.members.block:IsShown() and not V.panels.members.officer:IsShown() and not V.nav.rotate:IsShown(),style.." officer gets invitation management without administrator escalation")
+    click(V.panels.members.rows[2]);click(V.panels.members.block)
+    check(state.members[2].blocked,style.." an officer can use the permitted block action")
+    V.panels.members.search:SetText("Captain")
+    check(not V.selected and not V.panels.members.block:IsEnabled(),style.." filtering clears hidden action targets")
     state.role="admin";V:Refresh();click(V.nav.rotate)
     local rotation=V.panels.rotate;rotation.master:SetText(string.rep("b",64));click(rotation.apply)
     check(not state.calls.Rotate and V.rotateKey,style.." rotation first click only prepares confirmation")
@@ -162,18 +170,22 @@ do
     state.active=true;state.role="guest";ns.UI:Refresh();ns.UI:ShowHover()
     check(not ns.UI.hud:IsShown() and (not ns.UI.hover or not ns.UI.hover:IsShown()),"guest without list permission cannot open cached roster hover")
     ns.UI:OpenSettings();local settings=ns.UI.settings
-    for _,key in ipairs({"network","channel","guilds","contacts"}) do check(not settings.fields[key].container:IsShown(),"production connection field is hidden") end
+    for _,key in ipairs({"network","channel","guilds"}) do check(not settings.fields[key].container:IsShown(),"production connection field is hidden") end
+    check(settings.fields.contacts.container:IsShown(),"fallback contacts are editable in the closed alliance")
+    settings.fields.contacts:SetText("Friend Name-TestRealm")
     local network,channel=ns.db.network,ns.db.channel
     settings.fields.network:SetText("tampered");settings.fields.channel:SetText("TamperedChannel");settings.fields.guilds:SetText("Unwanted Guild")
     local save
     for _,o in ipairs(objects) do if o.label and o.label:GetText()==ns.L["Save"] then save=o end end
     click(save)
+    check(ns.applied.contacts[1]=="Friend Name-TestRealm","fallback contacts preserve Forever surnames")
     check(ns.applied.network==network and ns.applied.channel==channel and ns.applied.guilds[1]=="stories","saving local display cannot change derived connection profile")
     state.role="admin";V:Open()
     for i=3,17 do state.members[i]={name=string.format("Player%02d-TestRealm",i),main="Captain-TestRealm",role="member",expires=0,blocked=i==4} end
-    V:Refresh();click(V.panels.members.next)
+    V:Refresh();local reads=state.reads;click(V.panels.members.next)
     check(V.offset==7 and V.panels.members.rows[10].item.name=="Player17-TestRealm","member pagination reaches last member")
     V.panels.members.search:SetText("Player04")
+    check(state.reads==reads,"paging and filtering reuse the sorted membership snapshot")
     check(V.offset==0 and V.panels.members.rows[1].item.name=="Player04-TestRealm" and not V.panels.members.rows[2]:IsShown(),"member search resets paging and narrows actual records")
     check(V.panels.members.rows[1].cells[5]:GetText()==ns.L["Blocked"] and V.panels.members.rows[1].cells[4]:GetText()==ns.L["Never"],"member list displays blocked state and permanent lifetime")
     ns.db.style="classic";V:Refresh()
@@ -184,7 +196,11 @@ do
     ns.AllianceUI:Open("profile")
     check(V.window:IsShown() and not ns.AllianceUI.window:IsShown(),"profile navigation redirects directly to access management")
     V.panels.members.search:SetText("")
+    V.panels.members.rows[1].hovered=true
+    state.role="member";state.members={state.members[2]};V:Refresh()
+    check(V.panels.members.rows[1].item.name=="Friend-TestRealm","role changes invalidate even hovered management rows")
     V:Close();V:Refresh()
+    check(not V.members and not V.panels.members.rows[1].item,"closing access drops the member snapshot")
     for _,panel in pairs(V.panels) do check(not panel:IsShown(),"closed access UI remains closed during background refresh") end
     state.active=false;state.role=nil;V:Open();check(V.page=="join","reopening after loss of access returns to join wizard")
     V:Close()

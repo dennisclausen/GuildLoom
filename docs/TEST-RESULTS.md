@@ -1,3 +1,20 @@
+# 1.0.0 test results
+
+The [release review](REVIEW-1.0.0.md) contains the results, comparison with 0.8.0 and remaining live checks. Run `lua5.1 scripts/closed-benchmark.lua` for direct roster traffic, `lua5.1 scripts/hub-benchmark.lua` for query counts and `lua5.1 scripts/soak.lua` for the one-hour simulation. The older `scripts/benchmark.lua` isolates the legacy transport.
+
+To reproduce the upgrade checks from the repository root, use a checkout with the published tags available. The following PowerShell commands export only the tracked addon folders to the ignored local test area. No user profiles are required.
+
+```powershell
+New-Item -ItemType Directory -Force .tools | Out-Null
+foreach ($minor in 4..8) {
+    $folder = ".tools/upgrade-0.$minor.0"
+    git archive --format=zip -o "$folder.zip" "v0.$minor.0" GuildLoom
+    if ($LASTEXITCODE) { throw 'Missing release tag' }
+    Expand-Archive -LiteralPath "$folder.zip" -DestinationPath $folder -Force
+}
+lua5.1 scripts/check-upgrade.lua
+```
+
 # 0.8.0 test results
 
 On 2026-12-30 both local Lua 5.1 suites passed 2,437 checks each. The 35 [officer sync checks](../tests/officer-sync.lua) cover two authenticated guilds, guest permissions, quiet baselines, promotions, late capabilities, logout, rejoin, reload, local mute and zone restrictions. Transport tests cover exact rank matching, incomplete caches, cooldown and unavailable audio. UI tests cover preview and saved preferences in both styles. An additional local check loaded the actual v0.7.0 modules alongside the updated client and confirmed two-way roster exchange with each as organizer.

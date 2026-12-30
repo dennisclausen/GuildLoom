@@ -9,11 +9,12 @@ assert.match(page,/connect-src 'none'/);
 assert.doesNotMatch(page,/\b(?:fetch|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|Math\.random)\b/);
 const elements = {}, events = {};
 let copied;
+const clipboard={writeText:async(value)=>{copied=value;}};
 const get = id => elements[id] ||= {value:'',type:'password',select(){this.selected=true;}};
 const source=page.match(/<script>([\s\S]+?)<\/script>/)[1];
 runInNewContext(source,{
   document:{getElementById:get},window:{addEventListener:(name,fn)=>events[name]=fn},
-  crypto:webcrypto,navigator:{clipboard:{writeText:async(value)=>{copied=value;}}}
+  crypto:webcrypto,navigator:{clipboard}
 });
 assert.equal(get('key').value,'');
 get('generate').onclick();
@@ -27,7 +28,18 @@ get('clear').onclick();
 assert.equal(get('key').value,'');
 get('generate').onclick();
 assert.ok(copied!==get('key').value);
+clipboard.writeText=async()=>{throw Error('disabled')};
+await get('copy').onclick();
+assert.equal(get('key').type,'password');
+assert.match(get('status').textContent,/Show/);
+get('show').onclick();
+assert.equal(get('key').selected,true);
+get('show').onclick();
+const pending=get('copy').onclick();
 events.pagehide();
+await pending;
+assert.equal(get('status').textContent,'Key cleared.');
+assert.equal(get('key').type,'password');
 assert.equal(get('key').value,'');
 assert.equal(get('copy').disabled,true);
 console.log('Offline key generator: Web Crypto, visibility, copy and cleanup passed.');

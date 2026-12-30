@@ -57,6 +57,15 @@ end
 active=box
 box.chatType,box.id,box.caret,box.right="CHANNEL",7,3,200
 box:SetText("GG friends!")
+do
+    local after,delayed=C_Timer.After
+    C_Timer.After=function(_,callback) delayed=callback end
+    e:OnDraft(box,7)
+    e:Close()
+    delayed()
+    check(not e.shortcut and not e.editor,"a delayed parse callback cannot restore a cancelled emoji shortcut")
+    C_Timer.After=after
+end
 e:OnDraft(box,7)
 check(e.shortcut:IsShown() and e.shortcut.point[1]=="LEFT","draft shortcut fits to the right of the editor")
 click(e.shortcut)

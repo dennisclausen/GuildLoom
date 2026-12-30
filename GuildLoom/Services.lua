@@ -34,7 +34,7 @@ local function own()
     if ns.Features and ns.Features.Self then name,guild=ns.Features:Self() end
     if not name and UnitFullName then
         local n,r=UnitFullName("player")
-        if n and not secret(n) and not secret(r) then name=ns:CanonicalName(r and r~="" and (n.."-"..r) or n) end
+        if not secret(n) and not secret(r) and n then name=ns:CanonicalName(r and r~="" and (n.."-"..r) or n) end
     end
     if ns.Access then guild=ns.Access:Active() and ns.Access:Home() or nil
     elseif not guild and GetGuildInfo then guild=GetGuildInfo("player") end
@@ -86,10 +86,9 @@ local function deliverable(record,route)
     local category=ns:RecordCategory(record.kind)
     if not category then return false end
     if record.kind=="HELP" and (not GetServerTime or GetServerTime()-record.created>=120) then return false end
-    local _,guild=own()
+    local name,guild=own()
     if not guild then return false end
     if ns.Access then
-        local name=own()
         local peer=route.distribution=="WHISPER" and confirmed("WHISPER",route.target)
         if not peer or not same(record.owner,name) or not same(record.guild,guild)
             or not ns.Access:Can(category) or not ns.Access:PeerCan(route.target,category) then return false end
@@ -294,27 +293,37 @@ function S:Publish(record)
     self:Schedule(record,raw,nil)
     return true
 end
+local function discardBatch(self,b)
+    self.problem=L["Peer unavailable. Saved data will sync again"]
+    self.frames=self.frames-(#b.packets-b.index+1)
+    table.remove(self.queue,1)
+    if b.done then b.done(false) end
+end
 function S:Pump()
     if blocked() or not self.queue[1] or not C_ChatInfo or not C_ChatInfo.SendAddonMessage then return end
     local b=self.queue[1]
     if (ns.Access and b.distribution~="WHISPER") or (b.record and not deliverable(b.record,b)) or (b.distribution=="WHISPER" and not confirmed("WHISPER",b.target)) then
-        self.problem=L["Peer unavailable. Saved data will sync again"]
-        self.frames=self.frames-(#b.packets-b.index+1)
-        table.remove(self.queue,1)
-        if b.done then b.done(false) end
-        return
+        return discardBatch(self,b)
     end
     local ok,result=pcall(C_ChatInfo.SendAddonMessage,self.PREFIX,b.packets[b.index],b.distribution,b.target)
     if ok and (result==0 or result==true) then
-        self.problem=nil
+        self.problem,b.failures=nil,nil
         self.frames=self.frames-1; b.index=b.index+1
         if b.index>#b.packets then table.remove(self.queue,1); if b.done then b.done(true) end end
     elseif ok and (result==3 or result==8 or result==11) then
         self.nextSend=now()+(result==11 and 3 or 1.5)
         self.problem=L["WoW is throttling sync. It will resume automatically"]
     else
-        -- Keep the batch and cursor for transient refusal. Reconnect/page
-        -- retries supply durable data if the endpoint disappears altogether.
+        -- Only throttling and lockdown warrant an indefinite pause. A
+        -- disconnected recipient must not block everyone else's updates.
+        b.failures=(b.failures or 0)+1
+        if (ok and result==12) or b.failures>=3 then
+            discardBatch(self,b)
+            if ok and result==12 and b.target and ns.Access and ns.Access.Drop then
+                ns.Access:Drop(b.target)
+            end
+            return
+        end
         self.nextSend=now()+5
         self.problem=string.format(L["Sending paused (%s)"],tostring(ok and result or "API"))
     end
@@ -347,8 +356,8 @@ function S:Request(peer, cursor, mode, token)
     job.sentAt=nil; job.queued=true
     self.requests[key]=job
     if not self:Queue({packet},peer.distribution,peer.distribution=="WHISPER" and peer.name or nil,"query:"..token,function(sent)
-        job.queued=false; job.sentAt=now(); if not sent then job.sentAt=now()-QUERY_WAIT end
-    end) then job.queued=false; job.sentAt=now()-QUERY_WAIT; return false end
+        job.queued=false; job.sentAt=now(); if not sent then job.sentAt=now()-QUERY_WAIT+30 end
+    end) then job.queued=false; job.sentAt=now()-QUERY_WAIT+2; return false end
     return true
 end
 function S:Reply(sender, distribution, token, cursor, mode)
@@ -369,10 +378,10 @@ function S:Reply(sender, distribution, token, cursor, mode)
 end
 function S:PageProgress(sender, distribution, token, record)
     local job=self.requests[distribution..":"..sender:lower()]
-    if job and job.token==token then job.received[recordKey(record)]=true end
+    if job and job.token==token and count(job.received)<PAGE_SIZE then job.received[recordKey(record)]=true end
 end
 function S:Receive(packet, distribution, rawSender)
-    if blocked() or secret(packet) or secret(rawSender) then return end
+    if blocked() or secret(packet) or secret(distribution) or secret(rawSender) then return end
     local sender=canonical(rawSender)
     local selfName,guild=own()
     if not sender or not guild or same(sender,selfName) or not confirmed(distribution,sender) then return end
@@ -419,15 +428,22 @@ function S:Receive(packet, distribution, rawSender)
         local record=Codec.Decode(raw)
         if not record or not ns:IsMemberGuild(record.guild) then return end
         local category=ns:RecordCategory(record.kind)
-        if not category or not ns:Allows(record.guild,category,"receive") or not addressed(record,guild) then return end
+        if not category or not addressed(record,guild) then return end
         if ns.Access then
             local peer=ns.Access:Peer(sender)
             if not peer or not same(record.owner,sender) or not same(record.guild,peer.home)
                 or not ns.Access:Can(category) or not ns.Access:PeerCan(sender,category) then return end
             if record.kind=="OFFICE" and not ns.Access:PeerCan(sender,"manage") then return end
         end
-        if distribution=="WHISPER" and not same(confirmed(distribution,sender).guild,record.guild) then return end
+        if distribution=="WHISPER" then
+            local peer=confirmed(distribution,sender)
+            if not peer or not same(peer.guild,record.guild) then return end
+        end
+        -- Count complete, authorized deliveries, even when local preferences
+        -- discard their contents. Otherwise one muted category stalls all
+        -- later pages from this author. Never cache or relay those contents.
         self:PageProgress(sender,distribution,pending.query,record)
+        if not ns:Allows(record.guild,category,"receive") then return end
         local keyRecord=recordKey(record)
         if self.seen[keyRecord] then return end
         local source=distribution=="GUILD" and same(record.guild,guild) and same(record.owner,sender) and "guild" or "reported"
@@ -521,10 +537,17 @@ function S:Tick()
     if not self.started or not ns.db then return end
     local _,guild=own()
     if self.network~=ns.db.network or self.guild~=guild then self:Reconfigure(); return end
-    for key,p in pairs(self.incomplete) do if now()-p.at>INCOMPLETE_TTL then self.incomplete[key]=nil end end
-    for key,r in pairs(self.rates) do if now()-r.at>60 then self.rates[key]=nil end end
-    for key,time in pairs(self.seen) do if now()-time>600 then self.seen[key]=nil end end
-    if count(self.seen)>16384 then self.seen={} end
+    local stamp=now()
+    if stamp>=self.nextCleanup then
+        self.nextCleanup=stamp+1
+        for key,p in pairs(self.incomplete) do if stamp-p.at>INCOMPLETE_TTL then self.incomplete[key]=nil end end
+        for key,r in pairs(self.rates) do if stamp-r.at>60 then self.rates[key]=nil end end
+        local retained=0
+        for key,time in pairs(self.seen) do
+            if stamp-time>600 then self.seen[key]=nil else retained=retained+1 end
+        end
+        if retained>16384 then self.seen={} end
+    end
     if not guild or blocked() then return end
     if now()>=(self.nextSend or 0) then self:Pump() end
     self:Work()
@@ -539,7 +562,7 @@ function S:Reconfigure()
     self.sequence,self.session=0,tostring(math.random(10000000,99999999))
     self.network=ns.db and ns.db.network
     local _,guild=own(); self.guild=guild
-    self.nextDiscovery,self.nextSend,self.problem=0,0,nil
+    self.nextDiscovery,self.nextSend,self.nextCleanup,self.problem=0,0,0,nil
 end
 function S:Start()
     if self.started then return end
@@ -556,7 +579,10 @@ function S:OnEvent(event,...)
     if event=="CHAT_MSG_ADDON" then
         local prefix,packet,distribution,sender=...
         if not secret(prefix) and prefix==self.PREFIX then self:Receive(packet,distribution,sender) end
-    elseif event=="PLAYER_GUILD_UPDATE" then self:Reconfigure() end
+    elseif event=="PLAYER_GUILD_UPDATE" then
+        local unit=...
+        if not secret(unit) and (unit==nil or unit=="player") then self:Reconfigure() end
+    end
 end
 function S:Status()
     if not self.started then return L["Sync has not started"] end

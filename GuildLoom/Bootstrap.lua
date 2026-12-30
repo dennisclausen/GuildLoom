@@ -67,7 +67,9 @@ frame:SetScript("OnEvent",function(_,event,...)
         if (...) ~= ADDON then return end
         initialized = ns:Initialize()
         if not initialized then return end
-        for _, name in ipairs(events) do frame:RegisterEvent(name) end
+        -- Some client variants omit individual channel events. A missing
+        -- notification must not abort registration of the login handler.
+        for _, name in ipairs(events) do pcall(frame.RegisterEvent,frame,name) end
         pcall(frame.RegisterEvent,frame,"CHAT_MSG_CHANNEL_NOTICE_USER")
         pcall(frame.RegisterEvent,frame,"CHANNEL_PASSWORD_REQUEST")
         if ns.Alliance then
@@ -80,6 +82,14 @@ frame:SetScript("OnEvent",function(_,event,...)
     elseif initialized then
         if event == "PLAYER_LOGIN" then start() end
         if started then
+            if event=="PLAYER_GUILD_UPDATE" or event=="PLAYER_FLAGS_CHANGED" then
+                local unit=...
+                if (issecretvalue and issecretvalue(unit)) or (unit and unit~="player") then return end
+            elseif event=="CHAT_MSG_ADDON" then
+                local prefix=...
+                if (issecretvalue and issecretvalue(prefix)) or (prefix~=ns.Access.PREFIX and prefix~=ns.PREFIX
+                    and (not ns.Services or prefix~=ns.Services.PREFIX)) then return end
+            end
             ns.ChatGuard:OnEvent(event,...)
             ns.Access:OnEvent(event,...)
             if not ns.Access:Active() then return end
@@ -88,7 +98,6 @@ frame:SetScript("OnEvent",function(_,event,...)
             if event=="PLAYER_GUILD_UPDATE" and ((...)==nil or (...)=="player") then
                 if ns.Features then ns.Features:Reconfigure() end
                 if ns.Activities then ns.Activities:Reconfigure(ns.db) end
-                if ns.Services then ns.Services:Reconfigure() end
             end
             if ns.Services then ns.Services:OnEvent(event,...) end
             if ns.Activities then ns.Activities:OnEvent(event,...) end
@@ -116,7 +125,7 @@ end
 SLASH_GUILDLOOM1 = "/guildloom"
 SlashCmdList.GUILDLOOM = function(text)
     local command = ns.Trim(text):lower()
-    if started and ns.Welcome and (command=="welcome" or command=="setup" or command=="hilfe") then
+    if started and ns.Welcome and (command=="welcome" or command=="setup" or command=="help" or command=="hilfe") then
         ns.Welcome:Open();return
     end
     if started and (command=="access" or command=="zugang" or command=="profile") then ns.AccessUI:Open();return end

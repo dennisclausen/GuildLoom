@@ -12,6 +12,9 @@ ns.Transport = T
 local MAX_PEERS, MAX_CANDIDATES, MAX_CONTACTS = 64, 256, 16
 local DISCOVERY_SLOTS, DISCOVERY_PROBES, DISCOVERY_INTERVAL = 16, 4, 5
 local MAX_ROWS, MAX_PENDING, MAX_QUEUED, MAX_BATCHES = 1000, 12, 4096, 24
+-- Bound the time spent waiting behind another full roster. A single large
+-- transaction may exceed this soft cap, but later ones wait for fresh data.
+local PUBLISH_BACKLOG = 96
 local PEER_TTL, TRANSFER_TTL, SNAPSHOT_INTERVAL = 150, 240, 60
 local function now() return GetTime and GetTime() or 0 end
 local function secret(value) return issecretvalue and issecretvalue(value) end
@@ -25,8 +28,9 @@ end
 local function ownName()
     local name, realm
     if UnitFullName then name, realm = UnitFullName("player") end
+    if not plain(name) then return end
     if not name and UnitName then name, realm = UnitName("player") end
-    if not name or not plain(name) then return nil end
+    if not plain(name) or not name then return nil end
     if not plain(realm) then return nil end
     if realm and realm ~= "" then return ns:CanonicalName(name .. "-" .. realm) end
     return ns:CanonicalName(name)
@@ -34,7 +38,7 @@ end
 local function ownGuild()
     if not GetGuildInfo then return nil end
     local guild = GetGuildInfo("player")
-    if guild and plain(guild) and ns:IsMemberGuild(guild) then return ns:GuildName(guild) end
+    if plain(guild) and guild and ns:IsMemberGuild(guild) then return ns:GuildName(guild) end
 end
 local function blocked()
     if ns.Access and not ns.Access:Active() then return true end
@@ -45,14 +49,14 @@ local function blocked()
     return false
 end
 local function normalize(value)
-    if type(value) ~= "string" or not plain(value) or #value > 120 then return nil end
+    if not plain(value) or type(value) ~= "string" or #value > 120 then return nil end
     return ns:CanonicalName(value)
 end
 local function connectedChannel()
     if ns.Access and not ns.ChatGuard:Ready("all") then return end
     if not ns.db or not GetChannelName then return nil end
     local id = GetChannelName(ns.db.channel)
-    if type(id) == "number" and id > 0 then T.lastChannelID = id; return id end
+    if plain(id) and type(id) == "number" and id > 0 then T.lastChannelID = id; return id end
 end
 local function configured(name)
     for i, contact in ipairs(ns.db.contacts or {}) do
@@ -204,7 +208,12 @@ end
 
 function T:DropBatch(index)
     local batch = table.remove(self.queue, index)
-    if batch then self.queuedFrames = math.max(0, (self.queuedFrames or 0) - (#batch.packets - batch.index + 1)) end
+    if not batch then return end
+    self.queuedFrames = math.max(0, (self.queuedFrames or 0) - (#batch.packets - batch.index + 1))
+    if ns.Access and batch.target and batch.key=="snapshot:"..batch.target then
+        ns.RosterSync:DiscardSent(self.localGuild,batch.target)
+        self.nextPublish=math.min(self.nextPublish or 0,now()+4)
+    end
 end
 
 function T:Pump(stamp)
@@ -230,7 +239,9 @@ function T:Pump(stamp)
     else
         self.sendProblem = string.format(L["Send failed (%s)"],tostring(ok and result or "API"))
         self:DropBatch(1)
-        if batch.target and result == 12 then self.peers[batch.target] = nil end
+        if batch.target and result == 12 then
+            if ns.Access then ns.Access:Drop(batch.target) else self.peers[batch.target] = nil end
+        end
     end
 end
 
@@ -262,10 +273,15 @@ function T:ScanRoster()
     if #rows==0 or not plain(expectedOnline)
         or (type(expectedOnline)=="number" and #rows<expectedOnline) then return false end
     local stamp,player = now(),ownName()
+    local changed=self.localGuild~=guild or ns.RosterSync:Changed(self.localRows,rows)
+    local snapshot=ns.Model.snapshots[guild:lower()]
+    -- Login and manual refresh can deliver the very same roster several
+    -- times in one frame. Avoid cloning and redrawing it on every event.
+    if not changed and snapshot and snapshot.source=="local" and stamp-snapshot.time<1 then return true end
     local ok,previous,current=ns.Model:Replace(guild,rows,player,stamp,"local")
     if not ok then return false end
     if ns.OfficerAlerts then ns.OfficerAlerts:Observe(previous,current,player,stamp) end
-    if ns.RosterSync:Changed(self.localRows,rows) then
+    if changed then
         self.nextPublish = math.min(self.nextPublish or 0, stamp + 1)
     end
     self.localRows, self.localGuild, self.lastScan = rows, guild, stamp
@@ -323,7 +339,12 @@ function T:Publish(force, target)
             local key="snapshot:"..name
             local busy=false
             for _,batch in ipairs(self.queue) do if batch.key==key then busy=true;break end end
-            if not busy then
+            if p and not busy then
+                if not target and (self.queuedFrames or 0)>=PUBLISH_BACKLOG then
+                    self.publishCursor=index
+                    self.nextPublish=now()+1
+                    return
+                end
                 local rows=self.localRows
                 if p.role=="guest" or not ns:Allows(p.home,"zone","send") then rows=ns.RosterSync:WithoutZones(rows) end
                 if not ns.RosterSync:Send(self.localGuild,rows,generated,name,key,false,reporter) then
@@ -331,7 +352,7 @@ function T:Publish(force, target)
                     self.nextPublish=now()+4
                     return
                 end
-            else self.nextPublish=math.min(self.nextPublish or 0,now()+4) end
+            elseif busy then self.nextPublish=math.min(self.nextPublish or 0,now()+4) end
         end
         return
     end
@@ -374,10 +395,11 @@ function T:ChannelMembers(request)
     if not request and stamp < (self.nextChannelScan or 0) then return end
     self.nextChannelScan = stamp + DISCOVERY_INTERVAL
     local total = GetNumDisplayChannels()
-    if not integer(total, 0, 200) then return end
+    if not plain(total) or not integer(total, 0, 200) then return end
     for displayIndex = 1, total do
         local name, header, _, channelID, members, active = GetChannelDisplayInfo(displayIndex)
-        if name and plain(name) and not header and channelID == connectedChannel() then
+        if plain(name) and name and plain(header) and not header and plain(channelID) and channelID == connectedChannel() then
+            if not plain(members) or not plain(active) then return end
             self.displayIndex = displayIndex
             local refresh = self.missingChannelRows and stamp - (self.requestedAt or -100) >= 10
             if (request or self.requestedDisplay ~= displayIndex or refresh) and SetSelectedDisplayChannel then
@@ -396,7 +418,8 @@ function T:ChannelMembers(request)
                     if member and member ~= ownName() then
                         self:RememberCandidate(member, stamp)
                         local cooling = stamp - (self.probes[member:lower()] or -1000) < (self.peers[member] and 45 or 300)
-                        if scout and not self.guildPeers[member] and not self.peers[member] and not cooling then
+                        local denied=ns.Access and ns.Access.account.blocked[member:lower()]
+                        if scout and not denied and not self.guildPeers[member] and not self.peers[member] and not cooling then
                             -- Leave the cursor on an unsent candidate when the
                             -- budget or queue is full. Later rows cannot starve.
                             if probes >= DISCOVERY_PROBES or not self:Hello(member) then break end
@@ -427,7 +450,7 @@ local function chatFrame()
 end
 local function attachChannel()
     local frame = chatFrame()
-    if frame and frame.AddChannel then frame:AddChannel(ns.db.channel) end
+    if frame and frame.AddChannel then pcall(frame.AddChannel,frame,ns.db.channel) end
 end
 
 function T:JoinChannel()
@@ -455,7 +478,8 @@ function T:JoinChannel()
     return false
 end
 
-function T:Connect()
+function T:Connect(automatic)
+    if not automatic and ns.ChatGuard and ns.ChatGuard.Retry then ns.ChatGuard:Retry() end
     if not self.started then self:Start() end
     self:JoinChannel()
     self:RequestRefresh()
@@ -476,14 +500,34 @@ function T:RequestRefresh()
     return true
 end
 
-function T:FlushChat()
+function T:FlushChat(automatic)
     local draft, id = self.pendingChat, connectedChannel()
     if not draft or not id or draft.channel ~= ns.db.channel then return false end
+    if automatic then
+        -- Rejoining can take long enough for the player to start a whisper.
+        -- Leave that editor untouched and offer manual recovery instead.
+        local get=ChatFrameUtil and ChatFrameUtil.GetActiveWindow or ChatEdit_GetActiveWindow
+        local active=ACTIVE_CHAT_EDIT_BOX
+        if get then
+            local ok,box=pcall(get)
+            if not ok then return false end
+            active=box
+        end
+        if active then
+            draft.expired=true
+            ns:Print(L["Your draft has been saved. Use /loom to open it once connected."])
+            return false
+        end
+    end
     local prefix = "/" .. id .. " "
     local initial = prefix .. (ns.Emoji and ns.Emoji:Encode(draft.text, 255 - #prefix) or draft.text)
     local open = ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
-    if not open then ns:Print(L["WoW chat input is unavailable. Your draft has been saved."]); return false end
-    local editor = open(initial, chatFrame())
+    local ok,editor=pcall(open,initial,chatFrame())
+    if not ok or editor==false then
+        draft.expired=true
+        ns:Print(L["WoW chat input is unavailable. Your draft has been saved."])
+        return false
+    end
     self.pendingChat = nil
     if ns.Emoji and ns.Emoji.OnDraft then ns.Emoji:OnDraft(editor, id) end
     return true
@@ -496,7 +540,7 @@ function T:OpenChat(text)
     self.pendingChat = { text = text, channel = ns.db.channel, expires = now() + 120 }
     local id = connectedChannel()
     if not id then
-        self:Connect()
+        self:Connect(true)
         if self:FlushChat() then return true end
         ns:Print(L["Joining chat. Your draft will open in WoW chat once connected. Press Enter to send."])
         return false -- The draft is retained, but no editor or delivery is claimed.
@@ -517,7 +561,7 @@ function T:AcceptRate(sender, stamp)
 end
 
 function T:Receive(packet, distribution, rawSender)
-    if not ns.db.shareRoster or blocked() or not plain(packet) or not plain(rawSender) then return end
+    if not ns.db.shareRoster or blocked() or not plain(packet) or not plain(rawSender) or not plain(distribution) then return end
     if distribution ~= "GUILD" and distribution ~= "WHISPER" then return end
     local sender, guild, stamp = normalize(rawSender), ownGuild(), now()
     if ns.Access and (distribution~="WHISPER" or not ns.Access:Can("roster") or not ns.Access:PeerCan(sender,"roster")) then return end
@@ -533,7 +577,7 @@ function T:Receive(packet, distribution, rawSender)
         local p=ns.Access:Peer(sender)
         if kind=="Q" then
             if #fields==2 and fields[2]==ownName() and ownGuild() then ns.RosterSync:Respond(sourceGuild,sender,distribution,stamp,ownGuild()) end
-        elseif kind=="D" and p and p.native and sourceGuild==p.home and sourceGuild~=ownGuild()
+        elseif kind=="D" and p and p.native and sourceGuild==p.home and (sourceGuild~=ownGuild() or ns.Access:Role()=="guest")
             and ns:Allows(sourceGuild,"roster","receive") and fields[2] and #fields[2]<=48 then
             ns.RosterSync:Receive(fields,sourceGuild,sender,distribution,stamp,guild)
         end
@@ -710,7 +754,7 @@ function T:Tick()
             if stamp >= self.pendingChat.expires then
                 self.pendingChat.expired = true
                 ns:Print(L["Your draft has been saved. Use /loom to open it once connected."])
-            else self:FlushChat() end
+            else self:FlushChat(true) end
         end
     end
 end
@@ -752,7 +796,7 @@ function T:Reconfigure(old)
     self.scoutAfter = now() + 2
     if not ns.Access or ns.Access:Active() then
         self:JoinChannel()
-        if self.started then self:Connect() end
+        if self.started then self:Connect(true) end
     end
 end
 
@@ -766,7 +810,7 @@ function T:OnEvent(event, ...)
         self:ScanRoster()
     elseif event == "PLAYER_GUILD_UPDATE" then
         local unit = ...
-        if unit and unit ~= "player" then return end
+        if not plain(unit) or (unit and unit ~= "player") then return end
         ns.Model:Reset()
         self:Reconfigure()
     elseif event == "PLAYER_ENTERING_WORLD" then

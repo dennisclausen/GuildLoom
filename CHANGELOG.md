@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0 – 2026-12-30
+
+GuildLoom 1.0 establishes the [compatibility policy](docs/GIT-WORKFLOW.md#versioning) for commands, access and saved profiles. Keep your existing invitation and SavedVariables when updating from 0.4–0.8. No key rotation is necessary. The [release review](docs/REVIEW-1.0.0.md) covers the evidence and outstanding live checks for Forever build 71619.
+
+- **GL-WELCOME, GL-ACCESS** – Retry delayed login data, accept wrapped invitation codes, cancel pending requests on close and keep keys masked if copying fails. Officers can manage blocks. Blocking an alt preserves its main's membership.
+- **GL-UI, GL-KEY, GL-TOOLS** – Fit windows to small displays, reset all roster filters together and mark incomplete counts with **?**. Find contacts and **Chat & status** directly in Settings. Use `/guildloom help` to replay the guide.
+- **GL-AUTO, GL-OFFI** – Pace large updates, reuse valid lists and recover interrupted transfers. A guest with roster access can see both guilds even when already in one of them. Guests receive neither officer flags nor shared zones.
+- **GL-EMOJI, GL-PRIVACY** – Move joined topic rooms with the selected tab, check channel identity and protect open whispers when a delayed chat connection returns. Keep fallback contacts and data-sharing preferences with each membership.
+- **GL-COMMUNITY, GL-SUITE** – Avoid repeated scans of requests, decisions and poll totals. Skip muted records without blocking later pages. Limit retries for unavailable recipients and keep other transfers moving.
+- **GL-TOOLS** – Check module order and versions, package only the 29 required files and verify each against its source.
+
 ## 0.8.0 – 2026-12-30
 
 - **GL-OFFI, GL-UI** – Added a 0.94-second German “Achtung!” call for newly online guild leaders and officers, with an account-wide toggle and independent preview in Settings. Login, reload and promotions remain silent.

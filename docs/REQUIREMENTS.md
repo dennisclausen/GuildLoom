@@ -1,5 +1,14 @@
 # GuildLoom requirements
 
+## Version 1.0.0
+
+- **GL-WELCOME, GL-ACCESS, GL-PRIVACY** – Provide a recoverable first login and preserve access, sharing controls and contacts across supported upgrades and account scopes. Never disclose a key after a clipboard failure or accept a canceled request.
+- **GL-TOOLS, GL-UI, GL-KEY, GL-EMOJI** – Keep both styles accessible on a small screen, make incomplete lists and connection help visible, and protect existing drafts during a reconnect. Keep the main binding and German command aliases.
+- **GL-AUTO, GL-OFFI** – Support interrupted roster deliveries and multiple reporters. Apply guest permissions to the player's own guild as well as partner guilds. Test unbalanced delivery to twelve contacts from one guild.
+- **GL-SUITE, GL-COMMUNITY** – Keep unrelated recipients moving after a send failure and avoid repeated scans of the same request and application lists. Check access again on the next query.
+
+The [review](REVIEW-1.0.0.md) covers the evidence and pending live checks.
+
 ## Version 0.8.0
 
 **GL-OFFI** plays a short spoken German “Achtung!” when a new officer appears in a fresh guild roster. Establish the initial list quietly, suppress self, promotions and repeated updates, and combine closely spaced logins into a single sound. Enable the sound by default, persist mute locally and offer a preview in both styles and languages. Respect native sound settings, membership and roster permissions. The [player guide](../README.md#officer-login-sound) defines the recognized ranks.

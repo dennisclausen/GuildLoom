@@ -51,7 +51,16 @@ end
 
 local status={ ONLINE="O", AFK="A", DND="D" }
 local states={ O="ONLINE", A="AFK", D="DND" }
-local function serialize(rows,previous,officerFlags)
+local function wireName(name,realm)
+    -- Older GL4 parsers already canonicalize unqualified character names.
+    -- Keep ambiguous names and explicit foreign realms intact.
+    if realm then
+        local short,suffix=name:match("^([^-]+)%-(.+)$")
+        if suffix==realm then return quote(short) end
+    end
+    return quote(name)
+end
+local function serialize(rows,previous,officerFlags,realm)
     local parts,zones,current={}, {}, {}
     local zoneCount=0
     for _,r in ipairs(rows) do
@@ -69,11 +78,11 @@ local function serialize(rows,previous,officerFlags)
             end
             local flag=status[r.status]
             if officerFlags and r.officer then flag=flag.."!" end
-            parts[#parts+1]=table.concat({"+"..quote(r.name),r.level,r.class,zones[r.zone],flag},";")
+            parts[#parts+1]=table.concat({"+"..wireName(r.name,realm),r.level,r.class,zones[r.zone],flag},";")
         end
     end
     for key,r in pairs(previous) do
-        if not current[key] then parts[#parts+1]="-"..quote(r.name) end
+        if not current[key] then parts[#parts+1]="-"..wireName(r.name,realm) end
     end
     return table.concat(parts,"~"),current
 end
@@ -143,6 +152,10 @@ local function route(guild,target)
     return guild.."\031"..(target or "GUILD")
 end
 
+function S:DiscardSent(guild,target)
+    if guild then self.sent[route(guild,target)]=nil end
+end
+
 function S:Forget(name)
     for _,guild in ipairs(ns.db.guilds) do
         self.sent[route(guild,name)]=nil
@@ -166,10 +179,15 @@ function S:Send(guild,rows,generated,target,batchKey,legacy,reporter)
         local routePeer=target and t.peers[target]
         local peer=target and ns.Access and ns.Access:Peer(target)
         local flags=routePeer and routePeer.officerFlags and peer and peer.role~="guest" or false
-        local data,current=serialize(rows,last and last.rows or {},flags)
-        frames=packets(guild,id,last and last.id or "0",generated,data)
+        local realm=peer and GetNormalizedRealmName and GetNormalizedRealmName()
+        if realm and target:match("%-([^-]+)$")~=realm then realm=nil end
+        local data,current=serialize(rows,last and last.rows or {},flags,realm)
         if last and data=="" and stamp-last.sent<10 then return true end
-        state={id=id,rows=current,full=last and last.full or stamp,sent=stamp}
+        frames=packets(guild,id,last and last.id or "0",generated,data)
+        -- A closed route has a single receiver which can request repair. Keep
+        -- extending the baseline while active instead of flooding every peer
+        -- with a fresh full copy at the same two-minute boundary.
+        state={id=id,rows=current,full=not peer and last and last.full or stamp,sent=stamp}
     end
     if not frames then t.problem=L["Roster too large to send"]; return false end
     if not t:QueuePackets(frames,target and "WHISPER" or "GUILD",target,batchKey) then return false end
@@ -234,7 +252,11 @@ function S:Receive(fields,guild,sender,distribution,stamp,own)
     local prior=sources[sender]
     if (snap and snap.generated and snap.generated>generated) or (prior and prior.syncID==id) then return end
     if base~="0" and (not prior or prior.syncID~=base or stamp-prior.time>=ns.Model.TTL) then
-        self:Repair(guild,sender,distribution,stamp)
+        -- Only four independent baselines are retained. If the guild is
+        -- already covered, more reporters should not start a repair storm.
+        if not (ns.Access and snap and snap.reporter~=sender and stamp-snap.time<60) then
+            self:Repair(guild,sender,distribution,stamp)
+        end
         return
     end
     local p=self.pending[key]
@@ -253,8 +275,15 @@ function S:Receive(fields,guild,sender,distribution,stamp,own)
     p.count=p.count+1
     if p.count~=total then return end
     self.pending[key]=nil
+    if ns.Access and base~="0" and prior==snap and total==1 and p.chunks[1]=="" then
+        -- Heartbeats extend the existing, validated snapshot. Do not copy
+        -- every row and rebuild the UI solely for a new revision number.
+        snap.syncID,snap.generated,snap.time=id,generated,stamp-math.max(0,age)
+        return
+    end
     local allowOfficers=ns.Access and ns.Access:Role()~="guest" and distribution=="WHISPER"
-    local rows=parse(table.concat(p.chunks),base~="0" and prior.rows or {},ns:Allows(guild,"zone","receive"),allowOfficers)
+    local allowZones=ns:Allows(guild,"zone","receive") and (not ns.Access or ns.Access:Can("zone"))
+    local rows=parse(table.concat(p.chunks),base~="0" and prior.rows or {},allowZones,allowOfficers)
     if not rows then return end
     local ok,previous,current=ns.Model:Replace(guild,rows,sender,stamp-math.max(0,age),"remote")
     if not ok then return end

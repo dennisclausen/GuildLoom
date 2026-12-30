@@ -29,7 +29,7 @@ function E:Close()
         self.shortcut:Hide()
         self.shortcut:ClearAllPoints()
     end
-    self.editor,self.channel=nil,nil
+    self.editor,self.channel,self.pendingDraft=nil,nil,nil
 end
 
 -- Insert at the caret only after checking the *current* editor and room.
@@ -86,6 +86,7 @@ end
 local function createPicker()
     local f=W.surface("Frame","GuildLoomEmojiPicker",UIParent)
     f:SetSize(328,238)
+    W.fit(f)
     f:SetFrameStrata("DIALOG")
     W.movable(f)
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomEmojiPicker" end
@@ -175,5 +176,11 @@ end
 function E:OnDraft(editor,id)
     self:Close()
     if not ns.db.chatEmoji or not C_Timer or not C_Timer.After then return end
-    C_Timer.After(0.05,function() pcall(attach,editor,id) end)
+    local request={}
+    self.pendingDraft=request
+    C_Timer.After(0.05,function()
+        if self.pendingDraft~=request then return end
+        self.pendingDraft=nil
+        pcall(attach,editor,id)
+    end)
 end

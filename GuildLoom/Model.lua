@@ -52,7 +52,7 @@ function M:Expire(now)
     end
     if changed then ns:Changed() end
 end
-function M:Rows(search, guildFilter, now)
+function M:Rows(search, guildFilter, now, unsorted)
     now, search = nowValue(now), tostring(search or ""):lower()
     local rows, seen = {}, {}
     if ns.Access and not ns.Access:Can("roster") then return rows end
@@ -77,6 +77,7 @@ function M:Rows(search, guildFilter, now)
             end
         end
     end
+    if unsorted then return rows end
     table.sort(rows, function(a,b)
         if a.guild:lower() ~= b.guild:lower() then return a.guild:lower() < b.guild:lower() end
         return a.name:lower() < b.name:lower()
@@ -183,26 +184,50 @@ function M:GuildTag(guild)
     return "?"
 end
 local function currentZone()
-    local zone=GetRealZoneText and GetRealZoneText() or GetZoneText and GetZoneText()
+    local zone
+    if GetRealZoneText then zone=GetRealZoneText() end
+    if issecretvalue and issecretvalue(zone) then return nil end
+    if not zone and GetZoneText then zone=GetZoneText() end
     if issecretvalue and issecretvalue(zone) then return nil end
     return type(zone)=="string" and zone or nil
 end
-function M:RosterRows(options,now)
+function M:RosterRows(options,now,unsorted)
     local o=options or {};local result={};local zone=currentZone();local query=tostring(o.search or ""):lower()
-    for _,row in ipairs(self:Rows(nil,o.guild,now)) do
-        row.favorite,row.note,row.main=self:IsFavorite(row.name),self:Note(row.name),row.main or self:Main(row.name)
+    local rows=self:Rows(nil,o.guild,now,true)
+    if #rows==0 then return result end
+    -- Snapshot names are already canonical. Resolve the saved scope just once
+    -- per view and only walk a main-character chain when there is a link.
+    local personal=self:Personal()
+    local keys={}
+    for _,row in ipairs(rows) do
+        local identity=row.name:lower()
+        keys[row]=identity
+        row.favorite=personal.favorites[identity]==true
+        local note=personal.notes[identity]
+        row.note=type(note)=="string" and note or ""
+        if not row.main then
+            if personal.mains[identity] then row.main=self:Main(row.name) else row.main=row.name end
+        end
         row.sameZone=zone~=nil and zone~="" and row.zone==zone
-        local localized=LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[row.class] or row.class
-        local haystack=table.concat({row.name,row.guild,row.zone,row.class,localized,row.note,row.main or ""}," "):lower()
-        if (query=="" or haystack:find(query,1,true)) and (not o.class or o.class==row.class)
+        local matches=true
+        if query~="" then
+            local localized=LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[row.class] or row.class
+            matches=table.concat({row.name,row.guild,row.zone,row.class,localized,row.note,row.main or ""}," "):lower():find(query,1,true)
+        end
+        if matches and (not o.class or o.class==row.class)
             and (not o.minLevel or row.level>=o.minLevel) and (not o.maxLevel or row.level<=o.maxLevel)
             and (not o.myZone or row.sameZone) and (not o.favorites or row.favorite) then result[#result+1]=row end
     end
+    if unsorted then return result,keys end
     local key=o.sort or "name"
     table.sort(result,function(a,b)
+        if key=="name" then
+            if o.descending then return keys[a]>keys[b] end
+            return keys[a]<keys[b]
+        end
         local av,bv=a[key],b[key];if type(av)=="string" then av,bv=av:lower(),bv:lower() end
         if av~=nil and bv~=nil and av~=bv then if o.descending then return av>bv else return av<bv end end
-        return a.name:lower()<b.name:lower()
+        return keys[a]<keys[b]
     end)
     if o.collapseAlts then
         local groups,collapsed={},{}
@@ -217,11 +242,12 @@ end
 function M:HoverRows(limit,offset,now)
     limit=limit or 14;offset=math.max(0,offset or 0)
     local groups={};for _,guild in ipairs(ns.db.guilds) do groups[guild]={} end
-    for _,row in ipairs(self:RosterRows({},now)) do local group=groups[row.guild];if group then group[#group+1]=row end end
+    local rows,keys=self:RosterRows({},now,true)
+    for _,row in ipairs(rows) do local group=groups[row.guild];if group then group[#group+1]=row end end
     for _,group in pairs(groups) do table.sort(group,function(a,b)
         if a.favorite~=b.favorite then return a.favorite end
         if a.sameZone~=b.sameZone then return a.sameZone end
-        return a.name:lower()<b.name:lower()
+        return keys[a]<keys[b]
     end) end
     local order,index={},1
     while true do

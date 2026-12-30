@@ -518,6 +518,24 @@ do
     check(a.chatCalls == 0, "automatic editor recovery must never submit a message")
 end
 
+do
+    local world=worldNew(false)
+    local a=world:Add("Alice Story","stories",{row("Alice Story")})
+    a.delayJoin=true
+    world:Start()
+    a.ns.Transport:OpenChat("Retain this")
+    a.env.ChatFrameUtil.GetActiveWindow=function() return {chatType="WHISPER"} end
+    a.joined=true;world:Advance(3)
+    check(not a.openedChat and a.ns.Transport.pendingChat.expired,"a late reconnect cannot overwrite a whisper")
+    local open=a.env.ChatFrameUtil.OpenChat
+    a.env.ChatFrameUtil.OpenChat=function() error("editor blocked") end
+    check(not a.ns.Transport:OpenChat("") and a.ns.Transport.pendingChat.expired,"blocked editor preserves recoverable draft")
+    local n=#a.lines;world:Advance(5)
+    check(#a.lines==n,"an unavailable chat editor cannot spam errors on the timer")
+    a.env.ChatFrameUtil.OpenChat=open
+    check(a.ns.Transport:OpenChat("") and a.openedChat=="/7 Retain this" and a.chatCalls==0,"manual recovery after an editor error")
+end
+
 -- Long failed joins use backoff; an old draft remains manually recoverable and
 -- must not steal focus when the channel finally appears several minutes later.
 do
@@ -836,6 +854,33 @@ do
     a.soundThrow=false; a.env.PlaySoundFile=false
     ok,message=a.ns.OfficerAlerts:Preview()
     check(ok==nil and type(message)=="string","preview reports a missing native audio API")
+end
+
+do
+    local world=worldNew(false)
+    local a=world:Add("Me","stories",{row("Me")})
+    local t,ns=a.ns.Transport,a.ns
+    local retries=0
+    ns.ChatGuard={Retry=function() retries=retries+1 end}
+    a.delayJoin=true
+    world:Start()
+    t:OpenChat("Draft")
+    t:Reconfigure()
+    world:Advance(5)
+    check(retries==0,"automatic channel recovery must respect the previous refusal")
+    t:Connect()
+    check(retries==1,"the manual reconnect control requests exactly one fresh channel attempt")
+    t:OnEvent("GUILD_ROSTER_UPDATE")
+    local baseline=ns.Model.snapshots.stories
+    t:OnEvent("GUILD_ROSTER_UPDATE")
+    check(baseline==ns.Model.snapshots.stories,"duplicate same-frame roster notifications do not rebuild the UI")
+    a.roster[1].level=42
+    t:OnEvent("GUILD_ROSTER_UPDATE")
+    check(ns.Model.snapshots.stories.rows[1].level==42,"genuine same-frame roster changes still apply")
+    local inspected=false
+    a.env.issecretvalue=function(value) if value=="WHISPER" then inspected=true;return true end end
+    t:Receive(packet(a,"H",{"ZDF Fernsehgarten","0.8.0","0","Q"}),"WHISPER","Other")
+    check(inspected and not next(t.inbound),"a protected distribution is ignored before routing")
 end
 
 print("Transport integration: " .. checks .. " assertions passed")

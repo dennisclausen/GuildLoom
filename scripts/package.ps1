@@ -31,9 +31,14 @@ if (-not $versionLine -or $versionLine -notmatch '^## Version:\s*([A-Za-z0-9._-]
     throw 'Manifest must contain a safe version identifier.'
 }
 $addonVersion = $Matches[1]
+$files = @('GuildLoom.toc', 'Bindings.xml', 'KeyGenerator.html', 'LICENSE', 'Media/Achtung.ogg', 'Media/Emoji.tga')
 foreach ($line in $toc) {
     $entry = $line.Trim()
     if ($entry -and -not $entry.StartsWith('#')) {
+        if ($entry -cnotmatch '^[a-zA-Z0-9_]+\.lua$' -or $entry -in $files) {
+            throw "Unexpected or duplicate manifest entry: $entry"
+        }
+        $files += $entry
         $entryPath = Join-Path $addonRoot $entry
         if (-not (Test-Path -LiteralPath $entryPath -PathType Leaf)) {
             throw "Manifest entry missing: $entry"
@@ -47,5 +52,33 @@ $outputRoot = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
 }
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
 $archivePath = Join-Path $outputRoot "GuildLoom-$addonVersion.zip"
-Compress-Archive -LiteralPath $addonRoot -DestinationPath $archivePath -Force
+# Include only the runtime manifest and explicitly shipped assets. Stage and
+# verify the complete archive before replacing any existing build.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$temporary = Join-Path $outputRoot ([System.IO.Path]::GetRandomFileName())
+try {
+    $zip = [System.IO.Compression.ZipFile]::Open($temporary, 'Create')
+    try {
+        foreach ($file in $files) {
+            $path = Join-Path $addonRoot $file
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $path, "GuildLoom/$file") | Out-Null
+        }
+    } finally { $zip.Dispose() }
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($temporary)
+    try {
+        if ($zip.Entries.Count -ne $files.Count) { throw 'Unexpected ZIP contents.' }
+        foreach ($file in $files) {
+            $stream = $zip.GetEntry("GuildLoom/$file").Open()
+            try { $actual = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash }
+            finally { $stream.Dispose() }
+            if ($actual -ne (Get-FileHash -LiteralPath (Join-Path $addonRoot $file) -Algorithm SHA256).Hash) {
+                throw "ZIP mismatch: $file"
+            }
+        }
+    } finally { $zip.Dispose() }
+    Move-Item -LiteralPath $temporary -Destination $archivePath -Force
+    Write-Verbose "Verified $($files.Count) files in one addon folder."
+} finally {
+    if (Test-Path -LiteralPath $temporary -PathType Leaf) { Remove-Item -LiteralPath $temporary }
+}
 Write-Output $archivePath

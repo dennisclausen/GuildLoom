@@ -176,4 +176,64 @@ local played=0
 reloaded.e.PlaySoundFile=function() played=played+1;return true end
 world:Advance(18)
 check(visible(reloaded,hidden) and played==0,"reloaded member hears no greeting for an already online officer")
+-- Exercise authenticated roster recovery separately so early invitations
+-- and the guest clients above cannot supply alternative routes.
+do
+    local w,setup=assert(loadfile("tests/access.lua"))("benchmark")
+    local left,right=setup(3,10)
+    right.roster[3]="Traveler Abroad-OtherRealm"
+    right:event("GUILD_ROSTER_UPDATE")
+    w:Advance(12)
+    local source=right.ns.Transport
+    local received=left.ns.Model.snapshots[right.guild:lower()]
+    local names={}
+    for _,r in ipairs(received.rows) do names[r.name]=true end
+    check(names["Garden 2-TestRealm"] and names["Traveler Abroad-OtherRealm"],"compact names keep both local and foreign identities")
+    local revision=received.syncID
+    w:Advance(32)
+    check(left.ns.Model.snapshots[right.guild:lower()]==received and received.syncID~=revision,
+        "authenticated heartbeat advances without rebuilding rows")
+    right.zones={[2]="New Area"}
+    right:event("GUILD_ROSTER_UPDATE")
+    source:Publish(true,left.full)
+    local batch=source.queue[1]
+    check(batch and right.ns.Protocol.Decode(batch.packets[1]).fields[3]~="0","an established route sends a delta")
+    source:DropBatch(1)
+    source:Publish(true,left.full)
+    batch=source.queue[1]
+    check(batch and right.ns.Protocol.Decode(batch.packets[1]).fields[3]=="0","a locally failed send clears its outbound baseline")
+    w:Advance(3)
+    check(visible(left,{name="Garden 2"}).zone=="New Area","the next complete delivery repairs a failed send")
+
+    local discovered
+    local probe=left.ns.Access.Probe
+    left.ns.Access.account.blocked["blocked-testrealm"]=true
+    left.ns.Access.Probe=function(self,name)
+        if name=="Newcomer-TestRealm" then discovered=true;return true end
+        return probe(self,name)
+    end
+    left.e.C_ChatInfo.GetChannelRosterInfo=function(_,i) return i==1 and "Blocked" or "Newcomer" end
+    left.ns.Transport.discoveryCursor=1
+    left.ns.Transport:ChannelMembers(true)
+    check(discovered,"a blocked channel member cannot prevent discovery of later users")
+end
+do
+    local w,setup,newClient=assert(loadfile("tests/access.lua"))("benchmark")
+    local host,partner=setup(3,12)
+    local member=newClient("Story 3","stories")
+    assert(member.ns.Access:Join(assert(host.ns.Access:Invite("guest",member.full,1,true,false))))
+    w:Advance(30)
+    local model=member.ns.Model
+    check(model:Summary().fresh==2 and #model:Rows()==6,"roster-enabled guest sees both guilds including their own exactly once")
+    check(model.snapshots.stories.source=="remote" and not member.ns.Transport.localRows,"a guest cannot become the guild reporter")
+    for _,s in pairs(model.snapshots) do
+        for _,r in ipairs(s.rows) do check(not r.officer and r.zone=="","guest snapshots exclude zones and officer flags") end
+    end
+    local previous=model.individuals[member.full:lower()]
+    member.e.GetRealZoneText=function() return false end
+    member.e.issecretvalue=function(x) return x==false end
+    member.e.GetZoneText=function() error("restricted zone must not trigger fallback") end
+    member.ns.Access:Presence()
+    check(previous and model.individuals[member.full:lower()]==previous,"restricted presence leaves the last valid row intact")
+end
 print("Officer sync: "..checks.." checks passed")

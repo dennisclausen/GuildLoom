@@ -187,4 +187,34 @@ do
     c.time=c.time+3;c.owner=true
     check(g:Ready("all") and #c.passwords==1,"owner metadata restored after login")
 end
+do
+    local c,g,a=client()
+    c.rejectJoin=true
+    check(not g:Join("all"),"join failure remains guarded")
+    c.rejectJoin=false
+    check(not g:Join("all") and #c.joins==1,"no automatic retry after rejection")
+    g:Retry()
+    check(g:Join("all") and #c.joins==2 and #c.passwords==1,"manual retry uses a protected join")
+    g:Retry()
+    check(g:Ready("all") and #c.leaves==0,"reconnect keeps healthy rooms")
+    a:OnEvent("CHAT_MSG_CHANNEL","Other channel","Player",nil,nil,nil,nil,nil,c.id,"Trade")
+    check(#a:History("all")==0,"a reused channel number never attributes trade messages to alliance history")
+    module("Alliance",c.env,c.ns)
+    local primary,secondary={},{}
+    local function tab(id,channels)
+        return {GetID=function() return id end, AddChannel=function(_,name) channels[name]=true end,
+            RemoveChannel=function(_,name) channels[name]=nil end}
+    end
+    c.env.ChatFrame1=tab(1,primary);c.env.ChatFrame2=tab(2,secondary)
+    c.ns.db.chatTab=2
+    c.ns.Alliance:AttachChat()
+    check(a:OpenRoom("group","Test") and c.joins[3].frame==2 and secondary[a:Channel("group")],"topic respects chosen tab")
+    local old=c.ns.Copy(c.ns.db);c.ns.db.chatTab=1;c.ns.Alliance:SwitchTab(old)
+    check(primary[a:Channel("all")] and primary[a:Channel("group")] and not next(secondary),"all joined rooms move together")
+    c.env.ChatFrameUtil.OpenChat=function() error("editor unavailable") end
+    check(not a:OpenRoom("group","Test"),"unavailable native editor cannot cause a Lua error")
+    c.rights.roster=false
+    local summary,joined=c.ns.Alliance:Diagnostics()
+    check(joined and #summary.guilds==0,"chat-only guest sees real connection status without roster access")
+end
 print("Chat guard: "..checks.." checks passed")

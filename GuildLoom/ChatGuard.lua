@@ -95,6 +95,18 @@ function G:Leave()
     if ns.Activities then ns.Activities.history={} end
 end
 
+-- A manual reconnect permits a fresh keyed attempt after a failed join.
+-- Leave healthy rooms alone. Topic channels reopen only on explicit use.
+function G:Retry()
+    if locked() or not can("all") then return end
+    for room,state in pairs(self.rooms) do
+        if state.failed then
+            self.rooms[room]=nil
+            retire(state)
+        end
+    end
+end
+
 local function ownName()
     local name,realm
     if UnitFullName then name,realm=UnitFullName("player") end
@@ -111,7 +123,7 @@ local function isOwner(id)
     local me=ownName()
     for i=1,math.min(200,GetNumDisplayChannels() or 0) do
         local _,header,_,number,members,active=GetChannelDisplayInfo(i)
-        if not header and active~=false and number==id then
+        if plain(header) and plain(active) and plain(number) and plain(members) and not header and active~=false and number==id then
             if C_ChatInfo and C_ChatInfo.GetChannelRosterInfo and me then
                 for j=1,math.min(1000,members or 0) do
                     local name,owner=C_ChatInfo.GetChannelRosterInfo(i,j)
@@ -228,6 +240,9 @@ local refused={
     NOT_OWNER=L["WoW rejected the channel password change."],
 }
 function G:OnEvent(event,...)
+    if event~="PLAYER_ENTERING_WORLD" and event~="CHAT_MSG_CHANNEL_NOTICE" and event~="CHAT_MSG_CHANNEL_NOTICE_USER"
+        and event~="CHANNEL_PASSWORD_REQUEST" and event~="CHANNEL_ROSTER_UPDATE" and event~="CHANNEL_COUNT_UPDATE"
+        and event~="CHANNEL_UI_UPDATE" then return end
     if locked() then return end
     if event=="PLAYER_ENTERING_WORLD" then
         for _,name in pairs(self.legacy or {}) do leave(name) end

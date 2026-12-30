@@ -184,6 +184,50 @@ do
     check(not b.ns.Features.store[inject.id],"expired identity cannot ingest a new transfer")
 end
 
+-- One offline recipient or a persistent send error must not block other peers.
+for _,result in ipairs({12,9}) do
+    local w=worldNew();local a=w:Add("Sender","stories","stories")
+    local b=w:Add("Absent","stories","stories");local c=w:Add("Present","stories","stories")
+    w:Link(a,b);w:Link(a,c)
+    for _,client in ipairs(w.clients) do
+        client.ns.Services.nextDiscovery=math.huge;client.ns.Services.replayDirty=false
+    end
+    local send=a.env.C_ChatInfo.SendAddonMessage
+    local attempts=0
+    a.env.C_ChatInfo.SendAddonMessage=function(prefix,data,dist,name)
+        if name==b.full then attempts=attempts+1;return result end
+        return send(prefix,data,dist,name)
+    end
+    local note=assert(a.ns.Features:PostNotice("Reach the healthy player"))
+    w:Advance(15)
+    check(c.ns.Features:Find(note.id) and not b.ns.Features:Find(note.id),"another recipient remains reachable")
+    check(attempts==(result==12 and 1 or 3) and a.ns.Services.frames==0,"refusals have bounded retries and release the entire batch")
+    local sent
+    assert(a.ns.Services:Queue({"stub","never"},"WHISPER",b.full,nil,function(ok) sent=ok end))
+    w:Advance(15)
+    check(sent==false and a.ns.Services.frames==0,"failure releases the caller's cursor")
+end
+
+-- Local filtering must neither store forbidden data nor block the next page.
+do
+    local w=worldNew();local a=w:Add("Crafter","stories","stories");local b=w:Add("Reader","ZDF Fernsehgarten","ZDF Fernsehgarten")
+    b.ns.db.sharing.stories={send={},receive={craft=false}}
+    for i=1,10 do assert(a.ns.Features:OfferCraft("Tailoring","Pattern "..i)) end
+    local note=assert(a.ns.Features:PostNotice("Second page"))
+    a.ns.Services.replayDirty=false
+    w:Link(a,b);w:Advance(40)
+    check(b.ns.Features:Find(note.id),"a muted first page cannot stall the next permitted category")
+    for _,r in pairs(b.ns.Features.store) do check(r.kind~="CRAFT","muted records never persist") end
+    local queue=b.ns.Services.queue
+    b.ns.Services:OnEvent("PLAYER_GUILD_UPDATE","target")
+    check(queue==b.ns.Services.queue,"another player's guild event preserves service transfers")
+    local job={token="page",received={}}
+    b.ns.Services.requests["WHISPER:"..a.full:lower()]=job
+    for i=1,30 do b.ns.Services:PageProgress(a.full,"WHISPER","page",a:Record("N"..i)) end
+    local n=0;for _ in pairs(job.received) do n=n+1 end
+    check(n==10,"page receipts stay bounded at a single page")
+end
+
 -- Exercise access-aware UI entry points and stale callbacks in both themes.
 do
     local w=worldNew();local a=w:Add("UI Author","stories","stories");local b=w:Add("UI Reader","ZDF Fernsehgarten","ZDF Fernsehgarten")

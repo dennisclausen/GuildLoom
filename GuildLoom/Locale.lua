@@ -4,6 +4,7 @@ local _, ns = ...
 local translations = {}
 if GetLocale and GetLocale() == "deDE" then
     translations = {
+        ["Optional fallback if discovery fails. Add an online alliance member from each missing guild. Both players should add each other."] = "Falls die automatische Suche scheitert, füge ein aktives Allianzmitglied aus jeder fehlenden Gilde hinzu. Tragt euch gegenseitig ein.",
         -- Officer login alerts
         ["Play “Achtung!” on officer login"] = "„Achtung!“ bei Offiziers-Login",
         ["Preview sound"] = "Anhören",
@@ -561,20 +562,20 @@ if GetLocale and GetLocale() == "deDE" then
         ["Settings"] = "Einstellungen",
         ["Share list"] = "Liste teilen",
         ["Share location"] = "Standort teilen",
-        ["Share my guild's online roster"] = "Online-Roster meiner Gilde teilen",
+        ["Enable alliance data sharing"] = "Datenaustausch aktivieren",
         ["Shared WoW channel"] = "Gemeinsamer WoW-Channel",
         ["Shares your location once with approved guilds. There is no tracking. Click a row to replace your current waypoint."] = "Einmalige Meldung ohne Nachverfolgung. Klick auf eine Zeile setzt den Wegpunkt und ersetzt den bisherigen. Nur für freigegebene Gilden.",
         ["Sharing"] = "Freigaben",
         ["Sharing settings saved."] = "Freigaben gespeichert.",
         ["Show HUD"] = "HUD anzeigen",
         ["Showing the latest complete rosters. A question mark indicates missing data."] = "Aktueller Stand der vollständigen Listen. Fehlende Daten erscheinen als Fragezeichen.",
-        ["The roster shares names, levels, classes, zones, online status and officer flags. Applications, decisions and the ledger stay local. Manage sharing in Alliance options. Only your guild sees /g messages."] = "Die Online-Liste meldet Namen, Stufe, Klasse, Gebiet, Onlinestatus und Offizierskennzeichnung. Bewerbungen, Entscheidungen und Kasse bleiben lokal. Freigaben verwaltest du in den Verbundoptionen. /g bleibt in deiner Gilde.",
+        ["Turning off data sharing pauses roster and hub updates. Alliance chat still works. Other members can still report your guild roster. Choose guilds and categories in Alliance options."] = "Ohne Datenaustausch pausieren Updates für die Online-Liste und den Verbund. Der Chat bleibt aktiv. Andere Mitglieder können eure Gildenliste weiterhin teilen. Gilden und Kategorien wählst du in den Verbundoptionen.",
         ["Unsaved changes discarded."] = "Ungespeicherte Änderungen verworfen.",
         ["Updated %d min ago"] = "Aktualisiert vor %d min",
         ["Updated %d s ago"] = "Aktualisiert vor %d s",
         ["Whisper"] = "Flüstern",
         ["Whispering is unavailable."] = "Flüsterfunktion nicht verfügbar.",
-        ["Your access key supplies the alliance profile, guilds and connection settings. You cannot import public profile codes or edit the alliance ID or channels here.\n\nTo join, paste your full private key under Access. For personal invitations, the issuer must be online to confirm your request."] = "Allianzprofil, Gilden und Verbindung werden aus deinem Zugang geladen. Es werden hier keine öffentlichen Profilcodes importiert und keine Verbindungskennung oder Channels manuell geändert.\n\nZum Beitreten einen vollständigen vertraulichen Schlüssel unter Zugang einfügen. Persönliche Einladungen können auf den online befindlichen Aussteller warten.",
+        ["Your invitation sets up the guilds and chat channels automatically. Use Manage access for invitations and membership.\n\nMissing a guild? Open Chat & status below to check the connection and the age of each roster."] = "Deine Einladung richtet Gilden und Chatkanäle automatisch ein. Unter Zugang verwalten findest du Einladungen und Mitglieder.\n\nEine Gilde fehlt? Unter Chat & Status siehst du die Verbindung und das Alter der letzten Meldung jeder Gilde.",
         ["Your local display name (up to 48 bytes) is independent of the connection. All guilds must use the same alliance ID, channel and guild list."] = "Dein lokaler Anzeigename (max. 48 Bytes) ist unabhängig von der Verbindung. Verbundkennung, Channel und Gildenliste müssen in allen Gilden übereinstimmen.",
         ["Your local display name and appearance are independent of your access settings. Manage membership and keys under Access. Never paste keys into chat."] = "Dein lokaler Anzeigename und deine Darstellung sind unabhängig vom Zugang. Mitgliedschaft und vertrauliche Schlüssel verwaltest du unter Zugang. Schlüssel niemals in einen Chat senden.",
         ["ZONE"] = "GEBIET",

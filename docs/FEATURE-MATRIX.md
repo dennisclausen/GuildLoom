@@ -1,5 +1,14 @@
 # GuildLoom feature matrix and acceptance checks
 
+## Version 1.0.0
+
+| Area | Offline evidence | Live check |
+| --- | --- | --- |
+| Join, upgrade and access | [Login](../tests/access.lua), [guide](../tests/welcome.lua), [past releases](../scripts/check-upgrade.lua) | Try a fresh main, guildless alt and guest on two real accounts |
+| Online roster and alerts | [Authenticated load](../scripts/closed-benchmark.lua), [guest and officer cases](../tests/officer-sync.lua) | Confirm coverage, zone visibility and playback in both guilds |
+| Editor, roster and settings | [Chat guard](../tests/chatguard.lua), [transport](../tests/transport.lua), [UI](../tests/ui.lua) | Compare Classic and Modern with the player's chat addons and original monitor scale |
+| Hub and privacy | [Delivery](../tests/access-services.lua), [query cost](../scripts/hub-benchmark.lua) | Check invitations, reconnects and muted categories |
+
 ## Version 0.8.0
 
 | Requirement | Behavior | What to verify |

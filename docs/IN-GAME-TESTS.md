@@ -4,6 +4,18 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Start here for 1.0.0
+
+Use two accounts in different guilds and a disposable test alliance. Record timings and any errors without including keys or player lists.
+
+- [ ] Install the release ZIP on a fresh client. Upgrade a second client with a saved membership. Check delayed login, `/guildloom help`, dismissal, a canceled invitation, one successful redemption and the first alt login.
+- [ ] Assign the main binding. Check **?** before the other guild reports, then verify both counts, filters, level, class, zone, hover scrolling and the saved HUD position on both screen sizes. Repeat with the usual UI addons.
+- [ ] Send `/bund` with an item link and an emoji. Verify the chosen tab, group and trade rooms, no duplicate lines and no guild mirroring. Reconnect during a whisper and recover the saved draft manually. Test an empty room, wrong password and manual reconnect.
+- [ ] Mute an incoming category and verify later notices still arrive. Test a guest in a listed guild with roster access, an alt-only block, an offline recipient, a guild change, a lockdown and a full logout. Check the first login cue after a fresh baseline.
+- [ ] Compare CPU and memory at idle, during a raid and with the roster open. Record addon profiling settings, group size, number of reporters, time to the first complete view and changes over at least 30 minutes. Include a transfer interrupted by combat or instance entry.
+
+Use the detailed checks below for follow-up. Unchecked items are pending, including native channel enforcement, protected actions and sound volume.
+
 ## Officer login sound for 0.8.0 (GL-OFFI)
 
 - [ ] Restart WoW with the complete ZIP installed. In each style and language, preview the German call from Settings. Check WoW's sound effects volume and mute controls. Switch the alert off and save. Check the preview and setting after a reload and on an alt.

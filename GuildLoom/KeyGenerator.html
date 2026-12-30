@@ -55,11 +55,21 @@ get('generate').onclick=()=>{
   }catch{statusLine.textContent='Secure random generation is unavailable. Use a current browser or password manager.'}
 };
 get('copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText(key.value);statusLine.textContent='Copied. Paste the key in WoW with Ctrl+V.'}
-  catch{key.type='text';get('show').textContent='Hide';key.select();statusLine.textContent='Your browser blocked clipboard access. Press Ctrl+C to copy.'}
+  const value=key.value;
+  if(!value)return;
+  try{
+    await navigator.clipboard.writeText(value);
+    if(key.value===value)statusLine.textContent='Copied. Paste the key in WoW with Ctrl+V.';
+  }catch{
+    if(key.value!==value)return;
+    if(key.type==='text')key.select();
+    statusLine.textContent=key.type==='text'?'Press Ctrl+C to copy the selected key.':
+      'Clipboard access is blocked. When it is safe to reveal the key, choose Show, then press Ctrl+C.';
+  }
 };
 get('show').onclick=()=>{
   key.type=key.type==='password'?'text':'password';
+  if(key.type==='text')key.select();
   get('show').textContent=key.type==='password'?'Show':'Hide';
 };
 get('clear').onclick=reset;

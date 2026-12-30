@@ -29,11 +29,12 @@ function A:OpenRoom(room,value)
     value=value or ""
     if ns.ChatGuard and not ns.Access then return nil,L["Access checks are unavailable."] end
     if ns.Access and not ns.Access:Active() then return nil,L["No active alliance membership."] end
-    if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
+    if (ns.ChatGuard and ns.ChatGuard:IsLocked()) or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()) then
         return nil,L["WoW has paused chat."]
     end
     if room=="all" then return ns.Transport:OpenChat(value) end
     local prefix,target
+    local frame=ns.Alliance and ns.Alliance:ChatFrame() or DEFAULT_CHAT_FRAME
     if room=="officer" then
         if not officerAllowed() then return nil,L["Officer chat is for your own guild. WoW checks your permissions."] end
         prefix="/o "
@@ -43,7 +44,7 @@ function A:OpenRoom(room,value)
         if ns.Access then
             if not ns.ChatGuard then return nil,L["Protected chat is unavailable."] end
             if not ns.ChatGuard:Ready(room) then
-                local ok,err=ns.ChatGuard:Join(room,DEFAULT_CHAT_FRAME)
+                local ok,err=ns.ChatGuard:Join(room,frame)
                 if not ok then return nil,err end
                 if not ns.ChatGuard:Ready(room) then return nil,L["Joining the room. Open it again once connected."] end
             end
@@ -60,12 +61,13 @@ function A:OpenRoom(room,value)
         end
         prefix="/"..id.." "
         target=id
-        if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddChannel then DEFAULT_CHAT_FRAME:AddChannel(channel) end
+        if frame and frame.AddChannel then pcall(frame.AddChannel,frame,channel) end
     end
     local open=ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
     if not open then return nil,L["The WoW chat input is unavailable."] end
     if room~="officer" and ns.Emoji then value=ns.Emoji:Encode(value,255-#prefix) end
-    local editor=open(prefix..value,DEFAULT_CHAT_FRAME)
+    local ok,editor=pcall(open,prefix..value,room=="officer" and DEFAULT_CHAT_FRAME or frame)
+    if not ok or editor==false then return nil,L["The WoW chat input is unavailable."] end
     if target and ns.Emoji and ns.Emoji.OnDraft then ns.Emoji:OnDraft(editor,target) end
     return true
 end
@@ -73,10 +75,12 @@ function A:OnEvent(event,...)
     if event~="CHAT_MSG_CHANNEL" and event~="CHAT_MSG_OFFICER" then return end
     if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then return end
     if ns.Access and not ns.Access:Active() then return end
-    local message,sender,_,_,_,_,_,channelID=...
+    local message,sender,_,_,_,_,_,channelID,base=...
     if not plain(message) or not plain(sender) or type(message)~="string" or type(sender)~="string" then return end
     local room=event=="CHAT_MSG_OFFICER" and "officer" or nil
-    if not room and plain(channelID) then
+    if not room and ns.Access then
+        room=ns.ChatGuard and ns.ChatGuard:JoinedRoom(channelID,base)
+    elseif not room and plain(channelID) then
         for _,id in ipairs({"all","group","trade"}) do
             local name=self:Channel(id)
             local channel=name and GetChannelName and GetChannelName(name)
@@ -92,7 +96,7 @@ function A:OnEvent(event,...)
     self.history[room]=self.history[room] or {};local history=self.history[room]
     table.insert(history,1,{name=sender:sub(1,96),text=message:sub(1,1000),time=now()})
     if #history>100 then table.remove(history) end
-    ns:Changed()
+    ns:DataChanged()
 end
 function A:History(room,query)
     local rows={};query=ns.Trim(query):lower()

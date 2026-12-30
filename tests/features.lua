@@ -185,6 +185,19 @@ do
     check(not F:Receive(invalid,"reported"),"unindexed hidden fields must be rejected")
     invalid.fields={"bad|markup"}
     check(not F:Receive(invalid,"reported"),"active records must reject pipe markup")
+    invalid.fields={"Good"};invalid.audience=false
+    check(not F:Receive(invalid,"reported"),"damaged audience must never become unrestricted")
+    invalid.audience=nil;invalid.kind="APPLICATION";invalid.fields={[1]="Applicant",[2]="stories",[4]=true}
+    check(not F:Validate(invalid,true),"sparse fields cannot break saved data loading")
+    invalid.kind="NOTICE";invalid.fields={"Safe"}
+    local timers,draws={},0
+    c.env.C_Timer.After=function(_,fn) timers[#timers+1]=fn end
+    c.ns.UI={Refresh=function() draws=draws+1 end}
+    for i=1,20 do invalid.id="burst:"..i;assert(F:Receive(invalid,"reported")) end
+    check(#timers==1 and draws==0,"a remote burst schedules just one redraw")
+    timers[1]();check(draws==1,"one refresh after the burst")
+    c.ns:DataChanged();c.ns:Changed();timers[2]()
+    check(draws==2,"an immediate refresh consumes an outstanding redraw")
 end
 
 -- Permission changes apply to modifications as well as record creation.
