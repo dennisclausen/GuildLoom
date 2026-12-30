@@ -1,8 +1,10 @@
-# 1.5.1 test results
+# 1.6.0 test results
 
-The offline client reproduced the issue in the 1.5.0 ZIP by opening the hub from the roster. Both roots were visible, with controls from the two windows interleaved. The 1.5.1 ZIP left only the hub visible. The renderer checked 32 views across English, German, Classic and Modern with no layout warnings.
+The [chat tests](../tests/ellesmere.lua) verify a level 6 mage alt with a warrior main. The active speaker supplies both class color and level. The [profile checks](../tests/profile-ui.lua) cover previews, persistence and toggling the option without reconnecting. The extracted ZIP also passed a simulation with the EllesmereUI Chat 10.2.8 engine in both languages and both channel abbreviation modes, with no display name, with both names and with only the display name.
 
-The [navigation suite](../tests/windows.lua) passed 179 checks including the full roster → hub → sharing → access path, Back, unsaved drafts, native and standalone settings, blocked handoffs, raised dialogs and access loss. Lua 5.1 passed 3,479 checks in each language from source and again from the extracted 38-file ZIP. Syntax checks, 889 translation keys, 30 mixed-version upgrade cases through 1.5.0 and both EllesmereUI Chat simulations passed. [Live verification on build 71619](IN-GAME-TESTS.md#window-navigation-on-151) remains pending.
+The offline client reproduced the issue in the 1.5.0 ZIP by opening the hub from the roster. Both roots were visible, with controls from the two windows interleaved. The 1.6.0 ZIP left only the hub visible. The renderer checked 44 views across English, German, Classic and Modern with no layout warnings.
+
+The [navigation suite](../tests/windows.lua) passed 179 checks including the full roster → hub → sharing → access path, Back, unsaved drafts, native and standalone settings, blocked handoffs, raised dialogs and access loss. Lua 5.1 passed 3,539 checks in each language from source and again from the extracted 38-file ZIP. Syntax checks, 891 translation keys, 30 mixed-version upgrade cases through 1.5.0 and three 112-check EllesmereUI Chat simulations passed. [Live verification on build 71619](IN-GAME-TESTS.md#window-navigation-on-160) remains pending.
 
 # 1.5.0 test results
 
