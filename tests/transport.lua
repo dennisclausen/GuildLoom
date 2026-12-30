@@ -77,14 +77,20 @@ local function worldNew(discovery)
             AddChannel = function() end,
             GetID = function() return 1 end,
         }
-        env.JoinPermanentChannel = function() client.joined = true end
+        env.JoinPermanentChannel = function()
+            client.joinAttempts = (client.joinAttempts or 0) + 1
+            if not client.delayJoin then client.joined = true end
+        end
         env.LeaveChannelByName = function() client.joined = false end
         env.GetChannelName = function() return client.joined and 7 or 0 end
         env.GetNumDisplayChannels = function() return client.joined and 1 or 0 end
         env.GetChannelDisplayInfo = function()
-            return client.ns.db.channel, false, false, 7, world.discovery and #world.clients or 0, true
+            local names = client.memberNames or world.memberNames
+            return client.ns.db.channel, false, false, 7, world.discovery and (names and #names or #world.clients) or 0, true
         end
-        env.SetSelectedDisplayChannel = function() end
+        env.SetSelectedDisplayChannel = function()
+            client.selectionRequests = (client.selectionRequests or 0) + 1
+        end
         env.ChatFrameUtil = { OpenChat = function(text) client.openedChat = text end }
         env.SendChatMessage = function() client.chatCalls = client.chatCalls + 1 end
         env.C_ChatInfo = {
@@ -92,6 +98,10 @@ local function worldNew(discovery)
             InChatMessagingLockdown = function() return client.blocked == true end,
             AreOutgoingAddonChatMessagesRestricted = function() return client.blocked == true end,
             GetChannelRosterInfo = function(_, index)
+                client.channelReads = (client.channelReads or 0) + 1
+                if world.now < (client.rosterReadyAt or 0) or (client.selectionRequests or 0) < (client.requiredSelections or 0) then return end
+                local names = client.memberNames or world.memberNames
+                if names then return names[index] end
                 return world.clients[index] and world.clients[index].name
             end,
             SendAddonMessage = function(prefix, packet, distribution, target)
@@ -155,7 +165,7 @@ do
         row("Birgit Garden", 42, "DRUID", "Duskwood", 2), row("Silent Garden", 11, "WARRIOR", "Elwynn"),
     })
     world:Start()
-    world:Advance(30)
+    world:Advance(8)
     check(modelCount(a, b.guild) == 2, "discovery must deliver the entire foreign roster")
     check(modelCount(b, a.guild) == 2, "foreign roster must flow in both directions")
     check(a.ns.Model:Summary(world.now).fresh == 2, "both guilds must have fresh snapshots")
@@ -358,6 +368,218 @@ do
     world.now = world.now + 2
     a.ns.Transport:Pump(world.now)
     check(a.ns.Transport.queuedFrames == queued - 1, "accepted send must advance exactly one frame")
+end
+
+-- Installation alone is enough on a working shared realm/faction channel. A
+-- delayed channel-roster cache must be requested again after the old 10s window.
+do
+    local world = worldNew(true)
+    local a = world:Add("Alice Story", "stories", { row("Alice Story") })
+    local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden") })
+    a.rosterReadyAt, b.rosterReadyAt = world.now + 25, world.now + 25
+    a.requiredSelections, b.requiredSelections = 3, 3
+    world:Start()
+    world:Advance(35)
+    check(modelCount(a, b.guild) == 1 and modelCount(b, a.guild) == 1,
+        "delayed channel cache must recover automatically without connect/refresh or contacts")
+    check(a.selectionRequests >= 3 and b.selectionRequests >= 3,
+        "an unavailable roster cache must be requested again beyond the initial login window")
+end
+
+-- Some clients announce a roster update before filling their login cache.
+-- A guild containing the current reporting player cannot have zero members.
+do
+    local world = worldNew(false)
+    local a = world:Add("Alice Story", "stories", {})
+    world:Start()
+    check(a.ns.Model:Summary(world.now).fresh == 0,
+        "an empty login cache must remain unknown even after the initial roster event")
+    a.roster = { row("Alice Story") }
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(modelCount(a, "stories") == 1, "a later valid cache must populate local presence automatically")
+end
+
+-- The channel can contain players without the addon. Walking a bounded cursor
+-- must eventually reach a valid peer beyond slot48, even if its first incoming
+-- hello cannot be verified until that slot is read locally.
+do
+    local world = worldNew(true)
+    local a = world:Add("Alice Story", "stories", { row("Alice Story") })
+    local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden") })
+    world.memberNames = { a.name }
+    for i = 1, 80 do world.memberNames[#world.memberNames + 1] = "NoAddon" .. i end
+    world.memberNames[#world.memberNames + 1] = b.name
+    world:Start()
+    world:Advance(120)
+    check(modelCount(a, b.guild) == 1 and modelCount(b, a.guild) == 1,
+        "rotating discovery must reach and verify a peer beyond the first48 channel slots")
+    check(size(a.ns.Transport.candidates) <= 256 and size(b.ns.Transport.candidates) <= 256,
+        "continuous rotating discovery must keep a bounded membership cache")
+    local probes, seen = 0, {}
+    for _, sent in ipairs(world.sent) do
+        local decoded = a.ns.Protocol.Decode(sent.packet)
+        if sent.from == a and sent.distribution == "WHISPER" and tostring(sent.target):find("NoAddon", 1, true)
+            and decoded.kind == "H" and decoded.fields[4] == "Q" then
+            probes = probes + 1
+            seen[sent.target] = (seen[sent.target] or 0) + 1
+        end
+    end
+    check(probes >= 80 and probes <= 4 * math.ceil(120 / 5),
+        "discovery must make progress under its four-new-probes-per-five-seconds budget")
+    for _, times in pairs(seen) do check(times == 1, "unresponsive channel members must not be whispered every second") end
+end
+
+-- Each guild elects a primary and backup scout. An observed foreign endpoint
+-- is advertised inside the local guild so every client knows a recovery route.
+do
+    local world = worldNew(true)
+    local roster = { row("Aaron Story"), row("Bella Story"), row("Zora Story") }
+    local a = world:Add("Aaron Story", "stories", roster)
+    local backup = world:Add("Bella Story", "stories", roster)
+    local z = world:Add("Zora Story", "stories", roster)
+    local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden") })
+    world:Start()
+    world:Advance(20)
+    check(a.ns.Transport:IsScout() and backup.ns.Transport:IsScout() and not z.ns.Transport:IsScout(),
+        "exactly the two lexically first active guild clients should scout")
+    check(a.ns.Transport:IsReporter() and not backup.ns.Transport:IsReporter(),
+        "connected gateways must converge on one deterministic reporter")
+    local advertised = false
+    for _, sent in ipairs(world.sent) do
+        local decoded = a.ns.Protocol.Decode(sent.packet)
+        if sent.from.guild == "stories" and sent.distribution == "GUILD" and decoded.kind == "H" then
+            for i = 5, #decoded.fields, 2 do
+                if decoded.fields[i] == b.guild and decoded.fields[i + 1] == b.full then advertised = true end
+            end
+        end
+        if sent.distribution == "WHISPER" and decoded.kind == "H" then
+            check(#decoded.fields == 4, "endpoint advertisements must not leak into foreign whispers")
+        end
+    end
+    check(advertised, "confirmed foreign endpoints must be shared through the local guild handshake")
+    a.active = false
+    world:Advance(160)
+    check(backup.ns.Transport:IsReporter(), "the surviving backup must replace an expired primary gateway")
+    check(modelCount(z, b.guild) == 1 and modelCount(b, "stories") == 3,
+        "backup routing must keep complete rosters fresh after primary logout")
+end
+
+-- Encounter/instance chat lockdown may last longer than both peer and roster
+-- TTL. Recovery must reconnect known endpoints without waiting five minutes.
+do
+    local world = worldNew(true)
+    local a = world:Add("Alice Story", "stories", { row("Alice Story") })
+    local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden") })
+    world:Start(); world:Advance(15)
+    check(modelCount(a, b.guild) == 1, "pause recovery fixture must begin connected")
+    a.blocked, b.blocked = true, true
+    local before = #world.sent
+    world:Advance(200)
+    check(#world.sent == before, "a sustained messaging restriction must stop all outgoing addon traffic")
+    check(modelCount(a, b.guild) == 0, "paused presence must expire instead of becoming permanently online")
+    a.blocked, b.blocked = false, false
+    world:Advance(15)
+    check(modelCount(a, b.guild) == 1 and modelCount(b, a.guild) == 1,
+        "leaving a long restriction must automatically restart fresh complete transfers")
+end
+
+-- A slash-command draft survives asynchronous channel joining. The timer may
+-- open Blizzard's editor, but it never submits the user's text.
+do
+    local world = worldNew(false)
+    local a = world:Add("Alice Story", "stories", { row("Alice Story") })
+    a.delayJoin = true
+    world:Start()
+    check(not a.ns.Transport:OpenChat("Dieser Text bleibt erhalten"), "an asynchronous join must not claim an already-open editor")
+    world:Advance(5)
+    check(a.ns.Transport.pendingChat and not a.openedChat, "an unconnected channel must retain its pending draft")
+    a.joined = true
+    world:Advance(2)
+    check(a.openedChat == "/7 Dieser Text bleibt erhalten" and not a.ns.Transport.pendingChat,
+        "joining the channel must open the original draft once without requiring it to be retyped")
+    check(a.chatCalls == 0, "automatic editor recovery must never submit a message")
+end
+
+-- Long failed joins use backoff; an old draft remains manually recoverable and
+-- must not steal focus when the channel finally appears several minutes later.
+do
+    local world = worldNew(false)
+    local a = world:Add("Alice Story", "stories", { row("Alice Story") })
+    a.delayJoin = true
+    world:Start()
+    a.ns.Transport:OpenChat("Spaeter weiterschreiben")
+    world:Advance(125)
+    check(a.joinAttempts <= 5, "automatic channel joins must respect the30-second backoff")
+    check(a.ns.Transport.pendingChat and a.ns.Transport.pendingChat.expired,
+        "expired automatic-editor requests must retain their text for a manual reopen")
+    a.joined = true
+    world:Advance(2)
+    check(not a.openedChat, "an expired draft must not unexpectedly grab focus")
+    check(a.ns.Transport:OpenChat("") and a.openedChat == "/7 Spaeter weiterschreiben",
+        "an empty /bund command must recover the retained draft")
+end
+
+-- Unverified direct hellos consume only a bounded verification backlog. They
+-- are not trusted merely because they claim an allowlisted guild name.
+do
+    local world = worldNew(false)
+    local a = world:Add("Alice Story", "stories", { row("Alice Story") })
+    world:Start()
+    for i = 1, 40 do
+        receive(a, { full = "Unknown" .. i .. "-TestRealm" }, "H", { "ZDF Fernsehgarten", "0.1.0", "1", "Q" })
+    end
+    check(size(a.ns.Transport.awaiting) <= 16 and size(a.ns.Transport.peers) == 0,
+        "unverified hellos must stay bounded and cannot establish a trusted peer")
+end
+
+-- A requester is a candidate until it also acknowledges our reciprocal hello.
+-- Half-open endpoints must not become advertised routes or elected gateways.
+do
+    local world = worldNew(false)
+    local a = world:Add("Alice Story", "stories", { row("Alice Story") }, { "Birgit Garden-TestRealm" })
+    local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden") }, { a.full })
+    receive(a, b, "H", { b.guild, b.ns.VERSION, "0", "Q" })
+    check(a.ns.Transport.peers[b.full] and not a.ns.Transport.peers[b.full].confirmed,
+        "an incoming request alone must leave a half-open handshake")
+    check(not a.ns.Transport:HasRemote() and #a.ns.Transport:Endpoints() == 0,
+        "half-open handshakes must not be advertised as working gateway routes")
+    world:Start(); world:Advance(10)
+    check(a.ns.Transport:HasRemote() and b.ns.Transport:HasRemote(),
+        "reciprocal acknowledgements must establish both directions automatically")
+    local requests = 0
+    for _, sent in ipairs(world.sent) do
+        local decoded = a.ns.Protocol.Decode(sent.packet)
+        if sent.distribution == "WHISPER" and decoded.kind == "H" and decoded.fields[4] == "Q" then requests = requests + 1 end
+    end
+    check(requests <= 6, "reciprocal confirmation must not form a self-sustaining hello loop")
+end
+
+-- Four route pairs may not fit together when real guild/player names are long.
+-- Preflight trims complete pairs and rotates by the number actually advertised.
+do
+    local world = worldNew(false)
+    local firstGuild, secondGuild = string.rep("G", 63) .. "1", string.rep("G", 63) .. "2"
+    local a = world:Add("Alice Story", "stories", { row("Alice Story") }, {}, { guilds = { "stories", firstGuild, secondGuild } })
+    local expected = {}
+    for i = 1, 4 do
+        local sender = { full = string.rep("P", 50) .. i .. "-TestRealm" }
+        expected[sender.full] = true
+        a.ns.Transport:RememberCandidate(sender.full)
+        receive(a, sender, "H", { i <= 2 and firstGuild or secondGuild, "0.1.0", "1", "A" })
+    end
+    local advertised = {}
+    for _ = 1, 8 do
+        a.ns.Transport:Hello()
+        for _, batch in ipairs(a.ns.Transport.queue) do
+            if batch.key == "hello:guild" then
+                local decoded = assert(a.ns.Protocol.Decode(batch.packets[1]))
+                check(#batch.packets[1] <= 240 and (#decoded.fields - 4) % 2 == 0,
+                    "long route advertisements must contain only complete pairs within the wire budget")
+                for i = 6, #decoded.fields, 2 do advertised[decoded.fields[i]] = true end
+            end
+        end
+    end
+    for endpoint in pairs(expected) do check(advertised[endpoint], "trimming long route pairs must not starve later endpoints") end
 end
 
 print("Transport integration: " .. checks .. " assertions passed")
