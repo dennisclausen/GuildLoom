@@ -31,13 +31,15 @@ function M:Replace(guild, rows, reporter, now, source)
         end
         if not seen[name:lower()] then
             seen[name:lower()] = true
-            clean[#clean+1] = { name=name,level=level,class=row.class,zone=row.zone,status=row.status,guild=guild }
+            clean[#clean+1] = { name=name,level=level,class=row.class,zone=row.zone,status=row.status,
+                guild=guild,officer=row.officer==true }
         end
     end
-    self.snapshots[guild:lower()] = { guild=guild, rows=clean, reporter=tostring(reporter or ""),
-        time=nowValue(now), source=source }
+    local previous=self.snapshots[guild:lower()]
+    local current={guild=guild, rows=clean, reporter=tostring(reporter or ""), time=nowValue(now), source=source}
+    self.snapshots[guild:lower()]=current
     ns:Changed()
-    return true
+    return true, previous, current
 end
 function M:Expire(now)
     now = nowValue(now)

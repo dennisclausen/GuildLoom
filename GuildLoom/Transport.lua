@@ -238,7 +238,7 @@ function T:ScanRoster()
     if ns.Access and (not ns.Access:Can("roster") or ns.Access:Role()=="guest") then return false end
     local guild = ownGuild()
     if not guild or not GetNumGuildMembers or not GetGuildRosterInfo then return false end
-    local total = GetNumGuildMembers()
+    local total, expectedOnline = GetNumGuildMembers()
     if not plain(total) or not integer(total, 0, MAX_ROWS) then return false end
     -- While this reporting character is logged into a guild, its total roster
     -- cannot be empty. Some login events precede cache population; keep that
@@ -246,17 +246,25 @@ function T:ScanRoster()
     if total == 0 then return false end
     local rows = {}
     for i = 1, total do
-        local name, _, _, level, _, zone, _, _, online, status, class = GetGuildRosterInfo(i)
-        if name and plain(name) and plain(online) and online then
+        local name, rank, index, level, _, zone, _, _, online, status, class = GetGuildRosterInfo(i)
+        if not plain(name) or not name or not plain(online) then return false end
+        if online then
             name = normalize(name)
             if not name or not plain(level) or not plain(zone) or not plain(class) or not plain(status) then return false end
-            rows[#rows + 1] = { name = name, level = level or 0, class = class or "UNKNOWN", zone = zone or "", status = status == 1 and "AFK" or status == 2 and "DND" or "ONLINE" }
-        elseif not name then
-            return false -- A partial cache is never a full snapshot.
+            rows[#rows + 1] = {
+                name = name, level = level or 0, class = class or "UNKNOWN", zone = zone or "",
+                status = status == 1 and "AFK" or status == 2 and "DND" or "ONLINE",
+                officer = ns.OfficerAlerts and plain(rank) and plain(index) and ns.OfficerAlerts:IsOfficer(rank,index) or false,
+            }
         end
     end
-    local stamp = now()
-    if not ns.Model:Replace(guild, rows, ownName(), stamp, "local") then return false end
+    -- A partial cache must not look like a logout followed by a fresh login.
+    if #rows==0 or not plain(expectedOnline)
+        or (type(expectedOnline)=="number" and #rows<expectedOnline) then return false end
+    local stamp,player = now(),ownName()
+    local ok,previous,current=ns.Model:Replace(guild,rows,player,stamp,"local")
+    if not ok then return false end
+    if ns.OfficerAlerts then ns.OfficerAlerts:Observe(previous,current,player,stamp) end
     if ns.RosterSync:Changed(self.localRows,rows) then
         self.nextPublish = math.min(self.nextPublish or 0, stamp + 1)
     end

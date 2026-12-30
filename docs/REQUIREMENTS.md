@@ -1,5 +1,9 @@
 # GuildLoom requirements
 
+## Version 0.8.0
+
+**GL-OFFI** plays a short spoken German “Achtung!” when a new officer appears in a fresh guild roster. Establish the initial list quietly, suppress self, promotions and repeated updates, and combine closely spaced logins into a single sound. Enable the sound by default, persist mute locally and offer a preview in both styles and languages. Respect native sound settings, membership and roster permissions. The [player guide](../README.md#officer-login-sound) defines the recognized ranks.
+
 ## Version 0.7.0
 
 **GL-EMOJI** adds optional emoji to active alliance, group finder and trade chat. Provide a visual picker, text shortcuts and supported Unicode input. Keep the existing editor, permissions and explicit Enter action. Preserve native links, other channels and searchable history. Default to enabled on both new and existing installations. Store only the preference. The [chat guide](../README.md#chat-emoji) lists the supported codes.

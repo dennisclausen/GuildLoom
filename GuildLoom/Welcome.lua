@@ -386,7 +386,7 @@ function W:Refresh(colors)
         highlight(self.style=="modern" and self.modern or self.classic,colors)
         self.hud.label:SetText(self.showHUD and L["HUD visible"] or L["HUD hidden"])
         self.sharing.label:SetText(self.share and L["Data sharing on"] or L["Data sharing off · chat only"])
-        self.disclosure:SetText(self.share and L["Authorized players can see your guild roster, including names, levels, classes, zones and status. Guildless alts share their main character. Published activities can also be shared."]
+        self.disclosure:SetText(self.share and L["Authorized players can see your guild roster, including names, levels, classes, zones, online status and officer flags. Guildless alts share their main character. Published activities can also be shared."]
             or L["Chat still works. Your addon will not exchange rosters or activities with other players. Another guild member may still report your character in the guild roster."])
     elseif self.step=="join" then
         if a.pending then

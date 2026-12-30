@@ -1,3 +1,9 @@
+# 0.8.0 test results
+
+On 2026-12-30 both local Lua 5.1 suites passed 2,437 checks each. The 35 [officer sync checks](../tests/officer-sync.lua) cover two authenticated guilds, guest permissions, quiet baselines, promotions, late capabilities, logout, rejoin, reload, local mute and zone restrictions. Transport tests cover exact rank matching, incomplete caches, cooldown and unavailable audio. UI tests cover preview and saved preferences in both styles. An additional local check loaded the actual v0.7.0 modules alongside the updated client and confirmed two-way roster exchange with each as organizer.
+
+The Node checks, 840 localized phrases, both roster benchmarks and the offline generator passed. The bundled mono Vorbis clip decoded to 0.94 seconds at 44.1 kHz and was reviewed by ear. Actual in-game playback, timing and controls on build 71619 still need the [live checks](IN-GAME-TESTS.md).
+
 # 0.7.0 test results
 
 On 2026-12-30 both local Lua 5.1 suites passed 2,341 checks each. [Emoji rendering](../tests/emoji.lua) covers both chat filter APIs, event arguments, current channel membership, restrictions, links, UTF-8 input and expansion limits. [Picker tests](../tests/emoji-ui.lua) cover the 32 buttons in both styles, insertion at the caret and protection of unrelated or full drafts. Native chat and startup fixtures also check aliases, history and room permissions.

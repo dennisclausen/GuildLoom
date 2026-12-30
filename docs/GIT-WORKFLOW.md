@@ -4,7 +4,7 @@ GuildLoom uses Semantic Versioning and Conventional Commits. The release path is
 
 ## Versioning
 
-Version 0.7.0 adds chat emoji. Use 0.7.1 for a compatible bug fix and 0.8.0 for the next feature release or a clearly announced incompatible change before 1.0. Mark breaking changes with `!` and a `BREAKING CHANGE:` footer. From 1.0, use major, minor and patch increments according to the public API.
+Version 0.8.0 adds officer login alerts. Use 0.8.1 for a compatible bug fix and 0.9.0 for the next feature release or a clearly announced incompatible change before 1.0. Mark breaking changes with `!` and a `BREAKING CHANGE:` footer. From 1.0, use major, minor and patch increments according to the public API.
 
 The TOC, Core, package metadata, lockfile and changelog must agree. Change the protocol and SavedVariables versions only when their formats require it. A change to a display label alone does not require either.
 
@@ -33,6 +33,7 @@ Tests: tests/ui.lua, tests/locale.lua
 
 | ID | Behavior | Relevant checks |
 | --- | --- | --- |
+| GL-OFFI | New officer logins, local preference, preview and compatible partner sync | `tests/officer-sync.lua`, `tests/transport.lua`, `tests/ui.lua`, `scripts/verify-release.mjs` |
 | GL-EMOJI | Chat rendering, drafts, picker and sprite order | `tests/emoji.lua`, `tests/emoji-ui.lua`, `tests/chatguard.lua`, `scripts/emoji-atlas.mjs --check` |
 | GL-WELCOME | First login, tour, preferences, join and create paths, replay and deferral | `tests/welcome.lua`, `tests/access.lua`, `tests/access-ui.lua` |
 | GL-ACCESS | Credentials, account access, alts, guests, roles and protected chat | `tests/access.lua`, `tests/access-ui.lua`, `tests/chatguard.lua`, `tests/access-services.lua`, `scripts/test-generator.mjs` |
@@ -50,5 +51,5 @@ Use `git log --all --oneline --grep='Refs:.*GL-UI'` to trace a requirement. A do
 
 - Run `npm ci`, `npm run check` and `npm test`. CI checks Lua 5.1 syntax, the manifest, versions, localization, both offline suites, two roster benchmarks, the offline key generator and packaging.
 - Build with `./scripts/package.ps1`. Inspect the ZIP for exactly one installable `GuildLoom/` directory, the correct manifest, bindings and offline generator. Exclude developer tools, credentials and private data.
-- Tag the verified merge commit on `main` with an annotated tag such as `v0.7.0`. Publish one asset named `GuildLoom-0.7.0.zip`. Link the PR, commit, completed checks and tag in the public release. Verify the download against the local archive.
+- Tag the verified merge commit on `main` with an annotated tag such as `v0.8.0`. Publish one asset named `GuildLoom-0.8.0.zip`. Link the PR, commit, completed checks and tag in the public release. Verify the download against the local archive.
 - State pending live checks prominently. The [in-game checklist](IN-GAME-TESTS.md) covers multiple guilds, late joins, mixed locales, login and reload, permissions, roster age, instances, chat restrictions, both styles, minimap placement and key bindings. Mock clients cannot establish live behavior.

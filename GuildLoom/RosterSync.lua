@@ -27,7 +27,7 @@ end
 function S:WithoutZones(rows)
     local result={}
     for i,r in ipairs(rows) do
-        result[i]={name=r.name,level=r.level,class=r.class,status=r.status,zone=""}
+        result[i]={name=r.name,level=r.level,class=r.class,status=r.status,zone="",officer=r.officer}
     end
     return result
 end
@@ -40,7 +40,8 @@ local function unquote(s)
     return (s:gsub("%%(%x%x)",function(h) return string.char(tonumber(h,16)) end))
 end
 local function same(a,b)
-    return a and b and a.name==b.name and a.level==b.level and a.class==b.class and a.zone==b.zone and a.status==b.status
+    return a and b and a.name==b.name and a.level==b.level and a.class==b.class and a.zone==b.zone
+        and a.status==b.status and a.officer==b.officer
 end
 function S:Changed(old,rows)
     if not old or #old~=#rows then return true end
@@ -50,19 +51,25 @@ end
 
 local status={ ONLINE="O", AFK="A", DND="D" }
 local states={ O="ONLINE", A="AFK", D="DND" }
-local function serialize(rows,previous)
+local function serialize(rows,previous,officerFlags)
     local parts,zones,current={}, {}, {}
     local zoneCount=0
     for _,r in ipairs(rows) do
         local key=r.name:lower()
-        current[key]=r
-        if not same(previous[key],r) then
+        -- Remember the actual row sent on this route. When a peer advertises
+        -- support after the first snapshot, only changed flags need a delta.
+        if not officerFlags and r.officer then
+            current[key]={name=r.name,level=r.level,class=r.class,zone=r.zone,status=r.status,officer=false}
+        else current[key]=r end
+        if not same(previous[key],current[key]) then
             if not zones[r.zone] then
                 zoneCount=zoneCount+1
                 zones[r.zone]=zoneCount
                 parts[#parts+1]="Z"..quote(r.zone)
             end
-            parts[#parts+1]=table.concat({"+"..quote(r.name),r.level,r.class,zones[r.zone],status[r.status]},";")
+            local flag=status[r.status]
+            if officerFlags and r.officer then flag=flag.."!" end
+            parts[#parts+1]=table.concat({"+"..quote(r.name),r.level,r.class,zones[r.zone],flag},";")
         end
     end
     for key,r in pairs(previous) do
@@ -71,7 +78,7 @@ local function serialize(rows,previous)
     return table.concat(parts,"~"),current
 end
 
-local function parse(data,previous,allowZone)
+local function parse(data,previous,allowZone,allowOfficers)
     local zones,byName,changed={},{},{}
     for _,r in ipairs(previous) do byName[r.name:lower()]=r end
     if data~="" then
@@ -82,9 +89,9 @@ local function parse(data,previous,allowZone)
                 if not zone or #zones>=1000 or #zone>160 or zone:find("[%c|]") then return end
                 zones[#zones+1]=allowZone and zone or ""
             elseif kind=="+" or kind=="-" then
-                local name,level,class,index,flag
+                local name,level,class,index,flag,officer
                 if kind=="+" then
-                    name,level,class,index,flag=value:match("^([^;]+);(%d+);([A-Z]+);(%d+);([OAD])$")
+                    name,level,class,index,flag,officer=value:match("^([^;]+);(%d+);([A-Z]+);(%d+);([OAD])(!?)$")
                     index=tonumber(index)
                     if not index or not zones[index] then return end
                 else name=value end
@@ -96,7 +103,8 @@ local function parse(data,previous,allowZone)
                     if not byName[key] then return end
                     byName[key]=nil
                 else
-                    byName[key]={name=name,level=tonumber(level),class=class,status=states[flag],zone=zones[index]}
+                    byName[key]={name=name,level=tonumber(level),class=class,status=states[flag],zone=zones[index],
+                        officer=allowOfficers and officer=="!"}
                 end
             else return end
         end
@@ -155,7 +163,10 @@ function S:Send(guild,rows,generated,target,batchKey,legacy,reporter)
     else
         t.sequence=(t.sequence or 0)+1
         local id=(t.session or "0")..":"..t.sequence
-        local data,current=serialize(rows,last and last.rows or {})
+        local routePeer=target and t.peers[target]
+        local peer=target and ns.Access and ns.Access:Peer(target)
+        local flags=routePeer and routePeer.officerFlags and peer and peer.role~="guest" or false
+        local data,current=serialize(rows,last and last.rows or {},flags)
         frames=packets(guild,id,last and last.id or "0",generated,data)
         if last and data=="" and stamp-last.sent<10 then return true end
         state={id=id,rows=current,full=last and last.full or stamp,sent=stamp}
@@ -242,10 +253,14 @@ function S:Receive(fields,guild,sender,distribution,stamp,own)
     p.count=p.count+1
     if p.count~=total then return end
     self.pending[key]=nil
-    local rows=parse(table.concat(p.chunks),base~="0" and prior.rows or {},ns:Allows(guild,"zone","receive"))
-    if not rows or not ns.Model:Replace(guild,rows,sender,stamp-math.max(0,age),"remote") then return end
-    snap=ns.Model.snapshots[guild:lower()]
+    local allowOfficers=ns.Access and ns.Access:Role()~="guest" and distribution=="WHISPER"
+    local rows=parse(table.concat(p.chunks),base~="0" and prior.rows or {},ns:Allows(guild,"zone","receive"),allowOfficers)
+    if not rows then return end
+    local ok,previous,current=ns.Model:Replace(guild,rows,sender,stamp-math.max(0,age),"remote")
+    if not ok then return end
+    snap=current
     snap.syncID,snap.generated=id,generated
+    if allowOfficers and ns.OfficerAlerts then ns.OfficerAlerts:Observe(previous,snap,ns.Access.name,stamp) end
     if not prior then
         local count,oldest=0,nil
         for name,s in pairs(sources) do
