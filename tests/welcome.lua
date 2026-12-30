@@ -129,7 +129,7 @@ do
     press(owner,form.showKey)
     press(owner,w.back)
     check(w.step=="options" and form.master:GetText()=="" and not shown(form.preview) and form.preview:GetText()=="" and not owner.ns.Access:Active(),
-        "going back clears the master key without creating an alliance")
+        "going back clears the master key without creating a network")
     press(owner,w.classic)
     press(owner,w.modern)
     form=advance(owner,"create")
@@ -146,7 +146,7 @@ do
     form.master:SetText(master)
     press(owner,form.create)
     check(owner.ns.Access:Role()=="admin" and w.step=="invite" and shown(v.panels.invite),
-        "creating an alliance advances to the real invitation form")
+        "creating a network advances to the real invitation form")
     check(form.master:GetText()=="" and owner.ns.db.style=="modern","creation clears the key and keeps the selected style")
     local invite=v.panels.invite
     check(not shown(invite.input) and not shown(invite.days),"reusable keys have no character or duration fields")
@@ -164,7 +164,7 @@ do
     press(owner,w.next)
     check(w.step=="finish" and not shown(v.copy) and v.copy.edit:GetText()=="","finishing hides and clears the invitation")
     press(owner,w.roster)
-    check(closed(owner) and shown(owner.ns.UI.window),"the final roster action opens the alliance roster")
+    check(closed(owner) and shown(owner.ns.UI.window),"the final roster action opens the network roster")
     owner.ns.UI.window:Hide()
     command(owner,"setup")
     press(owner,w.chat)
@@ -177,9 +177,9 @@ do
     press(owner,w.settings)
     check(closed(owner) and shown(owner.ns.UI.settingsFallback),"settings shortcut opens the configuration window")
     press(owner,owner.ns.UI.settings.diagnose)
-    check(not shown(owner.ns.UI.settingsFallback) and shown(owner.ns.AllianceUI.window) and
-        owner.ns.AllianceUI.active=="diagnose","settings lead directly to channel and roster diagnostics")
-    owner.ns.AllianceUI.window:Hide()
+    check(not shown(owner.ns.UI.settingsFallback) and shown(owner.ns.NetworkUI.window) and
+        owner.ns.NetworkUI.active=="diagnose","settings lead directly to channel and roster diagnostics")
+    owner.ns.NetworkUI.window:Hide()
     command(owner,"setup")
     press(owner,w.more)
     check(w.step=="invite" and owner.ns.Access:Can("invite"),"an organizer can return to invitations")
@@ -326,10 +326,10 @@ do
     local form=advance(c,"create")
     form.master:SetText(c.ns.Crypto.SHA256("offline skip test"))
     press(c,form.create)
-    check(w.step=="invite" and not v.pendingCode,"creating an alliance does not issue a key automatically")
+    check(w.step=="invite" and not v.pendingCode,"creating a network does not issue a key automatically")
     press(c,w.next)
     check(w.step=="finish" and not v.pendingCode and c.ns.Access:Role()=="admin",
-        "skipping invitations leaves the alliance active")
+        "skipping invitations leaves the network active")
     press(c,w.done)
     c:logout()
 end
@@ -447,7 +447,7 @@ for _,locale in ipairs({"enUS","deDE"}) do
     check(r.preview.displayed==replacement and r.preview.focused and r.preview.highlighted and r.master.password,
         "generated rotation key is visible only in its selected copy")
     press(c,r.apply)
-    check(v.rotateKey==replacement and c.ns.Access.account.id==oldID,"preparation preserves the current alliance")
+    check(v.rotateKey==replacement and c.ns.Access.account.id==oldID,"preparation preserves the current network")
     press(c,r.apply)
     check(c.ns.Access.account.id~=oldID and not v.rotateKey,"only confirmation rotates credentials")
     press(c,v.nav.rotate);press(c,r.generate);press(c,d.start)

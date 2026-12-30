@@ -92,7 +92,7 @@ end
 function F:Start()
     if self.started then return true end
     if type(GuildLoomData)~="table" then GuildLoomData={schema=1,networks={}} end
-    if GuildLoomData.schema~=1 then self.problem=L["Update GuildLoom to read this newer alliance hub data."];return false end
+    if GuildLoomData.schema~=1 then self.problem=L["Update GuildLoom to read this newer network hub data."];return false end
     if type(GuildLoomData.networks)~="table" then GuildLoomData.networks={} end
     self.started=true
     return self:Reconfigure()
@@ -222,7 +222,7 @@ end
 function F:Allowed(kind,fields,recordGuild)
     if not self:CanUse(kind) then return nil,L["You do not have permission to use this section."] end
     local name,guild=self:Self()
-    if not name or not guild then return nil,L["Your guild is not in the alliance."] end
+    if not name or not guild then return nil,L["Your guild is not in the network."] end
     if kind=="OFFICE" and not self:CanManage(recordGuild or guild) then return nil,L["Only the guild master can assign offices in that guild."] end
     if kind=="LEDGER" and not self:CanBook(recordGuild or guild) then return nil,L["Ledger entries require guild master or rank 1 in the relevant guild."] end
     if kind=="APPLICATION" and (ns:CanonicalName(fields[1]) or ""):lower()~=name:lower()

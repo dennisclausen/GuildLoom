@@ -354,7 +354,7 @@ end
 do
     local c,_,A=scenario()
     local rooms=A:Rooms(); rooms[1].label="Mutated"
-    check(A:Rooms()[1].label==c.ns.L["Alliance"] and #A:Rooms()==4,"room descriptions must be returned as independent values")
+    check(A:Rooms()[1].label==c.ns.L["Network"] and #A:Rooms()==4,"room descriptions must be returned as independent values")
     check(A:OpenRoom("all","Hallo Bund") and c.drafts[#c.drafts]=="/7 Hallo Bund","the main room must delegate to the native shared-channel input")
     check(A:OpenRoom("officer","Nur eigene Offiziere") and c.drafts[#c.drafts]=="/o Nur eigene Offiziere","officer room must open the native own-guild officer input")
     check(not A:OpenRoom("unknown","text"),"unknown room IDs must be rejected")

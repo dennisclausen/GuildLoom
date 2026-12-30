@@ -237,7 +237,7 @@ function V:Create()
     end
     button(f,"×",807,13,30,function() V:Close() end,"close")
     self.nav={}
-    for i,item in ipairs({{"join",L["Join"]},{"create",L["Create alliance"]},{"members",L["Members"]},{"invite",L["Invite"]},{"rotate",L["Rotate key"]},{"leave",L["Leave"]}}) do
+    for i,item in ipairs({{"join",L["Join"]},{"create",L["Create network"]},{"members",L["Members"]},{"invite",L["Invite"]},{"rotate",L["Rotate key"]},{"leave",L["Leave"]}}) do
         local id=item[1];self.nav[id]=button(f,item[2],20+(i-1)*136,78,128,function() V:Go(id) end)
     end
     self.panels={}
@@ -262,18 +262,18 @@ function V:Create()
     label(p.help,L["Which character should I use?"],20,285,804,15,nil,"accent")
     label(p.help,L["Use a character in a listed guild for a member key. A personal invitation also works for a guildless main. Start with your main so other players can recognize your alts. Guests only have access on the invited character."],20,306,808,13,68)
     p=self.panels.create
-    p.heading=label(p,L["Create your own alliance"],20,3,810,17)
+    p.heading=label(p,L["Create your own network"],20,3,810,17)
     band(p,28,187)
     band(p,268,78)
-    p.name=field(p,L["Alliance name"],20,39,810,false)
+    p.name=field(p,L["Network name"],20,39,810,false)
     p.guilds=field(p,L["Guilds · one full name per line"],20,105,810,false,true)
-    label(p,L["For best security, paste 64 random hex digits from KeyGenerator.html or a password manager. You can also generate a key from mouse movement in WoW. Save it privately before creating the alliance."],20,215,810,12,54)
+    label(p,L["For best security, paste 64 random hex digits from KeyGenerator.html or a password manager. You can also generate a key from mouse movement in WoW. Save it privately before creating the network."],20,215,810,12,54)
     masterField(p,L["Private master key"],281)
     local createPanel=p
-    p.create=button(p,L["Create alliance"],20,352,206,function()
+    p.create=button(p,L["Create network"],20,352,206,function()
         createPanel.mask();createPanel.master:ClearFocus()
         local name=ns.Trim(createPanel.name:GetText());local list=guilds(createPanel.guilds:GetText());local key=keyText(createPanel.master)
-        if name=="" or #name>48 or name:find("[%c|]") then V:Message(false,L["Use 1–48 bytes for the alliance name. Control characters and | are not allowed."]);return end
+        if name=="" or #name>48 or name:find("[%c|]") then V:Message(false,L["Use 1–48 bytes for the network name. Control characters and | are not allowed."]);return end
         if #list<1 or #list>32 then V:Message(false,L["Enter 1–32 guilds."]);return end
         local seen={};for _,g in ipairs(list) do if #g>64 or g:find("[%c|]") or seen[g:lower()] then V:Message(false,L["Use unique guild names of up to 64 bytes each."]);return end;seen[g:lower()]=true end
         if not master(key) then V:Message(false,L["The master key must contain exactly 64 hex digits (0–9, a–f)."]);return end
@@ -352,11 +352,11 @@ function V:Create()
     end,"danger")
     p=self.panels.leave
     local leavePanel=p
-    p.heading=label(p,L["Leave this alliance"],20,4,810,17)
+    p.heading=label(p,L["Leave this network"],20,4,810,17)
     band(p,32,76)
     label(p,L["You will need a valid key to rejoin. Click twice to confirm that you want to leave. GuildLoom will not send your key to other players."],20,45,810,12,50)
-    p.apply=button(p,L["Leave alliance"],20,130,300,function()
-        if not V.leaveConfirmed then V.leaveConfirmed=true;leavePanel.apply.label:SetText(L["Confirm departure"]);V:Message(true,L["Click again to leave this alliance."]);return end
+    p.apply=button(p,L["Leave network"],20,130,300,function()
+        if not V.leaveConfirmed then V.leaveConfirmed=true;leavePanel.apply.label:SetText(L["Confirm departure"]);V:Message(true,L["Click again to leave this network."]);return end
         local ok=V:Call("Leave");if ok then V:Close() end
     end,"danger")
     self.status=label(f,"",20,605,815,12,32)
@@ -540,7 +540,7 @@ function V:Refresh(localNavigation)
     invite.roster.label:SetText(self.allowRoster and L["Guest roster access: on"] or L["Guest roster access: off"])
     invite.events.label:SetText(self.allowEvents and L["Guest raid access: on"] or L["Guest raid access: off"])
     invite.issue:SetEnabled(can("invite"));invite.reveal:SetEnabled(self.pendingCode~=nil)
-    if not self.leaveConfirmed then self.panels.leave.apply.label:SetText(L["Leave alliance"]) end
+    if not self.leaveConfirmed then self.panels.leave.apply.label:SetText(L["Leave network"]) end
     self.refreshing=nil
 end
 function V:Open(guided)

@@ -71,7 +71,7 @@ The local Lua 5.1 test runs several clients using GuildLoom's actual access, aut
 
 Each run of `lua5.1 scripts/closed-benchmark.lua` covered 300 simulated seconds. Once the rosters were complete, they stayed complete. At 75 seconds, the last player in the second guild changed zones. All timings start at the simulated game event. Network latency, throttling and the number of active addon clients can affect real-world results.
 
-`scripts/benchmark.lua` still tests the older transport in isolation. All results for closed alliances come from `scripts/closed-benchmark.lua`. [In-game testing](IN-GAME-TESTS.md) on build 71619 remains open.
+`scripts/benchmark.lua` still tests the older transport in isolation. All results for invite-only guild networks come from `scripts/closed-benchmark.lua`. [In-game testing](IN-GAME-TESTS.md) on build 71619 remains open.
 
 # 0.3.0 offline tests
 
@@ -114,7 +114,7 @@ On December 30, 2026, **599 checks and assertions passed** on Windows using Node
 | Startup, events and key bindings | 15 |
 | Feature logic, permissions, persistence, rooms, map and game | 184 |
 | Suite synchronization, paging and reconnection | 84 |
-| Alliance hub and forms | 46 |
+| Network hub and forms | 46 |
 
 Regression tests and follow-up checks closed the findings in [the 0.2 review](REVIEW-0.2.md). New cases covered permissions after switching guilds, corrupt schema values, history retention when the guild list changes, full room identity, error reporting for unknown maps, confirmed peers and every legal sequence of human moves in the local game.
 

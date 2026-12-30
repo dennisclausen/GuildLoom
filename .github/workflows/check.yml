@@ -29,11 +29,11 @@ jobs:
         run: lua5.1 tests/run.lua
       - name: Run offline tests in German
         run: lua5.1 tests/run-de.lua
-      - name: Simulate large alliance rosters
+      - name: Simulate large network rosters
         run: lua5.1 scripts/benchmark.lua
       - name: Check authenticated roster and alt sessions
         run: lua5.1 scripts/closed-benchmark.lua
-      - name: Check alliance hub scan budgets and revocation
+      - name: Check network hub scan budgets and revocation
         run: lua5.1 scripts/hub-benchmark.lua
       - name: Test offline key generator
         run: node scripts/test-generator.mjs

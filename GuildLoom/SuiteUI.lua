@@ -102,14 +102,14 @@ function S:ShowCopy(title,value)
     self.copyCategory=self:TabCategory();self.copyRecord=self:Selection()
 end
 local definitions={
-    office={fields={L["Player (full name)"],L["Office / title"]},hint=L["Only your guild master can assign alliance offices to members of your guild."]},
+    office={fields={L["Player (full name)"],L["Office / title"]},hint=L["Only your guild master can assign network offices to members of your guild."]},
     rooms={fields={L["Message (optional)"]},hint=L["Officer chat stays within your guild. Group and trade chat use WoW channels."]},
     applications={fields={L["Target guild"],L["Private note"],L["Preferred role"],L["Candidate to add"]},hint=L["Applications and decisions stay on this device. You need guild permissions to invite players."]},
     ledger={fields={L["Amount (+/- gold or g/s/c)"],L["Reason"],L["Reference (optional)"]},hint=L["Local ledger only. No bank balance or gold transfers. Guild ranks 0 and 1 can post entries. To correct an entry, post a reversal."]},
     map={fields={},hint=L["Zones come from recent reports. Only available maps can open. Exact positions and layers are unknown."]},
-    games={fields={},hint=""},notice={fields={L["Notice"]},hint=L["Share notices with the alliance. You can edit and delete your own posts."]},
+    games={fields={},hint=""},notice={fields={L["Notice"]},hint=L["Share notices with the network. You can edit and delete your own posts."]},
     events={fields={L["Title"],"UTC: YYYY-MM-DD HH:MM",L["Meeting point"],L["My role (Tank/Healer/DPS/Flex)"],L["Public RSVP note"],L["Character to invite"]},hint=L["UTC events appear in date order. Sharing settings apply to roles and RSVPs. Click to invite."]},
-    craft={fields={L["Profession"],L["Offer / request"]},hint=L["Offers and requests are visible to the alliance. Use WoW chat to contact players."]},
+    craft={fields={L["Profession"],L["Offer / request"]},hint=L["Offers and requests are visible to the network. Use WoW chat to contact players."]},
     groups={fields={L["Activity / dungeon / raid"],L["Role (Tank/Healer/DPS/Flex)"],L["Open spots (1–40)"],L["Expires in minutes (1–1440)"],L["Public note"]},hint=L["Listings expire automatically. Sending or accepting a request does not send a group invite."]},
     requests={fields={L["Public reply"]},hint=L["The listing owner confirms requests. Once confirmed, click to send an invite. No one joins automatically."]},
     polls={fields={L["Question"],L["2–8 options separated by semicolons"],L["Duration in minutes"],L["My choice (number)"]},hint=L["One public vote per character. You can change your vote. Multiple characters can belong to one person."]},
@@ -226,12 +226,12 @@ function S:RefreshDetails()
     f.detailTitle:SetText(L["No entry selected"]); f.detailOwner:SetText(""); f.detailSource:SetText("")
     f.detailText:SetText(L["Select an entry on the left or use the form."]); f.detailChild:SetHeight(68)
     local recordKind=byID[self.tab].kind
-    f.sharing:SetText(ns.SharingLabel and ns:SharingLabel(recordKind) or ((recordKind=="APPLICATION" or recordKind=="LEDGER") and L["Local only"] or L["Shared according to your alliance settings"]))
+    f.sharing:SetText(ns.SharingLabel and ns:SharingLabel(recordKind) or ((recordKind=="APPLICATION" or recordKind=="LEDGER") and L["Local only"] or L["Shared according to your network settings"]))
     local detailKey=self.tab..":"..tostring(selected and (selected.id or selected.zone) or "")
     if detailKey~=self.detailKey then f.detailScroll:SetVerticalScroll(0); self.detailKey=detailKey end
     for _,b in ipairs(f.gameCells) do b:Hide() end
     if not self:AllowedTab() then
-        f.detailTitle:SetText(L["Access restricted"]);f.detailText:SetText(L["You need active alliance access and permission to use this section."])
+        f.detailTitle:SetText(L["Access restricted"]);f.detailText:SetText(L["You need active network access and permission to use this section."])
         f.sharing:SetText(L["Permission required to share"]);f.formScroll:Hide()
         for _,control in ipairs(self.controls) do control.edit:SetText("") end
         self:SetActions({});return
@@ -242,9 +242,9 @@ function S:RefreshDetails()
         add(L["Assign office"],function() local v=values(); S:Action(function() return ns.Features:AssignOffice(v[1],v[2]) end,L["Office assigned."]) end,ns.Features:CanManage(guild))
     elseif self.tab=="rooms" then
         local room=selected
-        f.sharing:SetText(room and room.id=="officer" and L["Your guild's officer chat"] or (ns.Access and L["WoW channel with alliance password · WoW manages access"] or L["Public WoW channel · anyone can join"]))
+        f.sharing:SetText(room and room.id=="officer" and L["Your guild's officer chat"] or (ns.Access and L["WoW channel with network password · WoW manages access"] or L["Public WoW channel · anyone can join"]))
         f.detailTitle:SetText(room and display(room.label) or L["Select a chat room"]); f.detailOwner:SetText(L["Use the standard WoW chat controls"])
-        f.detailSource:SetText(room and room.id=="officer" and L["Officer chat · your guild only"] or (ns.Access and L["WoW chat · alliance password required"] or L["Visible channel · privacy is not guaranteed"]))
+        f.detailSource:SetText(room and room.id=="officer" and L["Officer chat · your guild only"] or (ns.Access and L["WoW chat · network password required"] or L["Visible channel · privacy is not guaranteed"]))
         f.detailText:SetText(room and display(room.description) or L["Select a room on the left."])
         add(L["Open room"],function() if not room then return end local v=values(); S:Action(function() return ns.Activities:OpenRoom(room.id,v[1]) end,L["Chat opened. Press Enter to send your message."]) end,room~=nil)
         add(L["Copy history"],function()
@@ -269,12 +269,12 @@ function S:RefreshDetails()
             f.detailSource:SetText(string.format(L["Decision: %s · %s"],single(state),source(decision.source))); break
         end end end
     elseif self.tab=="ledger" then
-        if not selected then f.detailTitle:SetText(L["Alliance ledger"]) end
+        if not selected then f.detailTitle:SetText(L["Network ledger"]) end
         add(L["Add entry"],function()
             local v=values(); local copper,err=ns.Features:ParseMoney(v[1]); if not copper then S:Message(err or L["Invalid amount."],true); return end
             S:Action(function() return ns.Features:Book(copper,v[2],v[3]) end,L["Entry recorded. No gold changed hands."])
         end,ns.Features:CanBook(guild))
-        add(L["Copy CSV"],function() S:ShowCopy(L["Alliance ledger – CSV"],ns.Features:ExportCSV("LEDGER")) end)
+        add(L["Copy CSV"],function() S:ShowCopy(L["Network ledger – CSV"],ns.Features:ExportCSV("LEDGER")) end)
     elseif self.tab=="map" then
         if selected then
             f.detailTitle:SetText(string.format(L["%s · %d online"],display(selected.zone),selected.count)); f.detailOwner:SetText(L["Recently reported zones"])
@@ -335,7 +335,7 @@ function S:RefreshDetails()
         add(L["Copy results"],function() if selected then local result=ns.Features:PollResults(selected.id);local out={selected.fields[1],string.format(L["Votes reported: %d"],result.total)};for _,option in ipairs(result.options) do out[#out+1]=option.label..": "..option.count end;S:ShowCopy(L["Poll"],table.concat(out,"\n")) end end,selected~=nil)
         add(L["Delete poll"],function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,L["Poll deleted."]) end end,own(selected) or false)
     elseif self.tab=="craft" then add(L["Post offer"],function() local v=values(); S:Action(function() return ns.Features:OfferCraft(v[1],v[2]) end,L["Crafting listing saved. Sharing follows the settings shown."]) end)
-        add(L["Recipes & scan"],function() if ns.AllianceUI then ns.AllianceUI:Toggle("craft") end end)
+        add(L["Recipes & scan"],function() if ns.NetworkUI then ns.NetworkUI:Toggle("craft") end end)
     end
     local editable=self.tab=="office" or self.tab=="notice" or self.tab=="events" or self.tab=="craft"
     if editable then
@@ -478,14 +478,14 @@ function S:Refresh()
     end
     self.refreshing=true
     local f,modern=self.window,ns.db.style=="modern"
-    W.shell(f,f.content,900,720,"community",L["Alliance hub"],ns.db.style)
+    W.shell(f,f.content,900,720,"community",L["Network hub"],ns.db.style)
     local theme,scale=palette(),f:GetEffectiveScale()
     local reflow=self.appliedTheme~=theme or self.appliedScale~=scale or self.hudScale~=ns.db.scale
     if reflow then
         self.appliedTheme,self.appliedScale,self.hudScale=theme,scale,ns.db.scale
         self:Layout(theme,modern)
     end
-    f.title:SetText(modern and byID[self.tab].label or single(ns.db.label).." · "..L["Alliance hub"])
+    f.title:SetText(modern and byID[self.tab].label or single(ns.db.label).." · "..L["Network hub"])
     f.title:SetTextColor(unpack(modern and theme.text or theme.accent))
     local status=ns.Services and ns.Services.Status and ns.Services:Status() or L["Starting sync"]
     f.status:SetText((modern and single(ns.db.label).." · " or "")..single(status))
@@ -594,7 +594,7 @@ function S:Create()
         b:SetHeight(82); b.label:SetFont(palette().font,28,""); b:Hide(); f.gameCells[i]=b
     end
     f.message=label(c,12,20,-681,860,true); f.message:SetHeight(30)
-    f.sharingLink=button(c,L["Sharing"],90,740,-42,function() if ns.AllianceUI then ns.AllianceUI:Toggle("privacy") end end)
+    f.sharingLink=button(c,L["Sharing"],90,740,-42,function() if ns.NetworkUI then ns.NetworkUI:Toggle("privacy") end end)
     f:RegisterEvent("UI_SCALE_CHANGED"); f:RegisterEvent("DISPLAY_SIZE_CHANGED"); f:SetScript("OnEvent",function() W.fit(f); S:Refresh() end)
     local elapsed=0
     f:SetScript("OnUpdate",function(_,dt)

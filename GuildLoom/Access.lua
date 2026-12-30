@@ -241,12 +241,12 @@ local function create(self,label,guilds,master,beforeCommit)
             return self:Activate(a,beforeCommit)
         end
     end
-    return nil,L["To create this alliance, you must belong to one of the listed guilds."]
+    return nil,L["To create this network, you must belong to one of the listed guilds."]
 end
 function A:Create(label,guilds,master)
     local ready,err=self:EnsureSession()
     if not ready then return nil,err end
-    if self:Active() then return nil,L["Leave your current alliance first."] end
+    if self:Active() then return nil,L["Leave your current network first."] end
     if self.pending then return nil,L["Redeeming invitation. The issuer must be online."] end
     return create(self,label,guilds,master)
 end
@@ -317,7 +317,7 @@ end
 function A:Join(code)
     local ready,err=self:EnsureSession()
     if not ready then return nil,err end
-    if self:Active() then return nil,L["Already connected. Leave this alliance before switching."] end
+    if self:Active() then return nil,L["Already connected. Leave this network before switching."] end
     if self.pending then return nil,L["Redeeming invitation. The issuer must be online."] end
     local bad=L["This invitation is incomplete, invalid or outdated."]
     if type(code)~="string" or #code>8192 then return nil,bad end
@@ -331,7 +331,7 @@ function A:Join(code)
     local f=split(raw,"|")
     if #f<14 or #f>45 or not hex(f[3],16) or not validName(f[5]) or not validName(f[6])
         or not f[9]:match("^%d+$") or #f[9]>10 or not f[10]:match("^[01][01]$") or not hex(f[11],64) or not hex(f[12],64) then return nil,bad end
-    if f[2]~=self.scope then return nil,L["This alliance belongs to a different region, game mode or faction."] end
+    if f[2]~=self.scope then return nil,L["This network belongs to a different region, game mode or faction."] end
     local guilds={}
     for i=14,#f do guilds[#guilds+1]=f[i] end
     local a=newAccount(f[13],guilds,f[5],self.name,f[8])
@@ -347,7 +347,7 @@ function A:Join(code)
                 if same(actual,g) then a.home=g;return self:Activate(a) end
             end
         end
-        return nil,L["Redeem your member key on a character in an alliance guild first. Guildless players can use personal invitations."]
+        return nil,L["Redeem your member key on a character in a participating guild first. Guildless players can use personal invitations."]
     end
     if f[1]~="personal" and f[1]~="guest" then return nil,bad end
     if not same(self.name,f[7]) then return nil,L["This key is tied to a different character."] end
@@ -558,7 +558,7 @@ function A:Leave(reason,keepMembership)
     self.problem=type(reason)=="string" and reason or nil
     self:ResetOnline()
     if ns.AccessChanged then ns:AccessChanged(false) end
-    return true,self.problem or L["You left the alliance. Your local data is still saved."]
+    return true,self.problem or L["You left the network. Your local data is still saved."]
 end
 function A:Rotate(master)
     if not self:Can("manage") then return nil,L["Only the administrator can rotate the key."] end
@@ -668,7 +668,7 @@ function A:Receive(message,distribution,sender)
     elseif f[1]=="R" and #f==6 and (f[5]=="1" or f[5]=="0") and self:PeerCan(sender,"invite") then
         applyRule(sender,f[3],f[4],f[5]=="1",tonumber(f[6]))
     elseif f[1]=="L" and #f==2 then self:Drop(sender)
-    elseif f[1]=="X" and #f==2 and same(sender,self.account.owner) then self:Leave(L["The alliance key has changed. Redeem a new invitation."]) end
+    elseif f[1]=="X" and #f==2 and same(sender,self.account.owner) then self:Leave(L["The network key has changed. Redeem a new invitation."]) end
 end
 
 function A:Tick()
@@ -751,7 +751,7 @@ function A:EnsureSession()
     if not self.session then self:Restore() end
     if not self.session then return nil,self.problem or L["The game world is still loading."] end
     local scope,err=environment()
-    if not scope or scope~=self.scope then return nil,err or L["This alliance belongs to a different region, game mode or faction."] end
+    if not scope or scope~=self.scope then return nil,err or L["This network belongs to a different region, game mode or faction."] end
     if epoch()==0 then return nil,L["Server time unavailable. Try again in a moment."] end
     return true
 end

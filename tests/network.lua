@@ -46,15 +46,15 @@ local function client()
     env.UiMapPoint={CreateFromCoordinates=function(map,x,y) return {map=map,x=x,y=y} end}
     for _,key in ipairs({"GetNumCrafts","GetCraftInfo","GetCraftDisplaySkillLine","GetNumTradeSkills","GetTradeSkillInfo","GetTradeSkillLine","IsTradeSkillLinked","C_TradeSkillUI"}) do env[key]=false end
     local ns={};c.ns=ns
-    for _,name in ipairs({"Locale","Core","Protocol","Model","RosterSync","Transport","Features","Community","Alliance"}) do loadIn(name,env,ns) end
+    for _,name in ipairs({"Locale","Core","Protocol","Model","RosterSync","Transport","Features","Community","Network"}) do loadIn(name,env,ns) end
     assert(ns:Initialize());assert(ns.Features:Start())
     ns.Services={started=true,Publish=function(_,record) c.published[#c.published+1]=ns.Copy(record);return true end,Reconfigure=function() end}
     return c
 end
 
 do
-    local c=client();local ns=c.ns;local A=ns.Alliance
-    local profile=ns.Copy(ns.db);profile.label="Äther / Gildenbund";profile.network="new-alliance";profile.guilds={}
+    local c=client();local ns=c.ns;local A=ns.Network
+    local profile=ns.Copy(ns.db);profile.label="Äther / Gildenbund";profile.network="new-network";profile.guilds={}
     for i=1,32 do profile.guilds[i]=string.format("Gilde %02d / Äther",i) end
     profile.contacts={"Hidden Contact-TestRealm"};profile.sharing={};profile.chatTab=2
     ns.Model:SetNote("Captain Tester","Private Notiz geheim")
@@ -84,14 +84,14 @@ do
 end
 
 do
-    local c=client();local ns=c.ns;local A,T=ns.Alliance,ns.Transport
+    local c=client();local ns=c.ns;local A,T=ns.Network,ns.Transport
     check(#A:ChatTabs()==3 and A:ChatTabs()[3].name:find("Gilde rechts",1,true),"only existing named chat windows are offered")
     A:AttachChat();local channel=ns.db.channel
-    check(c.env.ChatFrame1.channels[channel],"default tab receives alliance channel")
+    check(c.env.ChatFrame1.channels[channel],"default tab receives network channel")
     local nextConfig=ns.Copy(ns.db);nextConfig.chatTab=2
     local applied,connectionChanged=ns:ApplyConfig(nextConfig)
     check(applied and not connectionChanged and A:ChatFrame()==c.env.ChatFrame2,"chat tab change stays a local operation")
-    check(not c.env.ChatFrame1.channels[channel] and c.env.ChatFrame2.channels[channel],"only alliance channel moves to selected existing tab")
+    check(not c.env.ChatFrame1.channels[channel] and c.env.ChatFrame2.channels[channel],"only network channel moves to selected existing tab")
     check(c.env.ChatFrame1.channels.General and c.env.ChatFrame1.channels.Guild and c.env.ChatFrame2.channels.Trade,"tab change leaves normal guild general and trade subscriptions intact")
     check(T:OpenChat("Text mit Itemlink") and c.draft=="/7 Text mit Itemlink" and c.draftFrame==c.env.ChatFrame2,"bund opens native draft in chosen tab")
     check(c.chatMessages==0,"opening draft never submits a visible chat message")
@@ -121,7 +121,7 @@ do
 end
 
 do
-    local c=client();local ns,e=c.ns,c.env;local A,F=ns.Alliance,ns.Features
+    local c=client();local ns,e=c.ns,c.env;local A,F=ns.Network,ns.Features
     e.GetNumTradeSkills=function() return 3 end
     e.GetTradeSkillLine=function() return "Alchemie" end
     e.GetTradeSkillInfo=function(i)
@@ -165,8 +165,8 @@ do
     published=#c.published;assert(A:PublishRecipes("Alchemie"))
     check(#c.published==published,"publication remains idempotent after recipe replacement")
     local limited=client();limited.ns.Features.MAX_PER_KIND=2
-    limited.ns.Alliance.recipes.Grenze={string.rep("a",200),string.rep("b",200),string.rep("c",200)}
-    local ok,message=limited.ns.Alliance:PublishRecipes("Grenze")
+    limited.ns.Network.recipes.Grenze={string.rep("a",200),string.rep("b",200),string.rep("c",200)}
+    local ok,message=limited.ns.Network:PublishRecipes("Grenze")
     check(not ok and message==limited.ns.L["Profession storage is full. Your previous list is intact."] and #limited.ns.Features:List("CRAFT")==0,"reject oversized lists before publishing fragments")
     A.recipes.Test={}
     for i=1,14 do A.recipes.Test[i]=string.rep("x",180)..i end
@@ -175,7 +175,7 @@ do
 end
 
 do
-    local c=client();local ns,e=c.ns,c.env;local A=ns.Alliance
+    local c=client();local ns,e=c.ns,c.env;local A=ns.Network
     c.x=0;c.y=0
     check(not A:SendPoint(false) and #c.published==0,"missing zero position cannot be published")
     c.x=-.1;c.y=.5
@@ -217,10 +217,10 @@ do
     assert(ns:ApplyConfig(rules));check(not A:ReceivePoint(record("Denied-TestRealm")),"point receive privacy deny is enforced")
     c.lockdown=true
     check(not A:SendPoint(true),"client lockdown prevents new point publication")
-    local bounded=client();local B=bounded.ns.Alliance
+    local bounded=client();local B=bounded.ns.Network
     for i=1,100 do local r=record("Player"..i.."-TestRealm");r.created=bounded.env.GetServerTime();r.updated=r.created;check(B:ReceivePoint(r),"point capacity fixture admitted") end
     local excess=record("OneTooMany-TestRealm");excess.created=bounded.env.GetServerTime();excess.updated=excess.created
     check(not B:ReceivePoint(excess) and #B:Points()==100,"point memory is bounded at one hundred live senders")
 end
 
-print("Alliance logic/chat integration: "..checks.." assertions passed")
+print("Network logic/chat integration: "..checks.." assertions passed")

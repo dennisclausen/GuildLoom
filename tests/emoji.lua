@@ -44,7 +44,7 @@ local function client(legacy)
     env.ChatFrame_AddMessageEventFilter=legacy and register or nil
     load("Locale");load("Core")
     ns.db=ns.Copy(ns.DEFAULTS)
-    ns.db.channel="AllianceTestRoom"
+    ns.db.channel="NetworkTestRoom"
     ns.Access={
         Active=function() return c.active end,
         Can=function(_,category) return c.rights[category]~=false end
@@ -164,7 +164,7 @@ for _,legacy in ipairs({false,true}) do
     check(deliver("all")==text,"expired membership cannot render a stale room")
     c.active=true
     c.rights.chat=false
-    check(deliver("all")==text,"the alliance room requires chat access")
+    check(deliver("all")==text,"the network room requires chat access")
     c.rights.chat=true
     c.rights.craft=false
     check(deliver("trade")==text and deliver("all")==rendered,"check permissions separately for each channel")

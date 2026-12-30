@@ -1,9 +1,9 @@
 local ADDON, ns = ...
 local L = ns.L
-local A, W = ns.Alliance, ns.UI.Widgets
+local A, W = ns.Network, ns.UI.Widgets
 local unpack = unpack or table.unpack
 local V = { active="privacy", offset=0, controls={} }
-ns.AllianceUI=V
+ns.NetworkUI=V
 local tabs={{"privacy",L["Sharing"]},{"diagnose",L["Chat & status"]},{"profile",L["Invitation"]},
     {"craft",L["Recipes"]},{"pvp",L["PvP & map"]},{"stats",L["Activity"]}}
 local function note(parent,value,x,y,width,size)
@@ -214,13 +214,13 @@ local function move(delta)
     V:Refresh()
 end
 function V:Create()
-    local frame=W.surface("Frame","GuildLoomAllianceWindow",UIParent)
+    local frame=W.surface("Frame","GuildLoomNetworkWindow",UIParent)
     self.window=frame
     frame:SetSize(770,566); frame:SetPoint("CENTER"); frame:SetFrameStrata("FULLSCREEN_DIALOG")
     W.fit(frame)
     W.movable(frame)
     frame:Hide()
-    if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomAllianceWindow" end
+    if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomNetworkWindow" end
     frame:EnableMouseWheel(true)
     frame:SetScript("OnMouseWheel",function(_,d) if V.table:IsShown() then move(-d*PAGE) end end)
     frame:SetScript("OnHide",function() V.pending=nil; V.confirm=nil end)
@@ -339,7 +339,7 @@ end
 
 function V:Layout()
     local theme,modern=W.theme(),ns.db.style=="modern"
-    W.shell(self.window,self.content,770,566,"settings",L["Alliance options"],ns.db.style)
+    W.shell(self.window,self.content,770,566,"settings",L["Network options"],ns.db.style)
     local scale=self.window:GetEffectiveScale()
     local changed=self.theme~=theme or self.scale~=scale or self.hudScale~=ns.db.scale
     if changed then
@@ -383,7 +383,7 @@ function V:Layout()
         end
         self.previousTab=self.active
     end
-    self.title:SetText(modern and self.tabs[self.active].label:GetText() or ns:SafeText(ns.db.label.."  ·  "..L["Alliance options"]))
+    self.title:SetText(modern and self.tabs[self.active].label:GetText() or ns:SafeText(ns.db.label.."  ·  "..L["Network options"]))
     self.caption:SetText(ns:SafeText(ns.db.label))
 end
 

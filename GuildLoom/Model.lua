@@ -127,7 +127,7 @@ function M:IsFavorite(name) local full=ns:CanonicalName(name);return full and se
 function M:SetFavorite(name,value)
     local full=ns:CanonicalName(name);if not full then return nil,L["Invalid character name."] end
     local favorites=self:Personal().favorites
-    if value and not favorites[full:lower()] then local n=0;for _ in pairs(favorites) do n=n+1 end;if n>=1000 then return nil,L["Up to 1,000 favorites per alliance."] end end
+    if value and not favorites[full:lower()] then local n=0;for _ in pairs(favorites) do n=n+1 end;if n>=1000 then return nil,L["Up to 1,000 favorites per network."] end end
     self:Personal().favorites[full:lower()]=value and true or nil;ns:Changed();return true
 end
 function M:Note(name) local full=ns:CanonicalName(name);local value=full and self:Personal().notes[full:lower()];return type(value)=="string" and value or "" end
@@ -135,7 +135,7 @@ function M:SetNote(name,value)
     local full=ns:CanonicalName(name)
     if not full or type(value)~="string" or #value>256 or value:find("[%c]") then return nil,L["Notes can contain up to 256 bytes without control characters."] end
     local notes=self:Personal().notes
-    if value~="" and not notes[full:lower()] then local n=0;for _ in pairs(notes) do n=n+1 end;if n>=1000 then return nil,L["Up to 1,000 private notes per alliance."] end end
+    if value~="" and not notes[full:lower()] then local n=0;for _ in pairs(notes) do n=n+1 end;if n>=1000 then return nil,L["Up to 1,000 private notes per network."] end end
     notes[full:lower()]=value~="" and value or nil;ns:Changed();return true
 end
 function M:Main(name)
@@ -162,7 +162,7 @@ function M:SetMain(name,value)
             cursor=ns:CanonicalName(nextName);if not cursor then return nil,L["Invalid existing link."] end
         end
     end
-    if target and not mains[full:lower()] then local n=0;for _ in pairs(mains) do n=n+1 end;if n>=1000 then return nil,L["Up to 1,000 main character links per alliance."] end end
+    if target and not mains[full:lower()] then local n=0;for _ in pairs(mains) do n=n+1 end;if n>=1000 then return nil,L["Up to 1,000 main character links per network."] end end
     mains[full:lower()]=target;ns:Changed();return true
 end
 function M:DisplayName(name)

@@ -286,7 +286,7 @@ function G:OnEvent(event,...)
     end
 end
 function G:Status()
-    if not ns.Access or not ns.Access:Active() then return L["No active alliance access."] end
+    if not ns.Access or not ns.Access:Active() then return L["No active network access."] end
     if locked() then return L["WoW has paused chat."] end
     if not JoinTemporaryChannel or not GetChannelName or not LeaveChannelByName then
         return L["The WoW API for temporary channels is unavailable."]

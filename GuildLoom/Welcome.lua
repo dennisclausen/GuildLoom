@@ -107,7 +107,7 @@ end
 -- Optional reference. Each topic has a title and three short, actionable tips.
 local topics = {
     {L["Chat & channels"],
-        {L["Talk to the alliance"],L["Use /loom, /loomgroup or /loomtrade (with permission). Click the smiley to add emoji. Press Enter to send."]},
+        {L["Talk to the network"],L["Use /loom, /loomgroup or /loomtrade (with permission). Click the smiley to add emoji. Press Enter to send."]},
         {L["Keep guild chat separate"],L["GuildLoom never forwards /g. The officer room uses your own guild’s /o channel. WoW checks your guild rank there."]},
         {L["Missing a message?"],L["Open /guildloom diagnose to select a chat tab and check channel access. Use /guildloom connect to retry. Never post keys in chat."]}},
     {L["Roster & HUD"],
@@ -123,7 +123,7 @@ local topics = {
         {L["Map and PvP assistance"],L["Use /guildloom map to browse zones. Share a pin or call for help under /guildloom pvp. Pins expire after two minutes. Setting a waypoint replaces the old one."]},
         {L["Stats and games"],L["Compare guild activity with /guildloom stats. Play tic-tac-toe against the computer with /guildloom games. Game results follow your sharing settings."]}},
     {L["Access & privacy"],
-        {L["Membership and roles"],L["Admins and officers issue keys in /guildloom access. Guests have individual permissions. Alliance roles never grant WoW guild permissions."]},
+        {L["Membership and roles"],L["Admins and officers issue keys in /guildloom access. Guests have individual permissions. Network roles never grant WoW guild permissions."]},
         {L["Control your data"],L["Review sending and receiving per guild with /guildloom privacy. Applications, decisions and ledger entries stay local. The ledger never transfers gold."]},
         {L["Protect your keys"],L["Keep your master key, invitations and saved settings private. If a key leaks, the administrator should rotate it and issue new invitations."]}},
 }
@@ -209,7 +209,7 @@ function W:Build(v,surface,label,button)
         item.hint=caption(intro,description,x+14,121,238,13,56)
         self.features[#self.features+1]=item
     end
-    feature("chat",24,L["Alliance chat"],L["Use /loom to chat together. Press Enter to send."])
+    feature("chat",24,L["Network chat"],L["Use /loom to chat together. Press Enter to send."])
     feature("roster",300,L["Online roster"],L["Find players by guild, level, class or zone."])
     feature("online",578,L["Hover HUD"],L["Hover by the minimap to see who is online."])
     local function path(id,x,title,copy,action)
@@ -219,11 +219,11 @@ function W:Build(v,surface,label,button)
         W[id]=button(box,action,19,138,356,function() W.path=id;W:Go("options") end)
     end
     path("join",24,L["I have an invitation"],
-        L["Choose this if your guild already has an alliance. Ask an officer for a private invitation key if you need one."],
-        L["Join an alliance"])
-    path("create",440,L["I organize the alliance"],
-        L["Only one organizer should create the alliance. Choose the guilds, set a private master key and invite the others."],
-        L["Create alliance"])
+        L["Choose this if your guild already has a network. Ask an officer for a private invitation key if you need one."],
+        L["Join a network"])
+    path("create",440,L["I organize the network"],
+        L["Only one organizer should create the network. Choose the guilds, set a private master key and invite the others."],
+        L["Create network"])
     caption(intro,L["You can come back at any time with /guildloom welcome."],24,397,810,12,nil,"muted")
 
     local options=self.pages.options
@@ -250,7 +250,7 @@ function W:Build(v,surface,label,button)
 
     local join=self.pages.join
     caption(join,L["Paste with Ctrl+V. Click Join below to verify your invitation."],20,176,801,13,nil,"accent")
-    caption(self.pages.create,L["Create the alliance on your main in one of these guilds. Only give players the invitations you issue in the next step."],20,351,808,13,58,"muted")
+    caption(self.pages.create,L["Create the network on your main in one of these guilds. Only give players the invitations you issue in the next step."],20,351,808,13,58,"muted")
     local invite=self.pages.invite
     self.kinds=v.panels.invite.kinds
     self.issueHint=caption(invite,L["Issue a member key once, reveal it and copy it privately to your guild members. Choose a personal invitation above for individual access."],20,194,780,14,66,"muted")
@@ -267,10 +267,10 @@ function W:Build(v,surface,label,button)
     self.rosterHint=shortcut("roster",122,L["Open roster"],"",function()
         if ns.Access:Can("roster") and not ns.UI.window:IsShown() then ns.UI:Toggle() end
     end)
-    shortcut("chat",190,L["Alliance chat"],L["Type /loom and your message, then press Enter. Only your guild sees /g. This button opens the chat editor."],function()
+    shortcut("chat",190,L["Network chat"],L["Type /loom and your message, then press Enter. Only your guild sees /g. This button opens the chat editor."],function()
         ns.Transport:OpenChat("")
     end)
-    shortcut("hub",258,L["Alliance hub"],L["Use /guildloom suite to find groups. Your permissions determine which events, polls and crafting offers you can see."],function()
+    shortcut("hub",258,L["Network hub"],L["Use /guildloom suite to find groups. Your permissions determine which events, polls and crafting offers you can see."],function()
         ns.SuiteUI:Toggle("groups")
     end)
     shortcut("settings",326,L["Settings"],L["Right-click the HUD for settings. Assign a shortcut under Key Bindings → AddOns → GuildLoom. Use /guildloom privacy to review sharing."],function()
@@ -316,7 +316,7 @@ function W:Progress(colors)
     local v,widgets=ns.AccessUI,ns.UI.Widgets
     local modern=self.style=="modern"
     local creating=self.path=="create"
-    local labels={L["Welcome"],L["Preferences"],creating and L["Create alliance"] or L["Join"],L["Quick start"]}
+    local labels={L["Welcome"],L["Preferences"],creating and L["Create network"] or L["Join"],L["Quick start"]}
     if self.step=="intro" then labels[3]=L["Access"] end
     if creating then table.insert(labels,4,L["Invite"]) end
     local current=({intro=1,options=2,join=3,create=3,invite=4,finish=#labels})[self.step]

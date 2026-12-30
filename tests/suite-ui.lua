@@ -102,7 +102,7 @@ end
 local function value(i,text) S.controls[i].edit:SetText(text) end
 S:Toggle("office");value(1,"Guild Friend");value(2,"Organisator");action(ns.L["Assign office"])
 check(#F:List("OFFICE")==1,"office form creates real record")
-check(S.window.title:GetText()==ns.L["Offices"] and S.window.status:GetText():find(ns.db.label,1,true),"section title and alliance in hub header")
+check(S.window.title:GetText()==ns.L["Offices"] and S.window.status:GetText():find(ns.db.label,1,true),"section title and network in hub header")
 check(S.window.content.point[4]>0 and S.window:GetWidth()*S.window.scale<=UIParent:GetWidth()-24
     and S.window:GetHeight()*S.window.scale<=UIParent:GetHeight()-24,"modern hub with sidebar fits a small display")
 do
@@ -115,9 +115,9 @@ do
     UIParent:SetSize(1680,1050);S.window.scripts.OnEvent(S.window)
     check(S.window.backdrop~=border and S.window.backdrop.edgeSize==1,"screen changes recalculate modern border widths")
 end
-local renamed=ns.Copy(ns.db); renamed.label="Another alliance"
+local renamed=ns.Copy(ns.db); renamed.label="Another network"
 local previousStore=F.store
-check(ns:ApplyConfig(renamed) and S.window.status:GetText():find("Another alliance",1,true)
+check(ns:ApplyConfig(renamed) and S.window.status:GetText():find("Another network",1,true)
     and F.store==previousStore and #F:List("OFFICE")==1,"live title change leaves shared data intact")
 S.window.rows[1].scripts.OnClick(S.window.rows[1]);value(2,"Raidleitung");action(ns.L["Save changes"])
 check(F:List("OFFICE")[1].fields[2]=="Raidleitung","owned office update reaches domain API")
@@ -180,7 +180,7 @@ for _,style in ipairs({"modern","classic"}) do
     local group
     for _,r in ipairs(F:Groups()) do if r.fields[2]=="Dungeon "..style then group=r end end
     check(group and group.fields[1]=="need",style.." group form publishes an expiring need listing")
-    check(S.window.sharing:GetText():find(ns.L["Shared with the entire alliance"],1,true)~=nil,style.." public group form displays its recipients")
+    check(S.window.sharing:GetText():find(ns.L["Shared with the entire network"],1,true)~=nil,style.." public group form displays its recipients")
     local applicant="Candidate "..style.."-ForeverPvP"
     local request={kind="REQUEST",id="request:"..style,owner=applicant,guild="ZDF Fernsehgarten",created=clock,updated=clock,revision=1,fields={group.id,"pending","Heiler","Available",""}}
     assert(F:Receive(request,"reported"));S:ShowTab("requests");S.selected.requests=request.id;S:Refresh()
@@ -233,12 +233,12 @@ do
     check(counts==1 and #S.items>=2,"only the selected listing scans requests during a refresh")
     F.GroupState=original
 end
-S:ShowTab("rooms");value(1,"Previous alliance message")
+S:ShowTab("rooms");value(1,"Previous network message")
 S:ShowCopy("Test","Previous history")
-ns.db.network="new-alliance"
+ns.db.network="new-network"
 S:Refresh()
 check(S.controls[1].edit:GetText()=="" and not S.copy:IsShown() and S.copy.edit:GetText()=="",
-    "changing alliances clears unsent hub drafts and the previous export")
+    "changing networks clears unsent hub drafts and the previous export")
 S.window:Hide();S:ShowTab("office")
 ns.Access={
     Active=function() return true end,

@@ -142,8 +142,8 @@ function ns:SharingLabel(kind)
         if self:Allows(guild, category, "send") then names[#names+1] = guild end
     end
     if #names == 0 then return L["Local only"] end
-    if #names == #self.db.guilds then return L["Shared with the entire alliance"] end
-    if #names > 2 then return string.format(L["Shared with %d guilds · See alliance options for details"],#names) end
+    if #names == #self.db.guilds then return L["Shared with the entire network"] end
+    if #names > 2 then return string.format(L["Shared with %d guilds · See network options for details"],#names) end
     return string.format(L["Shared with %s"],table.concat(names, ", "))
 end
 local function sharingKey(c)
@@ -165,9 +165,9 @@ function ns:ValidateConfig(candidate)
     local c = copy(candidate)
     c.network, c.label, c.channel = trim(c.network), trim(c.label), trim(c.channel)
     if not c.network:match("^[a-zA-Z0-9_-]+$") or #c.network > 32 then
-        return nil, L["Use 1–32 letters, numbers, underscores or hyphens for the alliance ID."]
+        return nil, L["Use 1–32 letters, numbers, underscores or hyphens for the network ID."]
     end
-    if not clean(c.label, 48) then return nil, L["The alliance name must be 1–48 bytes long and cannot contain control characters or |."] end
+    if not clean(c.label, 48) then return nil, L["The network name must be 1–48 bytes long and cannot contain control characters or |."] end
     if not c.channel:match("^[a-zA-Z][a-zA-Z0-9]+$") or #c.channel > 31 then
         return nil, L["The channel name must start with a letter and contain 2–31 letters or numbers."]
     end
@@ -241,7 +241,7 @@ function ns:Changed()
     self.refreshPending=nil
     if self.UI and self.UI.Refresh then self.UI:Refresh() end
     if self.SuiteUI and self.SuiteUI.window then self.SuiteUI:Refresh() end
-    if self.AllianceUI then self.AllianceUI:Refresh() end
+    if self.NetworkUI then self.NetworkUI:Refresh() end
 end
 -- A burst of remote records should cost one redraw. Local actions and
 -- permission changes still redraw immediately and consume any pending work.
@@ -260,7 +260,7 @@ end
 function ns:ApplyConfig(candidate)
     local checked, err = self:ValidateConfig(candidate)
     if not checked then return nil, err end
-    if self.Access and not self.Access:Matches(checked) then return nil,L["Use Access to switch alliances."] end
+    if self.Access and not self.Access:Matches(checked) then return nil,L["Use Access to switch networks."] end
     if self.Access then self.Access.account.label=checked.label end
     if self.Access and self.Access.SavePreferences then self.Access:SavePreferences(checked) end
     local old = self.db
@@ -269,8 +269,8 @@ function ns:ApplyConfig(candidate)
     local connectionChanged=not old or old.network~=checked.network or old.channel~=checked.channel or old.shareRoster~=checked.shareRoster
         or sharingKey(old)~=sharingKey(checked)
         or table.concat(old.guilds,"\031")~=table.concat(checked.guilds,"\031") or table.concat(old.contacts,"\031")~=table.concat(checked.contacts,"\031")
-    if self.Alliance and old and (old.chatTab~=checked.chatTab or old.channel~=checked.channel) then
-        self.Alliance:SwitchTab(old)
+    if self.Network and old and (old.chatTab~=checked.chatTab or old.channel~=checked.channel) then
+        self.Network:SwitchTab(old)
     end
     if connectionChanged then
         if self.Model then self.Model:Reset() end
@@ -278,13 +278,13 @@ function ns:ApplyConfig(candidate)
         if self.Features then self.Features:Reconfigure() end
         if self.Activities then self.Activities:Reconfigure(old) end
         if self.Services then self.Services:Reconfigure() end
-        if self.Alliance then self.Alliance:Reset() end
+        if self.Network then self.Network:Reset() end
     end
     self:Changed()
     return true, connectionChanged
 end
 
-local function isStartAlliance(config)
+local function isStartNetwork(config)
     local preset = ns.DEFAULTS
     if config.network ~= preset.network or config.channel:lower() ~= preset.channel:lower()
         or #config.guilds ~= #preset.guilds then return false end
@@ -330,9 +330,9 @@ function ns:Initialize()
         self:Print(string.format(L["GuildLoom repaired your settings. %s A backup is saved in GuildLoomRecovery."],err))
     elseif saved.labelVersion == nil and (saved.label == nil or checked.label == "Gildenbund") then
         -- Migrate the former placeholder once. A later explicit "Gildenbund" must stick.
-        checked.label = isStartAlliance(checked) and self.DEFAULTS.label or saved.label or L["Guild alliance"]
+        checked.label = isStartNetwork(checked) and self.DEFAULTS.label or saved.label or L["Guild Network"]
     elseif saved.labelVersion == 1 and checked.label == "Gschichten aus dem Fernsehgarten"
-        and isStartAlliance(checked) then
+        and isStartNetwork(checked) then
         checked.label = self.DEFAULTS.label
     end
     self.db, GuildLoomDB = checked, checked

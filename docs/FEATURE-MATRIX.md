@@ -26,20 +26,20 @@
 
 | Requirement | Behavior | What to verify |
 | --- | --- | --- |
-| GL-EMOJI | Alliance, trade and group finder messages display 32 local emoji. | Check the picker, typing, Unicode, channel changes, item links, opt-out and text-only history. |
+| GL-EMOJI | Messages in network, trade and group finder chat display 32 local emoji. | Check the picker, typing, Unicode, channel changes, item links, opt-out and text-only history. |
 | GL-UI, GL-TOOLS | Both themes offer the roster smiley, native editor shortcut and `/guildloom emoji`. | Verify English and German on left- and right-aligned chat tabs. Confirm the player still sends with Enter. |
 
 ## Version 0.5.0
 
 | Requirement | Behavior | What to verify |
 | --- | --- | --- |
-| GL-UI | English is the default. German WoW clients (`deDE`) use German automatically. Missing translations fall back to English. | Compare Classic and Modern across languages. Check the HUD, roster, access screens, alliance hub, messages, settings and keybinding. |
+| GL-UI | English is the default. German WoW clients (`deDE`) use German automatically. Missing translations fall back to English. | Compare Classic and Modern across languages. Check the HUD, roster, access screens, network hub, messages, settings and keybinding. |
 | GL-TOOLS | `/loom`, `/loomgroup`, `/loomtrade` and `/guildloom access` provide English commands. The offline key generator is `KeyGenerator.html`. | Check that `/bund`, `/bundgruppe`, `/bundhandel` and `/guildloom zugang` still work. |
-| GL-ACCESS | Client language has no bearing on account access. | Verify that a language change preserves credentials, guild and alliance names, player content and alt access. Check communication between English and German clients. |
+| GL-ACCESS | Client language has no bearing on account access. | Verify that a language change preserves credentials, guild and network names, player content and alt access. Check communication between English and German clients. |
 
 ## Version 0.4.0
 
-The [access rules](ACCESS.md) and [user guide](../README.md) describe the closed alliance. **GL-ACCESS** retired automatic enrollment, public channels, GL1 profile imports, `GUILD` relays and forwarding on behalf of other authors. The [in-game checklist](IN-GAME-TESTS.md) covers members, alts and guests.
+The [access rules](ACCESS.md) and [user guide](../README.md) describe the invite-only guild network. **GL-ACCESS** retired automatic enrollment, public channels, GL1 profile imports, `GUILD` relays and forwarding on behalf of other authors. The [in-game checklist](IN-GAME-TESTS.md) covers members, alts and guests.
 
 ## Version 0.3.0 archive
 
@@ -48,14 +48,14 @@ Applications, decision notes and ledger entries became local in 0.3. The 0.2 arc
 | Requirement | Added in 0.3.0 | Test coverage |
 | --- | --- | --- |
 | GL-AUTO | Compact rosters, incremental updates and targeted resync | `tests/transport.lua`, `scripts/benchmark.lua` |
-| GL-PRIVACY | Per-guild controls for sending and receiving, local administration and private notes | `tests/services.lua`, `tests/features.lua`, `tests/alliance.lua` |
+| GL-PRIVACY | Per-guild controls for sending and receiving, local administration and private notes | `tests/services.lua`, `tests/features.lua`, `tests/network.lua` |
 | GL-UI | Balanced representation in the hover list, right-click actions, favorites, mains and alts, filters and sorting | `tests/ui.lua` |
 | GL-COMMUNITY | Group listings, requests, raid events, RSVPs, polls and application filters | `tests/features.lua`, `tests/suite-ui.lua` |
-| GL-TOOLS | Profiles, chat tab selection, diagnostics, activity, recipe scans and optional location reports | `tests/alliance.lua`, `tests/alliance-ui.lua` |
+| GL-TOOLS | Profiles, chat tab selection, diagnostics, activity, recipe scans and optional location reports | `tests/network.lua`, `tests/network-ui.lua` |
 
 ## Version 0.2.0 archive
 
-As of December 30, 2026, the implementation was ready for review. **Live testing with multiple clients remained open.** The target was Forever 1.60.1, build 71619, interface 16001. The first alliance connected `stories` and `ZDF Fernsehgarten` on Horde EU PvP.
+As of December 30, 2026, the implementation was ready for review. **Live testing with multiple clients remained open.** The target was Forever 1.60.1, build 71619, interface 16001. The first guild network connected `stories` and `ZDF Fernsehgarten` on Horde EU PvP.
 
 Offline checks covered logic and simulated interactions. Server delivery, rendering, WoW secret values, protected actions and multi-client behavior still required testing in the game. The [test results](TEST-RESULTS.md) apply only to the versions and commits identified there.
 
@@ -77,7 +77,7 @@ GuildLoom was implemented independently. The [reference review](REFERENCE-REVIEW
 | Area | Available workflow | Limits | Offline coverage |
 | --- | --- | --- | --- |
 | Roles and offices | The local guild master assigns custom office titles. Entries show player, title, author, guild and source. Authors can edit and delete their entries. | Offices leave WoW ranks intact. Remote titles grant no rights over other guilds. No royal, religious or author-specific privileges. | `tests/suite-ui.lua` covers the form, edits, WoW permissions and read-only remote entries. `tests/services.lua` covers provenance and remote claims. |
-| Chat rooms | Alliance, group finder and trade use standard channels, native input and local history that users can copy. Officer chat stays within the player's own guild. | No privileged alliance-wide whisper rooms. Public channels lack confidentiality. A remote claim of officer status cannot unlock local officer chat. | `tests/suite-ui.lua` covers opening rooms. Native channel and history behavior require live testing. |
+| Chat rooms | Network, group finder and trade chat use standard channels, native input and local history that users can copy. Officer chat stays within the player's own guild. | No privileged network-wide whisper rooms. Public channels lack confidentiality. A remote claim of officer status cannot unlock local officer chat. | `tests/suite-ui.lua` covers opening rooms. Native channel and history behavior require live testing. |
 | Recruitment | Apply or use guild invite permissions to add a candidate to your guild. View, accept, decline or withdraw an application. Sending an invite takes a separate click and rechecks WoW permissions. | No automated JOIN whisper queue, mass outreach or recruiter handoff. Accepting an application never sends an invite automatically. WoW determines whether a player joins. | `tests/suite-ui.lua` covers forms, separate decisions and invitations, and permission checks. |
 | Finances | Guild ranks 0 and 1 can record income and expenses down to the copper. Review known entries and balances, correct mistakes with reversals and copy CSV data. | Remote ledgers display their source and remain read-only. No verified bank balance, trade or mail tracking, dues collection or gold transfers. | `tests/suite-ui.lua` covers amounts, invalid input and CSV. `tests/services.lua` covers stored revisions and provenance. |
 | Map | Group fresh reports by zone. View and copy names, guilds and levels. Open the world map and resolve known zones through the client’s map catalog. | No live pins, coordinates, layer data, leader markers or invented zone centers. Unresolved zones remain text. The map may stay on its current view. | `tests/suite-ui.lua` uses fresh roster data and a native map ID. Model and transport tests cover freshness. |
@@ -90,7 +90,7 @@ GuildLoom was implemented independently. The [reference review](REFERENCE-REVIEW
 | Notice board | Publish notices, edit and delete your own entries, inspect the source and author and copy details. | No privileged global announcements, sanctions or automatic raid warnings. |
 | Events | Publish a title, free-form time and meeting point. Edit or delete your own events. | No native calendar integration, RSVP, time-zone conversion or automatic reminders. |
 | Crafting | Post professions, offers and requests. Manage your own listings. | No automatic recipe or skill scans, order acceptance, escrow, fees or payments. |
-| Alliance hub | Nine tabs with search, virtualized lists, details, forms, error messages and copyable exports. Both styles scale down on small screens. | Mock UI tests cannot verify native rendering. Controller and third-party chat addon compatibility remained unverified. |
+| Network hub | Nine tabs with search, virtualized lists, details, forms, error messages and copyable exports. Both styles scale down on small screens. | Mock UI tests cannot verify native rendering. Controller and third-party chat addon compatibility remained unverified. |
 
 `tests/suite-ui.lua` exercises these workflows through the actual Features and Activities APIs. A test mapping documents coverage. Check the recorded run for the release commit before reporting a pass.
 

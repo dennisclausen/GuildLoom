@@ -528,7 +528,7 @@ local function createHUD()
     hud:RegisterEvent("DISPLAY_SIZE_CHANGED")
     hud:SetScript("OnEvent", function()
         fit(UI.window);fit(UI.settingsFallback);fit(UI.personalEditor);fit(UI.playerMenu)
-        fit(ns.AllianceUI and ns.AllianceUI.window)
+        fit(ns.NetworkUI and ns.NetworkUI.window)
         fit(ns.AccessUI and ns.AccessUI.window)
         fit(ns.SuiteUI and ns.SuiteUI.window)
         fit(ns.Emoji and ns.Emoji.picker)
@@ -582,7 +582,7 @@ function UI:PlayerTooltip(owner,item)
     if not item or not GameTooltip then return end
     GameTooltip:SetOwner(owner,"ANCHOR_RIGHT");GameTooltip:SetText(safe(item.name))
     GameTooltip:AddLine(safe(item.guild),1,.82,.36)
-    if item.affiliation then GameTooltip:AddLine(string.format(L["Alliance role · %s"],safe(item.affiliation)),.8,.85,.9,true) end
+    if item.affiliation then GameTooltip:AddLine(string.format(L["Network role · %s"],safe(item.affiliation)),.8,.85,.9,true) end
     if item.obsolete then GameTooltip:AddLine(L["No recent online status."],1,.65,.3) end
     GameTooltip:AddLine(ageLabel(item.age),.7,.7,.7)
     local note=ns.Model:Note(item.name);local main=ns.Model:Main(item.name)
@@ -651,8 +651,8 @@ function UI:OpenPlayerMenu(name,owner)
     f.favorite.label:SetText(ns.Model:IsFavorite(target) and L["Remove from favorites"] or L["Add to favorites"])
     fit(f);f:ClearAllPoints();f:SetPoint("TOPLEFT",owner or self.hud,"BOTTOMLEFT",0,-3);f:Show()
 end
-local function openAllianceOptions()
-    if ns.AllianceUI and ns.AllianceUI.Toggle then ns.AllianceUI:Toggle() else ns:Print(L["Alliance options are not available yet."]) end
+local function openNetworkOptions()
+    if ns.NetworkUI and ns.NetworkUI.Toggle then ns.NetworkUI:Toggle() else ns:Print(L["Network options are not available yet."]) end
 end
 
 local function createMain()
@@ -781,13 +781,13 @@ local function createMain()
     f.guildSummary = text(f, 12, "TOPLEFT", 22, -489, 713)
     f.guildSummary:SetHeight(35)
     f.guildSummary:SetWordWrap(true)
-    f.roster=button(f,L["Alliance roster"],184,9,-92,function() UI:ResetFilters() end)
-    f.chat=button(f, L["Alliance chat"], 122, 20, -534, function() ns.Transport:OpenChat("") end)
+    f.roster=button(f,L["Network roster"],184,9,-92,function() UI:ResetFilters() end)
+    f.chat=button(f, L["Network chat"], 122, 20, -534, function() ns.Transport:OpenChat("") end)
     if ns.Emoji then f.emoji=ns.Emoji:Button(f,148,-534) end
     f.connect=button(f, L["Connect"], 112, 190, -534, function() ns.Transport:Connect() end)
     f.settings=button(f, L["Settings"], 122, 312, -534, function() UI:OpenSettings() end)
-    f.hub=button(f, L["Alliance hub"], 138, 444, -534, function() if ns.SuiteUI then ns.SuiteUI:Toggle() end end)
-    f.options=button(f,L["Alliance options"],148,592,-534,openAllianceOptions)
+    f.hub=button(f, L["Network hub"], 138, 444, -534, function() if ns.SuiteUI then ns.SuiteUI:Toggle() end end)
+    f.options=button(f,L["Network options"],148,592,-534,openNetworkOptions)
     if ns.Access then f.access=button(f,L["Access"],110,594,-17,function() if ns.AccessUI then ns.AccessUI:Open() end end) end
     f.brand = text(f, 11, "TOPRIGHT", -20, -507, 180)
     f.brand:SetJustifyH("RIGHT")
@@ -801,7 +801,7 @@ local function layoutRoster(f)
     local p=theme()
     local wide=p==modern
     local body=f.content
-    shell(f,body,760,wide and 636 or 582,"roster",L["Alliance roster"])
+    shell(f,body,760,wide and 636 or 582,"roster",L["Network roster"])
     local function at(o,x,y) move(o,"TOPLEFT",body,x,-y) end
     local function action(b,index,name,x,y,width)
         if not b then return end
@@ -948,7 +948,7 @@ function UI:RefreshRows()
     f.empty:SetShown(#rows == 0)
     local filtered=search~="" or guild or self.classToken or minLevel or maxLevel or self.myZone or self.onlyFavorites
     f.empty:SetText(invalid and L["Check the level range. Use 1–255 and keep the minimum at or below the maximum."]
-        or filtered and L["No players match. Check your filters and alliance connection."]
+        or filtered and L["No players match. Check your filters and network connection."]
         or not ns.db.shareRoster and L["Data sharing is off. Enable it in Settings to see other guilds in the roster."]
         or L["No roster data yet. Connect to a GuildLoom user in each partner guild."])
     f.page:SetText(#rows == 0 and L["0 players"] or string.format(L["%d–%d of %d players · Use the mouse wheel to scroll · Click to whisper"], self.offset + 1, math.min(#rows, self.offset + ROWS), #rows))
@@ -1070,13 +1070,13 @@ local function createSettings()
     local intro = text(c, 12, "TOPLEFT", 18, -48, 590)
     intro:SetWordWrap(true)
     intro:SetText(ns.Access and L["Your local display name and appearance are independent of your access settings. Manage membership and keys under Access. Never paste keys into chat."]
-        or L["Your local display name (up to 48 bytes) is independent of the connection. All guilds must use the same alliance ID, channel and guild list."])
+        or L["Your local display name (up to 48 bytes) is independent of the connection. All guilds must use the same network ID, channel and guild list."])
     intro:SetHeight(36)
     panel.fields = {}
     local fields = panel.fields
-    fields.label = input(c, L["Alliance name"], 18, -96, 290, 28)
+    fields.label = input(c, L["Network name"], 18, -96, 290, 28)
     fields.label:SetMaxLetters(48)
-    fields.network = input(c, L["Alliance ID (e.g. stories-zdf)"], 326, -96, 290, 28)
+    fields.network = input(c, L["Network ID (e.g. stories-zdf)"], 326, -96, 290, 28)
     fields.channel = input(c, L["Shared WoW channel"], 18, -158, 598, 28)
     fields.guilds = input(c, L["Guilds – one name per line"], 18, -220, 290, 78, true)
     fields.contacts = input(c, L["Contacts – one full name per line"], 326, ns.Access and -238 or -220, 290, ns.Access and 62 or 78, true)
@@ -1085,7 +1085,7 @@ local function createSettings()
         accessEntry=button(c,L["Manage access"],290,326,-116,function() if ns.AccessUI then ns.AccessUI:Open() end end)
         local contactsHint=text(c,11,"TOPLEFT",18,-238,290)
         contactsHint:SetWordWrap(true);contactsHint:SetHeight(82)
-        contactsHint:SetText(L["Optional fallback if discovery fails. Add an online alliance member from each missing guild. Both players should add each other."])
+        contactsHint:SetText(L["Optional fallback if discovery fails. Add an online network member from each missing guild. Both players should add each other."])
         local accessHint=text(c,11,"TOPLEFT",18,-150,598)
         accessHint:SetWordWrap(true);accessHint:SetHeight(84)
         accessHint:SetText(L["Your invitation sets up the guilds and chat channels automatically. Use Manage access for invitations and membership.\n\nMissing a guild? Open Chat & status below to check the connection and the age of each roster."])
@@ -1102,7 +1102,7 @@ local function createSettings()
     fields.scale = input(c, L["HUD scale (0.60–2.00)"], 326, -367, 290, 28)
     fields.hud = checkbox(c, L["Show HUD"], 18, -423)
     fields.locked = checkbox(c, L["Lock HUD position"], 326, -423)
-    fields.shareRoster = checkbox(c, L["Enable alliance data sharing"], 18, -453)
+    fields.shareRoster = checkbox(c, L["Enable network data sharing"], 18, -453)
     fields.hudDock = checkbox(c, L["Dock HUD by the minimap"], 326, -453)
     fields.chatEmoji = checkbox(c, L["Show emoji in GuildLoom chat"], 18, -483)
     fields.officerSound = checkbox(c, L["Play “Achtung!” on officer login"], 18, -513)
@@ -1117,11 +1117,11 @@ local function createSettings()
     end)
     local soundHint = text(c, 11, "TOPLEFT", 18, -541, 598)
     soundHint:SetWordWrap(true)
-    soundHint:SetText(L["The alert covers guild leaders and officers across the alliance. You can preview it even when alerts are off."])
+    soundHint:SetText(L["The alert covers guild leaders and officers across the network. You can preview it even when alerts are off."])
     soundHint:SetHeight(30)
     local explanation = text(c, 11, "TOPLEFT", 18, -574, 598)
     explanation:SetWordWrap(true)
-    explanation:SetText(L["Turning off data sharing pauses roster and hub updates. Alliance chat still works. Other members can still report your guild roster. Choose guilds and categories in Alliance options."])
+    explanation:SetText(L["Turning off data sharing pauses roster and hub updates. Network chat still works. Other members can still report your guild roster. Choose guilds and categories in Network options."])
     explanation:SetHeight(48)
     panel.error = text(c, 12, "TOPLEFT", 18, -625, 598)
     panel.error:SetWordWrap(true)
@@ -1150,7 +1150,7 @@ local function createSettings()
             panel.error:SetTextColor(1, 0.35, 0.3)
             return
         end
-        panel.error:SetText(connectionChanged and L["Saved. Updating the alliance connection."]
+        panel.error:SetText(connectionChanged and L["Saved. Updating the network connection."]
             or L["Saved. Local display updated."])
         panel.error:SetTextColor(unpack(theme().accent))
     end)
@@ -1163,12 +1163,12 @@ local function createSettings()
         panel.error:SetText(L["HUD position reset."])
         panel.error:SetTextColor(unpack(theme().accent))
     end)
-    button(c, L["Alliance roster"], 166, 402, -663, function() UI:Toggle() end)
-    button(c,L["Alliance options"],194,18,-701,openAllianceOptions)
-    if ns.AllianceUI then
+    button(c, L["Network roster"], 166, 402, -663, function() UI:Toggle() end)
+    button(c,L["Network options"],194,18,-701,openNetworkOptions)
+    if ns.NetworkUI then
         panel.diagnose=button(c,L["Chat & status"],190,426,-701,function()
             if UI.settingsFallback then UI.settingsFallback:Hide() end
-            ns.AllianceUI:Open("diagnose")
+            ns.NetworkUI:Open("diagnose")
         end)
     end
     if ns.Welcome then
@@ -1318,7 +1318,8 @@ function UI:Refresh()
     if not self.hud:IsShown() and not self.window:IsShown() then return end
     local summary = ns.Model:Summary(now())
     self.hud.label:SetText(safe(ns.db.label))
-    self.hud.count:SetText(tostring(summary.online) .. (summary.fresh == summary.total and " ●" or " ?"))
+    local marker=summary.fresh~=summary.total and " ?" or (p==modern and "" or " ●")
+    self.hud.count:SetText(tostring(summary.online)..marker)
     sizeHUD(self.hud)
     self.hud.count:SetTextColor(unpack(summary.fresh == summary.total and p.accent or p.muted))
     if self.hover and self.hover:IsShown() then self:ShowHover(summary) end

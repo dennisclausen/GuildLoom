@@ -8,7 +8,7 @@ The review took place on December 30, 2026, before the final version and release
 | --- | --- | --- |
 | P1 Guild scope of privileged changes | Fixed | The same reproduction script now rejects the OFFICE update after a guild change. `Allowed` receives `old.guild`. Both `CanBook(targetGuild)` and deletion checks also verify the affected guild. |
 | P2 Invalid schema data type | Fixed | `schema="corrupt"` no longer causes a Lua error. The addon backs up the invalid state and loads defaults. |
-| P2 Topic channel collision | Fixed for the reproduced case | Two main channels with identical first 23 characters now get different topic rooms. The naming logic uses the full channel name and alliance ID. |
+| P2 Topic channel collision | Fixed for the reproduced case | Two main channels with identical first 23 characters now get different topic rooms. The naming logic uses the full channel name and network ID. |
 | P2 False success for an unknown zone map | Fixed | The reproduction now returns `nil` with a clear error message. The previous map no longer counts as a successful result. |
 | P2 Bindings in the general TOC loader | Verified by static checks | `Bindings.xml` stays in the addon's root folder and no longer appears in the TOC file list. The version and package checks verify the bindings file separately. In-client XML testing remains open. |
 
@@ -22,7 +22,7 @@ During the follow-up, the full suite flagged two pre-existing Features map tests
 
 The affected code was in `GuildLoom/Features.lua:160`, specifically the call to `Allowed(old.kind, fields)` on line 164.
 
-A character creates an OFFICE record as guild master of `stories`, switches to `ZDF Fernsehgarten` and becomes guild master there. After `Features:Reconfigure()`, the character can edit the old OFFICE record even though its `guild` remains `stories`. `Allowed` checks the current native permission without checking it against `old.guild`. Both guilds belong to the same alliance and intentionally share their record history. Shared visibility must not grant write access to records from the previous guild. The same issue affects guild ledger entries.
+A character creates an OFFICE record as guild master of `stories`, switches to `ZDF Fernsehgarten` and becomes guild master there. After `Features:Reconfigure()`, the character can edit the old OFFICE record even though its `guild` remains `stories`. `Allowed` checks the current native permission without checking it against `old.guild`. Both guilds belong to the same network and intentionally share their record history. Shared visibility must not grant write access to records from the previous guild. The same issue affects guild ledger entries.
 
 The update succeeded with `nativeGuild=ZDF Fernsehgarten` and `recordGuild=stories`. Before any privileged change, check the character's current native permission for the guild that owns the existing record. Keep the shared history visible and define the corresponding rules for deletion and revocation.
 
@@ -34,7 +34,7 @@ With `GuildLoomDB={schema="corrupt"}`, comparing the saved schema with the numer
 
 The reproduction returned `false` and the error above from `pcall(ns.Initialize)`.
 
-### P2 – Distinct valid alliances can share the same topic channel
+### P2 – Distinct valid networks can share the same topic channel
 
 The affected lines were `GuildLoom/Activities.lua:13` and `:14`.
 

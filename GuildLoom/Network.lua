@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local A = { points={}, recipes={}, serial=0 }
-ns.Alliance = A
+ns.Network = A
 local function plain(x) return not (issecretvalue and issecretvalue(x)) end
 local function goodText(x,max)
     return plain(x) and type(x)=="string" and #x>0 and #x<=max and not x:find("[%c|]")
@@ -22,7 +22,7 @@ function A:Profile(config)
     return table.concat(out,"/")
 end
 function A:ReadProfile(code)
-    if ns.Access then return nil,L["GL1 profiles do not grant alliance access. Use a valid personal invitation."] end
+    if ns.Access then return nil,L["GL1 profiles do not grant network access. Use a valid personal invitation."] end
     code=ns.Trim(code)
     local count,pos=code:match("^GL1/(%d+)()")
     count=tonumber(count)
@@ -128,7 +128,7 @@ function A:Diagnostics()
     return summary,joined
 end
 function A:Repair()
-    if ns.Access and not ns.Access:Active() then return nil,L["No active alliance access."] end
+    if ns.Access and not ns.Access:Active() then return nil,L["No active network access."] end
     -- Use the normal handshake, restriction, probe and queue limits.
     if ns.Transport.wasBlocked or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
         and C_ChatInfo.InChatMessagingLockdown()) then return nil,L["WoW has paused data sharing."] end
@@ -281,7 +281,7 @@ function A:Scan(craft)
     if not ok or not profession then return nil,L["Open your profession window and show the recipes."] end
     self.recipes[profession]=recipes
     self.lastProfession=profession
-    if ns.AllianceUI then ns.AllianceUI:Refresh() end
+    if ns.NetworkUI then ns.NetworkUI:Refresh() end
     return true,string.format(L["%s · Visible recipes saved locally: %d"],profession,#recipes)
 end
 local prefix=ns.RECIPE_PREFIX
@@ -299,7 +299,7 @@ function A:PublishRecipes(profession)
     end
     local F,existing=ns.Features,{}
     local owner,guild=F:Self()
-    if not owner or not guild then return nil,L["Your guild is outside the alliance."] end
+    if not owner or not guild then return nil,L["Your guild is outside the network."] end
     for _,r in ipairs(F:List("CRAFT")) do
         if r.owner==owner and r.guild==guild and r.fields[1]==profession and r.fields[2]:sub(1,#prefix)==prefix then
             existing[#existing+1]=r
@@ -399,7 +399,7 @@ function A:Start()
     if C_Timer and C_Timer.NewTicker then
         self.timer=C_Timer.NewTicker(5,function()
             if next(A.points) then A:Points() end
-            if ns.AllianceUI then ns.AllianceUI:Refresh(true) end
+            if ns.NetworkUI then ns.NetworkUI:Refresh(true) end
             -- The transport already repairs absent channels and retries peers.
             -- Restore this channel only when the chosen window disappears.
             if A.lastFrame~=A:ChatFrame() then A:AttachChat() end
