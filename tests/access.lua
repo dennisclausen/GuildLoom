@@ -4,7 +4,7 @@ local checks=0
 local function check(x,label) checks=checks+1;assert(x,label) end
 local function loadIn(module,env,ns)
     local f,err
-    local path="GuildLoom/"..module..".lua"
+    local path=(env.fixtureRoot or "GuildLoom/")..module..".lua"
     if setfenv then f,err=loadfile(path);if f then setfenv(f,env) end
     else f,err=loadfile(path,"t",env) end
     assert(f,err)("GuildLoom",ns)
@@ -28,10 +28,14 @@ function world:Advance(seconds)
         end
     end
 end
-local function login(name,guild,account,roster,fullUI,locale,faction)
+local function login(name,guild,account,roster,fullUI,locale,faction,legacyMinor)
     local c={ns={},playing=true,account=account or {},name=name,full=name.."-TestRealm",guild=guild,zone="Thunder Bluff",tickers={},joins=0,roster=roster or {name}}
     local e=setmetatable({},{__index=_G})
     e._G=e;e.SlashCmdList={};c.e=e
+    if legacyMinor then
+        assert(not fullUI and legacyMinor>=4 and legacyMinor<=8)
+        e.fixtureRoot=".tools/upgrade-0."..legacyMinor..".0/GuildLoom/"
+    end
     if locale then e.GetLocale=function() return locale end end
     for _,k in ipairs({"GuildLoomDB","GuildLoomAccess","GuildLoomPersonal","GuildLoomData","GuildLoomRecovery"}) do e[k]=c.account[k] or false end
     e.GetTime=function() return world.time end
@@ -88,7 +92,8 @@ local function login(name,guild,account,roster,fullUI,locale,faction)
     end
     local ns=c.ns
     for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","ChatGuard","Emoji","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Alliance"}) do
-        if fullUI or module~="Emoji" then loadIn(module,e,ns) end
+        local unavailable=legacyMinor and ((module=="OfficerAlerts" and legacyMinor<8) or (module=="Locale" and legacyMinor==4))
+        if not unavailable and (fullUI or module~="Emoji") then loadIn(module,e,ns) end
     end
     if fullUI then
         for _,module in ipairs({"UI","EmojiUI","SuiteUI","AllianceUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
