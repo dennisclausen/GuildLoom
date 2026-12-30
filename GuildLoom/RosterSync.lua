@@ -282,7 +282,8 @@ function S:Receive(fields,guild,sender,distribution,stamp,own)
         return
     end
     local allowOfficers=ns.Access and ns.Access:Role()~="guest" and distribution=="WHISPER"
-    local rows=parse(table.concat(p.chunks),base~="0" and prior.rows or {},ns:Allows(guild,"zone","receive"),allowOfficers)
+    local allowZones=ns:Allows(guild,"zone","receive") and (not ns.Access or ns.Access:Can("zone"))
+    local rows=parse(table.concat(p.chunks),base~="0" and prior.rows or {},allowZones,allowOfficers)
     if not rows then return end
     local ok,previous,current=ns.Model:Replace(guild,rows,sender,stamp-math.max(0,age),"remote")
     if not ok then return end

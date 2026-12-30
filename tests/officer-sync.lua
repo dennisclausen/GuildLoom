@@ -217,4 +217,23 @@ do
     left.ns.Transport:ChannelMembers(true)
     check(discovered,"a blocked channel member cannot prevent discovery of later users")
 end
+do
+    local w,setup,newClient=assert(loadfile("tests/access.lua"))("benchmark")
+    local host,partner=setup(3,12)
+    local member=newClient("Story 3","stories")
+    assert(member.ns.Access:Join(assert(host.ns.Access:Invite("guest",member.full,1,true,false))))
+    w:Advance(30)
+    local model=member.ns.Model
+    check(model:Summary().fresh==2 and #model:Rows()==6,"roster-enabled guest sees both guilds including their own exactly once")
+    check(model.snapshots.stories.source=="remote" and not member.ns.Transport.localRows,"a guest cannot become the guild reporter")
+    for _,s in pairs(model.snapshots) do
+        for _,r in ipairs(s.rows) do check(not r.officer and r.zone=="","guest snapshots exclude zones and officer flags") end
+    end
+    local previous=model.individuals[member.full:lower()]
+    member.e.GetRealZoneText=function() return false end
+    member.e.issecretvalue=function(x) return x==false end
+    member.e.GetZoneText=function() error("restricted zone must not trigger fallback") end
+    member.ns.Access:Presence()
+    check(previous and model.individuals[member.full:lower()]==previous,"restricted presence leaves the last valid row intact")
+end
 print("Officer sync: "..checks.." checks passed")

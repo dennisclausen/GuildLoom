@@ -504,11 +504,14 @@ local function unitRow()
     local level=UnitLevel and UnitLevel("player")
     local _,class
     if UnitClass then _,class=UnitClass("player") end
-    local zone=GetRealZoneText and GetRealZoneText() or GetZoneText and GetZoneText() or ""
+    local zone
+    if GetRealZoneText then zone=GetRealZoneText() end
+    if not plain(zone) then return end
+    if not zone and GetZoneText then zone=GetZoneText() end
     if not plain(level) or not plain(class) or not plain(zone) or type(level)~="number" or level<1 then return end
     local afk,dnd=UnitIsAFK and UnitIsAFK("player"),UnitIsDND and UnitIsDND("player")
     if not plain(afk) or not plain(dnd) then return end
-    return level,class or "UNKNOWN",zone,dnd and "DND" or afk and "AFK" or "ONLINE"
+    return level,class or "UNKNOWN",zone or "",dnd and "DND" or afk and "AFK" or "ONLINE"
 end
 function A:Presence(target)
     if not self:Can("roster") or not ns.db.shareRoster or (guild() and not self.account.guest) then return end
@@ -661,7 +664,7 @@ function A:Receive(message,distribution,sender)
         end
     elseif f[1]=="Y" and #f==6 and not p.native and self:Can("roster") and self:PeerCan(sender,"roster")
         and ns:Allows(p.home,"roster","receive") then
-        ns.Model:PersonalRow(sender,p.home,p.main,p.role,tonumber(f[3]),f[4],ns:Allows(p.home,"zone","receive") and f[6] or "",f[5])
+        ns.Model:PersonalRow(sender,p.home,p.main,p.role,tonumber(f[3]),f[4],self:Can("zone") and ns:Allows(p.home,"zone","receive") and f[6] or "",f[5])
     elseif f[1]=="R" and #f==6 and (f[5]=="1" or f[5]=="0") and self:PeerCan(sender,"invite") then
         applyRule(sender,f[3],f[4],f[5]=="1",tonumber(f[6]))
     elseif f[1]=="L" and #f==2 then self:Drop(sender)

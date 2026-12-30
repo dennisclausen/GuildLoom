@@ -293,27 +293,37 @@ function S:Publish(record)
     self:Schedule(record,raw,nil)
     return true
 end
+local function discardBatch(self,b)
+    self.problem=L["Peer unavailable. Saved data will sync again"]
+    self.frames=self.frames-(#b.packets-b.index+1)
+    table.remove(self.queue,1)
+    if b.done then b.done(false) end
+end
 function S:Pump()
     if blocked() or not self.queue[1] or not C_ChatInfo or not C_ChatInfo.SendAddonMessage then return end
     local b=self.queue[1]
     if (ns.Access and b.distribution~="WHISPER") or (b.record and not deliverable(b.record,b)) or (b.distribution=="WHISPER" and not confirmed("WHISPER",b.target)) then
-        self.problem=L["Peer unavailable. Saved data will sync again"]
-        self.frames=self.frames-(#b.packets-b.index+1)
-        table.remove(self.queue,1)
-        if b.done then b.done(false) end
-        return
+        return discardBatch(self,b)
     end
     local ok,result=pcall(C_ChatInfo.SendAddonMessage,self.PREFIX,b.packets[b.index],b.distribution,b.target)
     if ok and (result==0 or result==true) then
-        self.problem=nil
+        self.problem,b.failures=nil,nil
         self.frames=self.frames-1; b.index=b.index+1
         if b.index>#b.packets then table.remove(self.queue,1); if b.done then b.done(true) end end
     elseif ok and (result==3 or result==8 or result==11) then
         self.nextSend=now()+(result==11 and 3 or 1.5)
         self.problem=L["WoW is throttling sync. It will resume automatically"]
     else
-        -- Keep the batch and cursor for transient refusal. Reconnect/page
-        -- retries supply durable data if the endpoint disappears altogether.
+        -- Only throttling and lockdown warrant an indefinite pause. A
+        -- disconnected recipient must not block everyone else's updates.
+        b.failures=(b.failures or 0)+1
+        if (ok and result==12) or b.failures>=3 then
+            discardBatch(self,b)
+            if ok and result==12 and b.target and ns.Access and ns.Access.Drop then
+                ns.Access:Drop(b.target)
+            end
+            return
+        end
         self.nextSend=now()+5
         self.problem=string.format(L["Sending paused (%s)"],tostring(ok and result or "API"))
     end
@@ -346,8 +356,8 @@ function S:Request(peer, cursor, mode, token)
     job.sentAt=nil; job.queued=true
     self.requests[key]=job
     if not self:Queue({packet},peer.distribution,peer.distribution=="WHISPER" and peer.name or nil,"query:"..token,function(sent)
-        job.queued=false; job.sentAt=now(); if not sent then job.sentAt=now()-QUERY_WAIT end
-    end) then job.queued=false; job.sentAt=now()-QUERY_WAIT; return false end
+        job.queued=false; job.sentAt=now(); if not sent then job.sentAt=now()-QUERY_WAIT+30 end
+    end) then job.queued=false; job.sentAt=now()-QUERY_WAIT+2; return false end
     return true
 end
 function S:Reply(sender, distribution, token, cursor, mode)

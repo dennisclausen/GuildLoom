@@ -577,7 +577,7 @@ function T:Receive(packet, distribution, rawSender)
         local p=ns.Access:Peer(sender)
         if kind=="Q" then
             if #fields==2 and fields[2]==ownName() and ownGuild() then ns.RosterSync:Respond(sourceGuild,sender,distribution,stamp,ownGuild()) end
-        elseif kind=="D" and p and p.native and sourceGuild==p.home and sourceGuild~=ownGuild()
+        elseif kind=="D" and p and p.native and sourceGuild==p.home and (sourceGuild~=ownGuild() or ns.Access:Role()=="guest")
             and ns:Allows(sourceGuild,"roster","receive") and fields[2] and #fields[2]<=48 then
             ns.RosterSync:Receive(fields,sourceGuild,sender,distribution,stamp,guild)
         end
