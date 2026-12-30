@@ -48,6 +48,8 @@ local function backdrop(frame, isTooltip)
     local p = theme()
     local classic = ns.db and ns.db.style == "classic"
     local scale = frame:GetEffectiveScale() or 1
+    if frame.loomPalette==p and frame.loomScale==scale then return end
+    frame.loomPalette,frame.loomScale=p,scale
     if frame.SetSnapToPixelGrid then frame:SetSnapToPixelGrid(true) end
     frame:SetBackdrop({
         bgFile = classic and "Interface\\Tooltips\\UI-Tooltip-Background" or "Interface\\Buttons\\WHITE8X8",
@@ -58,6 +60,16 @@ local function backdrop(frame, isTooltip)
     frame:SetBackdropColor(unpack(p.bg))
     frame:SetBackdropBorderColor(unpack(p.border))
     if isTooltip then frame:SetFrameStrata("TOOLTIP") end
+end
+
+local function fit(frame)
+    if not frame then return end
+    local scale = math.max(.1, math.min(1, (UIParent:GetWidth()-24) / frame:GetWidth(),
+        (UIParent:GetHeight()-24) / frame:GetHeight()))
+    if frame.loomFit~=scale then
+        frame:SetScale(scale);frame.loomFit=scale
+        if frame.loomPalette then backdrop(frame) end
+    end
 end
 
 local function surface(kind, name, parent)
@@ -104,7 +116,7 @@ local function makeMovable(frame)
     end)
 end
 
-UI.Widgets={surface=surface,text=text,button=button,movable=makeMovable,theme=theme}
+UI.Widgets={surface=surface,text=text,button=button,movable=makeMovable,theme=theme,fit=fit}
 
 local function whisper(name)
     if not name then return end
@@ -144,7 +156,7 @@ function UI:HideHoverLater()
     end
 end
 
-function UI:ShowHover()
+function UI:ShowHover(summary)
     if ns.Access and (not ns.Access:Active() or not ns.Access:Can("roster")) then if self.hover then self.hover:Hide() end;return end
     if not self.hover then
         self.hover = surface("Frame", nil, UIParent)
@@ -189,19 +201,27 @@ function UI:ShowHover()
     local pinned=self.hover:IsMouseOver() or (self.playerMenu and self.playerMenu:IsShown())
     for _,row in ipairs(self.hover.rows) do if row:IsMouseOver() then pinned=true;break end end
     if not pinned then self.hoverSnapshot=nil end
-    if self.hoverSnapshot then rows,total,offset=self.hoverSnapshot,self.hoverTotal,self.hoverOffset
-    else rows,total,offset=ns.Model:HoverRows(14,self.hoverOffset,now());self.hoverSnapshot=rows;self.hoverTotal=total;self.hoverOffset=offset end
-    local summary = ns.Model:Summary(now())
-    local fresh={};for _,entry in ipairs(ns.Model:RosterRows({},now())) do fresh[entry.name:lower()]=entry end
+    local stamp, fresh = now()
+    if self.hoverSnapshot then
+        rows,total,offset=self.hoverSnapshot,self.hoverTotal,self.hoverOffset
+        -- Only a pinned list needs to reconcile old targets with a new roster.
+        fresh={}
+        for _,entry in ipairs(ns.Model:RosterRows({},stamp,true)) do fresh[entry.name:lower()]=entry end
+    else
+        rows,total,offset=ns.Model:HoverRows(14,self.hoverOffset,stamp)
+        self.hoverSnapshot,self.hoverTotal,self.hoverOffset=rows,total,offset
+    end
+    summary = summary or ns.Model:Summary(stamp)
     local count = math.min(#rows, #self.hover.rows)
-    self.hover:SetHeight(108 + count * 21)
+    self.hover:SetHeight(count==0 and 130 or 108 + count * 21)
     local modern=ns.db.style=="modern"
     self.hover:SetWidth(modern and 500 or 610)
+    fit(self.hover)
     self.hover:ClearAllPoints()
     local scale=self.hud.GetScale and self.hud:GetScale() or 1
     local top=self.hud.GetTop and self.hud:GetTop()
     local right=self.hud.GetRight and self.hud:GetRight()
-    local below=top and UIParent:GetHeight()-top*scale<self.hover:GetHeight()+5
+    local below=top and UIParent:GetHeight()-top*scale<self.hover:GetHeight()*self.hover.loomFit+5
     local side=right and right*scale>UIParent:GetWidth()/2 and "RIGHT" or "LEFT"
     self.hover:SetPoint((below and "TOP" or "BOTTOM")..side,self.hud,
         (below and "BOTTOM" or "TOP")..side,0,below and -3 or 3)
@@ -215,8 +235,11 @@ function UI:ShowHover()
     for i, row in ipairs(self.hover.rows) do
         row:SetWidth(modern and 472 or 580)
         local original = rows[i]
-        local item=original and ns.Copy(fresh[original.name:lower()] or original)
-        if item then item.obsolete=fresh[item.name:lower()]==nil end
+        local item=original
+        if original and fresh then
+            item=fresh[original.name:lower()]
+            if not item then item=ns.Copy(original);item.obsolete=true end
+        end
         row:SetShown(item ~= nil)
         if item then
             row.item=item
@@ -236,7 +259,11 @@ function UI:ShowHover()
     end
     self.hover.headers[4]:ClearAllPoints();self.hover.headers[4]:SetPoint("TOPLEFT",modern and 326 or 416,-56)
     self.hover.subtitle:SetWidth(modern and 472 or 580);self.hover.footer:SetWidth(modern and 472 or 580)
-    self.hover.footer:SetText(total>count and string.format(L["%d more · Scroll for more players · Right-click for actions"],total-count)
+    self.hover.footer:SetWordWrap(count==0)
+    self.hover.footer:SetHeight(count==0 and 40 or 15)
+    self.hover.footer:SetText(count==0 and (ns.db.shareRoster and L["No roster data yet. Connect to a GuildLoom user in each partner guild."]
+        or L["Data sharing is off. Enable it in Settings to see other guilds in the roster."])
+        or total>count and string.format(L["%d more · Scroll for more players · Right-click for actions"],total-count)
         or L["Left-click to whisper · Right-click for actions"])
     self.hover.footer:SetTextColor(unpack(theme().muted))
     backdrop(self.hover, true)
@@ -260,17 +287,31 @@ local function createHUD()
     hud:SetScript("OnEnter", function() UI:ShowHover() end)
     hud:SetScript("OnLeave", function() UI:HideHoverLater() end)
     hud:SetScript("OnClick", function(_, mouseButton)
+        if UI.hover then UI.hover:Hide() end
         if mouseButton == "RightButton" then UI:OpenSettings() else UI:Toggle() end
     end)
     hud:RegisterEvent("UI_SCALE_CHANGED")
     hud:RegisterEvent("DISPLAY_SIZE_CHANGED")
-    hud:SetScript("OnEvent", function() UI:Refresh() end)
+    hud:SetScript("OnEvent", function()
+        fit(UI.window);fit(UI.settingsFallback);fit(UI.personalEditor);fit(UI.playerMenu)
+        fit(ns.AllianceUI and ns.AllianceUI.window)
+        fit(ns.Emoji and ns.Emoji.picker)
+        UI.parentScale=nil
+        UI.hud.lastWidth=nil
+        UI:Refresh()
+    end)
 end
 
 local function sizeHUD(hud)
     -- Measure independently of the visible columns, so their previous widths
     -- cannot truncate the measurement after a rename or a theme/scale change.
     local measure = hud.measure
+    local parentWidth = UIParent:GetWidth()
+    local font=theme().font
+    if hud.lastWidth==parentWidth and hud.lastScale==ns.db.scale and hud.lastFont==font
+        and hud.lastLabel==hud.label:GetText() and hud.lastCount==hud.count:GetText() then return end
+    hud.lastWidth,hud.lastScale,hud.lastFont=parentWidth,ns.db.scale,font
+    hud.lastLabel,hud.lastCount=hud.label:GetText(),hud.count:GetText()
     local function width()
         if measure.GetUnboundedStringWidth then return measure:GetUnboundedStringWidth() end
         return measure:GetStringWidth()
@@ -283,7 +324,6 @@ local function sizeHUD(hud)
     measure:SetFont(theme().font, 12)
     measure:SetText(hud.label:GetText())
     local desired = math.max(202, math.ceil(width()) + countWidth + 34)
-    local parentWidth = UIParent:GetWidth()
     local maximum = parentWidth and parentWidth > 24 and (parentWidth - 24) / (ns.db.scale or 1) or desired
     local hudWidth = math.min(desired, math.floor(maximum))
     countWidth = math.min(countWidth, math.max(1, hudWidth - 58))
@@ -344,7 +384,7 @@ function UI:EditPersonal(name,kind)
     f.title:SetText(kind=="note" and L["Private note"] or L["Link alt to main"])
     f.caption:SetText(safe(name).."\n"..(kind=="note" and L["Saved locally. Up to 256 bytes."] or L["Saved locally. Enter the main's full Name-Realm."]))
     f.edit:SetText(kind=="note" and ns.Model:Note(name) or ((ns.Model:Main(name)~=name and ns.Model:Main(name)) or ""))
-    f.error:SetText("");f:Show()
+    fit(f);f.error:SetText("");f:Show()
 end
 function UI:OpenPlayerMenu(name,owner)
     local target=ns:CanonicalName(name);if not target then return end
@@ -369,7 +409,7 @@ function UI:OpenPlayerMenu(name,owner)
     end
     local f=self.playerMenu;f.target=target;f.title:SetText(safe(target))
     f.favorite.label:SetText(ns.Model:IsFavorite(target) and L["Remove from favorites"] or L["Add to favorites"])
-    f:ClearAllPoints();f:SetPoint("TOPLEFT",owner or self.hud,"BOTTOMLEFT",0,-3);f:Show()
+    fit(f);f:ClearAllPoints();f:SetPoint("TOPLEFT",owner or self.hud,"BOTTOMLEFT",0,-3);f:Show()
 end
 local function openAllianceOptions()
     if ns.AllianceUI and ns.AllianceUI.Toggle then ns.AllianceUI:Toggle() else ns:Print(L["Alliance options are not available yet."]) end
@@ -379,6 +419,7 @@ local function createMain()
     local f = surface("Frame", "GuildLoomWindow", UIParent)
     UI.window = f
     f:SetSize(760, 582)
+    fit(f)
     f:SetPoint("CENTER")
     f:SetFrameStrata("HIGH")
     makeMovable(f)
@@ -410,24 +451,23 @@ local function createMain()
     button(f, L["Refresh"], 112, 628, -68, function() ns.Transport:RequestRefresh() end)
     local function filterChanged() UI.offset=0;UI.allowReorder=true;UI:RefreshRows() end
     local classOrder={false,"WARRIOR","PALADIN","HUNTER","ROGUE","PRIEST","SHAMAN","MAGE","WARLOCK","DRUID","DEATHKNIGHT","MONK","DEMONHUNTER","EVOKER"}
-    f.classFilter=button(f,L["All classes"],100,20,-107,function()
+    f.classFilter=button(f,L["All classes"],110,20,-107,function()
         UI.classIndex=((UI.classIndex or 1)%#classOrder)+1;UI.classToken=classOrder[UI.classIndex] or nil;filterChanged()
     end)
-    f.zoneFilter=button(f,L["My zone"],104,130,-107,function() UI.myZone=not UI.myZone;filterChanged() end)
-    f.favoriteFilter=button(f,L["Favorites"],94,244,-107,function() UI.onlyFavorites=not UI.onlyFavorites;filterChanged() end)
-    f.altFilter=button(f,L["Group alts"],118,348,-107,function() UI.collapseAlts=not UI.collapseAlts;filterChanged() end)
-    local levelLabel=text(f,11,"TOPLEFT",478,-114,42);levelLabel:SetText(L["Level"])
+    f.zoneFilter=button(f,L["My zone"],98,136,-107,function() UI.myZone=not UI.myZone;filterChanged() end)
+    f.favoriteFilter=button(f,L["Favorites"],90,240,-107,function() UI.onlyFavorites=not UI.onlyFavorites;filterChanged() end)
+    f.altFilter=button(f,L["Group alts"],122,336,-107,function() UI.collapseAlts=not UI.collapseAlts;filterChanged() end)
+    local levelLabel=text(f,11,"TOPLEFT",466,-114,42);levelLabel:SetText(L["Level"])
     local function levelInput(x)
-        local bg=surface("Frame",nil,f);bg:SetSize(48,26);bg:SetPoint("TOPLEFT",x,-107)
+        local bg=surface("Frame",nil,f);bg:SetSize(42,26);bg:SetPoint("TOPLEFT",x,-107)
         local edit=CreateFrame("EditBox",nil,bg);edit:SetPoint("TOPLEFT",6,-5);edit:SetPoint("BOTTOMRIGHT",-6,5)
         edit:SetFont(theme().font,12);edit:SetAutoFocus(false);edit:SetMaxLetters(3)
         if edit.SetNumeric then edit:SetNumeric(true) end
         edit:SetScript("OnTextChanged",filterChanged);edit:SetScript("OnEscapePressed",function(self) self:ClearFocus() end);return edit
     end
-    f.minLevel=levelInput(520);local dash=text(f,12,"TOPLEFT",578,-113,12);dash:SetText("–");f.maxLevel=levelInput(598)
-    button(f,L["Reset filters"],84,656,-107,function()
-        UI.classIndex=1;UI.classToken=nil;UI.myZone=false;UI.onlyFavorites=false;UI.collapseAlts=false
-        f.minLevel:SetText("");f.maxLevel:SetText("");f.search:SetText("");filterChanged()
+    f.minLevel=levelInput(508);local dash=text(f,12,"TOPLEFT",554,-113,12);dash:SetText("–");f.maxLevel=levelInput(566)
+    button(f,L["Reset filters"],124,616,-107,function()
+        UI:ResetFilters()
     end)
     local headers = { { L["PLAYER"], 22, 234,"name" }, { "LVL", 263, 49,"level" }, { L["GUILD"], 322, 184,"guild" }, { L["ZONE"], 512, 198,"zone" } }
     f.headers={}
@@ -489,6 +529,7 @@ local function createMain()
         UI:RefreshRows()
     end)
     f.empty = text(f, 13, "TOPLEFT", 24, -188, 680)
+    f.empty:SetWordWrap(true)
     f.empty:SetText(L["No roster data yet. Connect to a GuildLoom user in each partner guild."])
     f.page = text(f, 11, "TOPLEFT", 22, -466, 690)
     f.guildSummary = text(f, 12, "TOPLEFT", 22, -489, 713)
@@ -505,15 +546,26 @@ local function createMain()
     f.brand:SetJustifyH("RIGHT")
     f.brand:SetText("GuildLoom " .. tostring(ns.VERSION or ""))
     f.brand:ClearAllPoints();f.brand:SetPoint("BOTTOMRIGHT",f,"BOTTOMRIGHT",-20,4)
-    f:SetScript("OnShow", function() UI:Refresh() end)
+    f:SetScript("OnShow", function() UI.allowReorder=true;UI:Refresh() end)
     f:Hide()
 end
 
+function UI:ResetFilters()
+    local f=self.window
+    self.filterIndex,self.classIndex,self.classToken=0,1,nil
+    self.myZone,self.onlyFavorites,self.collapseAlts=false,false,false
+    self.resettingFilters=true
+    f.minLevel:SetText("");f.maxLevel:SetText("");f.search:SetText("")
+    self.resettingFilters=nil
+    self.offset,self.allowReorder=0,true
+    self:RefreshRows()
+end
+
 function UI:RefreshRows()
-    if not self.window or not ns.db then return end
+    if self.resettingFilters or not self.window or not self.window:IsShown() or not ns.db then return end
     local f = self.window
     if not self.allowReorder then
-        for _,row in ipairs(f.rows) do if row:IsMouseOver() then self.pendingRosterRefresh=true;return end end
+        for _,row in ipairs(f.rows) do if row:IsShown() and row:IsMouseOver() then self.pendingRosterRefresh=true;return end end
     end
     self.allowReorder=nil;self.pendingRosterRefresh=nil
     local index = self.filterIndex or 0
@@ -561,7 +613,11 @@ function UI:RefreshRows()
         end
     end
     f.empty:SetShown(#rows == 0)
-    f.empty:SetText(invalid and L["Check the level range. Use 1–255 and keep the minimum at or below the maximum."] or L["No players match. Check your filters and alliance connection."])
+    local filtered=search~="" or guild or self.classToken or minLevel or maxLevel or self.myZone or self.onlyFavorites
+    f.empty:SetText(invalid and L["Check the level range. Use 1–255 and keep the minimum at or below the maximum."]
+        or filtered and L["No players match. Check your filters and alliance connection."]
+        or not ns.db.shareRoster and L["Data sharing is off. Enable it in Settings to see other guilds in the roster."]
+        or L["No roster data yet. Connect to a GuildLoom user in each partner guild."])
     f.page:SetText(#rows == 0 and L["0 players"] or string.format(L["%d–%d of %d players · Use the mouse wheel to scroll · Click to whisper"], self.offset + 1, math.min(#rows, self.offset + ROWS), #rows))
     f.page:SetTextColor(unpack(theme().muted))
 end
@@ -670,12 +726,15 @@ local function createSettings()
     fields.network = input(c, L["Alliance ID (e.g. stories-zdf)"], 326, -96, 290, 28)
     fields.channel = input(c, L["Shared WoW channel"], 18, -158, 598, 28)
     fields.guilds = input(c, L["Guilds – one name per line"], 18, -220, 290, 78, true)
-    fields.contacts = input(c, L["Contacts – one Name-Realm per line"], 326, -220, 290, 78, true)
+    fields.contacts = input(c, L["Contacts – one Name-Realm per line"], 326, ns.Access and -238 or -220, 290, ns.Access and 62 or 78, true)
     local accessEntry
     if ns.Access then
         accessEntry=button(c,L["Manage access"],290,326,-116,function() if ns.AccessUI then ns.AccessUI:Open() end end)
-        local accessHint=text(c,12,"TOPLEFT",18,-163,598)
-        accessHint:SetWordWrap(true);accessHint:SetHeight(130)
+        local contactsHint=text(c,11,"TOPLEFT",18,-238,290)
+        contactsHint:SetWordWrap(true);contactsHint:SetHeight(82)
+        contactsHint:SetText(L["Optional fallback if discovery fails. Add an online alliance member from each missing guild. Both players should add each other."])
+        local accessHint=text(c,11,"TOPLEFT",18,-150,598)
+        accessHint:SetWordWrap(true);accessHint:SetHeight(84)
         accessHint:SetText(L["Your access key supplies the alliance profile, guilds and connection settings. You cannot import public profile codes or edit the alliance ID or channels here.\n\nTo join, paste your full private key under Access. For personal invitations, the issuer must be online to confirm your request."])
     end
     local hint = text(c, 11, "TOPLEFT", 18, -326, 598)
@@ -721,8 +780,8 @@ local function createSettings()
             candidate.network = fields.network:GetText()
             candidate.channel = fields.channel:GetText()
             candidate.guilds = lines(fields.guilds:GetText())
-            candidate.contacts = lines(fields.contacts:GetText())
         end
+        candidate.contacts = lines(fields.contacts:GetText())
         candidate.style = panel.pendingStyle
         local scaleText = (fields.scale:GetText() or ""):gsub(",", ".")
         candidate.scale = tonumber(scaleText)
@@ -743,10 +802,12 @@ local function createSettings()
         panel.error:SetTextColor(unpack(theme().accent))
     end)
     button(c, L["Reset HUD"], 166, 224, -663, function()
-        ns.db.position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 }
-        ns.db.hudAnchor = "minimap"
+        ns.db.position = ns.Copy(ns.DEFAULTS.position)
+        ns.db.hudAnchor,ns.db.scale,ns.db.hud = "minimap",1,true
+        fields.hudDock:SetChecked(true);fields.scale:SetText("1.00");fields.hud:SetChecked(true)
         UI:Refresh()
         panel.error:SetText(L["HUD position reset."])
+        panel.error:SetTextColor(unpack(theme().accent))
     end)
     button(c, L["Alliance roster"], 166, 402, -663, function() UI:Toggle() end)
     button(c,L["Alliance options"],194,18,-701,openAllianceOptions)
@@ -756,7 +817,7 @@ local function createSettings()
             ns.Welcome:Open()
         end)
     end
-    panel:SetScript("OnShow", function()
+    function panel:LoadSettings()
         if not ns.db then return end
         fields.label:SetText(ns.db.label)
         fields.network:SetText(ns.db.network)
@@ -764,7 +825,7 @@ local function createSettings()
         fields.guilds:SetText(table.concat(ns.db.guilds, "\n"))
         fields.contacts:SetText(table.concat(ns.db.contacts or {}, "\n"))
         if ns.Access then
-            for _,key in ipairs({"network","channel","guilds","contacts"}) do fields[key].container:Hide();fields[key].caption:Hide() end
+            for _,key in ipairs({"network","channel","guilds"}) do fields[key].container:Hide();fields[key].caption:Hide() end
         end
         fields.scale:SetText(string.format("%.2f", ns.db.scale))
         fields.hud:SetChecked(ns.db.hud)
@@ -776,14 +837,16 @@ local function createSettings()
         panel.pendingStyle = ns.db.style
         fields.style.label:SetText(ns.db.style == "classic" and L["Classic style"] or L["Modern style"])
         panel.error:SetText("")
-    end)
-    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+    end
+    panel:SetScript("OnShow", panel.LoadSettings)
+    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory and Settings.OpenToCategory then
         local category = Settings.RegisterCanvasLayoutCategory(panel, "GuildLoom")
         Settings.RegisterAddOnCategory(category)
         UI.category = category
     else
         local fallback = surface("Frame", "GuildLoomSettingsWindow", UIParent)
         fallback:SetSize(710, 710)
+        fit(fallback)
         fallback:SetPoint("CENTER")
         fallback:SetFrameStrata("DIALOG")
         makeMovable(fallback)
@@ -809,16 +872,17 @@ end
 
 function UI:Refresh()
     if not self.hud or not ns.db then return end
-    if self.window.emoji then
-        self.window.emoji:SetShown(ns.db.chatEmoji)
-        if not ns.db.chatEmoji then ns.Emoji:Close() end
-    end
-    if ns.Access and (not ns.Access:Active() or not ns.Access:Can("roster")) then
-        self.hud:Hide();self.window:Hide()
+    if self.network and self.network~=ns.db.network then
         if self.hover then self.hover:Hide() end
         if self.playerMenu then self.playerMenu:Hide() end
         if self.personalEditor then self.personalEditor:Hide() end
-        return
+        if self.settings:IsShown() then self.settings:LoadSettings() end
+        self:ResetFilters()
+    end
+    self.network=ns.db.network
+    if self.window.emoji then
+        self.window.emoji:SetShown(ns.db.chatEmoji)
+        if not ns.db.chatEmoji then ns.Emoji:Close() end
     end
     local p = theme()
     local scale = UIParent:GetEffectiveScale()
@@ -831,24 +895,40 @@ function UI:Refresh()
         self.hud:SetScale(ns.db.scale or 1)
         for _, frame in ipairs(self.surfaces or {}) do backdrop(frame) end
         self.window.search:SetFont(p.font, 13)
+        self.window.minLevel:SetFont(p.font,12);self.window.maxLevel:SetFont(p.font,12)
+        if self.personalEditor then self.personalEditor.edit:SetFont(p.font,12) end
         for _, field in pairs(self.settings.fields) do
             if field.GetObjectType and field:GetObjectType() == "EditBox" then field:SetFont(p.font, 13) end
         end
         self.window.scroll:GetThumbTexture():SetVertexColor(unpack(p.accent))
     end
+    if ns.Access and (not ns.Access:Active() or not ns.Access:Can("roster")) then
+        self.hud:Hide();self.window:Hide()
+        if self.hover then self.hover:Hide() end
+        if self.playerMenu then self.playerMenu:Hide() end
+        if self.personalEditor then self.personalEditor:Hide() end
+        return
+    end
     if not self.hud.moving then
         local pos = ns.db.position or ns.DEFAULTS.position
-        self.hud:ClearAllPoints()
-        if ns.db.hudAnchor=="minimap" and Minimap then self.hud:SetPoint("BOTTOMRIGHT",Minimap,"BOTTOMLEFT",-36,0)
-        else self.hud:SetPoint(pos.point or "CENTER", UIParent, pos.relativePoint or "CENTER", pos.x or 0, pos.y or -180) end
+        local anchor=ns.db.hudAnchor=="minimap" and Minimap or UIParent
+        if self.hudAnchor~=anchor or self.hudPosition~=pos then
+            self.hudAnchor,self.hudPosition=anchor,pos
+            self.hud:ClearAllPoints()
+            if anchor==UIParent then self.hud:SetPoint(pos.point or "CENTER", UIParent, pos.relativePoint or "CENTER", pos.x or 0, pos.y or -180)
+            else self.hud:SetPoint("BOTTOMRIGHT",Minimap,"BOTTOMLEFT",-36,0) end
+        end
     end
     self.hud:SetShown(ns.db.hud ~= false)
     if ns.db.hud == false and self.hover then self.hover:Hide() end
+    if not self.hud:IsShown() and not self.window:IsShown() then return end
     local summary = ns.Model:Summary(now())
     self.hud.label:SetText(safe(ns.db.label))
-    self.hud.count:SetText(tostring(summary.online) .. " ●")
+    self.hud.count:SetText(tostring(summary.online) .. (summary.fresh == summary.total and " ●" or " ?"))
     sizeHUD(self.hud)
     self.hud.count:SetTextColor(unpack(summary.fresh == summary.total and p.accent or p.muted))
+    if self.hover and self.hover:IsShown() then self:ShowHover(summary) end
+    if not self.window:IsShown() then return end
     self.window.title:SetText(safe(ns.db.label) .. "  ·  " .. string.format(L["%d online"], summary.online))
     self.window.title:SetTextColor(unpack(p.accent))
     self.window.caption:SetText(safe(ns:Status()))
@@ -857,8 +937,7 @@ function UI:Refresh()
     self.window.guildSummary:SetTextColor(unpack(p.muted))
     self.window.brand:SetTextColor(unpack(p.muted))
     self.window.searchHint:SetTextColor(unpack(p.muted))
-    if self.window:IsShown() then self:RefreshRows() end
-    if self.hover and self.hover:IsShown() then self:ShowHover() end
+    self:RefreshRows()
 end
 
 function UI:Toggle()

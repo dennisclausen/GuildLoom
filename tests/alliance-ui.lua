@@ -46,3 +46,24 @@ for _,style in ipairs({"modern","classic"}) do
     v:Toggle("stats")
     check(not v.window:IsShown(),"toggle closes the window")
 end
+do
+    local current=a.RecipeRows
+    local calls=0
+    a.RecipeRows=function()
+        calls=calls+1
+        local rows={}
+        for i=1,17 do rows[i]={text="Recipe "..i,profession="Alchemy",owner="Test"} end
+        return rows
+    end
+    v:Open("craft")
+    local row=v.rows[1]
+    row.scripts.OnEnter(row);row.scripts.OnLeave(row)
+    check(calls==1,"moving the pointer between rows leaves the recipe index untouched")
+    row.scripts.OnEnter(row);v:Refresh();row.scripts.OnLeave(row)
+    check(calls==2,"an update held during hover is applied on leave")
+    v.window.scripts.OnMouseWheel(v.window,-1)
+    check(v.offset==8 and row.item[1]=="Recipe 9","mouse wheel and next button use the same recipe pages")
+    v.window.scripts.OnMouseWheel(v.window,-10)
+    check(v.offset==16 and row.item[1]=="Recipe 17","last partial page remains reachable")
+    v.window:Hide();a.RecipeRows=current
+end

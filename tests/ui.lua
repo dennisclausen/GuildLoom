@@ -180,7 +180,23 @@ ui:Refresh()
 check(ui.hud.label.width>=ui.hud.label:GetUnboundedStringWidth(),"fallback measures text without the preceding wrapped width")
 ui.hud.measure.GetUnboundedStringWidth=realWidthMethod
 ns.db.label=initialLabel;ui:Refresh()
+check(ui.hud.count:GetText()=="0 ?","incomplete reports are indicated directly on the HUD without relying on color")
+ui.window.rows[1].mouseOver=true
+ui:Toggle()
 check(ui.window.guildSummary:GetText():find("?",1,true),"unknown coverage visible")
+check(ui.window.empty:IsShown() and ui.window.empty:GetText()==ns.L["No roster data yet. Connect to a GuildLoom user in each partner guild."],
+    "opening above the pointer still loads a useful first-connection message")
+ui.window.rows[1].mouseOver=false
+ui:Toggle()
+do
+    local prior,passes=ns.Model.Summary,0
+    ns.Model.Summary=function(...) passes=passes+1;return prior(...) end
+    ns.db.hud=false;ui:Refresh()
+    check(passes==0,"hidden HUD and closed roster do not scan members")
+    ns.db.hud=true;ui:Refresh()
+    check(passes==1,"showing the HUD computes current coverage")
+    ns.Model.Summary=prior
+end
 ui:OpenSettings()
 check(settingsOpened==7,"native settings opens category id")
 ui.settings:Show()
@@ -209,7 +225,13 @@ check(whispered=="Player01-ForeverPvE","roster click uses native whisper")
 ui.window.search:SetText("no such player")
 check(ui.window.empty:IsShown() and ui.window.empty:GetText():find(ns.L["No players match. Check your filters and alliance connection."],1,true),"empty search state")
 ui.window.search:SetText("")
-ui:ShowHover()
+do
+    local prior,passes=ns.Model.RosterRows,0
+    ns.Model.RosterRows=function(...) passes=passes+1;return prior(...) end
+    ui:ShowHover()
+    check(passes==1,"a fresh hover builds the roster only once")
+    ns.Model.RosterRows=prior
+end
 check(ui.window.title:GetText()==allianceName.."  ·  31 online" and ui.hover.title:GetText()==ui.window.title:GetText(),
     "hover and roster share the full alliance name and current count")
 check(#ui.hover.rows==14 and ui.hover.footer:GetText():find(string.format(ns.L["%d more · Scroll for more players · Right-click for actions"],17),1,true),"hover preview is bounded")
@@ -346,8 +368,28 @@ local function findButton(parent,caption)
     for _,obj in ipairs(objects) do if obj.parent==parent and obj.label and obj.label:GetText()==caption then return obj end end
     error("Button not found: "..caption)
 end
+do
+    ui.settings:Hide();ui.settings:Show()
+    click(findButton(save.parent,ns.L["Reset HUD"]))
+    check(ns.db.hudAnchor=="minimap" and ui.settings.fields.hudDock:GetChecked() and
+        ui.settings.fields.scale:GetText()=="1.00" and ui.settings.fields.hud:GetChecked(),"reset synchronizes unsaved HUD controls")
+    click(save)
+    check(ns.db.hudAnchor=="minimap" and ns.db.hud and ns.db.scale==1,"save after reset cannot restore the old HUD position")
+    ui.settings:Hide()
+end
 for _,style in ipairs({"modern","classic"}) do
     ns.db.style=style;populate(20,20);ui:ShowHover();local counts=shownGuilds()
+    check(not ui.hud.count:GetText():find("?",1,true),style.." complete reports clear the HUD warning")
+    UIParent:SetSize(480,380);ui.hud.scripts.OnEvent(ui.hud,"DISPLAY_SIZE_CHANGED")
+    for _,frame in ipairs({ui.window,ui.hover}) do
+        check(frame.width*frame.scale<=456.01 and frame.height*frame.scale<=356.01,style.." visible window fits after resizing")
+    end
+    UIParent:SetSize(1920,1080);ui.hud.scripts.OnEvent(ui.hud,"UI_SCALE_CHANGED")
+    check(ui.window.scale==1 and ui.hover.scale==1,style.." original size restored on a large display")
+    for _,button in ipairs({ui.window.classFilter,ui.window.zoneFilter,ui.window.favoriteFilter,
+        ui.window.altFilter,findButton(ui.window,ns.L["Reset filters"])}) do
+        check(button.label:GetUnboundedStringWidth()<=button.label.width,style.." complete filter caption "..button.label:GetText())
+    end
     check(counts.stories==7 and counts["ZDF Fernsehgarten"]==7,style.." hover gives both full guilds seven slots")
     ui.hover:Hide();populate(2,20);ui:ShowHover();counts=shownGuilds()
     check(counts.stories==2 and counts["ZDF Fernsehgarten"]==12,style.." spare hover slots go to remaining guild")
@@ -402,6 +444,16 @@ check(model.snapshots.stories.rows[1].note==nil and model.snapshots.stories.rows
 assert(model:SetNote("S Player 04","Privater Suchbegriff"));assert(model:SetMain("S Player 02","S Player 01"))
 ui.window.search:SetText("Suchbegriff")
 check(ui.window.rows[1].item.name=="S Player 04-ForeverPvE" and not ui.window.rows[2]:IsShown(),"roster search includes private notes")
+click(ui.window.filter)
+do
+    local prior,passes=model.RosterRows,0
+    model.RosterRows=function(...) passes=passes+1;return prior(...) end
+    click(findButton(ui.window,ns.L["Reset filters"]))
+    check(ui.filterIndex==0 and ui.window.filter.label:GetText()==ns.L["All guilds"] and ui.maxOffset==28,
+        "reset clears the guild filter as well as search and level fields")
+    check(passes==1,"reset batches multiple edit callbacks into one roster refresh")
+    model.RosterRows=prior
+end
 click(findButton(ui.window,ns.L["Reset filters"]))
 for _=1,14 do if ui.classToken=="MAGE" then break end;click(ui.window.classFilter) end
 click(ui.window.zoneFilter);ui.window.minLevel:SetText("15");ui.window.maxLevel:SetText("18")
@@ -428,6 +480,17 @@ local total=0;for _ in pairs(seen) do total=total+1 end
 check(total==17,"more than fourteen active guilds are all reachable by hover scrolling")
 local tags={};for _,guild in ipairs(ns.db.guilds) do local tag=model:GuildTag(guild);check(not tags[tag],"generic guild tags stay distinct");tags[tag]=true end
 ui.hover:Hide();ns.db.guilds=savedGuilds;model:Reset()
+do
+    ui:ShowHover()
+    check(ui.hover.footer:GetText()==ns.L["Data sharing is off. Enable it in Settings to see other guilds in the roster."] and
+        ui.hover.footer:GetStringHeight()<=ui.hover.footer.height,"empty hover explains disabled sharing in the available space")
+    ui:EditPersonal("Player01","note");ui.window.search:SetText("previous alliance")
+    ui.settings:Show();ui.settings.fields.contacts:SetText("Previous Contact-Test")
+    ns.db.network="new-alliance";ui:Refresh()
+    check(not ui.hover:IsShown() and not ui.personalEditor:IsShown() and ui.window.search:GetText()=="" and
+        ui.settings.fields.contacts:GetText()=="","alliance switch discards hover targets, personal editors, filters and stale contact drafts")
+    ui.settings:Hide();ns.db.network=network;ui:Refresh()
+end
 local optionOpens=0;ns.AllianceUI={Toggle=function() optionOpens=optionOpens+1 end}
 click(findButton(ui.window,ns.L["Alliance options"]))
 local settingsOptions
@@ -439,6 +502,9 @@ ns.UI=nil
 assert(loadfile("GuildLoom/UI.lua"))("GuildLoom",ns)
 ns.UI:Create(); ns.UI:OpenSettings()
 check(ns.UI.settingsFallback:IsShown() and ns.UI.settings.fields.label:GetText()==ns.db.label,"standalone settings fallback")
+UIParent:SetSize(720,550);ns.UI.hud.scripts.OnEvent(ns.UI.hud,"DISPLAY_SIZE_CHANGED")
+check(ns.UI.settingsFallback.height*ns.UI.settingsFallback.scale<=526.01,"fallback settings keep Save reachable on small screens")
+UIParent:SetSize(1920,1080);ns.UI.hud.scripts.OnEvent(ns.UI.hud,"DISPLAY_SIZE_CHANGED")
 assert(loadfile("tests/alliance-ui.lua"))(ns,check)
 for _,key in ipairs(globals) do _G[key]=original[key] end
 print("UI behavior: "..checks.." checks passed (mock; real-client rendering still required)")

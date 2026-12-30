@@ -206,11 +206,12 @@ function V:Create()
     local frame=W.surface("Frame","GuildLoomAllianceWindow",UIParent)
     self.window=frame
     frame:SetSize(770,566); frame:SetPoint("CENTER"); frame:SetFrameStrata("FULLSCREEN_DIALOG")
+    W.fit(frame)
     W.movable(frame)
     frame:Hide()
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomAllianceWindow" end
     frame:EnableMouseWheel(true)
-    frame:SetScript("OnMouseWheel",function(_,d) if V.active~="privacy" then move(-d) end end)
+    frame:SetScript("OnMouseWheel",function(_,d) if V.table:IsShown() then move(-d*PAGE) end end)
     frame:SetScript("OnHide",function() V.pending=nil; V.confirm=nil end)
     self.title=note(frame,"",23,16,683,17)
     btn(frame,"×",715,10,32,function() frame:Hide() end)
@@ -243,7 +244,11 @@ function V:Create()
                 GameTooltip:Show()
             end
         end)
-        row:SetScript("OnLeave",function(b) b.hovered=nil; if GameTooltip then GameTooltip:Hide() end; V:Refresh() end)
+        row:SetScript("OnLeave",function(b)
+            b.hovered=nil
+            if GameTooltip then GameTooltip:Hide() end
+            if V.deferred then V:Refresh() end
+        end)
         row:SetScript("OnClick",function(b) if b.item and b.item.action then b.item.action() end end)
     end
     btn(self.table,L["Back"],22,365,108,function() move(-PAGE) end)
@@ -319,7 +324,9 @@ function V:Refresh(timer)
     if not self.window or not self.window:IsShown() then return end
     if timer and self.active~="diagnose" and self.active~="pvp" and self.active~="stats" then return end
     if self.configKey~=ns.db.network.."\031"..table.concat(ns.db.guilds,"\031") then
-        self:LoadRules(); self.confirm=nil; self.pending=nil
+        self:LoadRules(); self.confirm=nil; self.pending=nil; self.offset=0
+        for _,row in ipairs(self.rows) do row.hovered=nil end
+        message(true,"")
     end
     self.title:SetText(ns:SafeText(ns.db.label.."  ·  "..L["Alliance options"]))
     self.title:SetTextColor(unpack(W.theme().accent))
@@ -344,7 +351,8 @@ function V:Refresh(timer)
             " "..L["Applications, decisions, ledger and notes stay local. Map pins require zone sharing. Confirm before sharing your location."])
         return
     end
-    for _,row in ipairs(self.rows) do if row.hovered then return end end
+    for _,row in ipairs(self.rows) do if row.hovered then self.deferred=true;return end end
+    self.deferred=nil
     local headers,items=self:Data(p)
     for i,f in ipairs(self.columns) do f:SetText(headers[i]); f:SetTextColor(unpack(W.theme().accent)) end
     self.maxOffset=math.max(0,math.floor((#items-1)/PAGE)*PAGE)
@@ -370,7 +378,7 @@ function V:Open(id)
     self.offset,self.confirm,self.pending=0,nil,nil
     if self.panels.profile.apply then self.panels.profile.apply.label:SetText(L["Preview"]) end
     for _,row in ipairs(self.rows) do row.hovered=nil end
-    self.window:SetScale(math.min(1,(UIParent:GetWidth()-20)/770,(UIParent:GetHeight()-20)/566))
+    W.fit(self.window)
     self.window:Show()
     self.window:Raise()
     message(true,"")

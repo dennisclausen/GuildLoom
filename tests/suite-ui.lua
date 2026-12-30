@@ -29,7 +29,7 @@ function M:SetScript(k,v) self.scripts[k]=v end
 function M:RegisterEvent(k) self.events=self.events or {};self.events[k]=true end
 function M:SetShown(v) if v then self:Show() else self:Hide() end end
 function M:Show() local changed=not self.shown;self.shown=true;if changed and self.scripts.OnShow then self.scripts.OnShow(self) end end
-function M:Hide() self.shown=false end
+function M:Hide() local changed=self.shown;self.shown=false;if changed and self.scripts.OnHide then self.scripts.OnHide(self) end end
 function M:IsShown() return self.shown end
 function M:SetEnabled(v) self.enabled=v==true end
 function M:IsEnabled() return self.enabled end
@@ -79,6 +79,13 @@ ns.Services={Status=function() return "2 Gilden · Datenaustausch aktiv" end,Pub
 local F,A,S=ns.Features,ns.Activities,ns.SuiteUI
 S:Create()
 check(not S.window:IsShown() and S.window:GetWidth()==900,"suite is lazy hidden workspace")
+do
+    local old,count=S.GetItems,0
+    S.GetItems=function(...) count=count+1;return old(...) end
+    ns:Changed()
+    check(count==0,"a background refresh does no list work for a closed hub")
+    S.GetItems=old
+end
 check(S.window.scale<1 and S.window:GetWidth()*S.window.scale<=UIParent:GetWidth()-24 and S.window:GetHeight()*S.window.scale<=UIParent:GetHeight()-24,"workspace fits small display")
 check(S.window.bg[1]==.105 and S.window.border[1]==.02,"modern screenshot palette")
 local tabCount=0;for _ in pairs(S.window.tabs) do tabCount=tabCount+1 end;check(tabCount==12,"all twelve modules reachable")
@@ -91,6 +98,16 @@ local function value(i,text) S.controls[i].edit:SetText(text) end
 S:Toggle("office");value(1,"Guild Friend");value(2,"Organisator");action(ns.L["Assign office"])
 check(#F:List("OFFICE")==1,"office form creates real record")
 check(S.window.title:GetText()=="G‘schichten aus dem Fernsehgarten · "..ns.L["Alliance hub"],"alliance name in suite title")
+do
+    local border,firstFont=S.window.backdrop,S.window.title.SetFont
+    local calls=0
+    S.window.title.SetFont=function(...) calls=calls+1;firstFont(...) end
+    S:Refresh();S:Refresh()
+    check(calls==0 and S.window.backdrop==border,"periodic refreshes reuse unchanged hub fonts and borders")
+    S.window.title.SetFont=firstFont
+    UIParent:SetSize(1680,1050);S.window.scripts.OnEvent(S.window)
+    check(S.window.backdrop~=border and S.window.backdrop.edgeSize==1,"screen changes recalculate modern border widths")
+end
 local renamed=ns.Copy(ns.db); renamed.label="Another alliance"
 local previousStore=F.store
 check(ns:ApplyConfig(renamed) and S.window.title:GetText()=="Another alliance · "..ns.L["Alliance hub"]
@@ -139,6 +156,13 @@ ns.db.style="classic";S:Refresh();check(S.window.backdrop.edgeFile=="Interface\\
 S:ShowCopy("Test","one\ntwo");local marked=false
 for _,o in ipairs(objects) do if o.label and o.label:GetText()==ns.L["Select all"] then o.scripts.OnClick(o);marked=S.copy.edit.highlighted end end
 check(marked and S.copy.edit.focused,"copy dialog supports select all")
+S.copy:Hide()
+check(S.copy.edit:GetText()=="" and S.copy.measure:GetText()=="" and not S.copy.edit.focused,
+    "closing a copy dialog clears the hidden export and keyboard focus")
+S:ShowTab("requests")
+check(not action(ns.L["Invite to group"],true):IsEnabled(),"no group invitation button without a request")
+S:ShowTab("events");S.window.search:SetText("no match")
+check(not action(ns.L["Invite attendee"],true):IsEnabled(),"no attendee invitation button without a selected raid")
 -- Every new workflow is exercised through the actual themed action callbacks.
 for _,style in ipairs({"modern","classic"}) do
     ns.db.style=style;S:ShowTab("applications")
@@ -181,5 +205,35 @@ end
 S:ShowTab("polls");local expiring=assert(F:CreatePoll("Short vote",{"Yes","No"},1));S.selected.polls=expiring.id;S:Refresh()
 clock=clock+61;S.window.scripts.OnUpdate(S.window,1)
 check(not action(ns.L["Vote"],true):IsEnabled() and S.window.detailSource:GetText():find(ns.L["closed"],1,true),"visible polls expire and disable voting without receiving another network event")
+do
+    local counts,original=0,F.PollResults
+    F.PollResults=function(...) counts=counts+1;return original(...) end
+    S:Refresh()
+    check(counts==1 and #S.items>=3,"only the selected poll scans votes during a refresh")
+    F.PollResults=original
+    S:ShowTab("groups");S.selected.groups=nil
+    counts,original=0,F.GroupState
+    F.GroupState=function(...) counts=counts+1;return original(...) end
+    S:Refresh()
+    check(counts==1 and #S.items>=2,"only the selected listing scans requests during a refresh")
+    F.GroupState=original
+end
+S:ShowTab("rooms");value(1,"Previous alliance message")
+S:ShowCopy("Test","Previous history")
+ns.db.network="new-alliance"
+S:Refresh()
+check(S.controls[1].edit:GetText()=="" and not S.copy:IsShown() and S.copy.edit:GetText()=="",
+    "changing alliances clears unsent hub drafts and the previous export")
+S.window:Hide();S:ShowTab("office")
+ns.Access={
+    Active=function() return true end,
+    Can=function(_,category) return category=="groups" end,
+    Home=function() return "stories" end,
+    Peer=function() return nil end
+}
+S:Toggle()
+check(S.tab=="groups" and S.window.tabs.groups:IsEnabled() and not S.window.tabs.office:IsEnabled(),
+    "a guest opening the hub lands on an accessible page")
+ns.Access=nil
 for _,key in ipairs(keys) do _G[key]=saved[key] end
 print("Suite UI: "..checks.." checks passed (mock; real-client rendering required)")

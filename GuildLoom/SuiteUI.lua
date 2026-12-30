@@ -105,6 +105,10 @@ function S:ShowCopy(title,value)
         end)
         f.edit=edit; f.scroll=scroll
         f.measure=f:CreateFontString(nil,"BACKGROUND"); f.measure:SetFont(palette().font,12); f.measure:SetWidth(578); f.measure:SetWordWrap(true); f.measure:Hide()
+        f:SetScript("OnHide",function()
+            edit:ClearFocus();edit:SetText("");f.measure:SetText("");f.title:SetText("")
+            S.copyCategory,S.copyRecord=nil,nil
+        end)
         button(f,L["Select all"],160,16,-459,function() edit:SetFocus(); edit:HighlightText() end)
         button(f,L["Close"],130,504,-459,function() f:Hide() end); f:Hide()
     end
@@ -142,6 +146,8 @@ function S:LoadFields(record)
 end
 function S:ShowTab(id)
     if not byID[id] then id="office" end
+    self.changingTab=true
+    if self.copy then self.copy:Hide() end
     self.tab=id; self.offset=0; self.window.search:SetText("")
     local definition=definitions[id]; local _,guild=ns.Features:Self()
     for i,control in ipairs(self.controls) do
@@ -153,6 +159,7 @@ function S:ShowTab(id)
     if id=="polls" then self.controls[3].edit:SetText("30") end
     self.window.formChild:SetHeight(math.max(130,#definition.fields*42));self.window.formScroll:SetVerticalScroll(0)
     self.window.formScroll:SetShown(#definition.fields>0);self.window.sharing:SetShown(#definition.fields>0)
+    self.changingTab=nil
     self.window.hint:SetText(definition.hint); self:Message(""); self:Refresh()
 end
 function S:GetItems()
@@ -180,7 +187,10 @@ function S:Selection()
     for _,item in ipairs(self.items or {}) do if (item.id or item.zone)==key then return item end end
 end
 function S:RecordDetails(record)
-    local title,detail=ns.Features:FormatRecord(record)
+    -- The poll panel computes the complete vote breakdown once below.
+    local title,detail
+    if record.kind=="POLL" then title,detail=record.fields[1],""
+    else title,detail=ns.Features:FormatRecord(record) end
     self.window.detailTitle:SetText(display(title))
     self.window.detailOwner:SetText(string.format(L["By %s · %s"],single(record.owner),single(record.guild)))
     self.window.detailSource:SetText(string.format(own(record) and L["Source: %s · your entry"] or L["Source: %s · other player"],source(record.source)))
@@ -188,12 +198,15 @@ function S:RecordDetails(record)
 end
 function S:SetActions(actions)
     local top=self.tab=="games" and 442 or 336
+    local selected,tab,network=self:Selection(),self.tab,ns.db.network
     for i,b in ipairs(self.window.actions) do
         local item=actions[i]; b:SetShown(item~=nil)
+        b.callback=nil
         if item then
-            local callback=item[2];local selected=self:Selection();local tab=self.tab
+            local callback=item[2]
             b.label:SetText(item[1]); b.callback=function()
-                if ns.Access and (tab~=S.tab or not S:AllowedTab(tab) or (selected and selected.kind and not ns.Features:Visible(selected))) then
+                if network~=ns.db.network or tab~=S.tab or not S:AllowedTab(tab)
+                    or (selected and selected.kind and not ns.Features:Visible(selected)) then
                     S:Refresh();S:Message(L["Your permissions or the data source have changed."],true);return
                 end
                 return callback()
@@ -294,7 +307,7 @@ function S:RefreshDetails()
         for _,entry in ipairs({{L["Attend"],"yes"},{L["Decline event"],"no"},{L["Maybe"],"maybe"}}) do local status=entry[2]
             add(entry[1],function() if selected then local v=values();S:Action(function() return ns.Features:RespondEvent(selected.id,status,v[4],v[5]) end,L["RSVP saved."]) end end,selected~=nil)
         end
-        add(L["Invite attendee"],function() if selected then S:Action(function() return ns.Features:InviteEvent(selected.id,values()[6]) end,L["Group invite requested."]) end end,own(selected) and ns.Features:CanLeadGroup())
+        add(L["Invite attendee"],function() if selected then S:Action(function() return ns.Features:InviteEvent(selected.id,values()[6]) end,L["Group invite requested."]) end end,own(selected) and ns.Features:CanLeadGroup() or false)
         add(L["Copy RSVPs"],function() if selected then local out={};for _,r in ipairs(ns.Features:EventRoster(selected.id).players) do out[#out+1]=r.owner..";"..r.fields[2]..";"..r.fields[3]..";"..r.fields[4] end;S:ShowCopy(L["Event – reported RSVPs"],table.concat(out,"\n")) end end,selected~=nil)
     elseif self.tab=="groups" then
         for _,entry in ipairs({{L["Looking for group"],"looking"},{L["Looking for more"],"need"}}) do local mode=entry[2]
@@ -304,20 +317,21 @@ function S:RefreshDetails()
         add(L["My requests"],function() S:ShowTab("requests") end)
         add(L["Close listing"],function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,L["Group listing closed."]) end end,own(selected) or false)
     elseif self.tab=="requests" then
-        local group=selected and ns.Features:Find(selected.fields[1]);local mayRespond=selected~=nil and own(group)
+        local group=selected and ns.Features:Find(selected.fields[1]);local mayRespond=selected~=nil and own(group) or false
         add(L["Confirm"],function() if selected then S:Action(function() return ns.Features:RespondGroup(selected.id,true,values()[1]) end,L["Request confirmed. Send the invite separately."]) end end,mayRespond)
         add(L["Decline"],function() if selected then S:Action(function() return ns.Features:RespondGroup(selected.id,false,values()[1]) end,L["Request declined."]) end end,mayRespond)
         add(L["Withdraw"],function() if selected then S:Action(function() return ns.Features:WithdrawGroup(selected.id) end,L["Request withdrawn."]) end end,own(selected) or false)
         local me=ns.Features:Self();local mayInvite=selected and group and ns.Features:RequestState(selected.id)=="accepted" and ((group.fields[1]=="need" and own(group)) or (group.fields[1]=="looking" and selected.owner==me))
-        add(L["Invite to group"],function() if selected then S:Action(function() return ns.Features:InviteGroup(selected.id) end,L["WoW group invite requested."]) end end,mayInvite and ns.Features:CanLeadGroup())
+        add(L["Invite to group"],function() if selected then S:Action(function() return ns.Features:InviteGroup(selected.id) end,L["WoW group invite requested."]) end end,mayInvite and ns.Features:CanLeadGroup() or false)
     elseif self.tab=="polls" then
+        local result=selected and ns.Features:PollResults(selected.id)
         if selected then
-            local result=ns.Features:PollResults(selected.id);local lines={}
+            local lines={}
             for i,option in ipairs(result.options) do lines[#lines+1]=string.format(L["%d. %s · Votes %d"],i,option.label,option.count) end
             f.detailSource:SetText(string.format(L["Character votes reported: %d · %s"],result.total,result.closed and L["closed"] or L["open"]));f.detailText:SetText(display(table.concat(lines,"\n")));f.detailChild:SetHeight(math.max(68,f.detailText:GetStringHeight()+8))
         end
         add(L["Create poll"],function() local v=values();local options={};for option in (v[2]..";"):gmatch("(.-);") do options[#options+1]=ns.Trim(option) end;S:Action(function() return ns.Features:CreatePoll(v[1],options,v[3]) end,L["Poll created."]) end)
-        add(L["Vote"],function() if selected then S:Action(function() return ns.Features:CastVote(selected.id,values()[4]) end,L["Vote saved."]) end end,selected~=nil and not ns.Features:PollResults(selected.id).closed)
+        add(L["Vote"],function() if selected then S:Action(function() return ns.Features:CastVote(selected.id,values()[4]) end,L["Vote saved."]) end end,selected~=nil and not result.closed)
         add(L["Copy results"],function() if selected then local result=ns.Features:PollResults(selected.id);local out={selected.fields[1],string.format(L["Votes reported: %d"],result.total)};for _,option in ipairs(result.options) do out[#out+1]=option.label..": "..option.count end;S:ShowCopy(L["Poll"],table.concat(out,"\n")) end end,selected~=nil)
         add(L["Delete poll"],function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,L["Poll deleted."]) end end,own(selected) or false)
     elseif self.tab=="craft" then add(L["Post offer"],function() local v=values(); S:Action(function() return ns.Features:OfferCraft(v[1],v[2]) end,L["Crafting listing saved. Sharing follows the settings shown."]) end)
@@ -342,18 +356,42 @@ function S:RefreshDetails()
     end
     self:SetActions(actions); f.hint:SetTextColor(unpack(palette().muted))
 end
+-- A list row needs only the title. Computing discarded poll or group details
+-- here would scan the same votes or requests once for each visible row.
+local function rowTitle(item)
+    if item.kind=="POLL" then return item.fields[1] end
+    if item.kind=="GROUP" then
+        return string.format(item.fields[1]=="looking" and L["Looking for: %s"] or L["We need: %s"],item.fields[2])
+    end
+    return ns.Features:FormatRecord(item)
+end
 function S:Refresh()
-    if not self.window or self.refreshing then return end; self.refreshing=true
-    for _,font in ipairs(self.fonts or {}) do font.object:SetFont(palette().font,font.size); font.object:SetTextColor(unpack(palette().text)) end
-    for _,frame in ipairs(self.surfaces or {}) do style(frame) end
-    self.window.search:SetFont(palette().font,12); for _,control in ipairs(self.controls) do control.edit:SetFont(palette().font,12) end
+    if not self.window or not self.window:IsShown() or self.refreshing or self.changingTab then return end
+    if self.network~=ns.db.network then
+        local previous=self.network
+        self.network=ns.db.network
+        if previous then
+            self.items,self.selected,self.applicationFilter={}, {}, nil
+            return self:ShowTab(self.tab)
+        end
+    end
+    self.refreshing=true
+    local theme,scale=palette(),self.window:GetEffectiveScale()
+    if self.appliedTheme~=theme or self.appliedScale~=scale then
+        self.appliedTheme,self.appliedScale=theme,scale
+        for _,font in ipairs(self.fonts or {}) do font.object:SetFont(theme.font,font.size); font.object:SetTextColor(unpack(theme.text)) end
+        for _,frame in ipairs(self.surfaces or {}) do style(frame) end
+        self.window.search:SetFont(theme.font,12)
+        for _,control in ipairs(self.controls) do control.edit:SetFont(theme.font,12) end
+        self.window.scroll:GetThumbTexture():SetVertexColor(unpack(theme.accent))
+    end
     self.window.title:SetText(single(ns.db.label).." · "..L["Alliance hub"]); self.window.title:SetTextColor(unpack(palette().accent))
     local status=ns.Services and ns.Services.Status and ns.Services:Status() or L["Starting sync"]
     self.window.status:SetText(single(status)); self.window.status:SetTextColor(unpack(palette().muted))
     for id,b in pairs(self.window.tabs) do b.label:SetTextColor(unpack(id==self.tab and palette().accent or palette().text)) end
     if ns.Access then
         for id,b in pairs(self.window.tabs) do b:SetEnabled(self:AllowedTab(id)) end
-        if self.copy and (not ns.Access:Active() or not ns.Access:Can(self.copyCategory)
+        if self.copy and self.copy:IsShown() and (not ns.Access:Active() or not ns.Access:Can(self.copyCategory)
             or (self.copyRecord and self.copyRecord.kind and not ns.Features:Visible(self.copyRecord))) then
             self.copy.edit:SetText("");self.copy:Hide()
         end
@@ -362,7 +400,6 @@ function S:Refresh()
     if self.selected[self.tab]==nil and self.items[1] then self.selected[self.tab]=self.items[1].id or self.items[1].zone end
     self.maxOffset=math.max(0,#self.items-11); self.offset=math.max(0,math.min(self.offset,self.maxOffset)); local f=self.window
     f.scroll:SetMinMaxValues(0,self.maxOffset); f.scroll:SetValue(self.offset); f.scroll:SetShown(self.maxOffset>0)
-    f.scroll:GetThumbTexture():SetVertexColor(unpack(palette().accent))
     f.listTitle:SetText(self.tab=="rooms" and L["CHAT ROOMS"] or self.tab=="map" and L["ZONES · REPORTED PLAYERS"] or self.tab=="games" and L["SELF-REPORTED GAME HISTORY"] or byID[self.tab].label:upper())
     if self.tab=="ledger" then local _,guild=ns.Features:Self(); local balance=ns.Features:LedgerBalance(guild)
         f.listTitle:SetText(string.format(L["RECORDED ENTRIES · %s: %s"],single(guild or L["no guild"]),single(ns.Features:FormatMoney(balance or 0)))) end
@@ -372,7 +409,7 @@ function S:Refresh()
             local key=item.id or item.zone; row.background:SetColorTexture(1,1,1,self.selected[self.tab]==key and .10 or i%2==0 and .035 or 0)
             if self.tab=="rooms" then row.title:SetText(display(item.label)); row.meta:SetText(display(item.description))
             elseif self.tab=="map" then row.title:SetText(display(item.zone)); row.meta:SetText(string.format(L["Players reported in this zone: %d"],item.count))
-            else local title=ns.Features:FormatRecord(item); row.title:SetText(display(title)); row.meta:SetText(single(item.owner).." · "..single(item.guild).." · "..source(item.source)) end
+            else row.title:SetText(display(rowTitle(item))); row.meta:SetText(single(item.owner).." · "..single(item.guild).." · "..source(item.source)) end
             row.meta:SetTextColor(unpack(palette().muted))
         end
     end
@@ -443,5 +480,6 @@ function S:Create()
 end
 function S:Toggle(tab)
     self:Create(); if not self.window then return end
+    if not tab and not self.window:IsShown() and not self:AllowedTab() and self:AllowedTab("groups") then tab="groups" end
     if tab and byID[tab] then self:ShowTab(tab); self.window:Show() else self.window:SetShown(not self.window:IsShown()) end
 end
