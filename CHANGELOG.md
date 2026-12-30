@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 – Unreleased
+## 0.3.0 – 2026-12-30
 
 - **GL-AUTO** – Die Online-Listen nutzen mit aktuellen Partnern kompakte Meldungen und Änderungen. Die Diagnose zeigt Kanal, Verbindungspartner und Alter der letzten Liste getrennt.
 - **GL-PRIVACY** – Senden und Empfangen sind je Gilde und Datenart einstellbar. Bewerbungen, Entscheidungen, Kassenbuchungen und persönliche Notizen bleiben lokal. Frühere Empfänger können alte Kopien besitzen.
