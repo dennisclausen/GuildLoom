@@ -528,4 +528,71 @@ check(ns.UI.settingsFallback.height*ns.UI.settingsFallback.scale<=526.01,"fallba
 UIParent:SetSize(1920,1080);ns.UI.hud.scripts.OnEvent(ns.UI.hud,"DISPLAY_SIZE_CHANGED")
 assert(loadfile("tests/network-ui.lua"))(ns,check)
 for _,key in ipairs(globals) do _G[key]=original[key] end
+
+-- A permissive SetText(value) mock silently discards extra Lua results.
+-- Forever's native tooltip takes either plain text or a complete color.
+do
+    local world,_,login=assert(loadfile("tests/access.lua"))("benchmark")
+    local player=login("Mira North","stories",nil,nil,true,nil,"Horde",nil,{region=3,pvp=true})
+    local client=player.ns
+    local tooltip={}
+    function tooltip:SetOwner(owner,anchor)
+        assert(anchor=="ANCHOR_RIGHT")
+        self.owner,self.lines,self.visible,self.title=owner,{},false,nil
+    end
+    function tooltip:SetText(...)
+        assert(select("#",...)==1 and type((...))=="string","GameTooltip:SetText expected one plain title without partial RGB")
+        self.title=(...)
+    end
+    function tooltip:AddLine(...)
+        local n=select("#",...)
+        local text,r,g,b,wrap=...
+        assert(type(text)=="string" and type(r)=="number" and type(g)=="number" and type(b)=="number"
+            and (n==4 or n==5 and type(wrap)=="boolean"),"expected AddLine(text, r, g, b[, wrap])")
+        self.lines[#self.lines+1]={text=text,wrap=wrap}
+    end
+    function tooltip:Show() self.visible=true end
+    function tooltip:Hide() self.visible=false end
+    player.e.GameTooltip=tooltip
+    client.AccessUI:Close()
+    assert(client.Access:Create(client.db.label,client.db.guilds,client.Crypto.SHA256("offline tooltip fixture")))
+    world:Advance(5)
+    assert(client.Model:SetNote(player.full,"Tank |cffff0000ready|r"))
+    local roster=client.UI
+    roster:Toggle()
+    for _,style in ipairs({"modern","classic"}) do
+        client.db.style=style
+        roster:Refresh()
+        roster.hud.scripts.OnEnter(roster.hud)
+        for _,row in ipairs({roster.window.rows[1],roster.hover.rows[1]}) do
+            assert(row:IsShown() and row.item.name=="Mira North")
+            row.scripts.OnEnter(row)
+            check(tooltip.visible and tooltip.owner==row and tooltip.title==player.full,
+                style.." roster and HUD tooltips preserve the full regional name")
+            local escaped=false
+            for _,line in ipairs(tooltip.lines) do
+                if line.wrap and line.text:find("Tank ||cffff0000ready||r",1,true) then escaped=true end
+            end
+            check(tooltip.lines[1].text=="stories" and escaped,style.." tooltip shows guild and escaped local note")
+            row.scripts.OnLeave(row)
+            check(not tooltip.visible,style.." leaving a player row hides the tooltip")
+        end
+    end
+    check(select("#",client:SafeText("Mira North"))==1 and select("#",client:SafeText("|c\n|r"))==1
+        and client:SafeText("|c\n|r")=="||c ||r","sanitized text is exactly one result with or without substitutions")
+    client.AccessUI:Open()
+    local member=client.AccessUI.panels.members.rows[1]
+    member.scripts.OnEnter(member)
+    check(tooltip.visible and tooltip.owner==member and tooltip.title==player.full and #tooltip.lines==3,
+        "access member hover uses the same single title and three detail lines")
+    member.scripts.OnLeave(member)
+    client.AccessUI:Close()
+    client.NetworkUI:Open("stats")
+    local stats=client.NetworkUI.rows[1]
+    stats.scripts.OnEnter(stats)
+    check(tooltip.visible and tooltip.owner==stats and tooltip.title:find(stats.item[1],1,true),
+        "network statistics hover passes a single sanitized title")
+    stats.scripts.OnLeave(stats)
+    player:logout()
+end
 print("UI behavior: "..checks.." checks passed (mock; real-client rendering still required)")
