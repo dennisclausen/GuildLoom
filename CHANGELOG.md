@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 – 2026-12-30
+
+- **GL-TOOLS, GL-EMOJI** – Fix `/bund`, `/loom` and the group and trade commands closing the chat field immediately. Open the draft after WoW clears the command. The player still presses Enter to send.
+- **GL-ACCESS, GL-PRIVACY, GL-SUITE** – Reattach protected channels after a delayed join or chat tab refresh. Avoid duplicate subscriptions and keep a newly focused whisper intact.
+- **GL-UI, GL-TOOLS** – Fix player tooltips on Forever build 71619 by passing just the sanitized name to WoW.
+
 ## 1.2.0 – 2026-12-30
 
 - **GL-UI, GL-TOOLS, GL-SUITE** – Modern now has a shared sidebar, illustrated header, icons, clearer filters, switches and full guild names in the roster. Classic keeps its compact controls. No extra addon is required.
