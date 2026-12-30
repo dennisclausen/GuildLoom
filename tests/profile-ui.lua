@@ -25,6 +25,7 @@ for _,locale in ipairs({"enUS","deDE"}) do
     local whisper
     alt.e.ChatFrameUtil.SendTell=function(name) whisper=name end
     alt.e.UnitLevel=function() return 19 end
+    alt.e.RAID_CLASS_COLORS={MAGE={r=64/255,g=128/255,b=1,colorStr="ff4080ff"}}
     world:Advance(5)
     local prior=alt.joins
     for _,style in ipairs({"classic","modern"}) do
@@ -48,6 +49,24 @@ for _,locale in ipairs({"enUS","deDE"}) do
         alt.click(f.save);ui.settingsFallback:Hide()
         check(not f:IsShown() and ns.Access:Profile()=="Hansi" and not ns.Access:Can("invite") and prior==alt.joins,
             "save closes without reconnecting or granting access")
+        ui:OpenSettings()
+        local panel=ui.settings
+        local toggle=panel.fields.displayNameOnly
+        check(not toggle:GetChecked() and ns.db.displayNameOnly==false and
+            visible(panel.chatPreview:GetText()):find("[Hansi · Mira]: (19)",1,true),"default keeps character names")
+        toggle:SetChecked(true);alt.click(toggle)
+        check(not ns.db.displayNameOnly and visible(panel.chatPreview:GetText()):find("[Hansi]: (19)",1,true),
+            "preview changes before saving the local preference")
+        alt.click(panel.save)
+        check(ns.db.displayNameOnly and prior==alt.joins and ns.Access:Profile()=="Hansi","save changes only the display")
+        alt.click(panel.profile)
+        check(visible(f.preview:GetText()):find("[Hansi]: (19)",1,true) and
+            f.preview:GetText():lower():find("|cff4080ffhansi|r",1,true),"profile preview uses the active alt's level and class")
+        f.nickname:SetText("")
+        check(visible(f.preview:GetText()):find("[Mira North · Mara East]: (19)",1,true),"a main without a nickname keeps both names")
+        alt.click(f.cancel);ui.settingsFallback:Hide()
+        assert(ns:Initialize())
+        check(ns.db.displayNameOnly and ns.Access:Active(),"local name preference survives a saved settings reload")
         local shown=model:RosterRows({search="hansi"})
         check(#shown==1 and shown[1].name==alt.full and shown[1].displayMain=="Mira North","search public profile")
         check(#model:RosterRows({search="Mira North"})==1,"main search matches the guildless alt")
@@ -58,6 +77,10 @@ for _,locale in ipairs({"enUS","deDE"}) do
             check(whisper==alt.full,"alias cannot redirect a whisper")
         end
         ui.hover:Hide();ui:Toggle()
+        ui:OpenSettings()
+        check(toggle:GetChecked(),"settings restore the saved toggle")
+        toggle:SetChecked(false);alt.click(toggle);alt.click(panel.save);ui.settingsFallback:Hide()
+        check(not ns.db.displayNameOnly and alt.joins==prior,"reverting the preference does not reconnect")
         ui:OpenProfile();alt.click(f.reset)
         check(f.nickname:GetText()=="" and not f.selected and ns.Access:Profile()=="Hansi","reset is a draft")
         alt.click(f.save)

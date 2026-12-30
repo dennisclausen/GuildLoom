@@ -116,7 +116,6 @@ local function build(v,surface,label,button)
     d:Hide()
     d:SetAllPoints(v.window)
     d:EnableMouse(true)
-    if d.SetFrameLevel then d:SetFrameLevel(v.window:GetFrameLevel()+20) end
     local body=surface("Frame",nil,d)
     body:SetPoint("CENTER");body:SetSize(800,556)
     label(body,L["Generate a private master key"],28,26,744,21)
@@ -147,6 +146,7 @@ end
 
 function M:Open(panel,surface,label,button)
     if not allowed(panel) then return end
+    ns.UI:DismissPopups()
     local v=ns.AccessUI
     self:Cancel()
     for _,edit in ipairs(v.inputs) do edit:ClearFocus() end
@@ -163,7 +163,6 @@ function M:Open(panel,surface,label,button)
     d.fill:SetColorTexture(accent[1],accent[2],accent[3],1)
     d.percent=nil
     progress(d,0)
-    d:Show()
-    d:Raise()
+    ns.UI.Widgets.showDialog(d,v.window)
     v:Refresh(true)
 end

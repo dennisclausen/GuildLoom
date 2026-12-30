@@ -11,6 +11,13 @@ local function check(value, label)
     assert(value,label)
 end
 check(ns:Initialize(),"initialize defaults")
+do
+    local old=ns.Copy(ns.db)
+    old.displayNameOnly=nil
+    check(ns:ValidateConfig(old).displayNameOnly==false,"existing clients keep visible character names")
+    old.displayNameOnly="yes"
+    check(not ns:ValidateConfig(old),"display name option requires a boolean")
+end
 check(ns.db.guilds[1] == "stories" and ns.db.guilds[2] == "ZDF Fernsehgarten","start guilds")
 do
     local name = "G‘schichten aus dem Fernsehgarten"
@@ -147,6 +154,7 @@ dofile("tests/emoji.lua")
 dofile("tests/access.lua")
 dofile("tests/profiles.lua")
 dofile("tests/profile-ui.lua")
+dofile("tests/windows.lua")
 dofile("tests/officer-sync.lua")
 dofile("tests/access-services.lua")
 dofile("tests/access-ui.lua")

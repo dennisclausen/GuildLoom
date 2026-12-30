@@ -132,7 +132,22 @@ do
         "player choices are independent of short channel names and guild tint")
     local late=frame()
     check(ends(deliver(late,{body=raw}),decorated) and late.hooks==1,"native observer installs even with compact labels off")
+    ns.db.displayNameOnly=true
+    local aliasLink="|Hplayer:Mira North:55:CHANNEL:7|h[|cff3fc7ebHansi|r]|h"
+    local aliasLine="|h "..aliasLink..": |cff999999(19)|r "..payload
+    local hidden=deliver(native,{body=raw})
+    check(ends(hidden,aliasLine) and hidden.extraData[5][2]==c.full and hidden.extraData[5][1]=="Blue item",
+        "display name only preserves real native target, event args, level, item and second player links")
+    check(ends(deliver(cf,{body=raw}),aliasLine) and ends(mirror.latest,aliasLine),
+        "display name only also works without compact channel labels")
     ns.db.compactChat=true
+    local shortName=deliver(cf,{body=raw,sender=c.full.."-Hidden"})
+    check(ends(shortName,aliasLine) and mirror.latest.message==shortName.message and shortName.message:find("[GF]",1,true),
+        "Ellesmere and native agree on alias, color, channel label and hit zones")
+    check(ends(deliver(cf,{body=aliasLine}),aliasLine),"replayed display names keep a single color and level")
+    level=60
+    check(ends(deliver(cf,{body=raw}),"|h "..aliasLink..": "..payload),"max level stays hidden in display name only mode")
+    level=19
     check(ends(deliver(cf,{body=raw,sender="Someone Else"}),raw),"link and event sender must match")
     unchanged({name="General"},"world chat never gets a profile or level")
     unchanged({sender=secret},"protected sender")
@@ -141,6 +156,7 @@ do
     e.C_ChatInfo.IsChatLineCensored=function() return true end
     unchanged({},"profile skipped on censored messages")
     e.C_ChatInfo.IsChatLineCensored=function() return false end
+    ns.db.displayNameOnly=false
     level=60
     check(ends(deliver(cf,{body=raw}),"|h "..display..": "..payload),"an alias survives reaching the cap")
     level=secret
@@ -155,16 +171,32 @@ do
         "Reporter",e.GetTime(),"remote"))
     local remote="|h |Hplayer:Lina Oak|h[Lina Oak]|h: "
     local originalProfile=ns.Access.Profile
+    local nickname
     ns.Access.Profile=function(self,name)
-        if name=="Lina Oak" then return nil,"Mira North" end
+        if name=="Lina Oak" then return nickname,"Mira North" end
         return originalProfile(self,name)
     end
+    ns.db.displayNameOnly=true
     check(ends(deliver(cf,{sender="Lina Oak",body=remote..payload}),
         "|h |Hplayer:Lina Oak|h[Mira North · Lina Oak]|h: |cff999999(6)|r "..payload),
         "a remote main label keeps the speaking alt's name, level and whisper target")
-    ns.Access.Profile=originalProfile
+    nickname="Lini"
+    e.UnitClass=function() return "Warrior","WARRIOR" end
+    e.RAID_CLASS_COLORS={MAGE={r=.2,g=.6,b=1},WARRIOR={r=1,g=.6,b=.2}}
+    local mageLine="|h |Hplayer:Lina Oak|h[|cff3399ffLini|r]|h: |cff999999(6)|r "..payload
+    check(ends(deliver(cf,{sender="Lina Oak",body=remote..payload}),mageLine) and ends(mirror.latest,mageLine),
+        "speaking mage alt supplies level and class instead of warrior main")
+    ns.Model:PersonalRow("Lina Oak","ZDF Fernsehgarten","Mira North","member",7,"WARRIOR","Durotar","ONLINE")
+    check(ends(deliver(native,{sender="Lina Oak",body=remote..payload}),
+        "|h |Hplayer:Lina Oak|h[|cffff9933Lini|r]|h: |cff999999(7)|r "..payload),
+        "fresh personal data overrides both guild level and class together")
     ns.db.shareRoster=false
+    local nativeColor="|h |Hplayer:Lina Oak|h[|cff7dafffLina Oak|r]|h: "
+    check(ends(deliver(cf,{sender="Lina Oak",body=nativeColor..payload}),
+        "|h |Hplayer:Lina Oak|h[|cff7dafffLini|r]|h: "..payload),"no hidden roster lookup when sharing is off")
+    ns.Access.Profile=originalProfile
     check(ends(deliver(cf,{sender="Lina Oak",body=remote..payload}),remote..payload),"no remote level with sharing off")
+    ns.db.displayNameOnly=false
     ns.db.shareRoster=true
 end
 ns.ChatGuard.rooms.all.failed=true;unchanged({},"unavailable room")

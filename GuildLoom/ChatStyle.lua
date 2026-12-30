@@ -14,6 +14,9 @@ local function plain(x) return not (issecretvalue and issecretvalue(x)) end
 local function component(x)
     return plain(x) and type(x)=="number" and x>=0 and x<=1
 end
+local function rgbHex(r,g,b)
+    return string.format("%02x%02x%02x",math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5))
+end
 local function guildColor()
     local g=ChatTypeInfo and ChatTypeInfo.GUILD
     if g and component(g.r) and component(g.g) and component(g.b) then return g.r,g.g,g.b end
@@ -21,10 +24,7 @@ local function guildColor()
 end
 
 function S:Color(room,style)
-    if room=="all" then
-        local r,g,b=guildColor()
-        return string.format("%02x%02x%02x",math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5))
-    end
+    if room=="all" then return rgbHex(guildColor()) end
     return (colors[style or ns.db.style] or colors.modern)[room]
 end
 
@@ -85,8 +85,29 @@ function S:LevelText(level)
     return "|cff999999("..level..")|r "
 end
 
+local function speakerColor(class,characterText)
+    local c=plain(class) and type(class)=="string" and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if plain(c) and type(c)=="table" and component(c.r) and component(c.g) and component(c.b) then
+        return "|cff"..rgbHex(c.r,c.g,c.b)
+    end
+    -- The client can color a speaker even when roster sharing is disabled.
+    return characterText:match("|c%x%x%x%x%x%x%x%x") or characterText:match("|cn[%w_]+:") or "|cffffffff"
+end
+
+-- Only an explicit display name can stand alone. A main is context for an
+-- alt, never the source of the speaking character's class or level.
+function S:SenderLabel(name,nickname,main,characterText,displayNameOnly,class)
+    if not plain(name) or not plain(nickname) or not plain(main) or not plain(characterText) then return characterText end
+    local only=displayNameOnly and type(nickname)=="string" and nickname~=""
+    local alias=only and nickname or ns.Model:ProfileLabel(name,nickname,main)
+    if type(alias)~="string" or alias=="" or alias:find("[%c|%[%]]") then return characterText end
+    if only then return speakerColor(class,characterText)..alias.."|r" end
+    if characterText:find(" · ",1,true) then return characterText end
+    return alias.." · "..characterText
+end
+
 -- Only the first player link following the channel can be the sender.
--- Leave its target, class-colored name and the original event untouched.
+-- Leave its target and the original event untouched.
 local function decorateSender(text,afterChannelLink,sender)
     local name=ns:CanonicalName(sender)
     if not name then return text end
@@ -98,13 +119,14 @@ local function decorateSender(text,afterChannelLink,sender)
     if not linked or linked:lower()~=name:lower() then return text end
     local close,last=text:find("]|h",label,true)
     if not close then return text end
+    local level,class=ns.Model:ChatLevel(name)
 
     -- Blizzard can put a recent-ally icon between the link and the colon.
     local after=text:match("^|r()",last+1) or last+1
     after=text:match("^%s*|A:friendslist%-recentallies%-yellow:[^|]*|a()",after) or after
     local body=text:match("^%s*:%s*()",after)
     if body then
-        local prefix=S:LevelText(ns.Model:ChatLevel(name))
+        local prefix=S:LevelText(level)
         if prefix~="" then
             local leading=text:sub(body,body+28):gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
             if not leading:match("^%(%d+%)%s") then
@@ -114,11 +136,9 @@ local function decorateSender(text,afterChannelLink,sender)
         end
     end
     local nickname,main=ns.Access:Profile(name)
-    local alias=ns.Model:ProfileLabel(name,nickname,main)
-    if plain(alias) and type(alias)=="string" and alias~="" and not alias:find("[%c|%[%]]")
-        and not text:sub(label,close-1):find(" · ",1,true) then
-        text=text:sub(1,label-1)..alias.." · "..text:sub(label)
-    end
+    local characterText=text:sub(label,close-1)
+    local styled=S:SenderLabel(name,nickname,main,characterText,ns.db.displayNameOnly,class)
+    if styled~=characterText then text=text:sub(1,label-1)..styled..text:sub(close) end
     return text
 end
 

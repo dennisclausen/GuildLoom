@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Window navigation on 1.6.0
+
+- [ ] Enable **Show only display names in chat**. Use an alt below 60 with a different class from its main. In native and EllesmereUI chat, check the alias color, gray level, clickable whisper target and item links. Check the same nickname on a level 60 character, then clear the nickname and verify the character is visible. Check persistence after a reload and the original format on a second client with the option off.
+- [ ] On Forever 71619, move the roster off-center and enter a search. Click **Network hub → Sharing → Access**. Expect one logo, one heading and one close button in Modern. Return through **Back** and verify the original position, filters and drafts. Repeat in Classic and at a different UI scale.
+- [ ] Open **My profile** from WoW settings and cancel with an unsaved chat label. Verify the draft. Test the guide, HUD, keyboard binding, slash commands, Escape, UI visibility toggle and a relog with and without EllesmereUI.
+- [ ] Right-click a hover row and open the note editor. Check the emoji picker, invitation copy window and key generator after moving the parent. Close the parent and verify no orphan controls or private content remain. Revoke access and check that Back cannot restore a protected view.
+
 ## Player profiles on 1.5.0
 
 - [ ] Update both guilds from 1.4.0. Open **My profile** in English and **Mein Profil** in German. Save a display name with an umlaut, log in with a guildless alt, choose a main, reload and verify that the choice follows the account. Check **Reset**, **Cancel** and **Save** separately.

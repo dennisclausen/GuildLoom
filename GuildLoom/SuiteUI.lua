@@ -72,6 +72,7 @@ end
 function S:ShowCopy(title,value)
     if not self:AllowedTab() then self:Message(L["You do not have permission to export this data."],true);return end
     if value==nil then self:Message(L["No data to export."],true); return end
+    ns.UI:DismissPopups()
     if not self.copy then
         local f=surface("Frame",self.window,"window"); self.copy=f; f:SetSize(650,500); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:EnableMouse(true)
         f.title=label(f,18,16,-14,580)
@@ -389,7 +390,7 @@ function S:Layout(theme,modern)
     end
     for frame,role in pairs(self.surfaces) do W.skin(frame,role,frame.focused) end
     f.title:SetFont(modern and theme.heading or theme.font,modern and 25 or 22,"")
-    place(f.title,modern and 20 or 18,modern and 9 or 18,modern and 655 or 805)
+    place(f.title,modern and 20 or 18,modern and 9 or 18,modern and 655 or 730)
     place(f.status,20,modern and 44 or 49,700)
     f.status:SetFont(theme.font,modern and 12 or 11,"")
     if modern then
@@ -494,6 +495,8 @@ function S:Refresh()
     if reflow or self.lastTab~=self.tab then
         f.formScroll:SetHeight(modern and math.max(1,math.min(fields,3))*42 or 136)
         f.formChild:SetHeight(math.max(modern and 42 or 130,fields*42))
+        local bar=f.formScroll.ScrollBar
+        if bar and bar.SetShown then bar:SetShown(f.formChild:GetHeight()>f.formScroll:GetHeight()) end
     end
     f.empty:SetText((fields==0 or not self:AllowedTab()) and L["No entries"] or L["No matching entries. Use the form on the right to create an entry."])
     for i,tab in ipairs(tabs) do
@@ -544,6 +547,7 @@ function S:Create()
     local f=W.surface("Frame","GuildLoomSuiteWindow",UIParent)
     self.window=f; self.surfaces={}; self.fonts={}
     f:SetSize(900,720); f:SetPoint("CENTER"); f:SetFrameStrata("HIGH"); W.movable(f); W.fit(f)
+    ns.UI:AddBackButton(f,750)
     local c=CreateFrame("Frame",nil,f); f.content=c
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomSuiteWindow" end
     f.title=label(c,22,18,-18,805); f.status=label(c,11,20,-49,700)
@@ -603,11 +607,13 @@ function S:Create()
         end
     end)
     f:SetScript("OnShow",function() W.fit(f); S:Refresh() end)
-    f:SetScript("OnHide",function() if S.copy then S.copy:Hide() end end)
+    f:SetScript("OnHide",function() ns.UI:DismissPopups();if S.copy then S.copy:Hide() end end)
     f:Hide(); self:ShowTab(self.tab)
 end
 function S:Toggle(tab)
     self:Create(); if not self.window then return end
     if not tab and not self.window:IsShown() and not self:AllowedTab() and self:AllowedTab("groups") then tab="groups" end
-    if tab and byID[tab] then self:ShowTab(tab); self.window:Show() else self.window:SetShown(not self.window:IsShown()) end
+    if tab and byID[tab] then self:ShowTab(tab)
+    elseif self.window:IsShown() then self.window:Hide();return end
+    ns.UI:Present(self.window)
 end

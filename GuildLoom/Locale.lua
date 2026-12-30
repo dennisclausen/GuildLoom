@@ -5,6 +5,8 @@ local translations = {}
 if GetLocale and GetLocale() == "deDE" then
     translations = {
         ["Short channel names"] = "Kurze Kanalnamen",
+        ["Show only display names in chat"] = "Im Chat nur Anzeigenamen zeigen",
+        ["When available, the display name takes the current character's class color. Their level and whisper link stay the same. Only your view changes."] = "Wenn ein Anzeigename vorhanden ist, erscheint er in der Klassenfarbe des aktiven Charakters. Stufe und Flüsterziel bleiben gleich. Das ändert nur deine Ansicht.",
         ["Chat label (up to 16 characters)"] = "Chatkürzel (bis zu 16 Zeichen)",
         ["Chat preview"] = "Chatvorschau",
         ["Leave blank for an automatic label. Only you see this change."] = "Lass das Feld für ein automatisches Kürzel leer. Nur du siehst die Änderung.",
