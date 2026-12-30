@@ -1,5 +1,11 @@
 # GuildLoom feature matrix and acceptance checks
 
+## Version 1.1.0
+
+| Area | Offline evidence | Live check |
+| --- | --- | --- |
+| GL-ACCESS, GL-WELCOME, GL-PRIVACY, GL-UI | [Wizard tests](../tests/welcome.lua) cover explicit start, sampling boundaries, cancellation, acceptance, masking, save boundaries and rotation | [Test key setup](IN-GAME-TESTS.md#master-key-setup-on-110) in both styles, including external paste and the mouse option |
+
 ## Version 1.0.0
 
 | Area | Offline evidence | Live check |

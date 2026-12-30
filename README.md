@@ -3,15 +3,15 @@
 
 GuildLoom connects guilds on the same realm and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default alliance **G‘schichten aus dem Fernsehgarten** includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 
-[Download GuildLoom 1.0.1](https://github.com/dennisclausen/guildloom/releases/download/v1.0.1/GuildLoom-1.0.1.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
+[Download GuildLoom 1.1.0](https://github.com/dennisclausen/guildloom/releases/download/v1.1.0/GuildLoom-1.1.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.0.1** targets WoW Forever 1.60.1, build 71619, interface 16001. This patch addresses the empty 1.0.0 login window. If setup was interrupted, run `/guildloom welcome` after updating. [Live verification of the patch](docs/IN-GAME-TESTS.md#first-login-on-101) is pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and alliance names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
+**Version 1.1.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Organizers can now [generate a master key in WoW](#create-an-alliance). The offline generator remains recommended for stronger security. [Live verification](docs/IN-GAME-TESTS.md#master-key-setup-on-110) is pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and alliance names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
 ## Install or update
 
-1. Download **GuildLoom-1.0.1.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
+1. Download **GuildLoom-1.1.0.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
-3. **Updating from 0.4 through 1.0.0** keeps your membership, settings and data. If you already have access, your main and eligible alts skip the welcome guide. Since 0.5, the offline key generator is named `KeyGenerator.html`.
+3. **Updating from 0.4 through 1.0.1** keeps your membership, settings and data. If you already have access, your main and eligible alts skip the welcome guide. Since 0.5, the offline key generator is named `KeyGenerator.html`.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up a closed alliance. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
 
 ## Start playing
@@ -43,9 +43,15 @@ Once you redeem a member key or personal invitation, guildless alts on the same 
 
 **Only one person creates the alliance.** Everyone else joins by invitation.
 
-1. Open `KeyGenerator.html` in the addon folder in a browser. Generate a random private master key and save it in a password manager. The page runs offline. Keep the master key private.
-2. Log in on a character in one of the guilds and choose to create an alliance. Check the alliance name and guild list, paste the master key into the masked field and confirm.
+1. Log in on a character in one of the guilds. Choose **Create alliance** in the guide or open `/guildloom access`. Check the name and guild list.
+2. Set a private master key using one of the two methods below. Save the key privately before confirming **Create alliance**.
 3. Issue your first invitations now or return later with `/guildloom access`. Choose an invitation type, issue a key and reveal it when you are ready to copy it. Send only the invitation privately. Keep keys out of WoW chat, screenshots and public bug reports.
+
+**Recommended for stronger security** — Open `KeyGenerator.html` in the addon folder in a browser or use a password manager. Paste 64 random hex digits. The bundled page runs offline.
+
+**Inside WoW** — Choose **Generate in WoW**, read the warning and click **Start mouse input**. Move the mouse in irregular loops inside the marked area until it fills. Choose **Use this key** to fill the masked field. **Cancel** preserves the previous input. Use **Show key** and Ctrl+C to save a private backup, then **Hide**. These options also appear under **Rotate key**.
+
+Mouse input can be predictable. WoW has no documented secure random generator. The progress bar measures movement. It cannot certify key strength. See [access and privacy](docs/ACCESS.md#keys-and-private-data).
 
 ### Invitation types
 

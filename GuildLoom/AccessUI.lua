@@ -55,6 +55,46 @@ local function guilds(value)
     local result={};for part in (value or ""):gmatch("[^\r\n;,]+") do local name=ns.Trim(part);if name~="" then result[#result+1]=name end end;return result
 end
 local function master(value) return type(value)=="string" and #value==64 and value:match("^[a-fA-F0-9]+$")~=nil end
+local function masterField(panel,title,y)
+    local edit,caption=field(panel,title,20,y,476,true)
+    panel.master=edit
+    local function mask()
+        if not panel.revealed then return end
+        if edit.SetPassword then edit:SetPassword(true) end
+        panel.revealed=nil
+        panel.showKey.label:SetText(L["Show key"])
+        V:Message(true,"")
+    end
+    panel.mask=mask
+    panel.generate=button(panel,L["Generate in WoW"],508,y+23,177,function()
+        mask()
+        if panel.apply then V.rotateKey=nil;panel.apply.label:SetText(L["Prepare key rotation"]) end
+        ns.MasterKeyUI:Open(panel,surface,label,button)
+    end)
+    panel.generate:SetEnabled(type(edit.SetPassword)=="function")
+    panel.showKey=button(panel,L["Show key"],697,y+23,133,function()
+        if panel.revealed then mask();edit:ClearFocus();return end
+        if not edit.SetPassword or not master(ns.Trim(edit:GetText())) then return end
+        panel.revealed=true
+        edit:SetPassword(false);edit:SetFocus();edit:HighlightText()
+        panel.showKey.label:SetText(L["Hide"])
+        V:Message(true,L["Press Ctrl+C to copy. Save the key privately, then hide it. Clipboard history may retain a copy."])
+    end)
+    local function changed()
+        mask()
+        local value=ns.Trim(edit:GetText())
+        caption:SetText(string.format(L["%s · %d/64"],title,#value))
+        panel.showKey:SetEnabled(type(edit.SetPassword)=="function" and master(value))
+        if panel==V.panels.rotate then
+            V.rotateKey=nil
+            if panel.apply then panel.apply.label:SetText(L["Prepare key rotation"]) end
+        end
+    end
+    edit:SetScript("OnTextChanged",changed)
+    edit:SetScript("OnEditFocusLost",mask)
+    edit:SetScript("OnEscapePressed",function() mask();edit:ClearFocus() end)
+    changed()
+end
 local function namedTarget(value)
     return type(value)=="string" and value:match("^.+%-.+$") and ns:CanonicalName(value)
 end
@@ -63,6 +103,7 @@ function V:Message(ok,value)
     self.status:SetText(safe(value or ""));self.status:SetTextColor(unpack((ok and widgets().theme().accent) or {1,.4,.32,1}))
 end
 function V:ClearSecrets()
+    ns.MasterKeyUI:Cancel()
     self.pendingCode=nil;self.rotateKey=nil;self.leaveConfirmed=nil
     for _,edit in ipairs(self.secrets or {}) do edit:SetText("");edit:ClearFocus() end
 end
@@ -167,17 +208,17 @@ function V:Create()
     label(p,L["Create your own alliance"],20,3,810,17)
     p.name=field(p,L["Alliance name"],20,39,810,false)
     p.guilds=field(p,L["Guilds · one full name per line"],20,105,810,false,true)
-    label(p,L["Open Interface/AddOns/GuildLoom/KeyGenerator.html outside the game or use a password manager to generate a random 64-digit hex master key. Save it securely. GuildLoom will not show it again."],20,215,810,12,47)
-    p.master=field(p,L["Private master key · 64 hex digits"],20,281,810,true)
+    label(p,L["For best security, paste 64 random hex digits from KeyGenerator.html or a password manager. You can also generate a key from mouse movement in WoW. Save it privately before creating the alliance."],20,215,810,12,54)
+    masterField(p,L["Private master key"],281)
     local createPanel=p
     p.create=button(p,L["Create alliance"],20,352,206,function()
+        createPanel.mask();createPanel.master:ClearFocus()
         local name=ns.Trim(createPanel.name:GetText());local list=guilds(createPanel.guilds:GetText());local key=ns.Trim(createPanel.master:GetText())
         if name=="" or #name>48 or name:find("[%c|]") then V:Message(false,L["Use 1–48 bytes for the alliance name. Control characters and | are not allowed."]);return end
         if #list<1 or #list>32 then V:Message(false,L["Enter 1–32 guilds."]);return end
         local seen={};for _,g in ipairs(list) do if #g>64 or g:find("[%c|]") or seen[g:lower()] then V:Message(false,L["Use unique guild names of up to 64 bytes each."]);return end;seen[g:lower()]=true end
-        createPanel.master:SetText("");createPanel.master:ClearFocus()
         if not master(key) then V:Message(false,L["The master key must contain exactly 64 hex digits (0–9, a–f)."]);return end
-        V:Call("Create",name,list,key)
+        if V:Call("Create",name,list,key) then createPanel.master:SetText("") end
     end)
     p=self.panels.members
     p.search=field(p,L["Search members"],20,0,810,false)
@@ -230,15 +271,16 @@ function V:Create()
     p=self.panels.rotate
     local rotatePanel=p
     label(p,L["Rotate your private master key"],20,4,810,17)
-    label(p,L["Administrators only. Use KeyGenerator.html or a password manager outside the game to generate a new random key with 64 hex digits. This replaces the current credentials. Save the new key and prepare to send new invitations."],20,45,810,12,56)
-    p.master=field(p,L["New private master key"],20,130,810,true)
-    p.master:SetScript("OnTextChanged",function() V.rotateKey=nil;if rotatePanel.apply then rotatePanel.apply.label:SetText(L["Prepare key rotation"]) end end)
+    label(p,L["For best security, use KeyGenerator.html or a password manager. You can also generate a new key in WoW. Save it first. Confirming rotation replaces current access and requires new invitations."],20,45,810,12,56)
+    masterField(p,L["New private master key"],130)
     p.apply=button(p,L["Prepare key rotation"],20,204,330,function()
+        rotatePanel.mask();rotatePanel.master:ClearFocus()
         if role()~="admin" then V:Message(false,L["Only administrators can rotate the master key."]);return end
         local key=ns.Trim(rotatePanel.master:GetText())
         if not master(key) then V:Message(false,L["The new master key must contain exactly 64 hex digits."]);return end
         if V.rotateKey~=key then V.rotateKey=key;rotatePanel.apply.label:SetText(L["Confirm key rotation"]);V:Message(true,L["Click again to replace the current credentials with the new master key."]);return end
-        V:Call("Rotate",key);rotatePanel.master:SetText("");V.rotateKey=nil
+        if V:Call("Rotate",key) then rotatePanel.master:SetText("") end
+        V.rotateKey=nil;rotatePanel.apply.label:SetText(L["Prepare key rotation"])
     end)
     p=self.panels.leave
     local leavePanel=p

@@ -1,3 +1,9 @@
+# 1.1.0 test results
+
+Lua 5.1 passed 2,739 checks per language. The Node suites, localization checks and offline generator tests passed. The [welcome suite](../tests/welcome.lua) exercised both the recommended external-key flow and the opt-in in-game path. The mouse fixture is deterministic and demonstrates behaviour only. It cannot certify randomness or predict how the live client handles input.
+
+The extracted ZIP passed 182 guide checks, first login, navigation and ten close/reopen cycles per language. All 31 runtime files matched their sources. The ten older upgrade runs passed along with four additional runs for 1.0.0 and 1.0.1 with alternating host roles. [Live checks](IN-GAME-TESTS.md#master-key-setup-on-110) are pending.
+
 # 1.0.1 test results
 
 The 1.0.0 login failure on Forever build 71619 was reproduced offline by requiring the [EditBox font flags](https://warcraft.wiki.gg/wiki/API%3AEditBox_SetFont) in the frame fixtures. The archived addon raised the error on its first invitation input. Closing the partial window reproduced the missing member rows error. The same simulated account opened the guide after updating to 1.0.1, reached the join form and could close and reopen setup.

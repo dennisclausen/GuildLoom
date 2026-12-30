@@ -1,5 +1,9 @@
 # GuildLoom requirements
 
+## Version 1.1.0
+
+- **GL-ACCESS, GL-WELCOME, GL-PRIVACY, GL-UI** – Offer optional in-game master key generation during creation and rotation. Explain the limits, require deliberate input and preserve the recommended offline option. Only collect inside the pad while active. Keep previous input until the user accepts. Never submit the form automatically or persist the raw key. Preserve existing invitations and the separate rotation confirmation.
+
 ## Version 1.0.0
 
 - **GL-WELCOME, GL-ACCESS, GL-PRIVACY** – Provide a recoverable first login and preserve access, sharing controls and contacts across supported upgrades and account scopes. Never disclose a key after a clipboard failure or accept a canceled request.
