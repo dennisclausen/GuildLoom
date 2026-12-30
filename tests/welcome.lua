@@ -46,6 +46,7 @@ do
     local c=login("Postpone","stories",nil,nil,true,"enUS")
     local w,v=c.ns.Welcome,c.ns.AccessUI
     check(w.step=="intro" and shown(v.window),"first login opens the introduction")
+    check(w.logo.texture=="Interface\\AddOns\\GuildLoom\\Media\\GuildLoom.tga","welcome uses the addon list icon")
     press(c,w.explore)
     for i=1,5 do
         check(w.topic==i and shown(w.tour) and w.tips[3].body:GetText()~="" and not shown(v.panels.join),

@@ -47,7 +47,7 @@ local function surface(kind,parent)
 end
 local function label(parent,size,x,y,width,wrap)
     local f=parent:CreateFontString(nil,"OVERLAY")
-    f:SetFont(palette().font,size); f:SetTextColor(unpack(palette().text)); f:SetJustifyH("LEFT")
+    f:SetFont(palette().font,size,""); f:SetTextColor(unpack(palette().text)); f:SetJustifyH("LEFT")
     f:SetWordWrap(wrap or false); f:SetPoint("TOPLEFT",x,y); f:SetWidth(width)
     S.fonts=S.fonts or {}; S.fonts[#S.fonts+1]={object=f,size=size}; return f
 end
@@ -63,7 +63,7 @@ local function field(parent,index)
     local t=label(parent,11,0,-(index-1)*42,252)
     local bg=surface("Frame",parent); bg:SetPoint("TOPLEFT",0,-15-(index-1)*42); bg:SetSize(254,24)
     local e=CreateFrame("EditBox",nil,bg); e:SetPoint("TOPLEFT",7,-3); e:SetPoint("BOTTOMRIGHT",-7,3)
-    e:SetFont(palette().font,12); e:SetAutoFocus(false); e:SetMaxLetters(256)
+    e:SetFont(palette().font,12,""); e:SetAutoFocus(false); e:SetMaxLetters(256)
     e:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
     e:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
     return {title=t,bg=bg,edit=e}
@@ -96,7 +96,7 @@ function S:ShowCopy(title,value)
         local scroll=CreateFrame("ScrollFrame",nil,f,"UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT",16,-74); scroll:SetPoint("BOTTOMRIGHT",-38,55)
         local edit=CreateFrame("EditBox",nil,scroll); edit:SetWidth(578); edit:SetHeight(350); edit:SetMultiLine(true)
-        edit:SetFont(palette().font,12); edit:SetAutoFocus(false); scroll:SetScrollChild(edit)
+        edit:SetFont(palette().font,12,""); edit:SetAutoFocus(false); scroll:SetScrollChild(edit)
         edit:SetScript("OnEscapePressed",function() f:Hide() end)
         edit:SetScript("OnCursorChanged",function(_,_,cursorY,_,cursorHeight)
             local position=-cursorY; local offset=scroll:GetVerticalScroll()
@@ -104,7 +104,7 @@ function S:ShowCopy(title,value)
             elseif position+cursorHeight>offset+scroll:GetHeight() then scroll:SetVerticalScroll(position+cursorHeight-scroll:GetHeight()) end
         end)
         f.edit=edit; f.scroll=scroll
-        f.measure=f:CreateFontString(nil,"BACKGROUND"); f.measure:SetFont(palette().font,12); f.measure:SetWidth(578); f.measure:SetWordWrap(true); f.measure:Hide()
+        f.measure=f:CreateFontString(nil,"BACKGROUND"); f.measure:SetFont(palette().font,12,""); f.measure:SetWidth(578); f.measure:SetWordWrap(true); f.measure:Hide()
         f:SetScript("OnHide",function()
             edit:ClearFocus();edit:SetText("");f.measure:SetText("");f.title:SetText("")
             S.copyCategory,S.copyRecord=nil,nil
@@ -112,8 +112,8 @@ function S:ShowCopy(title,value)
         button(f,L["Select all"],160,16,-459,function() edit:SetFocus(); edit:HighlightText() end)
         button(f,L["Close"],130,504,-459,function() f:Hide() end); f:Hide()
     end
-    self.copy.title:SetText(display(title)); self.copy.edit:SetFont(palette().font,12)
-    self.copy.measure:SetFont(palette().font,12); self.copy.measure:SetText(tostring(value))
+    self.copy.title:SetText(display(title)); self.copy.edit:SetFont(palette().font,12,"")
+    self.copy.measure:SetFont(palette().font,12,""); self.copy.measure:SetText(tostring(value))
     self.copy.edit:SetText(tostring(value)); self.copy.edit:SetHeight(math.max(350,self.copy.measure:GetStringHeight()+20))
     self.copy.scroll:SetVerticalScroll(0); self.copy:Show(); self.copy:Raise()
     self.copyCategory=self:TabCategory();self.copyRecord=self:Selection()
@@ -379,10 +379,10 @@ function S:Refresh()
     local theme,scale=palette(),self.window:GetEffectiveScale()
     if self.appliedTheme~=theme or self.appliedScale~=scale then
         self.appliedTheme,self.appliedScale=theme,scale
-        for _,font in ipairs(self.fonts or {}) do font.object:SetFont(theme.font,font.size); font.object:SetTextColor(unpack(theme.text)) end
+        for _,font in ipairs(self.fonts or {}) do font.object:SetFont(theme.font,font.size,""); font.object:SetTextColor(unpack(theme.text)) end
         for _,frame in ipairs(self.surfaces or {}) do style(frame) end
-        self.window.search:SetFont(theme.font,12)
-        for _,control in ipairs(self.controls) do control.edit:SetFont(theme.font,12) end
+        self.window.search:SetFont(theme.font,12,"")
+        for _,control in ipairs(self.controls) do control.edit:SetFont(theme.font,12,"") end
         self.window.scroll:GetThumbTexture():SetVertexColor(unpack(theme.accent))
     end
     self.window.title:SetText(single(ns.db.label).." · "..L["Alliance hub"]); self.window.title:SetTextColor(unpack(palette().accent))
@@ -431,7 +431,7 @@ function S:Create()
     f.right=surface("Frame",f); f.right:SetPoint("TOPLEFT",580,-146); f.right:SetSize(302,520)
     local searchBG=surface("Frame",f.left); searchBG:SetPoint("TOPLEFT",14,-14); searchBG:SetSize(520,28)
     f.search=CreateFrame("EditBox",nil,searchBG); f.search:SetPoint("TOPLEFT",8,-5); f.search:SetPoint("BOTTOMRIGHT",-8,5)
-    f.search:SetAutoFocus(false); f.search:SetMaxLetters(100); f.search:SetFont(palette().font,12)
+    f.search:SetAutoFocus(false); f.search:SetMaxLetters(100); f.search:SetFont(palette().font,12,"")
     f.search:SetScript("OnTextChanged",function() S.offset=0; S:Refresh() end); f.search:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
     f.searchHint=label(searchBG,12,8,-7,490); f.searchHint:SetText(L["Search entries…"]); f.listTitle=label(f.left,11,14,-58,510)
     f.rows={}; for i=1,11 do
@@ -463,7 +463,7 @@ function S:Create()
     f.hint=label(f.right,10,14,-456,274,true); f.hint:SetHeight(25)
     f.gameCells={}; for i=1,9 do local cell=i
         local b=button(f.right,"",82,22+((i-1)%3)*88,-170-math.floor((i-1)/3)*88,function() S:Action(function() return ns.Activities:Play(cell) end,"") end)
-        b:SetHeight(82); b.label:ClearAllPoints(); b.label:SetPoint("CENTER"); self.fonts[#self.fonts].size=28; b.label:SetFont(palette().font,28); b:Hide(); f.gameCells[i]=b
+        b:SetHeight(82); b.label:ClearAllPoints(); b.label:SetPoint("CENTER"); self.fonts[#self.fonts].size=28; b.label:SetFont(palette().font,28,""); b:Hide(); f.gameCells[i]=b
     end
     f.message=label(f,12,20,-681,860,true); f.message:SetHeight(30)
     button(f,L["Sharing"],90,740,-42,function() if ns.AllianceUI then ns.AllianceUI:Toggle("privacy") end end)

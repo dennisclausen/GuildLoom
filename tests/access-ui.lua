@@ -14,7 +14,12 @@ local function fixture(style)
         local f=setmetatable({kind=kind,parent=parent,scripts={},shown=true,enabled=true,width=0,height=0,scale=1,value=0},{__index=M});objects[#objects+1]=f;return f
     end
     for _,key in ipairs({"SetAutoFocus","SetJustifyH","SetClampedToScreen","SetMovable","EnableMouse","EnableMouseWheel","RegisterForDrag","RegisterForClicks","StartMoving","StopMovingOrSizing","SetAllPoints","SetFrameStrata","Raise","SetOrientation","SetValueStep","SetObeyStepOnDrag","SetNumeric","SetTextInsets","RegisterEvent"}) do M[key]=function() end end
-    function M:SetFont(font,size) self.font,self.fontSize=font,size end
+    function M:SetFont(font,size,flags)
+        assert(type(font)=="string" and size>0,"invalid font")
+        if self.kind=="EditBox" then assert(type(flags)=="string","bad argument #3 to 'SetFont' (flags expected)") end
+        self.font,self.fontSize=font,size
+        return true
+    end
     function M:SetWordWrap(value) self.wrap=value end
     function M:SetNonSpaceWrap(value) self.nonspace=value end
     function M:SetMaxLetters(value) self.maxLetters=value end
@@ -56,6 +61,7 @@ local function fixture(style)
     function M:SetThumbTexture() self.thumb=object("Texture",self) end
     function M:GetThumbTexture() return self.thumb end
     function M:SetColorTexture(...) self.color={...} end
+    function M:SetTexture(path) self.texture=path end
     function M:SetVertexColor(...) self.color={...} end
     function M:SetCheckedTexture() end
     function M:SetChecked(v) self.checked=v end
@@ -97,6 +103,37 @@ local function fixture(style)
 end
 local function click(b) assert(b and b.scripts.OnClick);if b.IsEnabled then assert(b:IsEnabled(),"button disabled") end;b.scripts.OnClick(b,"LeftButton") end
 if ...=="frames" then return fixture("frames"),click end
+-- A client error on the first input used to leave a visible shell. Closing
+-- that shell failed again because members.rows had not been created yet.
+do
+    local ns,env=fixture("modern")
+    local V,create=ns.AccessUI,env.CreateFrame
+    local root,attempts=nil,0
+    env.CreateFrame=function(kind,name,...)
+        if kind=="EditBox" then
+            attempts=attempts+1
+            if attempts==1 then error("interrupted field setup") end
+        end
+        local frame=create(kind,name,...)
+        if name=="GuildLoomAccessWindow" then
+            assert(not root,"access window registered twice")
+            root=frame
+        end
+        return frame
+    end
+    local ok,err=pcall(V.Open,V)
+    check(not ok and tostring(err):find("interrupted field setup",1,true) and not V.panels.members.rows,
+        "interruption precedes member row creation")
+    local visible=root:IsShown()
+    V:Close()
+    check(not V.closing and not root:IsShown(),"close is safe before the member rows exist")
+    check(not visible and not V.window,"unfinished access forms are never shown or published")
+    V:Open()
+    check(V.window==root and root:IsShown() and V.panels.join.code.password and #V.panels.members.rows==10,
+        "retry builds a complete access form in the same window")
+    check(#env.UISpecialFrames==1,"retry registers one Escape handler")
+    V:Close()
+end
 for _,style in ipairs({"modern","classic"}) do
     local ns,env,state,objects=fixture(style);local V=ns.AccessUI
     V:Open()

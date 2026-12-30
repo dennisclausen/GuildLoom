@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 – 2026-12-30
+
+- **GL-WELCOME, GL-ACCESS, GL-UI, GL-SUITE** – Fix the empty first-login window on Forever build 71619. Pass explicit font flags when creating and restyling fields. Wait for the complete form before showing it. Closing an interrupted form is safe and the next open retries setup.
+- **GL-UI, GL-TOOLS** – Show the GuildLoom shield in the addon list, welcome guide and README. Verify the icon path and texture in the release checks.
+- **Updating from 1.0.0** – Close WoW, replace the addon folder and keep your SavedVariables. If setup did not finish, run `/guildloom welcome`. No new invitation is needed for existing members.
+
 ## 1.0.0 – 2026-12-30
 
 GuildLoom 1.0 establishes the [compatibility policy](docs/GIT-WORKFLOW.md#versioning) for commands, access and saved profiles. Keep your existing invitation and SavedVariables when updating from 0.4–0.8. No key rotation is necessary. The [release review](docs/REVIEW-1.0.0.md) covers the evidence and outstanding live checks for Forever build 71619.

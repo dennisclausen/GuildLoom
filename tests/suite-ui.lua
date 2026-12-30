@@ -9,7 +9,12 @@ local function object(kind,parent)
     local o=setmetatable({kind=kind,parent=parent,scripts={},shown=true,enabled=true,scale=1,width=0,height=0,value=0},{__index=M});objects[#objects+1]=o;return o
 end
 for _,name in ipairs({"SetJustifyH","SetWordWrap","SetFrameStrata","SetMovable","SetClampedToScreen","EnableMouse","RegisterForDrag","StartMoving","StopMovingOrSizing","SetAllPoints","EnableMouseWheel","SetOrientation","SetValueStep","SetObeyStepOnDrag","SetAutoFocus","SetMaxLetters","SetMultiLine","Raise"}) do M[name]=function() end end
-function M:SetFont(path,size) assert(type(path)=="string" and size>0);self.font,self.fontSize=path,size end
+function M:SetFont(path,size,flags)
+    assert(type(path)=="string" and size>0)
+    if self.kind=="EditBox" then assert(type(flags)=="string","EditBox:SetFont requires flags") end
+    self.font,self.fontSize=path,size
+    return true
+end
 function M:SetText(v) self.text=tostring(v or "");if self.kind=="EditBox" and self.scripts.OnTextChanged then self.scripts.OnTextChanged(self,false) end end
 function M:GetText() return self.text or "" end
 function M:SetTextColor(...) self.color={...} end

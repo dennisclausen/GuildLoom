@@ -35,14 +35,14 @@ local function field(parent,title,x,y,width,secret,multiline)
     local edit=CreateFrame("EditBox",nil,clip or bg)
     if multiline then
         edit:SetSize(width-20,72);clip:SetScrollChild(edit)
-        local measure=bg:CreateFontString(nil,"BACKGROUND");measure:SetFont(widgets().theme().font,13);measure:SetWidth(width-20);measure:SetWordWrap(true);measure:Hide()
+        local measure=bg:CreateFontString(nil,"BACKGROUND");measure:SetFont(widgets().theme().font,13,"");measure:SetWidth(width-20);measure:SetWordWrap(true);measure:Hide()
         edit:SetScript("OnTextChanged",function(self) measure:SetText(self:GetText() or "");self:SetHeight(math.max(72,measure:GetStringHeight()+8)) end)
         edit:SetScript("OnCursorChanged",function(_,_,y,_,height)
             local top=-y;local scroll=clip:GetVerticalScroll()
             if top<scroll then clip:SetVerticalScroll(top) elseif top+height>scroll+clip:GetHeight() then clip:SetVerticalScroll(top+height-clip:GetHeight()) end
         end)
     else edit:SetPoint("TOPLEFT",8,-5);edit:SetPoint("BOTTOMRIGHT",-8,5) end
-    edit:SetFont(widgets().theme().font,13);edit:SetAutoFocus(false);edit:SetMultiLine(multiline or false)
+    edit:SetFont(widgets().theme().font,13,"");edit:SetAutoFocus(false);edit:SetMultiLine(multiline or false)
     edit:SetMaxLetters(secret and 65535 or (multiline and 2400 or 120))
     if edit.SetPassword then edit:SetPassword(secret or false) end
     edit:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
@@ -88,9 +88,8 @@ function V:Close()
     for _,panel in pairs(self.panels or {}) do panel:Hide() end
     if self.copy then self.copy:Hide();self.copy.edit:SetText("") end
     self.members=nil
-    if self.panels then
-        for _,row in ipairs(self.panels.members.rows) do row.item=nil;row:Hide() end
-    end
+    local members=self.panels and self.panels.members
+    for _,row in ipairs(members and members.rows or {}) do row.item=nil;row:Hide() end
     if self.window then self.window:Hide() end
     self.lastActive=nil;self.selected=nil;self.offset=0;self.closing=nil
 end
@@ -126,8 +125,16 @@ function V:Go(page)
 end
 function V:Create()
     if self.window then return end
-    local W=widgets();local f=surface("Frame","GuildLoomAccessWindow",UIParent);self.window=f
-    f:SetSize(860,650);f:SetPoint("CENTER");f:SetFrameStrata("FULLSCREEN_DIALOG");W.movable(f);f:EnableMouse(true)
+    -- Keep the named window hidden until every input and member row exists.
+    -- On retry, leave the unfinished controls hidden under their own parent.
+    local W=widgets()
+    local window=self.pendingWindow or W.surface("Frame","GuildLoomAccessWindow",UIParent)
+    self.pendingWindow=window
+    window:Hide()
+    window:SetSize(860,650);window:SetPoint("CENTER");window:SetFrameStrata("FULLSCREEN_DIALOG");W.movable(window)
+    self.frames,self.fonts,self.inputs,self.secrets={window},{},{},{}
+    local f=CreateFrame("Frame",nil,window)
+    f:Hide();f:SetAllPoints(window)
     self.title=label(f,string.format(L["%s · Access"],"GuildLoom"),20,17,770,21)
     self.summary=label(f,"",20,48,815,12)
     if ns.Welcome then
@@ -242,9 +249,10 @@ function V:Create()
         local ok=V:Call("Leave");if ok then V:Close() end
     end)
     self.status=label(f,"",20,605,815,12,32)
-    f:SetScript("OnHide",function() V:Close() end)
+    window:SetScript("OnHide",function() V:Close() end)
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomAccessWindow" end
-    f:Hide()
+    f:Show()
+    self.window,self.pendingWindow=window,nil
 end
 -- The guide and the regular access window share the actual credential forms.
 function V:BuildGuide()
@@ -271,8 +279,8 @@ function V:Refresh(localNavigation)
             tile=classic,tileSize=16,edgeSize=classic and 12 or 1/math.max(.1,f:GetEffectiveScale()),insets={left=3,right=3,top=3,bottom=3}})
         f:SetBackdropColor(unpack(colors.bg));f:SetBackdropBorderColor(unpack(colors.border))
     end
-    for _,font in ipairs(self.fonts or {}) do font.object:SetFont(colors.font,font.size);font.object:SetTextColor(unpack(colors.text)) end
-    for _,edit in ipairs(self.inputs or {}) do edit:SetFont(colors.font,13) end
+    for _,font in ipairs(self.fonts or {}) do font.object:SetFont(colors.font,font.size,"");font.object:SetTextColor(unpack(colors.text)) end
+    for _,edit in ipairs(self.inputs or {}) do edit:SetFont(colors.font,13,"") end
     if self.lastActive~=enabled then self:ClearSecrets();self:InvalidateCode();self.page=enabled and "members" or "join";self.lastActive=enabled end
     if enabled and (self.page=="join" or self.page=="create") then self.page="members" end
     if not enabled and self.page~="join" and self.page~="create" then self.page="join" end

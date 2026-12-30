@@ -4,6 +4,12 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## First login on 1.0.1
+
+- [ ] Restart Forever after replacing the 1.0.0 addon folder. Confirm the gold and blue shield in the addon list and guide. Check the version on the guide header.
+- [ ] Open `/guildloom welcome` on a fresh profile. Try both styles. Open Join and Create, focus each input and close with × and Escape. Reopen with `/guildloom access`. Check BugSack for new errors.
+- [ ] On an existing membership, switch styles and try the roster search, level filters, settings fields, member search and hub search. Confirm the original membership is intact.
+
 ## Start here for 1.0.0
 
 Use two accounts in different guilds and a disposable test alliance. Record timings and any errors without including keys or player lists.
