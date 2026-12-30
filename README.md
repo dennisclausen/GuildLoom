@@ -1,8 +1,8 @@
 # GuildLoom
 
-Die Gildenallianz **Gschichten aus dem Fernsehgarten** verbindet **stories** und **ZDF Fernsehgarten** auf **Horde, EU PvP** in **World of Warcraft: Forever**. GuildLoom bietet einen gemeinsamen Chat, eine Online-Übersicht, ein Hover-HUD und eine Verbundzentrale für gemeinsame Aktivitäten. Andere Gilden können Name, Gildenliste, Verbundkennung und Channel frei wählen.
+Die Gildenallianz **G‘schichten aus dem Fernsehgarten** verbindet **stories** und **ZDF Fernsehgarten** auf **Horde, EU PvP** in **World of Warcraft: Forever**. GuildLoom bietet einen gemeinsamen Chat, eine Online-Übersicht, ein Hover-HUD und eine Verbundzentrale für gemeinsame Aktivitäten. Andere Gilden können Name, Gildenliste, Verbundkennung und Channel frei wählen.
 
-**Version 0.2.1**, Zielclient Forever **1.60.1, Build 71619, Interface 16001**. Die manuelle Abnahme mit realen Forever-Clients ist offen. Implementierte Abläufe und Offline-Prüfungen sind keine Bestätigung der Live-Zustellung oder Darstellung.
+**Version 0.2.2**, Zielclient Forever **1.60.1, Build 71619, Interface 16001**. Die manuelle Abnahme mit realen Forever-Clients ist offen. Implementierte Abläufe und Offline-Prüfungen sind keine Bestätigung der Live-Zustellung oder Darstellung.
 
 Das Repository ist zur gemeinsamen Abstimmung der Gilden öffentlich. Das installierbare Addon-ZIP liegt unter [Releases](https://github.com/dennisclausen/guildloom/releases); der Quellcode-Download enthält zusätzlich Entwicklungsdateien.
 
@@ -18,9 +18,9 @@ Bei ausbleibender Partnersuche zuerst den Verbindungsstatus und den gemeinsamen 
 
 ## Name der Gildenallianz
 
-Unter `/guildloom settings` im Feld **Name der Gildenallianz** den gewünschten Namen eintragen und speichern. Der Name erscheint im HUD, beim Überfahren mit der Maus, im Online-Fenster und in der Verbundzentrale. Er gilt für die eigene Installation. Wer die Voreinstellungen verwendet, sieht nach dem Update automatisch **Gschichten aus dem Fernsehgarten**. Für einen anderen gemeinsamen Namen tragen alle denselben Text ein.
+Unter `/guildloom settings` im Feld **Name der Gildenallianz** den gewünschten Namen eintragen und speichern. Der Name erscheint im HUD, beim Überfahren mit der Maus, im Online-Fenster und in der Verbundzentrale. Er gilt für die eigene Installation. Wer die Voreinstellungen verwendet, sieht nach dem Update automatisch **G‘schichten aus dem Fernsehgarten**. Für einen anderen gemeinsamen Namen tragen alle denselben Text ein.
 
-Beim ersten Update ersetzt GuildLoom den bisherigen Platzhalter „Gildenbund“ nur bei der voreingestellten Verbundkennung, dem zugehörigen Channel und den beiden Startgilden. Abweichende Namen bleiben bestehen. Die Umbenennung lässt die Verbindung, `/bund` und gespeicherte Einträge unverändert.
+Das Update ersetzt den alten Platzhalter „Gildenbund“ aus 0.2.0 oder die bisherige Standardschreibweise aus 0.2.1 nur bei der voreingestellten Verbundkennung, dem zugehörigen Channel und den beiden Startgilden. Abweichende Namen bleiben bestehen. Die Umbenennung lässt die Verbindung, `/bund` und gespeicherte Einträge unverändert.
 
 ## Funktionen und Grenzen
 

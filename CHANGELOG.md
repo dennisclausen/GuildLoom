@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 – 2026-12-30
+
+- **GL-UI** – Die voreingestellte Allianz von stories und ZDF Fernsehgarten heißt „G‘schichten aus dem Fernsehgarten“. Beim Update von 0.2.1 erhält der bisherige Standardname das Zeichen „‘“ nach dem G. Abweichende Namen bleiben erhalten.
+
 ## 0.2.1 – 2026-12-30
 
 - **GL-UI** – Die voreingestellte Gildenallianz von stories und ZDF Fernsehgarten heißt „Gschichten aus dem Fernsehgarten“. Das Update ersetzt den bisherigen Platzhalter „Gildenbund“ einmalig für diesen Verbund. Abweichende Namen und fremde Verbundkonfigurationen bleiben erhalten.

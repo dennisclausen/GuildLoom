@@ -12,8 +12,10 @@ end
 check(ns:Initialize(),"initialize defaults")
 check(ns.db.guilds[1] == "stories" and ns.db.guilds[2] == "ZDF Fernsehgarten","start guilds")
 do
-    local name = "Gschichten aus dem Fernsehgarten"
+    local name = "G‘schichten aus dem Fernsehgarten"
+    local previous = "Gschichten aus dem Fernsehgarten"
     check(ns.db.label == name and GuildLoomDB.label == name,"fresh install has the alliance name")
+    check(name:sub(2,4)==string.char(226,128,152),"use U+2018 after G")
     local function upgrade(old)
         GuildLoomDB = old
         assert(ns:Initialize())
@@ -26,6 +28,18 @@ do
     check(ns.db.network=="stories-zdf" and ns.db.channel=="GuildLoomStoriesZDF" and ns.db.guilds[1]=="ZDF Fernsehgarten",
         "display name leaves the connection and guild order intact")
     check(ns:Initialize() and ns.db.label==name,"upgraded name survives reload")
+    check(upgrade({schema=1,labelVersion=1,label=previous})==name and GuildLoomDB.labelVersion==2,
+        "upgrade the 0.2.1 preset to the corrected spelling")
+    check(ns:Initialize() and ns.db.label==name,"corrected spelling survives reload")
+    check(upgrade({schema=1,labelVersion=1,label=previous,network="other"})==previous,
+        "same text on another network is a custom name")
+    check(upgrade({schema=1,labelVersion=1,label="Gildenbund"})=="Gildenbund",
+        "preserve a deliberately restored generic name on 0.2.1")
+    check(upgrade({schema=1,labelVersion=1,label="Eigener Name"})=="Eigener Name",
+        "preserve a custom 0.2.1 label")
+    local restored=ns.Copy(ns.db); restored.label=previous
+    check(ns:ApplyConfig(restored) and ns:Initialize() and ns.db.label==previous,
+        "an explicit choice of the earlier spelling survives reload")
     local edited=ns.Copy(ns.db); edited.label="Gildenbund"
     local ok,changed=ns:ApplyConfig(edited)
     check(ok and changed==false and ns:Initialize() and ns.db.label=="Gildenbund","explicit choice of the old label survives reload")

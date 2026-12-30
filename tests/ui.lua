@@ -150,7 +150,7 @@ ui:Refresh()
 check(ui.hud.point[2]==Minimap and ui.hud.point[1]=="BOTTOMRIGHT","HUD docks next to the native minimap")
 check(ui.hud.backdrop.edgeSize==1/ui.hud:GetEffectiveScale(),"modern border is one physical pixel")
 local initialLabel=ns.db.label
-local allianceName="Gschichten aus dem Fernsehgarten"
+local allianceName="G‘schichten aus dem Fernsehgarten"
 for _,style in ipairs({"modern","classic"}) do
     ns.db.style=style;ns.db.label=allianceName;ui:Refresh()
     check(ui.hud.label:GetText()==allianceName and ui.hud.label.width>=ui.hud.label:GetUnboundedStringWidth(),style.." HUD displays full alliance name")
