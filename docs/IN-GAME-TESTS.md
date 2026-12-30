@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## EllesmereUI Chat on 1.3.1
+
+- [ ] With EllesmereUI 10.2.8 and **Shortened Channel Names** enabled, save a personal GuildLoom label such as **GF**. On a new message confirm **[GF]** is visible with and without **Use Letters**. Test both a single-digit and a double-digit channel number.
+- [ ] Change the WoW guild chat color and open a fresh draft. Check new lines, the input and settings preview. Verify normal guild and world channels keep their own labels and colors.
+- [ ] Click the channel, sender and item links in the visible line, including after scrolling and changing tabs. Check the message appears once. Compare to the numbered label with shortening off and with EllesmereUI disabled.
+- [ ] Check chat restrictions and a reload. Distinguish new messages from restored session history, which may still contain the original numeric labels.
+
 ## Compact chat on 1.3.0
 
 - [ ] With two players on EU PvP Horde, log into the default network. Check that the owner sees no automatic password confirmation. Verify a change made by another player and a rejected password remain visible in a test room.

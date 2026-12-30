@@ -584,7 +584,7 @@ do
     local preview,fields=settings.chatPreview,settings.fields
     local function previewHas(label,style)
         local color=client.ChatStyle:Color("all",style or settings.pendingStyle)
-        return preview:GetText():find("[1. |cff"..color..label.."|r]",1,true)
+        return preview:GetText():find("|cff"..color.."[1. "..label.."]|r",1,true)
     end
     check(fields.chatLabel.maxLetters==16 and fields.chatLabel.container:IsShown() and not fields.channel.container:IsShown(),
         "local chat label replaces the hidden channel address in settings")
@@ -595,6 +595,16 @@ do
     fields.chatLabel:SetText("Blue")
     fields.label:SetText("Raid")
     check(previewHas("Blue") and client.db.chatLabel=="","custom label previews without saving")
+    local frame=player.e.DEFAULT_CHAT_FRAME
+    player.e.EllesmereUI={_ModuleNS={EllesmereUIChat={_chatWins={[frame]={smf={}}}}}}
+    player.e._ECHAT_DB={profile={chat={abbreviateChannels=true}}}
+    player.e.ChatTypeInfo={GUILD={r=.2,g=.6,b=1}}
+    fields.chatLabel:SetText("Green")
+    check(preview:GetText():find("|cff3399ff[Green]|r",1,true) and preview:GetText():find("|cff3399ff: ",1,true),
+        "Ellesmere preview shows label and message in configured guild RGB without the number")
+    player.e._ECHAT_DB.profile.chat.abbreviateChannels=false
+    fields.chatLabel:SetText("Blue")
+    check(previewHas("Blue"),"preview keeps the number when Ellesmere shortening is disabled")
     player.click(fields.style)
     check(settings.pendingStyle=="classic" and previewHas("Blue","classic")
         and client.db.style=="modern","chat preview follows the pending style without changing the saved theme")

@@ -19,6 +19,7 @@ local function editor(e,key)
     function box:GetWidth() return self.width end
     function box:GetTextInsets() return unpack(self.insets) end
     function box:SetTextInsets(...) self.insets={...} end
+    function box:SetTextColor(...) self.rgb={...} end
     function box:UpdateHeader()
         header.text=self.kind=="CHANNEL" and "Native channel" or self.kind
         header.width=190;suffix.shown=true
@@ -93,7 +94,7 @@ local function client(locale)
     for i=1,native.n do
         if i~=4 then check(result[i]==native[i],"preserve event argument "..i) end
     end
-    check(result[4]:find("|cff38c5ff",1,true),"Modern accent")
+    check(result[4]:find("|cff40ff40",1,true),"default guild green without chat color settings")
     check(receive(args("Hi :smile:"))[1]:find("|T",1,true),"emoji and labels coexist")
     ns.db.chatEmoji=false
     check(receive(args("Hi :smile:"))[1]=="Hi :smile:" and visible(receive(native)[4])=="7. G‘schichten","independent emoji option")
@@ -149,12 +150,14 @@ local function client(locale)
     local late=editor(e,"NewChatTabEditBox")
     onShow(late);onShow(late);late:UpdateHeader()
     check(hookCount==2 and visible(late.header.text)=="[G‘schichten] ","late edit box watched once")
+    e.ChatTypeInfo={GUILD={r=.8,g=.6,b=.4}}
     local changed=ns.Copy(ns.db);changed.style="classic";changed.chatLabel="  GF  "
     local ok,reconnected=ns:ApplyConfig(changed)
     check(ok and not reconnected and ns.db.chatLabel=="GF" and c.joins==1,"label is local")
     check(visible(box.header.text)=="[GF] " and box.header.text:find("|cff"..S:Color("all"),1,true),"refresh active editor on settings change")
     local short=receive(native)
-    check(visible(short[4])=="7. GF" and #short[4]>#channel and short[4]:find("ffd15c",1,true),"short Classic label passes length check")
+    check(visible(short[4])=="7. GF" and #short[4]>#channel and short[4]:find("cc9966",1,true),"short Classic label follows guild RGB")
+    check(box.rgb[1]==.8 and box.rgb[2]==.6 and box.rgb[3]==.4,"draft uses the same guild color")
     for _,bad in ipairs({"A|r","[Fake]","%s","12:34","Line\nBreak",string.rep("A",17)}) do
         changed.chatLabel=bad
         check(not ns:ApplyConfig(changed) and ns.db.chatLabel=="GF","reject unsafe or oversized labels")
