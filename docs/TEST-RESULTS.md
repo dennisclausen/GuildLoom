@@ -1,3 +1,11 @@
+# 1.4.0 test results
+
+The [HUD tests](../tests/ui.lua) cover both styles, long network names, a five-digit count, missing reports, an editor already open at login, interrupted moves, a simulated combat pause, lock restoration and persistence across a profile reload. A separate [access test](../tests/access-ui.lua) keeps the HUD hidden for chat-only guests. The implementation uses editor callbacks and mouse events without an update loop.
+
+The offline renderer checked 32 views across both languages and styles, including the compact and full buttons, hover panel, setup and settings. With 12 players, the Modern mock measured 49 × 24 UI units in all three states and 341 × 36 in the full layout. WoW font metrics and user scale may differ.
+
+Lua 5.1 passed 3,135 checks per language from source and again from the extracted 38-file ZIP. The JavaScript test runner, offline generator, 47 Lua syntax checks, 876 translation keys, roster benchmarks and 26 mixed-version upgrades through 1.3.1 passed. The packaged addon also passed the 112-check EllesmereUI chat simulation. [Live verification on build 71619](IN-GAME-TESTS.md#compact-hud-on-140) remains pending.
+
 # 1.3.1 test results
 
 The [display tests](../tests/ellesmere.lua) model a native chat frame and an EllesmereUI mirror. The tests cover the link target, player and item links, timestamp, custom guild RGB, display replacement, optional shortening, unrelated channels, message restrictions and mismatched line IDs.
