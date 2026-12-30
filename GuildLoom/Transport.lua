@@ -3,7 +3,8 @@ local ADDON, ns = ...
 -- Wire v1: H=guild,version,gateway,Q|A, then (GUILD only) up to four
 -- foreignGuild,endpoint pairs. Advertisements stay inside the sender's guild.
 -- B/E=guild,id,count,reporter,generatedServerTime;
--- R=guild,id,index,name,level,class,zone,status. A snapshot is committed only
+-- R=guild,id,index,name,level,class,zone,status. Optional O=guild,id,first,flags
+-- marks officer rows for the login sound. A snapshot is committed only
 -- after all rows and its matching end frame have arrived. No Lua is evaluated.
 local T = { peers = {}, candidates = {}, guildPeers = {}, pending = {}, seen = {}, queue = {}, probes = {}, inbound = {}, awaiting = {} }
 ns.Transport = T
@@ -11,6 +12,7 @@ ns.Transport = T
 local MAX_PEERS, MAX_CANDIDATES, MAX_CONTACTS = 64, 256, 16
 local DISCOVERY_SLOTS, DISCOVERY_PROBES, DISCOVERY_INTERVAL = 16, 4, 5
 local MAX_ROWS, MAX_PENDING, MAX_QUEUED, MAX_BATCHES = 1000, 12, 4096, 24
+local OFFICER_BLOCK = 64
 local PEER_TTL, TRANSFER_TTL, SNAPSHOT_INTERVAL = 150, 240, 60
 local function now() return GetTime and GetTime() or 0 end
 local function secret(value) return issecretvalue and issecretvalue(value) end
@@ -210,7 +212,10 @@ function T:Pump(stamp)
     if ok and (result == 0 or result == true) then
         batch.index, batch.retries = batch.index + 1, 0
         self.queuedFrames = math.max(0, self.queuedFrames - 1)
-        if batch.index > #batch.packets then table.remove(self.queue, 1) end
+        if batch.index > #batch.packets then
+            table.remove(self.queue, 1)
+            if batch.refreshAfter then self.nextPublish = 0 end
+        end
         self.sendProblem = nil
     elseif ok and (result == 3 or result == 8 or result == 11) then
         -- Results are enum values, not booleans. A throttle never commits a row.
@@ -226,7 +231,7 @@ end
 function T:ScanRoster()
     local guild = ownGuild()
     if not guild or not GetNumGuildMembers or not GetGuildRosterInfo then return false end
-    local total = GetNumGuildMembers()
+    local total, expectedOnline = GetNumGuildMembers()
     if not plain(total) or not integer(total, 0, MAX_ROWS) then return false end
     -- While this reporting character is logged into a guild, its total roster
     -- cannot be empty. Some login events precede cache population; keep that
@@ -234,18 +239,36 @@ function T:ScanRoster()
     if total == 0 then return false end
     local rows = {}
     for i = 1, total do
-        local name, _, _, level, _, zone, _, _, online, status, class = GetGuildRosterInfo(i)
-        if name and plain(name) and plain(online) and online then
+        local name, rank, index, level, _, zone, _, _, online, status, class = GetGuildRosterInfo(i)
+        if not plain(name) or not name or not plain(online) then return false end
+        if online then
             name = normalize(name)
             if not name or not plain(level) or not plain(zone) or not plain(class) or not plain(status) then return false end
-            rows[#rows + 1] = { name = name, level = level or 0, class = class or "UNKNOWN", zone = zone or "", status = status == 1 and "AFK" or status == 2 and "DND" or "ONLINE" }
-        elseif not name then
-            return false -- A partial cache is never a full snapshot.
+            rows[#rows + 1] = {
+                name = name, level = level or 0, class = class or "UNKNOWN", zone = zone or "",
+                status = status == 1 and "AFK" or status == 2 and "DND" or "ONLINE",
+                officer = plain(rank) and plain(index) and ns.OfficerAlerts:IsOfficer(rank, index),
+            }
         end
     end
-    local stamp = now()
-    if not ns.Model:Replace(guild, rows, ownName(), stamp, "local") then return false end
+    -- Some builds provide the online count while individual rows are still
+    -- loading. Do not turn a temporarily absent row into a logout and login.
+    if #rows == 0 or not plain(expectedOnline)
+        or (type(expectedOnline) == "number" and #rows < expectedOnline) then return false end
+    local stamp, player = now(), ownName()
+    local ok, previous, current = ns.Model:Replace(guild, rows, player, stamp, "local")
+    if not ok then return false end
     self.localRows, self.localGuild, self.lastScan = rows, guild, stamp
+    if ns.OfficerAlerts:Observe(previous, current, player, stamp) then
+        -- Coalesce rapid roster events. Publish still enforces reporter election,
+        -- privacy, chat restrictions, the queue limit and send throttling.
+        self.nextPublish = 0
+        -- A queued snapshot with the same destination prevents the next send.
+        -- Preserve its transaction and schedule one follow-up when it drains.
+        for _, batch in ipairs(self.queue) do
+            if batch.key and batch.key:sub(1, 9) == "snapshot:" then batch.refreshAfter = true end
+        end
+    end
     return true
 end
 
@@ -264,6 +287,19 @@ function T:MakeSnapshot(guild, rows, reporter, id)
     if not add("B", { guild, id, tostring(#rows), reporter, tostring(generated) }) then return end
     for i, row in ipairs(rows) do
         if not add("R", { guild, id, tostring(i), row.name, tostring(row.level), row.class, row.zone, row.status }) then return end
+    end
+    -- Older v1 receivers ignore O and keep their original B/R/E transaction.
+    -- Send only blocks containing an officer, never rank titles or permissions.
+    for first = 1, #rows, OFFICER_BLOCK do
+        local flags = {}
+        for i = first, math.min(first + OFFICER_BLOCK - 1, #rows) do
+            flags[#flags + 1] = rows[i].officer and "1" or "0"
+        end
+        local bits = table.concat(flags)
+        if bits:find("1") then
+            local packet = ns.Protocol.Encode(ns.db.network, "O", { guild, id, first, bits })
+            if packet then packets[#packets + 1] = packet end
+        end
     end
     if not add("E", { guild, id, tostring(#rows), reporter, tostring(generated) }) then return end
     return packets, id
@@ -502,12 +538,14 @@ function T:Receive(packet, distribution, rawSender)
         return
     end
     local peer = self.peers[sender]
-    if distribution == "WHISPER" and (not peer or peer.guild ~= sourceGuild or stamp - peer.last > PEER_TTL) then return end
+    if distribution == "WHISPER" and (not peer or not peer.confirmed or peer.guild ~= sourceGuild or stamp - peer.last > PEER_TTL) then return end
     if distribution == "GUILD" and sourceGuild == guild then return end
     if peer then peer.last = stamp end
     local id = fields[2]
     if type(id) ~= "string" or #id == 0 or #id > 48 then return end
     local key = sender .. "\031" .. sourceGuild .. "\031" .. id
+    local pending = self.pending[key]
+    if pending and pending.distribution ~= distribution then return end
     if kind == "B" then
         if #fields ~= 5 or not GetServerTime then return end
         local rows, reporter = integer(fields[3], 0, MAX_ROWS), normalize(fields[4])
@@ -521,9 +559,12 @@ function T:Receive(packet, distribution, rawSender)
         local perSender = 0
         for _, pending in pairs(self.pending) do if pending.sender == sender then perSender = perSender + 1 end end
         if perSender >= 2 and not self.pending[key] then return end
-        self.pending[key] = { sender = sender, guild = sourceGuild, id = id, reporter = reporter, generated = generated, expected = rows, rows = {}, received = 0, started = stamp, packets = { packet }, seenKey = seenKey, distribution = distribution }
+        self.pending[key] = {
+            sender = sender, guild = sourceGuild, id = id, reporter = reporter, generated = generated,
+            expected = rows, rows = {}, officers = {}, received = 0, started = stamp,
+            packets = { packet }, seenKey = seenKey, distribution = distribution,
+        }
     elseif kind == "R" then
-        local pending = self.pending[key]
         if not pending or #fields ~= 8 then return end
         local index, level = integer(fields[3], 1, pending.expected), integer(fields[5], 1, 255)
         local name = normalize(fields[4])
@@ -533,8 +574,18 @@ function T:Receive(packet, distribution, rawSender)
         pending.rows[index] = { name = name, level = level, class = fields[6], zone = fields[7], status = fields[8] }
         pending.received = pending.received + 1
         pending.packets[#pending.packets + 1] = packet
+    elseif kind == "O" then
+        if not pending or pending.received ~= pending.expected or #fields ~= 4 then return end
+        local first, flags = integer(fields[3], 1, pending.expected), fields[4]
+        if not first or (first - 1) % OFFICER_BLOCK ~= 0 or flags:find("[^01]")
+            or #flags ~= math.min(OFFICER_BLOCK, pending.expected - first + 1) then return end
+        local block = pending.officers[first]
+        if block == nil then
+            pending.officers[first] = { flags = flags, packet = packet }
+        elseif block and block.flags ~= flags then
+            pending.officers[first] = false -- Conflicting metadata is never played or relayed.
+        end
     elseif kind == "E" then
-        local pending = self.pending[key]
         if not pending then return end
         self.pending[key] = nil
         if #fields ~= 5 or integer(fields[3], 0, MAX_ROWS) ~= pending.expected or normalize(fields[4]) ~= pending.reporter or pending.received ~= pending.expected or tonumber(fields[5]) ~= pending.generated or not GetServerTime then return end
@@ -543,7 +594,19 @@ function T:Receive(packet, distribution, rawSender)
         if age < -5 or age >= 180 then return end
         age = math.max(0, age)
         for i = 1, pending.expected do if not pending.rows[i] then return end end
-        if not ns.Model:Replace(pending.guild, pending.rows, pending.reporter, stamp - age, "remote") then return end
+        for first = 1, pending.expected, OFFICER_BLOCK do
+            local block = pending.officers[first]
+            if block then
+                for i = 1, #block.flags do
+                    pending.rows[first + i - 1].officer = block.flags:sub(i, i) == "1"
+                end
+                pending.packets[#pending.packets + 1] = block.packet
+            end
+        end
+        local ok, previous, current = ns.Model:Replace(pending.guild, pending.rows, pending.reporter,
+            stamp - age, "remote", pending.generated)
+        if not ok then return end
+        ns.OfficerAlerts:Observe(previous, current, ownName(), stamp)
         if count(self.seen) >= 512 then
             local oldestKey, oldestTime
             for seenKey, time in pairs(self.seen) do if not oldestTime or time < oldestTime then oldestKey, oldestTime = seenKey, time end end

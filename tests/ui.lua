@@ -141,6 +141,12 @@ ns.Transport={Status=function() return "Verbund bereit" end,
     Connect=function() connects=connects+1 end,
     OpenChat=function() chats=chats+1 end,
     Reconfigure=function(self) self:Connect() end,RequestRefresh=function() end}
+local previewCalls, previewFailure = 0, nil
+ns.OfficerAlerts={Preview=function()
+    previewCalls=previewCalls+1
+    if previewFailure then return nil,previewFailure end
+    return true
+end}
 assert(loadfile("GuildLoom/UI.lua"))("GuildLoom",ns)
 ns.UI:Create()
 local ui=ns.UI
@@ -177,6 +183,29 @@ ui:OpenSettings()
 check(settingsOpened==7,"native settings opens category id")
 ui.settings:Show()
 check(ui.settings.fields.network:GetText()=="stories-zdf","settings loads saved config")
+check(ui.settings.fields.officerSound:GetChecked(),"spoken officer-login hint is enabled by default")
+for _,style in ipairs({"modern","classic"}) do
+    ns.db.style=style;ui:Refresh();ui.settings:Hide();ui.settings:Show()
+    local sound,preview=ui.settings.fields.officerSound,ui.settings.fields.officerPreview
+    check(sound.label:GetText()=="„Achtung!“ bei Offiziers-Login" and preview.label:GetText()=="Anhören",style.." speech controls have clear captions")
+    check(preview.label.font==(style=="classic" and "Fonts\\FRIZQT__.TTF" or "Fonts\\ARIALN.TTF"),style.." preview follows selected theme")
+    check(sound.point[4]+sound.label.point[4]+sound.label.width<=preview.point[4]-8,style.." checkbox caption does not overlap preview")
+    check(sound.point[5]-sound.height/2==preview.point[5]-preview.height/2,style.." preview aligns with checkbox center")
+    sound:SetChecked(false)
+    local calls,beforeSetting=previewCalls,ns.db.officerSound
+    preview.scripts.OnClick(preview)
+    check(previewCalls==calls+1 and not sound:GetChecked() and ns.db.officerSound==beforeSetting,style.." manual preview works with unchecked option without saving it")
+    check(ui.settings.error:GetText()=="„Achtung!“ wird abgespielt.",style.." preview confirms playback request")
+end
+ns.db.style="modern";ui:Refresh();ui.settings:Hide();ui.settings:Show()
+previewFailure="Kein Sprachton verfügbar."
+ui.settings.fields.officerPreview.scripts.OnClick(ui.settings.fields.officerPreview)
+check(ui.settings.error:GetText()==previewFailure and ui.settings.error.color[1]==1,"failed preview shows module error")
+previewFailure=nil
+local alerts=ns.OfficerAlerts;ns.OfficerAlerts=nil
+ui.settings.fields.officerPreview.scripts.OnClick(ui.settings.fields.officerPreview)
+check(ui.settings.error:GetText():find("noch nicht verfügbar",1,true),"missing alert module gives an explanatory message")
+ns.OfficerAlerts=alerts
 local roster={}
 for i=1,31 do roster[i]={name=string.format("Player%02d",i),level=40,class="MAGE",zone="Westfall",status="ONLINE"} end
 assert(ns.Model:Replace("stories",roster,"Reporter-ForeverPvE",currentTime,"local"))
@@ -217,7 +246,19 @@ for _,obj in ipairs(objects) do
     if obj.label and obj.label:GetText()=="Speichern" then save=obj end
 end
 check(save~=nil,"settings save action exists")
+check(ui.settings.content.height>ui.settings.height and -save.point[5]+save.height<ui.settings.content.height,"settings scroll content contains new sound row and footer with margin")
 ui.settings:Hide();ui.settings:Show()
+local soundConnects=connects
+ui.settings.fields.officerSound:SetChecked(false)
+save.scripts.OnClick(save)
+ui.settings:Hide();ui.settings:Show()
+check(ns.db.officerSound==false and not ui.settings.fields.officerSound:GetChecked(),"disabled spoken hint persists when settings reopen")
+local disabledCalls=previewCalls
+ui.settings.fields.officerPreview.scripts.OnClick(ui.settings.fields.officerPreview)
+check(previewCalls==disabledCalls+1 and ns.db.officerSound==false,"manual preview works while persisted sound option is disabled")
+ui.settings.fields.officerSound:SetChecked(true)
+save.scripts.OnClick(save)
+check(ns.db.officerSound==true and connects==soundConnects,"re-enabling sound is saved locally without reconnect")
 local labelCaption,localHint=false,false
 for _,obj in ipairs(objects) do
     if obj.kind=="FontString" and obj:GetText()=="Name der Gildenallianz" then labelCaption=true end

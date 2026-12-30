@@ -14,6 +14,15 @@ $toc = Get-Content -LiteralPath $tocPath
 if (-not (Test-Path -LiteralPath (Join-Path $addonRoot 'Bindings.xml') -PathType Leaf)) {
     throw 'The dedicated WoW keybinding file is missing.'
 }
+$cue = Join-Path $addonRoot 'Media/Achtung.ogg'
+if (-not (Test-Path -LiteralPath $cue -PathType Leaf)) {
+    throw 'The officer login cue is missing.'
+}
+$bytes = [System.IO.File]::ReadAllBytes($cue)
+if ($bytes.Length -lt 64 -or [Text.Encoding]::ASCII.GetString($bytes, 0, 4) -cne 'OggS' -or
+    [Text.Encoding]::ASCII.GetString($bytes, 29, 6) -cne 'vorbis') {
+    throw 'Expected an Ogg Vorbis officer login cue.'
+}
 $versionLine = $toc | Where-Object { $_ -match '^## Version:\s*(\S+)\s*$' } | Select-Object -First 1
 if (-not $versionLine -or $versionLine -notmatch '^## Version:\s*([A-Za-z0-9._-]+)\s*$') {
     throw 'Manifest must contain a safe version identifier.'

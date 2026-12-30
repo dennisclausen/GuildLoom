@@ -2,7 +2,7 @@
 ## Title: GuildLoom
 ## Notes: Gemeinsamer Gildenchat, Online-Übersicht und Hover-HUD für Gildenverbünde.
 ## Author: Dennis Clausen
-## Version: 0.2.2
+## Version: 0.3.0
 ## SavedVariables: GuildLoomDB, GuildLoomRecovery, GuildLoomData
 ## X-Category: Guild
 ## X-Target-Build: 71619
@@ -10,6 +10,7 @@
 Core.lua
 Protocol.lua
 Model.lua
+OfficerAlerts.lua
 Transport.lua
 Features.lua
 Activities.lua

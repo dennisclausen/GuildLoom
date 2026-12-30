@@ -68,7 +68,7 @@ local function scenario(options)
     env.SendChatMessage=env.C_ChatInfo.SendChatMessage
     env.C_Timer={NewTicker=function(_,fn) c.tickers[#c.tickers+1]=fn; return {Cancel=function() end} end}
     local ns={}; c.ns=ns
-    for _,module in ipairs({"Core","Protocol","Model","Transport","Features","Activities","Services"}) do
+    for _,module in ipairs({"Core","Protocol","Model","OfficerAlerts","Transport","Features","Activities","Services"}) do
         loadIn(module,env,ns)
     end
     ns.db=ns.Copy(ns.DEFAULTS)

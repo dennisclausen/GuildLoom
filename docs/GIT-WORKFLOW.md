@@ -34,10 +34,11 @@ Tests: tests/suite-ui.lua, tests/services.lua
 
 ## Anforderungen, Tests und Commits zuordnen
 
-Die folgenden IDs bezeichnen den vereinbarten 0.2-Umfang. Die Testdateien enthalten prüfbare Fälle; sie werden erst durch einen beobachteten Lauf zum Ergebnisnachweis. Ein manueller Clienttest bleibt zusätzlich nötig.
+Die folgenden IDs bezeichnen den vereinbarten Funktionsumfang. Die Testdateien enthalten prüfbare Fälle. Erst ein beobachteter Lauf belegt das Ergebnis. Ein manueller Clienttest bleibt zusätzlich nötig.
 
 | ID | Anforderung und Implementierung | Zugeordnete Offline-Prüfung | Commit-Zuordnung |
 | --- | --- | --- | --- |
+| **GL-OFFI** | Lokaler Offiziersruf ab 0.3.0, verknüpft mit frischen Online-Listen und optionaler Markierung aus Partnergilden | `tests/run.lua`, `tests/transport.lua`, `tests/ui.lua` prüfen Aktivierung, Zustandswechsel, Weiterleitung und Bedienung | `Refs: GL-OFFI` im Commit und konkrete SHA im PR |
 | **GL-AUTO** | Automatischer Channelbeitritt/Partnersuche, Kontakte nur als Rückfallebene, Wiederaufnahme und Chatentwurf; `Transport.lua` | `tests/transport.lua`: Erkennung ohne Kontakte, Wahl/Übernahme, gegenseitiger Handshake, Begrenzungen, Unterbrechung und Entwurf | Änderungscommit nennt `Refs: GL-AUTO`; tatsächliche SHA im PR verlinken |
 | **GL-SUITE** | Neun bedienbare Bereiche, persistierte Einträge, Herkunft und native Rechte; `Features.lua`, `Activities.lua`, `Services.lua`, `SuiteUI.lua` | `tests/suite-ui.lua`: Formulare mit echten Domänen-APIs, Einladung separat, fremde Einträge schreibgeschützt, Karte/Spiel; `tests/services.lua`: Seiten, Revisionen, Löschung, späterer Beitritt, Begrenzung | Änderungscommit nennt `Refs: GL-SUITE`; tatsächliche SHA im PR verlinken |
 | **GL-UI** | Classic/Modern, Anthrazit/Cyan, Minimap- und freie HUD-Position, Hover und skalierbare Übersicht; `UI.lua`, `SuiteUI.lua`, `Core.lua` | `tests/ui.lua`, `tests/suite-ui.lua`: Stil, Randstärke, HUD, Suche/Scrollen und Formularzustand | Änderungscommit nennt `Refs: GL-UI`; tatsächliche SHA im PR verlinken |

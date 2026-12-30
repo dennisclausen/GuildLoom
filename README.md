@@ -2,7 +2,7 @@
 
 Die Gildenallianz **G‘schichten aus dem Fernsehgarten** verbindet **stories** und **ZDF Fernsehgarten** auf **Horde, EU PvP** in **World of Warcraft: Forever**. GuildLoom bietet einen gemeinsamen Chat, eine Online-Übersicht, ein Hover-HUD und eine Verbundzentrale für gemeinsame Aktivitäten. Andere Gilden können Name, Gildenliste, Verbundkennung und Channel frei wählen.
 
-**Version 0.2.2**, Zielclient Forever **1.60.1, Build 71619, Interface 16001**. Die manuelle Abnahme mit realen Forever-Clients ist offen. Implementierte Abläufe und Offline-Prüfungen sind keine Bestätigung der Live-Zustellung oder Darstellung.
+**Version 0.3.0**, Zielclient Forever **1.60.1, Build 71619, Interface 16001**. Die manuelle Abnahme mit realen Forever-Clients ist offen. Implementierte Abläufe und Offline-Prüfungen sind keine Bestätigung der Live-Zustellung oder Darstellung.
 
 Das Repository ist zur gemeinsamen Abstimmung der Gilden öffentlich. Das installierbare Addon-ZIP liegt unter [Releases](https://github.com/dennisclausen/guildloom/releases); der Quellcode-Download enthält zusätzlich Entwicklungsdateien.
 
@@ -22,9 +22,19 @@ Unter `/guildloom settings` im Feld **Name der Gildenallianz** den gewünschten 
 
 Das Update ersetzt den alten Platzhalter „Gildenbund“ aus 0.2.0 oder die bisherige Standardschreibweise aus 0.2.1 nur bei der voreingestellten Verbundkennung, dem zugehörigen Channel und den beiden Startgilden. Abweichende Namen bleiben bestehen. Die Umbenennung lässt die Verbindung, `/bund` und gespeicherte Einträge unverändert.
 
+## „Achtung!“ bei Offiziers-Login
+
+Wenn ein Offizier online kommt, hörst du einmal „Achtung!“ über WoWs Soundeffekte. Der Hinweis ist standardmäßig aktiv. Zum Abschalten unter **`/guildloom settings`** den Haken bei **„Achtung!“ bei Offiziers-Login** entfernen und **Speichern** wählen. Das gilt für alle Charaktere deines Accounts und bleibt nach einem Neustart erhalten. Mit **Anhören** kannst du den Ruf auch bei entferntem Haken testen.
+
+GuildLoom zählt die Gildenleitung und den ersten Rang darunter (Rangindex 0 und 1). Zusätzlich erkennt es die exakten Rangnamen „Offi“, „Offis“, „Offizier“, „Offiziere“, „Offizierin“, „Offizierinnen“, „Officer“ und „Officers“ unabhängig von Groß- und Kleinschreibung. Selbst vergebene Ämter in der Verbundzentrale spielen dabei keine Rolle.
+
+Jede Gilde braucht zunächst eine vollständige Online-Liste. Nach dem eigenen Login, einem Reload oder dem Ablauf der letzten Liste bleibt der erste Stand still. Auch bei einer Beförderung, einem Gebiets- oder Statuswechsel ertönt kein Ruf. Mehrere Zugänge innerhalb von zwei Sekunden lösen gemeinsam einen Ruf aus.
+
+Für Partnergilden muss die Online-Liste über Clients ab 0.3.0 ankommen. Der Offizier selbst braucht kein Addon. Der Ruf erfolgt erst mit der nächsten vollständigen Meldung und kann sich dadurch verzögern. Kurze Ab- und Anmeldungen zwischen zwei Meldungen sind nicht erkennbar. Ohne Roster-Freigabe funktioniert der Hinweis weiterhin für die eigene konfigurierte Gilde.
+
 ## Funktionen und Grenzen
 
-| Bereich | In 0.2 implementierter Ablauf |
+| Bereich | Implementierter Ablauf |
 | --- | --- |
 | Chat und Online-Liste | Nativer `/bund`-Channel; Charakter, Gilde, Stufe, Klasse, Gebiet und Status; Suche, Gildenfilter und Flüstern per Klick. `/g` wird nicht gespiegelt. |
 | HUD und Stile | Hover-Liste; standardmäßig neben der Minimap, alternativ frei verschiebbar, sperrbar und skalierbar. Classic mit Blizzard-Tooltiprahmen und warmen Akzenten. Modern mit Anthrazitflächen, dünnen schwarzen Pixelrändern, kompakter Sans-Schrift und cyanfarbenen Überschriften gemäß der gewünschten Screenshot-Anmutung. Spielernamen behalten ihre Klassenfarbe. |
@@ -63,7 +73,7 @@ Die Einstellungen enthalten unter anderem die Minimap-Anbindung, freie Position,
 
 WoW liefert den Roster der eigenen Gilde. Ein teilnehmender Client kann ihn weitergeben, sodass auch Gildenmitglieder ohne Addon in der gemeinsamen Liste erscheinen. Für jede Partnergilde braucht es eine frische Meldung eines erreichbaren Clients. Online-Daten laufen nach 180 Sekunden ab; **`?` bedeutet unbekannt oder veraltet**, nicht null Spieler. Die HUD-Farbe und das Fenster kennzeichnen unvollständige Abdeckung.
 
-Roster-Freigabe übermittelt Online-Namen, Stufe, Klasse, Gebiet und Status. Suite-Einträge nennen ihre Quelle: lokal, eigene Gilde oder gemeldet. Eine fremde Meldung beweist weder Mitgliedschaft noch Amt oder Zahlung. Sie verleiht keine nativen Einladungs-, Amts- oder Buchungsrechte. Das Kassenbuch zeigt bekannte manuelle Meldungen und keinen verifizierten globalen Bankbestand. Eigene Daten können nur durch den lokalen Urheber bearbeitet werden; fremde Bücher bleiben lesbar.
+Bei aktiver Roster-Freigabe übermittelt GuildLoom Online-Namen, Stufe, Klasse, Gebiet, Status und eine Offiziersmarkierung. Rangnamen, Rangnummern und Berechtigungen bleiben lokal. Das Stummschalten ändert nur die Wiedergabe. Suite-Einträge zeigen ihre Quelle an. Eine fremde Meldung beweist weder Mitgliedschaft noch Amt oder Zahlung. Sie verleiht keine nativen Einladungs-, Amts- oder Buchungsrechte. Das Kassenbuch zeigt bekannte manuelle Meldungen und keinen verifizierten globalen Bankbestand. Eigene Daten können nur durch den lokalen Urheber bearbeitet werden. Fremde Bücher bleiben lesbar.
 
 Normale Themenchannels sind öffentlich erreichbar. Der eigene native Offizierschat ist kein verbundweiter privater Raum. In Instanzen oder bei Chat-Sperren kann der Austausch pausieren. GuildLoom verwendet keine automatischen sichtbaren Protokollnachrichten und keine CHANNEL-Addon-Nachrichten als Präsenztransport. Ohne Verbindung dürfen gespeicherte Daten nicht als nachgewiesen live synchronisiert verstanden werden.
 

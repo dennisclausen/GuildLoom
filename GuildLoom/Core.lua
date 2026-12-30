@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.VERSION = "0.2.2"
+ns.VERSION = "0.3.0"
 ns.PREFIX = "GLM1"
 ns.TARGET_BUILD = 71619
 ns.DEFAULTS = {
@@ -7,7 +7,7 @@ ns.DEFAULTS = {
     label = "G‘schichten aus dem Fernsehgarten", labelVersion = 2,
     channel = "GuildLoomStoriesZDF", guilds = { "stories", "ZDF Fernsehgarten" },
     contacts = {}, style = "modern", locked = true, scale = 1, hud = true,
-    shareRoster = true, hudAnchor = "minimap",
+    shareRoster = true, officerSound = true, hudAnchor = "minimap",
     position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 },
 }
 
@@ -96,7 +96,7 @@ function ns:ValidateConfig(candidate)
     if not c.scale or c.scale ~= c.scale or c.scale < 0.6 or c.scale > 2 then
         return nil, "HUD-Skalierung: 0.6 bis 2.0."
     end
-    for _, k in ipairs({ "locked", "hud", "shareRoster" }) do
+    for _, k in ipairs({ "locked", "hud", "shareRoster", "officerSound" }) do
         if type(c[k]) ~= "boolean" then return nil, "Ungültige Option: " .. k end
     end
     local p = c.position

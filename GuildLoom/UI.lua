@@ -485,8 +485,9 @@ local function createSettings()
     scroll:SetPoint("TOPLEFT", 0, 0)
     scroll:SetPoint("BOTTOMRIGHT", -28, 0)
     local c = CreateFrame("Frame", nil, scroll)
-    c:SetSize(640, 690)
+    c:SetSize(640, 760)
     scroll:SetScrollChild(c)
+    panel.scroll, panel.content = scroll, c
     local title = text(c, 22, "TOPLEFT", 18, -16, 590)
     title:SetText("GuildLoom")
     local intro = text(c, 12, "TOPLEFT", 18, -48, 590)
@@ -514,14 +515,29 @@ local function createSettings()
     fields.locked = checkbox(c, "HUD-Position sperren", 326, -437)
     fields.shareRoster = checkbox(c, "Online-Roster meiner Gilde teilen", 18, -475)
     fields.hudDock = checkbox(c, "HUD neben der Minimap", 326, -475)
-    local explanation = text(c, 11, "TOPLEFT", 18, -510, 598)
+    fields.officerSound = checkbox(c, "„Achtung!“ bei Offiziers-Login", 18, -513)
+    fields.officerPreview = button(c, "Anhören", 112, 326, -510, function()
+        local ok, message
+        if ns.OfficerAlerts and ns.OfficerAlerts.Preview then
+            ok, message = ns.OfficerAlerts:Preview()
+        else
+            message = "Sprachhinweis ist noch nicht verfügbar."
+        end
+        panel.error:SetText(safe(message or (ok and "„Achtung!“ wird abgespielt." or "Sprachhinweis konnte nicht abgespielt werden.")))
+        panel.error:SetTextColor(unpack(ok and theme().accent or { 1, 0.35, 0.3 }))
+    end)
+    local soundHint = text(c, 11, "TOPLEFT", 18, -546, 598)
+    soundHint:SetWordWrap(true)
+    soundHint:SetText("Für die Gildenleitung und Offiziere im Verbund. „Anhören“ funktioniert auch bei deaktiviertem Hinweis.")
+    soundHint:SetHeight(30)
+    local explanation = text(c, 11, "TOPLEFT", 18, -588, 598)
     explanation:SetWordWrap(true)
-    explanation:SetText("Teilen meldet Namen, Stufe, Klasse, Gebiet und Status an die Allianz. Auch Einträge der Verbundzentrale wie Bewerbungen, Entscheidungen und Buchungen sind für andere Mitglieder sichtbar. /g bleibt in deiner Gilde.")
+    explanation:SetText("Teilen meldet Namen, Stufe, Klasse, Gebiet, Status und Offiziersmarkierung an die Allianz. Bewerbungen, Entscheidungen und Buchungen sind für andere Mitglieder sichtbar. /g bleibt in deiner Gilde.")
     explanation:SetHeight(48)
-    panel.error = text(c, 12, "TOPLEFT", 18, -570, 598)
+    panel.error = text(c, 12, "TOPLEFT", 18, -648, 598)
     panel.error:SetWordWrap(true)
     panel.error:SetHeight(40)
-    button(c, "Speichern", 194, 18, -620, function()
+    button(c, "Speichern", 194, 18, -698, function()
         local candidate = copyConfig(ns.db)
         candidate.label = fields.label:GetText()
         candidate.network = fields.network:GetText()
@@ -534,6 +550,7 @@ local function createSettings()
         candidate.hud = fields.hud:GetChecked() and true or false
         candidate.locked = fields.locked:GetChecked() and true or false
         candidate.shareRoster = fields.shareRoster:GetChecked() and true or false
+        candidate.officerSound = fields.officerSound:GetChecked() and true or false
         candidate.hudAnchor = fields.hudDock:GetChecked() and "minimap" or "free"
         local applied, connectionChanged = ns:ApplyConfig(candidate)
         if not applied then
@@ -545,13 +562,13 @@ local function createSettings()
             or "Gespeichert. Lokale Anzeige aktualisiert.")
         panel.error:SetTextColor(unpack(theme().accent))
     end)
-    button(c, "HUD zurücksetzen", 166, 224, -620, function()
+    button(c, "HUD zurücksetzen", 166, 224, -698, function()
         ns.db.position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 }
         ns.db.hudAnchor = "minimap"
         UI:Refresh()
         panel.error:SetText("HUD-Position zurückgesetzt.")
     end)
-    button(c, "Verbundfenster", 166, 402, -620, function() UI:Toggle() end)
+    button(c, "Verbundfenster", 166, 402, -698, function() UI:Toggle() end)
     panel:SetScript("OnShow", function()
         if not ns.db then return end
         fields.label:SetText(ns.db.label)
@@ -563,6 +580,7 @@ local function createSettings()
         fields.hud:SetChecked(ns.db.hud)
         fields.locked:SetChecked(ns.db.locked)
         fields.shareRoster:SetChecked(ns.db.shareRoster)
+        fields.officerSound:SetChecked(ns.db.officerSound ~= false)
         fields.hudDock:SetChecked(ns.db.hudAnchor=="minimap")
         panel.pendingStyle = ns.db.style
         fields.style.label:SetText(ns.db.style == "classic" and "Stil: Classic" or "Stil: Modern")

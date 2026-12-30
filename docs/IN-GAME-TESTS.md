@@ -22,6 +22,15 @@ Die Startgilden spielen auf Horde EU PvP. Der Zielclient ist Forever 1.60.1, Bui
 - [ ] Ungültige Eingaben zeigen eine verständliche Meldung; die vorherige gültige Konfiguration bleibt aktiv.
 - [ ] Wechsel zu einer anderen Gilde oder zu einer anderen Verbundkonfiguration entfernt alte fremde Daten und ausstehende Transfers.
 
+## GL-OFFI – „Achtung!“
+
+- [ ] Auf Build 71619 in Classic und Modern unter `/guildloom settings` **Anhören** testen. Der Ruf ist einmal vollständig hörbar. WoWs Effektlautstärke und Stummschaltung gelten auch für diesen Ton.
+- [ ] Mit bereits anwesenden Offizieren einloggen und `/reload` ausführen. Die ersten vollständigen Listen beider Gilden und der eigene Charakter bleiben still.
+- [ ] Ein Mitglied, dann einen Offizier ohne Addon in jeder Gilde online kommen lassen. Nur der Offizier löst einen Ruf aus. Auch die Weiterleitung über einen dritten Client prüfen. Zeiten von Login, Listeneingang und Ton festhalten.
+- [ ] Wiederholte Updates, AFK, Gebietswechsel und Beförderung bleiben still. Bei zwei gleichzeitigen Offizieren ertönt ein Ruf. Nach sichtbarem Logout und erneuter Anmeldung mit mehr als zwei Sekunden Abstand ertönt ein neuer Ruf.
+- [ ] Haken entfernen, speichern, neu laden. Nur der stummgeschaltete Account bleibt bei neuen Logins still. **Anhören** funktioniert weiterhin. Nach dem Einschalten werden keine Logins nachgeholt.
+- [ ] Partner über 180 Sekunden trennen. Die erste Liste nach Wiederverbindung bleibt still. Bei einem älteren Übermittler bleibt die Liste ohne Sprachhinweis lesbar. Keine fremde Markierung verändert Rechte.
+
 ## Nativer gemeinsamer Chat
 
 - [ ] `/guildloom connect` tritt dem erwarteten Channel bei.

@@ -10,6 +10,11 @@ local function check(value, label)
     assert(value,label)
 end
 check(ns:Initialize(),"initialize defaults")
+check(ns.db.officerSound == true, "officer sound on by default")
+GuildLoomDB = { schema=1, scale=1.2 }
+check(ns:Initialize() and ns.db.officerSound and ns.db.scale==1.2, "upgrade old preferences with sound on")
+GuildLoomDB = nil
+assert(ns:Initialize())
 check(ns.db.guilds[1] == "stories" and ns.db.guilds[2] == "ZDF Fernsehgarten","start guilds")
 do
     local name = "G‘schichten aus dem Fernsehgarten"
@@ -120,6 +125,12 @@ ns.Model={Reset=function() resets=resets+1 end}
 ns.Transport={Reconfigure=function() reconnects=reconnects+1 end}
 local appearance=ns.Copy(ns.db);appearance.style="classic"
 check(ns:ApplyConfig(appearance) and resets==0 and reconnects==0,"appearance changes preserve data and active connections")
+local sound=ns.Copy(ns.db);sound.officerSound=false
+local saved,changedConnection=ns:ApplyConfig(sound)
+check(saved and not changedConnection and resets==0 and reconnects==0,"mute does not disturb presence sharing")
+check(ns:Initialize() and ns.db.officerSound==false,"explicit mute survives reload")
+sound.officerSound="false"
+check(not ns:ApplyConfig(sound) and ns.db.officerSound==false,"reject non-boolean sound options")
 local rename=ns.Copy(ns.db); rename.label="  Zwei Gilden  "
 check(ns:ApplyConfig(rename) and ns.db.label=="Zwei Gilden" and resets==0 and reconnects==0,"renaming preserves the live connection")
 local connection=ns.Copy(ns.db);connection.channel="GuildLoomChanged"

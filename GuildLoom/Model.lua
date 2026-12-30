@@ -7,10 +7,19 @@ local classes = { WARRIOR=true, PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=tr
 local states = { ONLINE=true, AFK=true, DND=true }
 local function nowValue(now) return now or (GetTime and GetTime()) or 0 end
 function M:Reset() self.snapshots = {} end
-function M:Replace(guild, rows, reporter, now, source)
+function M:Replace(guild, rows, reporter, now, source, generated)
     guild = ns:GuildName(guild)
     if not guild or type(rows) ~= "table" or #rows > 1000
         or (source ~= "local" and source ~= "remote") then return nil, "snapshot" end
+    local previous = self.snapshots[guild:lower()]
+    -- Different reporters cannot order their observations within a server
+    -- second. Keep the first committed observation in that case.
+    if generated and previous and previous.generated then
+        if generated < previous.generated or
+            (generated == previous.generated and reporter ~= previous.reporter) then
+            return nil, "older"
+        end
+    end
     local clean, seen = {}, {}
     for _, row in ipairs(rows) do
         if type(row) ~= "table" then return nil, "row" end
@@ -22,13 +31,15 @@ function M:Replace(guild, rows, reporter, now, source)
         end
         if not seen[name:lower()] then
             seen[name:lower()] = true
-            clean[#clean+1] = { name=name,level=level,class=row.class,zone=row.zone,status=row.status,guild=guild }
+            clean[#clean+1] = { name=name,level=level,class=row.class,zone=row.zone,status=row.status,
+                guild=guild,officer=row.officer==true }
         end
     end
-    self.snapshots[guild:lower()] = { guild=guild, rows=clean, reporter=tostring(reporter or ""),
-        time=nowValue(now), source=source }
+    local current = { guild=guild, rows=clean, reporter=tostring(reporter or ""),
+        time=nowValue(now), source=source, generated=generated }
+    self.snapshots[guild:lower()] = current
     ns:Changed()
-    return true
+    return true, previous, current
 end
 function M:Expire(now)
     now = nowValue(now)

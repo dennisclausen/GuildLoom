@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 – Unreleased
+
+- **GL-OFFI** – Ein gesprochenes „Achtung!“ meldet neue Offiziere und die Gildenleitung in der eigenen Gilde und in verbundenen Gilden. Der erste vollständige Stand jeder Gilde, ein Reload und eine Beförderung bleiben still. Mehrere Logins innerhalb von zwei Sekunden teilen sich einen Ruf.
+- **GL-UI** – Unter `/guildloom settings` lässt sich der standardmäßig aktive Hinweis in Classic und Modern anhören und dauerhaft ausschalten.
+- **GL-AUTO** – Die Online-Liste kann eine optionale Offiziersmarkierung übermitteln. Ältere Clients lesen weiterhin die Liste. Für den Ruf aus einer Partnergilde müssen die beteiligten Übermittler die neue Version verwenden.
+
 ## 0.2.2 – 2026-12-30
 
 - **GL-UI** – Die voreingestellte Allianz von stories und ZDF Fernsehgarten heißt „G‘schichten aus dem Fernsehgarten“. Beim Update von 0.2.1 erhält der bisherige Standardname das Zeichen „‘“ nach dem G. Abweichende Namen bleiben erhalten.
