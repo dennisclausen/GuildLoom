@@ -1,3 +1,9 @@
+# 1.0.1 test results
+
+The 1.0.0 login failure on Forever build 71619 was reproduced offline by requiring the [EditBox font flags](https://warcraft.wiki.gg/wiki/API%3AEditBox_SetFont) in the frame fixtures. The archived addon raised the error on its first invitation input. Closing the partial window reproduced the missing member rows error. The same simulated account opened the guide after updating to 1.0.1, reached the join form and could close and reopen setup.
+
+Lua 5.1 passed 2,671 checks in each language, including interrupted construction, safe close, retry and the welcome icon. The Node suites passed, as did the ten upgrade scenarios below and two additional 1.0.0 scenarios with alternating host roles. Packaging verified 30 runtime files. [Live checks](IN-GAME-TESTS.md#first-login-on-101) remain pending.
+
 # 1.0.0 test results
 
 The [release review](REVIEW-1.0.0.md) contains the results, comparison with 0.8.0 and remaining live checks. Run `lua5.1 scripts/closed-benchmark.lua` for direct roster traffic, `lua5.1 scripts/hub-benchmark.lua` for query counts and `lua5.1 scripts/soak.lua` for the one-hour simulation. The older `scripts/benchmark.lua` isolates the legacy transport.
