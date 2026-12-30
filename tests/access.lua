@@ -28,7 +28,7 @@ function world:Advance(seconds)
         end
     end
 end
-local function login(name,guild,account,roster,fullUI,locale)
+local function login(name,guild,account,roster,fullUI,locale,faction)
     local c={ns={},playing=true,account=account or {},name=name,full=name.."-TestRealm",guild=guild,zone="Thunder Bluff",tickers={},joins=0,roster=roster or {name}}
     local e=setmetatable({},{__index=_G})
     e._G=e;e.SlashCmdList={};c.e=e
@@ -37,7 +37,8 @@ local function login(name,guild,account,roster,fullUI,locale)
     e.GetTime=function() return world.time end
     e.GetServerTime=function() return math.floor(world.time+1700000000) end
     e.GetNormalizedRealmName=function() return "TestRealm" end
-    e.UnitFactionGroup=function() return "Horde" end
+    c.faction=faction==nil and "Horde" or faction
+    e.UnitFactionGroup=function() return c.faction end
     e.UnitFullName=function() return name,"TestRealm" end
     e.UnitClass=function() return "Magier","MAGE" end
     e.UnitLevel=function() return 42 end
@@ -210,8 +211,20 @@ world.time=oldTime
 check(x:Block(alt.full,true),"blocking authorized")
 world:Advance(3)
 check(not x:Peer(alt.full) and not find(a,alt.full) and not z:Active() and not alt.channel,"blocked user loses live access")
+local altAccount=alt:logout()
+local stillBlocked=login(alt.name,nil,altAccount)
+check(not stillBlocked.ns.Access:Active() and not stillBlocked.channel,"a blocked alt remains disconnected on login")
+local original=login(b.name,b.guild,stillBlocked:logout())
+check(original.ns.Access:Active() and original.ns.Access:Role()=="member","a block targeting only the alt preserves main membership")
+original:logout()
 check(x:Block(alt.full,false),"unblock")
 local oldChannel=a.channel
+local clock=a.e.GetServerTime
+a.e.GetServerTime=function() return 0 end
+local sentBefore=#world.sent
+check(not x:Rotate(crypto.SHA256("offline fixture rotated")) and oldChannel==a.channel and x:Active()
+    and #world.sent==sentBefore,"temporary world loading during rotation cannot disconnect the owner or peers")
+a.e.GetServerTime=clock
 check(x:Rotate(crypto.SHA256("offline fixture rotated")) and oldChannel~=a.channel,"rotation replaces channel")
 local stale=login("Stale","stories")
 assert(stale.ns.Access:Join(code))
@@ -265,4 +278,41 @@ check(main.ns.Access:Peer(client.full) and find(main,client.full),"re-enabling s
 main.e.SlashCmdList.GUILDLOOM("access")
 main.click(v.nav.leave);main.click(v.panels.leave.apply);main.click(v.panels.leave.apply)
 check(not main.ns.Access:Active() and not main.channel and not main.ns.UI.hud:IsShown(),"real leave tears down UI and transport")
+do
+    local c=login("Privacy","stories")
+    local api=c.ns.Access
+    assert(api:Create("Local",{"stories"},crypto.SHA256("horde profile")))
+    local cfg=c.ns.Copy(c.ns.db)
+    cfg.contacts={"Old Friend-TestRealm"}
+    cfg.sharing={stories={send={zone=false}}}
+    assert(c.ns:ApplyConfig(cfg))
+    local stored=c:logout()
+    local another=login("Other Faction","Guild B",stored,nil,false,nil,"Alliance")
+    check(not another.ns.Access:Active(),"factions require separate memberships")
+    assert(another.ns.Access:Create("Other",{"Guild B"},crypto.SHA256("alliance profile")))
+    check(#another.ns.db.contacts==0,"another network does not inherit contacts")
+    local back=login("Privacy","stories",another:logout(),nil,true,nil,false)
+    check(not back.ns.Access:Active() and not back.ns.AccessUI.window and not back.channel,"missing faction delays setup and all access")
+    back.faction="Horde"
+    world:Advance(2)
+    check(back.ns.Access:Active() and not back.ns.AccessUI.window and back.ns.Access:Role()=="admin","late faction restores the correct membership without a reload")
+    check(back.ns.db.contacts[1]=="Old Friend-TestRealm" and back.ns.db.shareRoster and not back.ns:Allows("stories","zone","send"),
+        "settings saved after activation survive a round trip through another faction")
+    local saved=back:logout()
+    local damaged=c.ns.Copy(saved)
+    damaged.GuildLoomDB={schema="bad"}
+    local recovered=login("Privacy","stories",damaged)
+    check(recovered.ns.Access:Active() and not recovered.ns.db.shareRoster,"repair cannot re-enable sharing from the network profile")
+    recovered:logout()
+    for _,field in ipairs({"known","rules","tickets","blocked","officers"}) do
+        local broken=c.ns.Copy(saved)
+        local bucket=broken.GuildLoomAccess.accounts["testrealm:Horde"][field]
+        bucket.bad=42
+        local locked=login("Privacy","stories",broken)
+        world:Advance(1)
+        check(not locked.ns.Access:Active() and locked.prompt and not locked.channel and bucket.bad==42,
+            "damaged "..field.." remains locked without erasing saved data")
+        locked:logout()
+    end
+end
 print("Closed alliance: "..checks.." checks passed")

@@ -81,10 +81,16 @@ end
 function V:Close()
     if self.closing then return end;self.closing=true
     if ns.Welcome and ns.Welcome.step then ns.Welcome:Exit() end
+    if api() and api().pending then api():CancelClaim() end
+    self.waiting=nil
     self:ClearSecrets()
     for _,edit in ipairs(self.inputs or {}) do edit:SetText("");edit:ClearFocus() end
     for _,panel in pairs(self.panels or {}) do panel:Hide() end
     if self.copy then self.copy:Hide();self.copy.edit:SetText("") end
+    self.members=nil
+    if self.panels then
+        for _,row in ipairs(self.panels.members.rows) do row.item=nil;row:Hide() end
+    end
     if self.window then self.window:Hide() end
     self.lastActive=nil;self.selected=nil;self.offset=0;self.closing=nil
 end
@@ -92,7 +98,7 @@ function V:Call(method,...)
     if not api() or type(api()[method])~="function" then self:Message(false,L["Access management is not available yet."]);return end
     local ok,message=api()[method](api(),...)
     self:Refresh()
-    if not (ok and ns.Welcome and ns.Welcome.step and (active() or api().pending)) then
+    if not (ok and (api().pending or ns.Welcome and ns.Welcome.step and active())) then
         self:Message(ok,message or (ok and L["Saved."] or L["Action failed."]))
     end
     return ok,message
@@ -113,6 +119,7 @@ function V:ShowCode()
     self.copy.edit:SetText(self.pendingCode);self.copy:Show();self.copy:Raise()
 end
 function V:Go(page)
+    if api() and api().pending then return end
     self:ClearSecrets();self.selected=nil;self.offset=0;self.page=page
     if self.copy then self.copy:Hide() end
     self:Message(true,"");self:Refresh()
@@ -167,13 +174,13 @@ function V:Create()
     end)
     p=self.panels.members
     p.search=field(p,L["Search members"],20,0,810,false)
-    p.search:SetScript("OnTextChanged",function() V.offset=0;V:Refresh() end)
+    p.search:SetScript("OnTextChanged",function() V.offset=0;V.selected=nil;V:Refresh(true) end)
     local columns={{L["Name"],20,210},{L["Main"],235,185},{L["Role"],435,100},{L["Expires"],545,130},{L["Status"],690,140}}
     for _,col in ipairs(columns) do label(p,col[1],col[2],71,col[3],11) end
     p.rows={};for i=1,10 do
         local row=CreateFrame("Button",nil,p);row:SetPoint("TOPLEFT",20,-93-(i-1)*30);row:SetSize(810,29);row.cells={}
         for j,col in ipairs(columns) do row.cells[j]=label(row,"",col[2]-20,5,col[3],12) end
-        row:SetScript("OnClick",function(self) if self.item then V.selected=self.item.name;V:Refresh() end end);p.rows[i]=row
+        row:SetScript("OnClick",function(self) if self.item then V.selected=self.item.name;V:Refresh(true) end end);p.rows[i]=row
         row:SetScript("OnEnter",function(self)
             if not self.item or not GameTooltip then return end
             local member=self.item;GameTooltip:SetOwner(self,"ANCHOR_RIGHT");GameTooltip:SetText(safe(member.name))
@@ -181,21 +188,22 @@ function V:Create()
             GameTooltip:AddLine(string.format(L["Role: %s"],safe(roles[member.role] or member.role)),.8,.85,.9,true)
             GameTooltip:AddLine(member.blocked and L["Blocked"] or L["Active"],.8,.85,.9);GameTooltip:Show()
         end)
-        row:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end;V:Refresh() end)
+        row:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end;V:Refresh(true) end)
     end
-    p.prev=button(p,L["Previous"],20,399,100,function() V.offset=math.max(0,V.offset-10);V:Refresh() end)
-    p.next=button(p,L["Next"],130,399,100,function() V.offset=math.min(V.maxOffset or 0,V.offset+10);V:Refresh() end)
+    p.prev=button(p,L["Previous"],20,399,100,function() V.selected=nil;V.offset=math.max(0,V.offset-10);V:Refresh(true) end)
+    p.next=button(p,L["Next"],130,399,100,function() V.selected=nil;V.offset=math.min(V.maxOffset or 0,V.offset+10);V:Refresh(true) end)
     p.selection=label(p,"",248,407,582,11)
-    p.block=button(p,L["Block"],20,438,180,function() local member=V:Selected();if member and can("manage") then V:Call("Block",member.name,not member.blocked) end end)
+    p.block=button(p,L["Block"],20,438,180,function() local member=V:Selected();if member and can("invite") then V:Call("Block",member.name,not member.blocked) end end)
     p.officer=button(p,L["Promote to officer"],213,438,220,function() local member=V:Selected();if member and role()=="admin" then V:Call("Officer",member.name,member.role~="officer") end end)
     p=self.panels.invite
     local invitePanel=p
     label(p,L["Share access privately"],20,2,810,17)
-    p.kind=button(p,L["Member key"],20,40,260,function()
-        local kinds={"member","personal","guest"};local index=V.kind=="member" and 1 or V.kind=="personal" and 2 or 3
-        V:SelectKind(kinds[index%3+1])
-    end)
-    p.days=button(p,L["Duration: 7 days"],296,40,245,function() V.days=V.days==1 and 7 or V.days==7 and 0 or 1;V:InvalidateCode();V:Refresh() end)
+    p.kinds={}
+    for i,item in ipairs({{"member",L["Member key"]},{"personal",L["Personal invitation"]},{"guest",L["Guest invitation"]}}) do
+        local id=item[1]
+        p.kinds[id]=button(p,item[2],20+271*(i-1),40,260,function() V:SelectKind(id) end)
+    end
+    p.days=button(p,L["Duration: 7 days"],562,173,245,function() V.days=V.days==1 and 7 or V.days==7 and 0 or 1;V:InvalidateCode();V:Refresh() end)
     p.target,p.caption,p.input=field(p,L["Character · Name-Realm (personal or guest)"],20,98,810,false)
     p.target:SetScript("OnTextChanged",function() V:InvalidateCode();V:Refresh() end)
     p.roster=button(p,L["Guest roster access: off"],20,173,260,function() V.allowRoster=not V.allowRoster;V:InvalidateCode();V:Refresh() end)
@@ -245,10 +253,14 @@ end
 function V:Selected()
     for _,member in ipairs(self.members or {}) do if member.name==self.selected then return member end end
 end
-function V:Refresh()
+function V:Refresh(localNavigation)
     if not self.window or not self.window:IsShown() or self.refreshing or self.closing then return end;self.refreshing=true
     local enabled=active()
-    if self.lastRole~=role() then self:ClearSecrets();self:InvalidateCode();self.lastRole=role() end
+    local roleChanged=self.lastRole~=role()
+    if roleChanged then
+        self:ClearSecrets();self:InvalidateCode();self.lastRole=role()
+        self.selected,localNavigation=nil,false
+    end
     local guide=ns.Welcome and ns.Welcome.step and ns.Welcome
     if self.guideButton then self.guideButton:SetShown(not guide) end
     local style=guide and guide.style or ns.db.style
@@ -268,7 +280,20 @@ function V:Refresh()
     if self.page=="invite" and not can("invite") then self.page="members" end
     if guide then guide:Refresh(colors);self.page=guide.step
     else
-        self.panels.join.join.label:SetText(L["Join"])
+        local pending=api() and api().pending
+        local panel=self.panels.join
+        panel.join.label:SetText(pending and L["Waiting for confirmation"] or L["Join"])
+        panel.join:SetEnabled(not pending)
+        if panel.code.SetEnabled then panel.code:SetEnabled(not pending) end
+        self.nav.create:SetEnabled(not pending)
+        self.nav.join:SetEnabled(not pending)
+        if pending then
+            self.waiting=true
+            self:Message(true,L["Waiting for the issuer to confirm. Keep this window open for up to one minute. Closing cancels the request."])
+        elseif self.waiting then
+            self.waiting=nil
+            self:Message(enabled,api():Status())
+        end
         local tip=self.panels.invite.tip
         tip:ClearAllPoints()
         tip:SetPoint("TOPLEFT",20,self.kind=="member" and -110 or -220)
@@ -285,7 +310,11 @@ function V:Refresh()
     self.summary:SetText(safe(api() and api():Status() or L["Access management unavailable"]).." · "..(roles[role()] or L["No active access"]))
     self.title:SetText(string.format(L["%s · Access"],safe(ns.db.label or "GuildLoom")))
     self.title:SetTextColor(unpack(colors.accent))
-    self.members=enabled and self.page=="members" and api():Members() or {}
+    -- Search, selection and paging operate on the last sorted snapshot. Access
+    -- changes and incoming peer updates always request a fresh list.
+    if not localNavigation or not self.members then
+        self.members=enabled and self.page=="members" and api():Members() or {}
+    end
     local panel=self.panels.members;local query=(panel.search:GetText() or ""):lower();local rows={}
     for _,member in ipairs(self.members) do
         local searchable=table.concat({member.name,member.main or "",roles[member.role] or "",member.role or ""}," ")
@@ -294,7 +323,7 @@ function V:Refresh()
     self.maxOffset=math.max(0,#rows-10);self.offset=math.min(self.offset,self.maxOffset)
     panel.prev:SetEnabled(self.offset>0);panel.next:SetEnabled(self.offset<self.maxOffset)
     for i,row in ipairs(panel.rows) do
-        if not row:IsMouseOver() then row.item=rows[i+self.offset] end
+        if roleChanged or not row:IsMouseOver() then row.item=rows[i+self.offset] end
         row:SetShown(row.item~=nil)
         local member=row.item
         if member then
@@ -306,12 +335,20 @@ function V:Refresh()
     end
     local selected=self:Selected()
     panel.selection:SetText(selected and string.format(L["Selected: %s"],safe(selected.name)) or L["Select a member to see available actions."])
-    panel.block:SetShown(can("manage"));panel.block:SetEnabled(selected~=nil and can("manage"))
+    local other=selected and selected.name~=api().name and selected.role~="admin"
+    local officer=selected and selected.role=="officer"
+    panel.block:SetShown(can("invite"));panel.block:SetEnabled(other and can("invite") and (not officer or can("manage")) or false)
     panel.block.label:SetText(selected and selected.blocked and L["Unblock"] or L["Block"])
-    panel.officer:SetShown(role()=="admin");panel.officer:SetEnabled(selected~=nil and role()=="admin")
+    panel.officer:SetShown(role()=="admin")
+    panel.officer:SetEnabled(other and role()=="admin" and not selected.blocked and (officer or selected.role=="member") or false)
     panel.officer.label:SetText(selected and selected.role=="officer" and L["Remove officer role"] or L["Promote to officer"])
     local invite=self.panels.invite
-    invite.kind:SetShown(not guide)
+    if not guide then
+        for id,b in pairs(invite.kinds) do
+            b.label:SetTextColor(unpack(self.kind==id and colors.accent or colors.text))
+            b:SetBackdropBorderColor(unpack(self.kind==id and colors.accent or colors.border))
+        end
+    end
     invite.days:SetShown(self.kind=="guest")
     invite.caption:SetShown(self.kind~="member")
     invite.input:SetShown(self.kind~="member")
@@ -323,7 +360,6 @@ function V:Refresh()
     else
         invite.tip:SetText(L["For this character only. Set the duration and optional permissions above. Time starts when you issue the key. Stay online together for the first sign-in."])
     end
-    invite.kind.label:SetText(({member=L["Member key"],personal=L["Personal invitation"],guest=L["Guest invitation"]})[self.kind])
     invite.days.label:SetText(self.days==0 and L["Duration: unlimited"] or (self.days==1 and L["Duration: 1 day"] or L["Duration: 7 days"]))
     invite.roster:SetShown(self.kind=="guest");invite.events:SetShown(self.kind=="guest")
     invite.roster.label:SetText(self.allowRoster and L["Guest roster access: on"] or L["Guest roster access: off"])

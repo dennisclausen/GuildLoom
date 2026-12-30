@@ -176,10 +176,10 @@ do
     check(not c.ns.Access:Active() and w.step=="join" and not c.channel and v.status:GetText()~="",
         "invalid invitation shows an error without advancing or connecting")
     check(form.code:GetText()=="" and not contains(v.status:GetText(),invitation),"failed redemption clears the private input")
-    form.code:SetText(invitation)
+    form.code:SetText(invitation:sub(1,70).." \r\n"..invitation:sub(71))
     press(c,form.join)
     check(c.ns.Access:Role()=="member" and w.step=="finish" and form.code:GetText()=="",
-        "member joins directly into the final step with a cleared input")
+        "a privately pasted line-wrapped invitation joins with a cleared input")
     check(c.ns.db.style=="classic" and c.ns.db.hud==false and c.ns.db.shareRoster==false
         and not shown(c.ns.UI.hud),"the confirmed member choices apply to the live UI")
     world:Advance(5)
@@ -241,6 +241,31 @@ do
     check(closed(c) and not c.ns.Access:Active() and c.joins==0,
         "closing setup invalidates a request before the issuer's delayed reply arrives")
     check(not contains(c:logout(),code),"canceling a named request leaves no saved input")
+end
+
+do
+    local c=login("Direct Cancel",nil,nil,nil,true,"enUS")
+    local code=assert(owner.ns.Access:Invite("personal",c.full))
+    command(c,"access")
+    local v=c.ns.AccessUI
+    local form=v.panels.join
+    form.code:SetText(code)
+    press(c,form.join)
+    check(c.ns.Access.pending and not form.join:IsEnabled() and not v.nav.create:IsEnabled()
+        and not c.ns.Access:Join(code),"direct access prevents duplicate submissions and conflicting setup")
+    v.window:Hide()
+    world:Advance(3)
+    check(not c.ns.Access.pending and closed(c) and not c.ns.Access:Active() and not c.channel,
+        "closing direct access cancels the request before a delayed response arrives")
+    command(c,"access")
+    check(form.join:IsEnabled() and v.nav.create:IsEnabled(),"direct access is usable after cancel")
+    c.locked=true
+    form.code:SetText(assert(owner.ns.Access:Invite("personal",c.full)))
+    press(c,form.join)
+    world:Advance(61)
+    check(not c.ns.Access.pending and form.join:IsEnabled() and not c.ns.Access:Active()
+        and v.status:GetText()==c.ns.Access:Status(),"lockdown does not extend an outstanding confirmation")
+    c:logout()
 end
 
 do
