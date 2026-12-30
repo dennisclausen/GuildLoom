@@ -67,7 +67,7 @@ do
     check(closed(c) and not c.ns.Access:Active(),"postponing survives a character and language change")
     local parent=c.e.UIParent
     parent:SetSize(640,420)
-    for _,alias in ipairs({"welcome","setup","hilfe"}) do
+    for _,alias in ipairs({"welcome","setup","help","hilfe"}) do
         command(c,alias)
         check(w.step=="intro" and shown(v.window),alias.." reopens a postponed setup")
         local window=v.window
@@ -150,7 +150,10 @@ do
     command(owner,"setup")
     press(owner,w.settings)
     check(closed(owner) and shown(owner.ns.UI.settingsFallback),"settings shortcut opens the configuration window")
-    owner.ns.UI.settingsFallback:Hide()
+    press(owner,owner.ns.UI.settings.diagnose)
+    check(not shown(owner.ns.UI.settingsFallback) and shown(owner.ns.AllianceUI.window) and
+        owner.ns.AllianceUI.active=="diagnose","settings lead directly to channel and roster diagnostics")
+    owner.ns.AllianceUI.window:Hide()
     command(owner,"setup")
     press(owner,w.more)
     check(w.step=="invite" and owner.ns.Access:Can("invite"),"an organizer can return to invitations")
