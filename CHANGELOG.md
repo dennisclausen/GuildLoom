@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 – Unreleased
+## 0.4.0 – 2026-12-30
 
 - **GL-ACCESS** – Geschlossener Start, privater Mitgliederschlüssel, persönliche Einmalcodes und Gastzugänge mit Ablauf und optionalen Freigaben. Administratoren und Offiziere können Mitglieder sperren.
 - **GL-AUTO** – Eine Freischaltung pro WoW-Account, Realm und Fraktion. Gildenlose Twinks erscheinen mit Main-Zuordnung, Stufe und Gebiet im HUD.
