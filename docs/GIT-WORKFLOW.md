@@ -4,7 +4,7 @@ GuildLoom uses Semantic Versioning and Conventional Commits. The release path is
 
 ## Versioning
 
-Version 0.8.0 adds officer login alerts. Use 0.8.1 for a compatible bug fix and 0.9.0 for the next feature release or a clearly announced incompatible change before 1.0. Mark breaking changes with `!` and a `BREAKING CHANGE:` footer. From 1.0, use major, minor and patch increments according to the public API.
+Version 1.0.0 defines the compatibility surface as documented commands and aliases, the main binding, saved profile upgrades and access to GL4 alliances. Use 1.0.1 for compatible fixes and 1.1.0 for compatible new features. Removing a public command, invalidating valid memberships or requiring an incompatible migration needs a major release, migration notes, `!` and a `BREAKING CHANGE:` footer. Internal Lua modules and visual layout may change.
 
 The TOC, Core, package metadata, lockfile and changelog must agree. Change the protocol and SavedVariables versions only when their formats require it. A change to a display label alone does not require either.
 
@@ -51,5 +51,5 @@ Use `git log --all --oneline --grep='Refs:.*GL-UI'` to trace a requirement. A do
 
 - Run `npm ci`, `npm run check` and `npm test`. CI checks Lua 5.1 syntax, the manifest, versions, localization, both offline suites, two roster benchmarks, the offline key generator and packaging.
 - Build with `./scripts/package.ps1`. Inspect the ZIP for exactly one installable `GuildLoom/` directory, the correct manifest, bindings and offline generator. Exclude developer tools, credentials and private data.
-- Tag the verified merge commit on `main` with an annotated tag such as `v0.8.0`. Publish one asset named `GuildLoom-0.8.0.zip`. Link the PR, commit, completed checks and tag in the public release. Verify the download against the local archive.
+- Tag the verified merge commit on `main` with an annotated tag such as `v1.0.0`. Publish one asset named `GuildLoom-1.0.0.zip`. Link the PR, commit, completed checks and tag in the public release. Verify the download against the local archive.
 - State pending live checks prominently. The [in-game checklist](IN-GAME-TESTS.md) covers multiple guilds, late joins, mixed locales, login and reload, permissions, roster age, instances, chat restrictions, both styles, minimap placement and key bindings. Mock clients cannot establish live behavior.

@@ -2,16 +2,27 @@
 
 GuildLoom connects guilds on the same realm and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default alliance **G‘schichten aus dem Fernsehgarten** includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 
-[Download the latest release](https://github.com/dennisclausen/guildloom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
+[Download GuildLoom 1.0.0](https://github.com/dennisclausen/guildloom/releases/download/v1.0.0/GuildLoom-1.0.0.zip) · [Release review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 0.8.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Testing on live clients is still pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and alliance names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
+**Version 1.0.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Testing on live clients is still pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and alliance names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
 ## Install or update
 
-1. Download **GuildLoom-0.8.0.zip** from the release. With WoW closed, replace the `GuildLoom` folder under `World of Warcraft/_forever_/Interface/AddOns/`. Check that `GuildLoom/GuildLoom.toc` is directly inside `AddOns`.
+1. Download **GuildLoom-1.0.0.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
-3. **Updating from 0.4 through 0.7** keeps your membership, settings and data. If you already have access, your main and eligible alts skip the welcome guide. Since 0.5, the offline key generator is named `KeyGenerator.html`.
+3. **Updating from 0.4 through 0.8** keeps your membership, settings and data. If you already have access, your main and eligible alts skip the welcome guide. Since 0.5, the offline key generator is named `KeyGenerator.html`.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up a closed alliance. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
+
+## Start playing
+
+| What you want to do | Where to start |
+| --- | --- |
+| Join your guild's existing alliance | Log in on your main. Pick **Join an alliance** and paste the complete `GL4.` invitation from an organizer. Members do not need the key generator. |
+| Set up the alliance for everyone | [One organizer creates it](#create-an-alliance) and sends invitations privately. Installing GuildLoom alone grants no access. |
+| Chat with both guilds | Type `/bund Hello :wave:`, then press Enter in the opened chat editor. `/g` stays in your guild. |
+| See who is online | Hover over the count near the minimap or type `/guildloom`. Bind the main window under **Key Bindings → AddOns → GuildLoom**. |
+| Change the look or mute the officer alert | Right-click the HUD or type `/guildloom settings`, make your changes and click **Save**. |
+| Get help | Use `/guildloom help` for the guide or [check your connection](#connection-help). |
 
 ## First login
 
@@ -59,7 +70,7 @@ Enter `/loom` followed by your message. GuildLoom opens the native chat editor. 
 | `/loomgroup` | `/bundgruppe` | Group finder chat |
 | `/loomtrade` | `/bundhandel` | Trade and profession chat, subject to access |
 | `/guildloom emoji` | `/guildloom emojis` | Show or hide the emoji picker |
-| `/guildloom welcome` | `/guildloom setup`, `/guildloom hilfe` | Open or replay the welcome guide |
+| `/guildloom welcome` | `/guildloom help`, `/guildloom setup`, `/guildloom hilfe` | Open or replay the welcome guide |
 | `/guildloom access` | `/guildloom zugang` | Join, create, invite, manage members, rotate keys or leave |
 
 Use `/guildloom` alone to toggle the roster. Add one of these subcommands after it.
@@ -111,6 +122,19 @@ Hover over the HUD for a scrollable preview. It divides 14 rows among active gui
 Left-click a player to whisper. Right-click for a group invitation draft, favorites, personal notes and main character links. Press Enter to send an invitation draft. **Group alts** groups characters by their assigned main. Manual links stay local and grant no permissions. Hovered rows and open menus keep their target when the list refreshes.
 
 One authorized character per guild must be online and sharing for a complete roster. Guild members without GuildLoom can appear through their guild's report. Reports expire after 180 seconds. **Chat & status** distinguishes channel access, connected peers and fresh roster data. If a guild is missing, check the chat tab, sharing settings and channel. Players can also add each other as fallback contacts using `Name-Realm`. Keep spaces in Forever surnames.
+
+## Connection help
+
+| Symptom | What to check |
+| --- | --- |
+| No guide or HUD | Check **AddOns** on character selection and the install path above. Try `/guildloom help`. For an active member, `/guildloom reset` restores the HUD. A chat-only guest has no roster HUD. |
+| The invitation is waiting | Personal and guest invitations need both the issuer and the named character online. Wait up to 60 seconds. Closing the form cancels the local request. |
+| A **?** follows the count | Open **Settings → Chat & status** or `/guildloom diagnose`. Check the last update for each guild. Allow time for large lists. Check **Enable alliance data sharing** and `/guildloom privacy` on both sides. |
+| The other guild never appears | Verify both players are on the same realm and faction, in the same alliance, with an online reporter in each guild. Add each other under **Settings → Contacts**, one `Name-Realm` per line. Save and try `/guildloom connect`. |
+| Chat is missing | Check the selected chat tab, free channel slots and any WoW restrictions. After a rejected join, use `/guildloom connect` to try again. Open group and trade rooms separately. Use `/bund` without text to recover a waiting draft. |
+| A newly unblocked alt cannot sign in | Sign in on the main while the issuer is online so the updated rule can arrive, then try the alt again. |
+
+When reporting a problem, include your GuildLoom version, WoW build, language, style, steps and the exact error with private details removed. Keep invitations, chat history and SavedVariables out of public reports.
 
 ## Activities and sharing
 
