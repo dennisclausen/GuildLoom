@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 – 2026-12-30
+
+- **GL-ACCESS, GL-WELCOME, GL-PRIVACY, GL-UI** – Fix **Show key** leaving the master key masked. The selected copy appears in a separate field that clears when hidden, closed or unfocused.
+- **GL-ACCESS, GL-AUTO, GL-TOOLS** – Allow creation and joining when Forever returns empty realm names. Use region, game mode and faction for membership and keep surnames in invitations, whispers and rosters. Retry late login data on world entry or the next setup attempt and check for saved access first.
+
 ## 1.1.0 – 2026-12-30
 
 - **GL-ACCESS, GL-WELCOME** – Add an optional local mouse-based generator to creation and rotation. The offline Web Crypto generator and password managers remain recommended for stronger security. Existing users keep their current keys.

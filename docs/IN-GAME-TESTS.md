@@ -4,6 +4,16 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Forever setup on 1.1.1
+
+Use disposable test accounts and a test alliance. Keep all keys out of chat, screenshots and reports.
+
+- [ ] On EU PvP Horde open `/guildloom access` and choose **Create alliance**. Test both a pasted key and **Generate in WoW**. Repeat in the guide.
+- [ ] With 64/64 characters, choose **Show key**. Check the selected text is readable and Ctrl+C copies all 64 characters. Check **Hide**, Escape, changing focus and closing the window clear the preview. Repeat for **Rotate key** without confirming a rotation. Test both styles.
+- [ ] Create the test alliance with a character in a listed guild. Check setup also works after waiting 25 seconds at login. If there is a delay, retry the same action once the character has entered the world. Record only the status text if blocked.
+- [ ] Invite a second player by full name. Check two characters with the same first name appear separately. Confirm whispers, the HUD and chat work, then reconnect on a guildless alt. Check the guide stays closed and no new key is required.
+- [ ] Verify a different game mode or faction cannot reuse this membership. Check an existing membership on a named realm still loads in its original environment.
+
 ## Master key setup on 1.1.0
 
 - [ ] On a disposable alliance in both styles, open **Create alliance** and **Generate in WoW**. Confirm that nothing moves before Start, with a stationary pointer or outside the pad. Cancel and check the previous entry.

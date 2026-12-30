@@ -6,7 +6,9 @@ New players can use the [welcome guide](../README.md#first-login) or open `/guil
 
 Without valid local credentials, GuildLoom does not start peer discovery, join alliance chat or request a roster. To redeem a personal invitation, the locked client can send a confirmation request directly to the issuer. Closing the guide while waiting invalidates the local request. This cannot undo a redemption already recorded by the issuer. GuildLoom leaves any old public channels as each affected character logs in.
 
-WoW saves `GuildLoomAccess` for the local account. GuildLoom selects the entry for the normalized realm name and faction. The character that first redeems a member key or personal invitation becomes the main. A guildless alt on the same account, realm and faction can then log in without entering another code. On a different computer without those SavedVariables, set up access again.
+WoW saves `GuildLoomAccess` for the local account. The character that first redeems a member key or personal invitation becomes the main. Guildless alts on the same account in the same game environment then log in automatically. On a different computer without those SavedVariables, set up access again.
+
+On Forever, [realm names can be empty](https://wowforeveraddons.com/articles/realm-name-hotfix-addons-wow-forever). GuildLoom groups access by region, game mode and faction, in line with [AceDB's regional profile handling](https://github.com/WoWUIDev/Ace3/blob/master/AceDB-3.0/AceDB-3.0.lua#L251-L277). Use the [full character name](https://news.blizzard.com/en-us/article/24304161/create-a-name-of-your-own-in-wow-forever) including the space for invitations and contacts. Older named realms still use realm and faction. GuildLoom leaves profiles in their original environment and never imports access from another environment automatically.
 
 ## Who can see what
 
