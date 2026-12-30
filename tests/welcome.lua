@@ -356,6 +356,7 @@ for _,locale in ipairs({"enUS","deDE"}) do
     press(c,p.generate)
     local d=c.ns.MasterKeyUI.dialog
     check(shown(d) and not d.scripts.OnUpdate and not d.apply:IsEnabled(),"opening alone never samples the cursor")
+    check(d:GetFrameLevel()>p.generate:GetFrameLevel(),"key dialog covers the setup controls")
     local edge=0
     for _,button in ipairs({d.cancel,d.start,d.apply}) do
         local _,x,y=button:GetPoint()

@@ -166,7 +166,9 @@ local function paint(f)
             fg=on and p.accent or p.text
         end
         if f.IsEnabled and f:IsEnabled()==false then
-            bg,edge,fg=tones.input,p.border,tones.dim
+            fg=tones.dim
+            if role=="rail" then bg,edge=tones.hidden,tones.hidden
+            else bg,edge=tones.input,p.border end
         end
     elseif hot then edge=p.accent end
     f:SetBackdropColor(unpack(bg));f:SetBackdropBorderColor(unpack(edge))
@@ -283,6 +285,12 @@ local function shell(frame,content,width,height,name,caption,style)
         end
         if active and not frame.loomArt then frame.loomArt=shellArtwork(frame,width,height) end
         for _,obj in ipairs(frame.loomArt or {}) do obj:SetShown(active) end
+        local back=frame.loomBack
+        if back then
+            if active then move(back,"BOTTOMLEFT",frame,102,9)
+            else move(back,"TOPLEFT",frame,back.classicX,-13) end
+            skin(back,"button",false,style)
+        end
     end
     local art=frame.loomArt
     if active and art then
@@ -333,6 +341,105 @@ end
 UI.Widgets={surface=surface,text=text,button=button,movable=makeMovable,theme=theme,fit=fit,
     shell=shell,skin=skin,rail=rail,stripe=stripe,icon=icon}
 
+function UI.Widgets.showDialog(dialog,owner)
+    -- Recompute after the parent has been raised or moved since the last use.
+    if dialog.SetFrameLevel and owner.GetFrameLevel then dialog:SetFrameLevel(owner:GetFrameLevel()+20) end
+    dialog:Show()
+    dialog:Raise()
+end
+
+-- A frame's children can draw above a sibling window in the same stratum.
+-- Switch entire views, keeping only the existing frames as return targets.
+-- Never reopen a view from OnHide (Escape, UIParent hiding or loss of access).
+function UI:DismissPopups()
+    if self.hover then self.hover:Hide() end
+    if self.playerMenu then self.playerMenu:Hide() end
+    if self.personalEditor then self.personalEditor:Hide() end
+    if ns.Emoji and ns.Emoji.picker then ns.Emoji.picker:Hide() end
+end
+
+function UI:ShowPopup(frame)
+    local owner=self.currentView
+    if owner and owner:IsShown() then
+        frame:SetFrameStrata("FULLSCREEN_DIALOG")
+        self.Widgets.showDialog(frame,owner)
+    else
+        frame:SetFrameStrata("DIALOG")
+        frame:Show()
+        frame:Raise()
+    end
+end
+
+function UI:DialogOpen()
+    local keys=ns.MasterKeyUI and ns.MasterKeyUI.dialog
+    local invite=ns.AccessUI and ns.AccessUI.copy
+    local export=ns.SuiteUI and ns.SuiteUI.copy
+    return keys and keys:IsShown() or invite and invite:IsShown() or export and export:IsShown()
+end
+
+function UI:AddBackButton(frame,classicX,parent)
+    local back=button(parent or frame,L["Back"],86,classicX,-13,function() UI:Back(frame) end)
+    back.classicX=classicX
+    back:Hide()
+    frame.loomBack=back
+end
+
+function UI:Present(frame)
+    local current=self.currentView
+    local sameNetwork=self.viewNetwork==ns.db.network and (not ns.Access or ns.Access:Active())
+    if current==frame and frame:IsShown() and sameNetwork then
+        if frame~=self.settings then frame:Raise() end
+        return
+    end
+    local wasOpen=current and current:IsShown()
+    if wasOpen and current==self.settings and current~=frame and current:IsVisible() then
+        -- Blizzard owns the canvas. A blocked close must not open another view on top.
+        if SettingsPanel and HideUIPanel then HideUIPanel(SettingsPanel) end
+        if current:IsVisible() then return end
+    end
+    self:DismissPopups()
+    local history=self.history or {}
+    local returning=false
+    if not wasOpen or not sameNetwork then
+        history={}
+    else
+        -- Each view occurs at most once. Reopening an ancestor unwinds the path.
+        for i,previous in ipairs(history) do
+            if previous==frame then
+                for j=#history,i,-1 do history[j]=nil end
+                returning=true
+                break
+            end
+        end
+        if frame==self.window then
+            history={}
+        elseif not returning and (current==self.window or current==self.settingsFallback or current==self.settings
+            or ns.SuiteUI and current==ns.SuiteUI.window or ns.NetworkUI and current==ns.NetworkUI.window) then
+            history[#history+1]=current
+        end
+    end
+    if wasOpen and current~=frame and current~=self.settings then current:Hide() end
+    self.currentView,self.history,self.viewNetwork=frame,history,ns.db.network
+    if frame.loomBack then frame.loomBack:SetShown(#history>0 and not (ns.Welcome and ns.Welcome.step)) end
+    if frame==self.settingsFallback or frame==self.settings then self.settings.resume=returning end
+    if frame==self.settings then return end
+    frame:Show()
+    frame:Raise()
+end
+
+function UI:Back(frame)
+    if frame~=self.currentView or not frame:IsShown() then return end
+    local previous=self.history[#self.history]
+    if not previous or self.viewNetwork~=ns.db.network or (ns.Access and
+        (not ns.Access:Active() or previous==self.window and not ns.Access:Can("roster"))) then
+        frame:Hide()
+        return
+    end
+    if previous==self.settings then self:OpenSettings();return end
+    self:Present(previous)
+    if ns.NetworkUI and previous==ns.NetworkUI.window then ns.NetworkUI:Refresh() end
+end
+
 local function whisper(name)
     if not name then return end
     if ChatFrameUtil and ChatFrameUtil.SendTell then
@@ -377,7 +484,7 @@ function UI:HideHoverLater()
 end
 
 function UI:ShowHover(summary)
-    if self.hud.editing or self.hud.moving then return end
+    if self.hud.editing or self.hud.moving or self:DialogOpen() then return end
     if ns.Access and (not ns.Access:Active() or not ns.Access:Can("roster")) then if self.hover then self.hover:Hide() end;return end
     if not self.hover then
         self.hover = surface("Frame", nil, UIParent)
@@ -757,10 +864,13 @@ function UI:EditPersonal(name,kind)
     f.title:SetText(kind=="note" and L["Private note"] or L["Link alt to main"])
     f.caption:SetText(safe(name).."\n"..(kind=="note" and L["Saved locally. Up to 256 bytes."] or L["Saved locally. Enter the main character's full name."]))
     f.edit:SetText(kind=="note" and ns.Model:Note(name) or ((ns.Model:Main(name)~=name and ns.Model:Main(name)) or ""))
-    fit(f);f.error:SetText("");f:Show()
+    fit(f);f.error:SetText("");self:ShowPopup(f)
 end
 function UI:OpenPlayerMenu(name,owner)
     local target=ns:CanonicalName(name);if not target then return end
+    if self:DialogOpen() then return end
+    self:DismissPopups()
+    if GameTooltip then GameTooltip:Hide() end
     if not self.playerMenu then
         local f=surface("Frame","GuildLoomPlayerMenu",UIParent);self.playerMenu=f
         f:SetSize(310,270);f:SetFrameStrata("DIALOG");f:SetClampedToScreen(true);f:EnableMouse(true)
@@ -782,7 +892,7 @@ function UI:OpenPlayerMenu(name,owner)
     end
     local f=self.playerMenu;f.target=target;f.title:SetText(safe(target))
     f.favorite.label:SetText(ns.Model:IsFavorite(target) and L["Remove from favorites"] or L["Add to favorites"])
-    fit(f);f:ClearAllPoints();f:SetPoint("TOPLEFT",owner or self.hud,"BOTTOMLEFT",0,-3);f:Show()
+    fit(f);f:ClearAllPoints();f:SetPoint("TOPLEFT",owner or self.hud,"BOTTOMLEFT",0,-3);self:ShowPopup(f)
 end
 local function openNetworkOptions()
     if ns.NetworkUI and ns.NetworkUI.Toggle then ns.NetworkUI:Toggle() else ns:Print(L["Network options are not available yet."]) end
@@ -930,6 +1040,7 @@ local function createMain()
     f.brand:SetText("GuildLoom " .. tostring(ns.VERSION or ""))
     f.brand:ClearAllPoints();f.brand:SetPoint("BOTTOMRIGHT",f,"BOTTOMRIGHT",-20,4)
     f:SetScript("OnShow", function() UI.allowReorder=true;UI:Refresh() end)
+    f:SetScript("OnHide", function() UI:DismissPopups() end)
     f:Hide()
 end
 
@@ -1178,7 +1289,7 @@ local function createProfile()
     local title=caption(L["My profile"],21,16)
     title:SetWidth(290)
     local subtitle=caption(L["One profile for all your characters in this network."],12,46)
-    button(f,L["Access"],110,332,-16,function() f:Hide();ns.AccessUI:Open() end)
+    button(f,L["Access"],110,332,-16,function() ns.AccessUI:Open() end)
     button(f,"×",26,452,-16,function() f:Hide() end)
     local edit=input(f,L["Display name (optional, up to 20 characters)"],22,-78,456,30)
     edit:SetMaxLetters(20)
@@ -1261,17 +1372,18 @@ local function createProfile()
         f.selected,f.page=nil,1
         edit:SetText("");renderChoices()
     end)
-    f.cancel=button(f,L["Cancel"],118,232,-442,function() f:Hide() end)
+    f.cancel=button(f,L["Cancel"],118,232,-442,function() UI:Back(f) end)
     f.save=button(f,L["Save"],120,358,-442,function()
         if f.network~=ns.db.network or not ns.Access:Active() then f:Hide();return end
         local ok,err=ns.Access:SetProfile(edit:GetText(),f.selected)
-        if ok then f:Hide();return end
+        if ok then UI:Back(f);return end
         f.message:SetText(safe(err));f.message:SetTextColor(1,.4,.32)
     end)
     edit:SetScript("OnTextChanged",preview)
     edit:SetScript("OnEditFocusGained",function() skin(edit.container,"input",true) end)
     edit:SetScript("OnEditFocusLost",function() skin(edit.container,"input") end)
     f:SetScript("OnHide",function()
+        UI:DismissPopups()
         f.network,f.characters,f.selected=nil,nil,nil
         edit:ClearFocus();edit:SetText("")
         f.preview:SetText("")
@@ -1318,8 +1430,7 @@ function UI:OpenProfile()
         return
     end
     if not self.profile then self.profile=createProfile() end
-    self.profile:Show()
-    self.profile:Raise()
+    self:Present(self.profile)
 end
 
 local function checkbox(parent, title, x, y)
@@ -1496,13 +1607,11 @@ local function createSettings()
     button(c,L["Network options"],194,18,-701,openNetworkOptions)
     if ns.NetworkUI then
         panel.diagnose=button(c,L["Chat & status"],190,426,-701,function()
-            if UI.settingsFallback then UI.settingsFallback:Hide() end
             ns.NetworkUI:Open("diagnose")
         end)
     end
     if ns.Welcome then
         button(c,L["Welcome guide"],194,222,-701,function()
-            if UI.settingsFallback then UI.settingsFallback:Hide() end
             ns.Welcome:Open()
         end)
     end
@@ -1562,8 +1671,15 @@ local function createSettings()
         panel.error:SetText("")
         panel:Restyle()
     end
-    panel:SetScript("OnShow", panel.LoadSettings)
+    panel:SetScript("OnShow",function()
+        if UI.category and SettingsPanel then UI:Present(panel) end
+        if panel.resume then panel.resume=nil;panel:Restyle() else panel:LoadSettings() end
+    end)
     if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory and Settings.OpenToCategory then
+        UI:AddBackButton(panel,526,c)
+        panel:SetScript("OnHide",function()
+            if UI.currentView==panel then UI.currentView=nil;UI:DismissPopups() end
+        end)
         local category = Settings.RegisterCanvasLayoutCategory(panel, "GuildLoom")
         Settings.RegisterAddOnCategory(category)
         UI.category = category
@@ -1574,12 +1690,13 @@ local function createSettings()
         fallback:SetPoint("CENTER")
         fallback:SetFrameStrata("DIALOG")
         makeMovable(fallback)
+        UI:AddBackButton(fallback,526,c)
         panel:SetParent(fallback)
         panel:SetPoint("TOPLEFT", 8, -8)
         panel:SetPoint("BOTTOMRIGHT", -8, 8)
         button(fallback, "×", 26, 673, -8, function() fallback:Hide() end)
         fallback:SetScript("OnShow", function() panel:Show() end)
-        fallback:SetScript("OnHide", function() panel:Hide() end)
+        fallback:SetScript("OnHide", function() panel:Hide();UI:DismissPopups() end)
         fallback:Hide()
         UI.settingsFallback = fallback
         if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "GuildLoomSettingsWindow" end
@@ -1670,7 +1787,9 @@ end
 function UI:Toggle()
     if ns.Access and (not ns.Access:Active() or not ns.Access:Can("roster")) then if ns.AccessUI then ns.AccessUI:Open() end;return end
     if not self.window then self:Create() end
-    if self.window then self.window:SetShown(not self.window:IsShown()) end
+    if self.window then
+        if self.window:IsShown() then self.window:Hide() else self:Present(self.window) end
+    end
 end
 
 function UI:OpenSettings()
@@ -1679,7 +1798,6 @@ function UI:OpenSettings()
         local id = self.category.GetID and self.category:GetID() or self.category.ID
         Settings.OpenToCategory(id or "GuildLoom")
     elseif self.settingsFallback then
-        self.settingsFallback:Show()
-        self.settingsFallback:Raise()
+        self:Present(self.settingsFallback)
     end
 end

@@ -192,6 +192,7 @@ function V:Call(method,...)
 end
 function V:ShowCode()
     if (issecretvalue and issecretvalue(self.pendingCode)) or not self.pendingCode then self:Message(false,L["Issue an invitation key first."]);return end
+    ns.UI:DismissPopups()
     if not self.copy then
         local f=surface("Frame","GuildLoomAccessCopy",self.window);self.copy=f
         f:SetSize(710,230);f:SetPoint("CENTER");f:SetFrameStrata("FULLSCREEN_DIALOG");f:EnableMouse(true)
@@ -208,7 +209,8 @@ function V:ShowCode()
     end
     self:Refresh(true)
     if not self.pendingCode then return end
-    self.copy.edit:SetText(self.pendingCode);self.copy:Show();self.copy:Raise()
+    self.copy.edit:SetText(self.pendingCode)
+    widgets().showDialog(self.copy,self.window)
     self.copy.edit:SetFocus();self.copy.edit:HighlightText()
 end
 function V:Go(page)
@@ -225,6 +227,7 @@ function V:Create()
     self.pendingWindow=window
     window:Hide()
     window:SetSize(860,650);window:SetPoint("CENTER");window:SetFrameStrata("FULLSCREEN_DIALOG");W.movable(window)
+    if not window.loomBack then ns.UI:AddBackButton(window,528) end
     self.frames,self.fonts,self.inputs,self.secrets,self.bands={},{},{},{},{}
     local f=CreateFrame("Frame",nil,window)
     self.content=f
@@ -362,7 +365,7 @@ function V:Create()
     self.status=label(f,"",20,605,815,12,32)
     self.divider=f:CreateTexture(nil,"ARTWORK")
     self.divider:SetSize(810,1);self.divider:SetPoint("TOPLEFT",20,-592)
-    window:SetScript("OnHide",function() V:Close() end)
+    window:SetScript("OnHide",function() ns.UI:DismissPopups();V:Close() end)
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomAccessWindow" end
     f:Show()
     self.window,self.pendingWindow=window,nil
@@ -470,6 +473,7 @@ function V:Refresh(localNavigation)
     self.summary:SetText(summary)
     local name=safe(ns.db.label or "GuildLoom")
     self.title:SetText(classic and string.format(L["%s · Access"],name) or enabled and name or L["Manage access"])
+    self.title:SetWidth(classic and self.window.loomBack:IsShown() and 496 or 600)
     self.title:SetTextColor(unpack(classic and colors.accent or colors.text))
     self.summary:SetTextColor(unpack(classic and colors.text or colors.muted))
     -- Search, selection and paging operate on the last sorted snapshot. Access
@@ -553,5 +557,5 @@ function V:Open(guided)
         self.panels.create.name:SetText(ns.db.label or "")
         self.panels.create.guilds:SetText(table.concat(ns.db.guilds or {},"\n"))
     end
-    f:Show();f:Raise();self:Refresh()
+    ns.UI:Present(f);self:Refresh()
 end

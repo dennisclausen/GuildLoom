@@ -68,6 +68,8 @@ function W:Open()
     self.header:Show()
     self.footer:Show()
     v:Open(true)
+    -- If the native settings panel could not close, allow a clean retry.
+    if not v.window:IsShown() then self:Exit() end
 end
 
 function W:OnActivation()

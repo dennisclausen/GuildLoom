@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **GL-UI, GL-SUITE, GL-TOOLS** – Switch between full windows without mixing their titles, buttons and forms. Use **Back** to return with your search, hub form or sharing draft intact. Closing a window leaves it closed.
+- **GL-UI, GL-ACCESS, GL-WELCOME** – Keep pop-ups above their owner, clear private invitation fields on exit and discard return paths when access ends. Hide the hub's form scrollbar when all fields fit.
+
 ## 1.5.0 – 2026-12-30
 
 - **GL-TOOLS, GL-UI** – Show a known level below 60 in gray after the sender in network chat. Keep character names, player links and class colors in native WoW and EllesmereUI Chat.

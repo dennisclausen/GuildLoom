@@ -123,9 +123,11 @@ local function createPicker()
 end
 function E:Toggle(owner)
     if self.picker and self.picker:IsShown() then self.picker:Hide();return end
+    if ns.UI:DialogOpen() then return end
     if not ns.db.chatEmoji then ns:Print(L["Enable chat emoji in GuildLoom settings."]);return end
     if not available() then ns:Print(L["GuildLoom chat is unavailable."]);return end
     if GameTooltip then GameTooltip:Hide() end
+    ns.UI:DismissPopups()
     self.picker=self.picker or createPicker()
     local f=self.picker
     f:ClearAllPoints()
@@ -134,8 +136,7 @@ function E:Toggle(owner)
     f.code:SetText("")
     f.code:SetTextColor(unpack(W.theme().accent))
     f.hint:SetTextColor(unpack(W.theme().muted))
-    f:Show()
-    f:Raise()
+    ns.UI:ShowPopup(f)
 end
 
 -- Forever parses the /channel prefix on the next frame. Watch only a

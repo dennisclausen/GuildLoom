@@ -93,7 +93,7 @@ local function privacy()
         V:Refresh()
         message(true,L["Unsaved changes discarded."])
     end)
-    btn(p,L["General settings"],544,365,188,function() V.window:Hide(); ns.UI:OpenSettings() end)
+    btn(p,L["General settings"],544,365,188,function() ns.UI:OpenSettings() end)
     return p
 end
 function V:LoadRules()
@@ -127,7 +127,7 @@ local function profile()
     if ns.Access then
         p.accessText=note(p,L["Manage memberships and private keys under Access. Public GL1 profile codes no longer grant access."],24,6,710,13)
         wrap(p.accessText,65)
-        btn(p,L["Open access"],24,94,260,function() if ns.AccessUI then V.window:Hide();ns.AccessUI:Open() end end,"primary")
+        btn(p,L["Open access"],24,94,260,function() if ns.AccessUI then ns.AccessUI:Open() end end,"primary")
         return p
     end
     p.code=input(p,22,0,437,2400)
@@ -219,11 +219,12 @@ function V:Create()
     frame:SetSize(770,566); frame:SetPoint("CENTER"); frame:SetFrameStrata("FULLSCREEN_DIALOG")
     W.fit(frame)
     W.movable(frame)
+    ns.UI:AddBackButton(frame,618)
     frame:Hide()
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomNetworkWindow" end
     frame:EnableMouseWheel(true)
     frame:SetScript("OnMouseWheel",function(_,d) if V.table:IsShown() then move(-d*PAGE) end end)
-    frame:SetScript("OnHide",function() V.pending=nil; V.confirm=nil end)
+    frame:SetScript("OnHide",function() V.pending=nil; V.confirm=nil;ns.UI:DismissPopups() end)
     local c=CreateFrame("Frame",nil,frame)
     self.content=c
     self.title=note(c,"",23,16,683,17)
@@ -347,6 +348,7 @@ function V:Layout()
         self.title:ClearAllPoints()
         self.title:SetPoint("TOPLEFT",modern and 20 or 23,modern and -9 or -16)
         self.title:SetFont(theme.heading,modern and 25 or 17,"")
+        self.title:SetWidth(modern and 683 or 582)
         self.title:SetTextColor(unpack(modern and theme.text or theme.accent))
         self.caption:SetShown(modern)
         self.caption:SetTextColor(unpack(theme.muted))
@@ -439,7 +441,6 @@ function V:Refresh(timer)
 end
 function V:Open(id)
     if ns.Access and (id=="profile" or not ns.Access:Active()) then
-        if self.window then self.window:Hide() end
         if ns.AccessUI then ns.AccessUI:Open() end
         return
     end
@@ -450,8 +451,7 @@ function V:Open(id)
     if self.panels.profile.apply then self.panels.profile.apply.label:SetText(L["Preview"]) end
     for _,row in ipairs(self.rows) do row.hovered=nil end
     W.fit(self.window)
-    self.window:Show()
-    self.window:Raise()
+    ns.UI:Present(self.window)
     message(true,"")
     self:Refresh()
 end

@@ -15,6 +15,9 @@ local function fixture(style)
     end
     for _,key in ipairs({"SetAutoFocus","SetJustifyH","SetClampedToScreen","SetMovable","EnableMouse","EnableMouseWheel","RegisterForDrag","RegisterForClicks","StartMoving","StopMovingOrSizing","SetAllPoints","SetFrameStrata","Raise","SetOrientation","SetValueStep","SetObeyStepOnDrag","SetNumeric","SetTextInsets","RegisterEvent"}) do M[key]=function() end end
     function M:SetAlpha(value) self.alpha=value end
+    function M:SetFrameLevel(level) self.level=level end
+    function M:GetFrameLevel() return self.level or (self.parent and self.parent:GetFrameLevel()+1 or 0) end
+    function M:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
     function M:SetFont(font,size,flags)
         assert(type(font)=="string" and size>0,"invalid font")
         if self.kind=="EditBox" then assert(type(flags)=="string","bad argument #3 to 'SetFont' (flags expected)") end
