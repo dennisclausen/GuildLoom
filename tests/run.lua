@@ -71,7 +71,19 @@ GuildLoomDB = { schema=2, marker="keep" }
 check(not ns:Initialize() and GuildLoomDB.marker=="keep","newer schema never overwritten")
 GuildLoomDB = { schema=1, scale=99 }
 check(ns:Initialize() and GuildLoomRecovery.scale==99 and ns.db.scale==1,"bad config backed up")
+local resets,reconnects=0,0
+local savedModel=ns.Model
+ns.Model={Reset=function() resets=resets+1 end}
+ns.Transport={Reconfigure=function() reconnects=reconnects+1 end}
+local appearance=ns.Copy(ns.db);appearance.style="classic"
+check(ns:ApplyConfig(appearance) and resets==0 and reconnects==0,"appearance changes preserve data and active connections")
+local connection=ns.Copy(ns.db);connection.channel="GuildLoomChanged"
+check(ns:ApplyConfig(connection) and resets==1 and reconnects==1,"network changes reconfigure transport and data once")
+ns.Model=savedModel;ns.Transport=nil
 print("Core/protocol/model: "..checks.." checks passed")
 dofile("tests/transport.lua")
 dofile("tests/ui.lua")
 dofile("tests/bootstrap.lua")
+dofile("tests/features.lua")
+dofile("tests/services.lua")
+dofile("tests/suite-ui.lua")

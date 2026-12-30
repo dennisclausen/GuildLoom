@@ -1,4 +1,22 @@
-# Offline-Prüfstand 0.1.0
+# Offline-Prüfstand 0.2.0
+
+Geprüft am 30.12.2026 unter Windows mit Node.js/Fengari und separater Lua-5.1-Syntaxprüfung: **599 Prüfungen/Assertions bestanden**.
+
+| Bereich | Ergebnis |
+| --- | --- |
+| Core, Paketformat, Online-Modell | 45 |
+| Mehr-Client-Präsenz/automatischer Start | 200 |
+| Bestehende UI einschließlich Minimap-Dock | 25 |
+| Start, Events und Tastenbelegung | 15 |
+| Domänenfunktionen, Rechte, Persistenz, Räume, Karte, Spiel | 184 |
+| Suite-Synchronisation, Paging, Wiederverbindung | 84 |
+| Verbundzentrale und Formulare | 46 |
+
+Zusätzlich wurden die Befunde aus [REVIEW-0.2.md](REVIEW-0.2.md) durch Regressionen und Nachprüfung geschlossen. Neue Tests prüfen Berechtigungen nach Gildenwechsel, beschädigte Schemawerte, dauerhafte Historie bei geänderter Gildenliste, vollständige Raumidentität, unbekannte Karten ohne falsche Erfolgsmeldung, bestätigte Verbindungspartner und alle legalen menschlichen Zugfolgen im lokalen Spiel.
+
+CI-Läufe sind separat im Pull Request verlinkt; dieses Dokument behauptet keine reale Forever-Abnahme. Offen bleiben Darstellung, native Tastenbelegung, tatsächliche Zustellung und Realm-/Instanz-/Secret-Value-Verhalten. Siehe [IN-GAME-TESTS.md](IN-GAME-TESTS.md).
+
+## Historischer Prüfstand 0.1.0
 
 Geprüft am 30.12.2026 unter Windows mit Node.js/Fengari und separater Lua-5.1-Syntaxprüfung.
 

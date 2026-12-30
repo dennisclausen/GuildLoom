@@ -1,68 +1,74 @@
 # GuildLoom
 
-Ein gemeinsamer Treffpunkt für mehrere Gilden in **World of Warcraft: Forever**: normaler WoW-Chat, gemeinsame Online-Übersicht und ein kleines HUD mit Hover-Liste. Die Startkonfiguration verbindet **stories** und **ZDF Fernsehgarten**. Gilden, Verbundname und Channel sind frei konfigurierbar.
+Ein gemeinsamer Treffpunkt für mehrere Gilden in **World of Warcraft: Forever**: nativer Verbundchat, gemeinsame Online-Übersicht, Hover-HUD und eine Verbundzentrale für gemeinsame Aktivitäten. Die Startkonfiguration verbindet **stories** und **ZDF Fernsehgarten** auf **Horde, EU PvP**. Gilden, Verbundkennung und Channel bleiben frei konfigurierbar.
 
-**Entwicklungsstand:** erste implementierte Fassung für Forever 1.60.1, Build 71619, Interface 16001. Die echte Zwei-Client-Abnahme steht aus. Ein erfolgreicher Offline-Test bestätigt keine Zustellung auf einem Live-Realm.
+**Version 0.2.0**, Zielclient Forever **1.60.1, Build 71619, Interface 16001**. Die manuelle Abnahme mit realen Forever-Clients ist offen. Implementierte Abläufe und Offline-Prüfungen sind keine Bestätigung der Live-Zustellung oder Darstellung.
 
-## Funktionen
+## Installation und Start
 
-- Gemeinsamer normaler WoW-Channel mit `/bund`, nativen Chatlinks und vertrauter Chatbedienung.
-- Online-Liste mit Charakter, Gilde, Stufe, Klasse, Gebiet und Status; Suche und Gildenfilter.
-- Verschiebbares, sperrbares und skalierbares HUD; die Hover-Liste zeigt, wer gerade online ist.
-- Zwei auswählbare Stile: **Classic** mit Blizzard-Rahmen und warmen Akzenten, **Modern** mit flachen dunklen Flächen und dünnen Pixelrändern.
-- Roster-Austausch über GUILD und WHISPER, mit Ablauf veralteter Daten und optionalen Kontakt-Clients als Verbindungshilfe.
-- Keine externen Dienste oder zusätzlichen Laufzeitbibliotheken erforderlich.
+1. Das Release-ZIP entpacken und den enthaltenen Ordner `GuildLoom` nach `World of Warcraft/_forever_/Interface/AddOns/` kopieren. Danach muss `Interface/AddOns/GuildLoom/GuildLoom.toc` existieren.
+2. Addon aktivieren und einloggen. Nach einer Installation während des laufenden Spiels WoW vollständig neu starten.
+3. Beide Startgilden verwenden bereits dieselbe Verbundkennung, Gildenliste und denselben Channel. Mindestens ein erreichbarer Addon-Nutzer jeder Gilde muss online sein. Channelbeitritt und Partnersuche starten automatisch; Kontakte sind im normalen Ablauf nicht erforderlich.
+4. Maus über das HUD neben der Minimap bewegen oder das HUD anklicken. `/guildloom suite` öffnet die Verbundzentrale.
+5. `/bund Hallo zusammen!` öffnet die native Chateingabe mit dem Text. **Enter sendet die Nachricht**. `/bund` öffnet die Eingabe leer.
 
-## Installation und gemeinsamer Start
+Bei ausbleibender Partnersuche zuerst den Verbindungsstatus und den gemeinsamen Channel prüfen. Unter `/guildloom settings` können beide Seiten als Rückfallebene gegenseitig einen erreichbaren Partnercharakter als `Name-Realm` hinterlegen. Vollständige Forever-Nachnamen mit Leerzeichen erhalten. Das Addon hebt keine Server-, Fraktions-, Realm- oder Instanzgrenzen auf.
 
-1. Das Release-ZIP entpacken und den enthaltenen Ordner `GuildLoom` in den Addon-Ordner des Forever-Clients kopieren, beispielsweise `World of Warcraft/_forever_/Interface/AddOns/`.
-2. Es muss anschließend `Interface/AddOns/GuildLoom/GuildLoom.toc` existieren. Einen zusätzlich verschachtelten ZIP-/Projektordner vermeiden.
-3. Addon im Charakterbildschirm aktivieren und einloggen. Nach einer Installation während des laufenden Spiels WoW vollständig neu starten.
-4. Mit `/guildloom settings` die Konfiguration öffnen. Für beide Gilden dieselbe **Verbundkennung**, denselben **Channel** und dieselbe **Gildenliste** verwenden. Die Voreinstellung enthält bereits `stories` und `ZDF Fernsehgarten`.
-5. In jeder Gilde mindestens einen erreichbaren Addon-Nutzer online haben. Über `/guildloom connect` verbinden. Falls die automatische Erkennung keine Partner findet, **auf beiden Seiten** unter Kontakte einen erreichbaren Addon-Charakter der Partnergilde als `Name-Realm` hinterlegen. Die Kontaktspieler müssen sich gegenseitig eingetragen haben. Forever-Nachnamen mit Leerzeichen vollständig erhalten.
-6. `/bund Hallo zusammen!` öffnet das native Chat-Eingabefeld mit dem Text. Die Nachricht anschließend mit **Enter** selbst absenden. `/bund` öffnet es leer.
+## Funktionen und Grenzen
 
-Für die erste Abnahme werden dieselbe Fraktion und derselbe Realm angenommen; beides ist für die beiden Startgilden noch nicht bestätigt. Das Addon hebt Server-, Fraktions-, Realm- oder Instanzbeschränkungen nicht auf.
+| Bereich | In 0.2 implementierter Ablauf |
+| --- | --- |
+| Chat und Online-Liste | Nativer `/bund`-Channel; Charakter, Gilde, Stufe, Klasse, Gebiet und Status; Suche, Gildenfilter und Flüstern per Klick. `/g` wird nicht gespiegelt. |
+| HUD und Stile | Hover-Liste; standardmäßig neben der Minimap, alternativ frei verschiebbar, sperrbar und skalierbar. Classic mit Blizzard-Tooltiprahmen und warmen Akzenten. Modern mit Anthrazitflächen, dünnen schwarzen Pixelrändern, kompakter Sans-Schrift und cyanfarbenen Überschriften gemäß der gewünschten Screenshot-Anmutung. Spielernamen behalten ihre Klassenfarbe. |
+| Ämter | Benennbare Ämter mit Urheber und Gilde. Vergabe durch den nativen Gildenmeister der eigenen Gilde. Fremde Amtsmeldungen verleihen keine Rechte. |
+| Räume | Verbund, Gruppensuche und Handel als normale WoW-Channels; Offiziersraum als **nativer Offizierschat ausschließlich der eigenen Gilde**. Lokaler Chatverlauf zum Kopieren. |
+| Bewerbungen | Selbst bewerben oder mit nativen Rechten Kandidaten für die eigene Gilde erfassen; annehmen, ablehnen oder zurückziehen. Gildeneinladung bleibt ein eigener bewusster Klick. |
+| Kasse | Manuelles kupfergenaues Verbundbuch, bekannte Buchungen, Saldo und CSV-Export. Buchen für native Ränge 0/1 der eigenen Gilde; fremde Meldungen werden mit Quelle angezeigt und bleiben schreibgeschützt. Kein Bankkontostand, keine Zahlungserkennung und kein Goldtransfer. |
+| Karte | Frische Online-Meldungen nach Gebiet gruppieren, Spieler anzeigen und native Weltkarte öffnen. Zonen werden nur anhand des nativen Kartenkatalogs aufgelöst. **Keine Live-Pins, exakten Spielerkoordinaten oder Layer-Erkennung.** |
+| Spiele | Spielbares **Drei gewinnt gegen den Computer, lokal**, mit gültigen Zügen, Neustart und Ergebnisverlauf. Gemeldete Ergebnisse sind Selbstangaben. Kein Mehrspielermodus und keine Einsätze. |
+| Pinnwand, Termine, Handwerk | Eigene Mitteilungen, Termine mit Zeitpunkt als Freitext sowie Angebote/Gesuche erstellen, bearbeiten und löschen; Urheber, Gilde und Quelle bleiben sichtbar. Keine automatische Kalender- oder Auftragsabwicklung. |
+| Datenaustausch | Begrenzter GUILD-/WHISPER-Austausch, vollständige Roster, persistierte Suite-Datensätze mit Revisionen und Löschmeldungen sowie Aufholen nach späterem Beitritt. Quelle und Zustand werden angezeigt. |
+
+Die Verbundzentrale besitzt neun Bereiche und kopierbare Exporte. Sie ist eine eigenständige GuildLoom-Implementierung; der beschriebene Umfang beansprucht keine vollständige Funktionsgleichheit mit Olympus. Das ausführliche Inventar und offene Erweiterungen stehen in [FEATURE-MATRIX.md](docs/FEATURE-MATRIX.md).
 
 ## Bedienung
 
 | Aktion | Bedienung |
 | --- | --- |
 | Verbundchat öffnen | `/bund` oder `/bund Text` |
-| Online-Fenster öffnen | HUD-Linksklick oder `/guildloom show` |
-| Schnelle Online-Liste | Maus über das HUD bewegen |
-| Einstellungen öffnen | HUD-Rechtsklick oder `/guildloom settings` |
-| Verbindung aufbauen | `/guildloom connect` |
-| Aktualisierung anfragen | `/guildloom refresh` |
-| HUD-Position zurücksetzen | `/guildloom reset` |
-| Hilfe anzeigen | `/guildloom help` |
+| Online-Hauptfenster | HUD-Linksklick oder `/guildloom show` |
+| Tastenkürzel dafür belegen | WoW **Tastenbelegung → AddOns → GuildLoom → GuildLoom-Hauptfenster öffnen / schließen**; keine Taste wird ungefragt belegt |
+| Hover-Liste | Maus über das HUD |
+| Verbundzentrale | Button im Online-Fenster oder `/guildloom suite` |
+| Räume, Spiele oder Karte | `/guildloom rooms`, `/guildloom games`, `/guildloom map` |
+| Gruppen-/Handelschat | `/bundgruppe Text`, `/bundhandel Text`; anschließend selbst Enter drücken |
+| Einstellungen | HUD-Rechtsklick oder `/guildloom settings` |
+| Verbinden / Status | `/guildloom connect`, `/guildloom status` |
+| Aktualisieren | `/guildloom refresh` |
+| HUD neben die Minimap zurücksetzen | `/guildloom reset` |
 
-Das HUD lässt sich bewegen, wenn seine Sperre in den Einstellungen aufgehoben ist. Dort lassen sich außerdem Stil, Skalierung, Sichtbarkeit, Gilden, Kontakte und die Freigabe des lokalen Rosters ändern. Der Gildenchat `/g` wird nicht automatisch weitergeleitet.
+Die Einstellungen enthalten unter anderem die Minimap-Anbindung, freie Position, Sperre, Stil, Größe, Gildenliste und Roster-Freigabe. Bereits gespeicherte Einstellungen bleiben beim Update erhalten.
 
-## Was die Online-Zahl bedeutet
+## Datenqualität und Berechtigungen
 
-WoW liefert einem Addon den Roster der eigenen Gilde. Ein teilnehmender Client kann diesen an den Verbund melden; dadurch können auch lokale Gildenmitglieder ohne Addon in der gemeinsamen Übersicht erscheinen. Für jede fremde Gilde braucht es eine frische Meldung eines erreichbaren teilnehmenden Clients. Fehlt diese, ist die Übersicht unvollständig. Alte Meldungen laufen nach 180 Sekunden ab. Eine fehlende Meldung bedeutet nicht, dass die Gilde leer ist.
+WoW liefert den Roster der eigenen Gilde. Ein teilnehmender Client kann ihn weitergeben, sodass auch Gildenmitglieder ohne Addon in der gemeinsamen Liste erscheinen. Für jede Partnergilde braucht es eine frische Meldung eines erreichbaren Clients. Online-Daten laufen nach 180 Sekunden ab; **`?` bedeutet unbekannt oder veraltet**, nicht null Spieler. Die HUD-Farbe und das Fenster kennzeichnen unvollständige Abdeckung.
 
-Die Roster-Freigabe übermittelt Online-Namen, Stufe, Klasse, Gebiet und Status an die anderen beteiligten Clients. Vor der gemeinsamen Einführung sollten die Gilden diese Sichtbarkeit kennen. Ein normaler Custom-Channel ist kein geschützter Gildenchat; auch Nutzer ohne Addon können ihn bei bekanntem Namen betreten. Die konfigurierte Gildenliste und Verbundkennung prüfen keine serverseitige Mitgliedschaft fremder Meldender. GuildLoom nimmt daraus keine Offiziersrechte oder anderen Berechtigungen ab.
+Roster-Freigabe übermittelt Online-Namen, Stufe, Klasse, Gebiet und Status. Suite-Einträge nennen ihre Quelle: lokal, eigene Gilde oder gemeldet. Eine fremde Meldung beweist weder Mitgliedschaft noch Amt oder Zahlung. Sie verleiht keine nativen Einladungs-, Amts- oder Buchungsrechte. Das Kassenbuch zeigt bekannte manuelle Meldungen und keinen verifizierten globalen Bankbestand. Eigene Daten können nur durch den lokalen Urheber bearbeitet werden; fremde Bücher bleiben lesbar.
 
-Die Verbindung kann in Instanzen oder bei einer Chat-Sperre eingeschränkt sein. GuildLoom verwendet keine automatischen Klartext-Chatnachrichten als Ersatztransport und keine CHANNEL-Addon-Nachrichten für Präsenz. Kontakte helfen bei der Verbindung, können aber durch Offline-Status oder Serverregeln ebenfalls unerreichbar sein.
+Normale Themenchannels sind öffentlich erreichbar. Der eigene native Offizierschat ist kein verbundweiter privater Raum. In Instanzen oder bei Chat-Sperren kann der Austausch pausieren. GuildLoom verwendet keine automatischen sichtbaren Protokollnachrichten und keine CHANNEL-Addon-Nachrichten als Präsenztransport. Ohne Verbindung dürfen gespeicherte Daten nicht als nachgewiesen live synchronisiert verstanden werden.
 
-## Entwicklung und Überprüfung
+## Entwicklung und Release
 
-Die Laufzeitdateien liegen vollständig in `GuildLoom/`. Für die Offline-Prüfung benötigt man Lua 5.1:
+Die Laufzeitdateien liegen in `GuildLoom/`; zum Spielen sind weder Node-Pakete noch externe Dienste erforderlich. Offline prüfen mit Lua 5.1:
 
 ```sh
 lua5.1 tests/run.lua
 ```
 
-Alternativ für die lokale Entwicklung mit Node.js: `npm ci`, danach `npm run check` und `npm test`. Dabei prüft luaparse die Lua-5.1-Syntax; Fengari führt die Logiktests aus. Die CI verwendet zusätzlich den nativen Lua-5.1-Interpreter. Die Node-Pakete gehören nur zur Entwicklungsumgebung und werden nicht ins Addon-ZIP gepackt.
+Alternativ: `npm ci`, `npm run check`, `npm test`. Dabei prüft luaparse Lua-5.1-Syntax; Fengari führt die Logik- und UI-Mocktests aus. Der Workflow in `.github/workflows/check.yml` ist für native Lua-5.1-Prüfung, Offline-Tests und Paketbau konfiguriert. Ob ein bestimmter CI-Lauf erfolgreich war, ist am zugehörigen GitHub-Check zu prüfen.
 
-Unter Windows erstellt dieses Skript ein ZIP mit dem korrekten Addon-Hauptordner:
+Unter Windows erstellt `./scripts/package.ps1` ein ZIP mit dem Addon-Hauptordner. Der einfache Releaseweg lautet: **ein Featurebranch → ein geprüfter PR → main → ein Versions-Tag `v0.2.0` und ein Release-ZIP**. SemVer, Conventional Commits und die Zuordnung von Anforderungen zu Tests und Commits stehen in [GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md). Alte Commits und Tags werden nicht umgeschrieben.
 
-```powershell
-./scripts/package.ps1
-```
-
-Die CI prüft die Lua-Syntax, führt die Offline-Tests aus und baut ein Addon-ZIP. Die verbindliche Client-Checkliste steht in [docs/IN-GAME-TESTS.md](docs/IN-GAME-TESTS.md). Architektur und Anforderungen: [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md), [docs/ANFORDERUNGEN.md](docs/ANFORDERUNGEN.md).
+Die reale [Client-Abnahme](docs/IN-GAME-TESTS.md) bleibt gesondert offen. Historische Testergebnisse sind nach ihrer angegebenen Version zu lesen; sie bestätigen keine ungeprüfte 0.2-Fassung. Architektur: [IMPLEMENTATION.md](docs/IMPLEMENTATION.md), [SUITE-CONTRACT.md](docs/SUITE-CONTRACT.md). Anforderungen und aktueller Umfang: [ANFORDERUNGEN.md](docs/ANFORDERUNGEN.md), [FEATURE-MATRIX.md](docs/FEATURE-MATRIX.md).
 
 GuildLoom ist ein eigenständiges Community-Addon und wird nicht von Blizzard Entertainment erstellt oder unterstützt.

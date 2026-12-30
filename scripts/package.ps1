@@ -11,6 +11,9 @@ if (-not (Test-Path -LiteralPath $tocPath -PathType Leaf)) {
     throw "Addon manifest missing: $tocPath"
 }
 $toc = Get-Content -LiteralPath $tocPath
+if (-not (Test-Path -LiteralPath (Join-Path $addonRoot 'Bindings.xml') -PathType Leaf)) {
+    throw 'The dedicated WoW keybinding file is missing.'
+}
 $versionLine = $toc | Where-Object { $_ -match '^## Version:\s*(\S+)\s*$' } | Select-Object -First 1
 if (-not $versionLine -or $versionLine -notmatch '^## Version:\s*([A-Za-z0-9._-]+)\s*$') {
     throw 'Manifest must contain a safe version identifier.'

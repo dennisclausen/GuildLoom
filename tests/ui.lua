@@ -3,7 +3,7 @@
 local checks = 0
 local unpack = unpack or table.unpack
 local function check(value, label) checks=checks+1; assert(value, label) end
-local globals = { "CreateFrame", "UIParent", "UISpecialFrames", "Settings", "C_Timer",
+local globals = { "CreateFrame", "UIParent", "Minimap", "UISpecialFrames", "Settings", "C_Timer",
     "ChatFrameUtil", "ChatFrame_SendTell", "ChatFrame_OpenChat", "GameTooltip", "RAID_CLASS_COLORS",
     "GuildLoomDB", "GetTime", "GetNormalizedRealmName" }
 local original = {}
@@ -124,6 +124,9 @@ assert(loadfile("GuildLoom/UI.lua"))("GuildLoom",ns)
 ns.UI:Create()
 local ui=ns.UI
 check(ui.hud:IsShown() and not ui.window:IsShown(),"default HUD visible and roster closed")
+Minimap=object("Frame",UIParent)
+ui:Refresh()
+check(ui.hud.point[2]==Minimap and ui.hud.point[1]=="BOTTOMRIGHT","HUD docks next to the native minimap")
 check(ui.hud.backdrop.edgeSize==1/ui.hud:GetEffectiveScale(),"modern border is one physical pixel")
 check(ui.window.guildSummary:GetText():find("?",1,true),"unknown coverage visible")
 ui:OpenSettings()
@@ -154,6 +157,7 @@ ui.hud.scripts.OnDragStart(ui.hud)
 ui.hud:SetPoint("TOPLEFT",UIParent,"TOPLEFT",23,-44)
 ui.hud.scripts.OnDragStop(ui.hud)
 check(ns.db.position.x==23 and ns.db.position.y==-44,"HUD position persists after drag")
+check(ns.db.hudAnchor=="free","dragging explicitly leaves minimap docking")
 local save
 for _,obj in ipairs(objects) do
     if obj.label and obj.label:GetText()=="Speichern & verbinden" then save=obj end

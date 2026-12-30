@@ -2,7 +2,7 @@
 
 GuildLoom targets Forever 1.60.1, build 71619, Interface 16001. All code is independently authored. Native shared chat; presence uses GUILD/WHISPER, never CHANNEL addon messages.
 
-Load order: Core.lua, Protocol.lua, Model.lua, Transport.lua, UI.lua, Bootstrap.lua. Each file starts `local ADDON, ns = ...`. `ns.db` is initialized by `ns:Initialize()` on ADDON_LOADED. Runtime modules may define functions before initialization but must not access db at file scope.
+Load order: Core.lua, Protocol.lua, Model.lua, Transport.lua, Features.lua, Activities.lua, Services.lua, UI.lua, SuiteUI.lua, Bootstrap.lua. The suite contract is in [SUITE-CONTRACT.md](SUITE-CONTRACT.md). Each file starts `local ADDON, ns = ...`. `ns.db` is initialized by `ns:Initialize()` on ADDON_LOADED. Runtime modules may define functions before initialization but must not access db at file scope. Bindings.xml uses WoW's dedicated binding loader, outside the TOC list.
 
 `ns.VERSION`, `ns.PREFIX` (GLM1), `ns.DEFAULTS`. Database: schema=1, network='stories-zdf', label='Gildenbund', channel='GuildLoomStoriesZDF', guilds={'stories','ZDF Fernsehgarten'}, contacts={} (Name-Realm), style='modern', locked=true, scale=1, hud=true, shareRoster=true, position={point='CENTER',relativePoint='CENTER',x=0,y=-180}. Contacts are optional fallback, one reachable addon user per partner guild. Discovery may handshake only selected shared-channel participants, bounded and cached. All send operations check relevant restrictions and return values; no secret values are compared while chat messaging lockdown is active.
 

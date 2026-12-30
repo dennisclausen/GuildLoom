@@ -7,9 +7,9 @@ ns.UI = UI
 local ROWS, ROW_HEIGHT = 12, 24
 local palettes = {
     modern = {
-        bg = { 0.035, 0.043, 0.052, 0.97 }, border = { 0.22, 0.27, 0.32, 1 },
-        accent = { 0.36, 0.88, 0.74, 1 }, text = { 0.91, 0.94, 0.96, 1 },
-        muted = { 0.57, 0.65, 0.71, 1 }, font = "Fonts\\ARIALN.TTF",
+        bg = { 0.105, 0.113, 0.121, 0.96 }, border = { 0.02, 0.025, 0.03, 1 },
+        accent = { 0.24, 0.72, 0.95, 1 }, text = { 0.93, 0.94, 0.96, 1 },
+        muted = { 0.62, 0.65, 0.69, 1 }, font = "Fonts\\ARIALN.TTF",
     },
     classic = {
         bg = { 0.09, 0.07, 0.045, 0.98 }, border = { 0.68, 0.51, 0.24, 1 },
@@ -98,6 +98,7 @@ local function makeMovable(frame)
         if self == UI.hud then
             local point, _, relativePoint, x, y = self:GetPoint(1)
             ns.db.position = { point = point, relativePoint = relativePoint, x = x, y = y }
+            ns.db.hudAnchor = "free"
         end
     end)
 end
@@ -317,7 +318,8 @@ local function createMain()
     button(f, "Verbundchat", 122, 20, -498, function() ns.Transport:OpenChat("") end)
     button(f, "Verbinden", 112, 152, -498, function() ns.Transport:Connect() end)
     button(f, "Einstellungen", 122, 274, -498, function() UI:OpenSettings() end)
-    f.brand = text(f, 11, "TOPRIGHT", -20, -507, 310)
+    button(f, "Verbund-Zentrale", 138, 406, -498, function() if ns.SuiteUI then ns.SuiteUI:Toggle() end end)
+    f.brand = text(f, 11, "TOPRIGHT", -20, -507, 180)
     f.brand:SetJustifyH("RIGHT")
     f.brand:SetText("GuildLoom " .. tostring(ns.VERSION or ""))
     f:SetScript("OnShow", function() UI:Refresh() end)
@@ -475,6 +477,7 @@ local function createSettings()
     fields.hud = checkbox(c, "HUD anzeigen", 18, -437)
     fields.locked = checkbox(c, "HUD-Position sperren", 326, -437)
     fields.shareRoster = checkbox(c, "Online-Roster meiner Gilde teilen", 18, -475)
+    fields.hudDock = checkbox(c, "HUD neben der Minimap", 326, -475)
     local explanation = text(c, 11, "TOPLEFT", 18, -510, 598)
     explanation:SetWordWrap(true)
     explanation:SetText("Teilen meldet Namen, Stufe, Klasse, Gebiet und Status der online sichtbaren Gildenmitglieder an euren Verbund. Ohne diese Option ist der Rosteraustausch deaktiviert; die eigene Gildenliste bleibt lokal sichtbar. /g wird nie weitergeleitet.")
@@ -495,6 +498,7 @@ local function createSettings()
         candidate.hud = fields.hud:GetChecked() and true or false
         candidate.locked = fields.locked:GetChecked() and true or false
         candidate.shareRoster = fields.shareRoster:GetChecked() and true or false
+        candidate.hudAnchor = fields.hudDock:GetChecked() and "minimap" or "free"
         local valid, err = ns:ValidateConfig(candidate)
         if not valid then
             panel.error:SetText(safe(err or "Bitte Eingaben prüfen."))
@@ -508,6 +512,7 @@ local function createSettings()
     end)
     button(c, "HUD zurücksetzen", 166, 224, -620, function()
         ns.db.position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 }
+        ns.db.hudAnchor = "minimap"
         UI:Refresh()
         panel.error:SetText("HUD-Position zurückgesetzt.")
     end)
@@ -523,6 +528,7 @@ local function createSettings()
         fields.hud:SetChecked(ns.db.hud)
         fields.locked:SetChecked(ns.db.locked)
         fields.shareRoster:SetChecked(ns.db.shareRoster)
+        fields.hudDock:SetChecked(ns.db.hudAnchor=="minimap")
         panel.pendingStyle = ns.db.style
         fields.style.label:SetText(ns.db.style == "classic" and "Stil: Classic" or "Stil: Modern")
         panel.error:SetText("")
@@ -574,7 +580,8 @@ function UI:Refresh()
     if not self.hud.moving then
         local pos = ns.db.position or ns.DEFAULTS.position
         self.hud:ClearAllPoints()
-        self.hud:SetPoint(pos.point or "CENTER", UIParent, pos.relativePoint or "CENTER", pos.x or 0, pos.y or -180)
+        if ns.db.hudAnchor=="minimap" and Minimap then self.hud:SetPoint("BOTTOMRIGHT",Minimap,"BOTTOMLEFT",-36,0)
+        else self.hud:SetPoint(pos.point or "CENTER", UIParent, pos.relativePoint or "CENTER", pos.x or 0, pos.y or -180) end
     end
     self.hud:SetShown(ns.db.hud ~= false)
     if ns.db.hud == false and self.hover then self.hover:Hide() end
