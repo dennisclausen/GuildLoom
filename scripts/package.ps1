@@ -11,6 +11,15 @@ if (-not (Test-Path -LiteralPath $tocPath -PathType Leaf)) {
     throw "Addon manifest missing: $tocPath"
 }
 $toc = Get-Content -LiteralPath $tocPath
+$cue = Join-Path $addonRoot 'Media/Achtung.ogg'
+if (-not (Test-Path -LiteralPath $cue -PathType Leaf)) {
+    throw 'The officer login cue is missing.'
+}
+$bytes = [System.IO.File]::ReadAllBytes($cue)
+if ($bytes.Length -lt 64 -or [Text.Encoding]::ASCII.GetString($bytes, 0, 4) -cne 'OggS' -or
+    [Text.Encoding]::ASCII.GetString($bytes, 29, 6) -cne 'vorbis') {
+    throw 'Expected an Ogg Vorbis officer login cue.'
+}
 if (-not (Test-Path -LiteralPath (Join-Path $addonRoot 'Media/Emoji.tga') -PathType Leaf)) {
     throw 'The GuildLoom chat emoji texture is missing.'
 }

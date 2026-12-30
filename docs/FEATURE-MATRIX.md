@@ -1,5 +1,12 @@
 # GuildLoom feature matrix and acceptance checks
 
+## Version 0.8.0
+
+| Requirement | Behavior | What to verify |
+| --- | --- | --- |
+| GL-OFFI | Fresh guild officer arrivals play one spoken cue. | Verify silent baselines, coalescing, preview, saved mute and native sound effects. |
+| GL-ACCESS, GL-PRIVACY | Authorized members can receive a yes/no officer marker. | Check both guilds, old clients, guest isolation, zone privacy and the independent local toggle. |
+
 ## Version 0.7.0
 
 | Requirement | Behavior | What to verify |

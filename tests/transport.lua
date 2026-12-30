@@ -52,7 +52,7 @@ local function worldNew(discovery)
     end
     function world:Add(name, guild, roster, contacts, overrides)
         local client = { world = self, name = name, full = name .. "-TestRealm", guild = guild,
-            roster = roster, active = true, joined = false, lines = {}, chatCalls = 0 }
+            roster = roster, active = true, joined = false, lines = {}, chatCalls = 0, sounds = {}, soundAttempts = {} }
         local env = setmetatable({}, { __index = _G })
         client.env = env
         env._G = env
@@ -67,8 +67,17 @@ local function worldNew(discovery)
         env.GetGuildRosterInfo = function(index)
             local row = client.roster[index]
             if not row then return end
-            return row.name, "Member", 4, row.level, row.class, row.zone, "", "",
+            return row.name, row.rankName or "Member", row.rankIndex == nil and 4 or row.rankIndex, row.level, row.class, row.zone, "", "",
                 row.online ~= false, row.status or 0, row.class
+        end
+        env.PlaySoundFile = function(path, channel)
+            assert(path == "Interface\\AddOns\\GuildLoom\\Media\\Achtung.ogg", "officer alert used the wrong sound asset")
+            assert(channel == "SFX", "officer alert must respect the SFX channel")
+            client.soundAttempts[#client.soundAttempts + 1] = { path = path, channel = channel, at = world.now }
+            if client.soundThrow then error("audio API unavailable") end
+            if client.soundFail then return false end
+            client.sounds[#client.sounds + 1] = { path = path, channel = channel, at = world.now }
+            return true, #client.sounds
         end
         env.issecretvalue = function(value) return type(value) == "table" and value.secret == true end
         env.C_GuildInfo = { GuildRoster = function() client.rosterRequests = (client.rosterRequests or 0) + 1 end }
@@ -125,7 +134,7 @@ local function worldNew(discovery)
         ns.db = ns.Copy(ns.DEFAULTS)
         ns.db.contacts = contacts or {}
         for key, value in pairs(overrides or {}) do ns.db[key] = value end
-        for _, module in ipairs({ "Emoji", "Protocol", "Model", "RosterSync", "Transport" }) do
+        for _, module in ipairs({ "Emoji", "OfficerAlerts", "Protocol", "Model", "RosterSync", "Transport" }) do
             loadIn("GuildLoom/" .. module .. ".lua", env, ns)
         end
         self.clients[#self.clients + 1] = client
@@ -138,9 +147,9 @@ local function worldNew(discovery)
     return world
 end
 
-local function row(name, level, class, zone, status)
+local function row(name, level, class, zone, status, rankName, rankIndex)
     return { name = name, level = level or 30, class = class or "MAGE",
-        zone = zone or "Westfall", status = status or 0 }
+        zone = zone or "Westfall", status = status or 0, rankName = rankName, rankIndex = rankIndex }
 end
 local function modelCount(client, guild)
     return #client.ns.Model:Rows(nil, guild, client.world.now)
@@ -687,4 +696,146 @@ for _,legacy in ipairs({false,true}) do
     check(received[1] and received[1].zone=="DoNotRelay","direct recipient may see zone")
     check(relayed[1] and relayed[1].zone=="","local guild relay must remove restricted zone")
 end
+
+-- Officer audio is an online-transition cue, not a greeting for the login
+-- snapshot and not a reaction to a rank change of someone already online.
+do
+    local world = worldNew(false)
+    local roster = {
+        row("Alice Story"), row("Existing Leader",30,"MAGE","Westfall",0,"Guild Master",0),
+        row("Existing Offi",30,"MAGE","Westfall",0,"Offi",5),
+    }
+    local a = world:Add("Alice Story","stories",roster)
+    world:Start()
+    check(a.ns.db.officerSound==true,"officer cue must be enabled in the default configuration")
+    check(#a.sounds==0,"first own-guild roster must establish a silent baseline")
+    local cases = {
+        {"Native Leader","Guild Master",0}, {"Native Rank One","Raider",1},
+        {"Named Offi","Offi",5}, {"Named Offis","Offis",5},
+        {"Named Officer","Officer",5}, {"Named Officers","Officers",5},
+        {"Named Offizier","Offizier",5}, {"Named Offiziere","Offiziere",5},
+        {"Named Offizierin","Offizierin",5}, {"Named Offizierinnen","Offizierinnen",5},
+        {"Case Insensitive","  oFfI  ",5},
+    }
+    for _,case in ipairs(cases) do
+        world.now=world.now+3
+        local before=#a.sounds
+        roster[#roster+1]=row(case[1],30,"MAGE","Westfall",0,case[2],case[3])
+        a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+        check(#a.sounds==before+1,"new officer must sound for exact native/name rule: "..case[2])
+    end
+    for _,name in ipairs({"Offi Alt","Senior Officer","OfficerAlt","Offiziersanwaerter","Ex-Offi"}) do
+        world.now=world.now+3
+        local before=#a.sounds
+        roster[#roster+1]=row(name,30,"MAGE","Westfall",0,name,5)
+        a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+        check(#a.sounds==before,"similar but non-exact rank name must not count as officer: "..name)
+    end
+    local promoted=row("Already Online")
+    roster[#roster+1]=promoted
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    local before=#a.sounds
+    world.now=world.now+3; promoted.rankName,promoted.rankIndex="Offi",5
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    world.now=world.now+3; promoted.rankName,promoted.rankIndex="Member",4
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    world.now=world.now+3; promoted.rankName,promoted.rankIndex="Officer",1
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    promoted.status,promoted.zone,promoted.level=1,"Ironforge",31
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(#a.sounds==before,"promotion, demotion, AFK, zone and level changes are not online transitions")
+end
+
+do
+    local world=worldNew(false)
+    local roster={row("Alice Story")}
+    local a=world:Add("Alice Story","stories",roster)
+    world:Start()
+    a.ns.db.officerSound=false
+    roster[#roster+1]=row("Disabled Join",30,"MAGE","Westfall",0,"Offi",5)
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(#a.sounds==0,"disabled officer preference suppresses the sound")
+    a.ns.db.officerSound=true; world.now=world.now+3
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(#a.sounds==0,"re-enabling cannot replay an officer already observed while muted")
+    roster[#roster+1]=row("First Audible",30,"MAGE","Westfall",0,"Officer",5)
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(#a.sounds==1,"new login after re-enabling is audible")
+    world.now=world.now+.5
+    roster[#roster+1]=row("Rate Limited",30,"MAGE","Westfall",0,"Offi",5)
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(#a.sounds==1,"two joins within 2 seconds share the global sound lock")
+    world.now=world.now+3; a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(#a.sounds==1,"rate-limited joins must not be replayed after the lock expires")
+    roster[#roster+1]=row("Next Audible",30,"MAGE","Westfall",0,"Offi",5)
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(#a.sounds==2,"a subsequent real login after 2 seconds may play another cue")
+end
+
+do
+    local world=worldNew(false)
+    local roster={row("Alice Story")}
+    local a=world:Add("Alice Story","stories",roster,{}, {shareRoster=false})
+    world:Start()
+    roster[2]=row("New Officer",30,"MAGE","Westfall",0,"Offi",5)
+    roster[3]=row("New Leader",30,"MAGE","Westfall",0,"Leader",0)
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    world:Advance(5)
+    check(#a.sounds==1 and #world.sent==0,"simultaneous local logins share a cue even without roster sharing")
+    local original=a.env.GetGuildRosterInfo
+    a.env.GetGuildRosterInfo=function(i)
+        if i==2 then return {secret=true} end
+        return original(i)
+    end
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(modelCount(a,a.guild)==3,"a protected row cannot erase an officer from the baseline")
+    a.env.GetGuildRosterInfo=original
+    a.env.GetNumGuildMembers=function() return 3,3 end
+    roster[2].online=false
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(modelCount(a,a.guild)==3,"partial online rows cannot replace a complete cache")
+    roster[2].online=true
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(#a.sounds==1,"recovered protected roster rows must not play another cue")
+end
+
+do
+    local world=worldNew(false)
+    local roster={row("Guildmate")}
+    local a=world:Add("Me","stories",roster)
+    world:Start()
+    roster[2]=row("Me",30,"MAGE","Duskwood",0,"Officer",1)
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(#a.sounds==0,"never announce the local character")
+    world.now=world.now+a.ns.Model.TTL
+    roster[3]=row("After Gap",30,"MAGE","Duskwood",0,"Officer",1)
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(#a.sounds==0,"unobserved joins after a gap start a silent baseline even before expiry maintenance")
+    roster[4]=row("Protected Rank",30,"MAGE","Duskwood",0,{secret=true},1)
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(#a.sounds==0 and modelCount(a,a.guild)==4,"protected rank information cannot trigger a login")
+    roster[4].rankName="Officer"
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(#a.sounds==0,"recovering missing rank information is not a new login")
+    roster[5]=row("Fresh Officer",30,"MAGE","Duskwood",0,"Officer",1)
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    check(#a.sounds==1,"a fresh login still plays after coverage recovers")
+end
+
+do
+    local world=worldNew(false)
+    local a=world:Add("Alice Story","stories",{row("Alice Story")})
+    world:Start()
+    check(a.ns.OfficerAlerts:Preview()==true and #a.sounds==1,"preview plays the packaged officer sound through SFX")
+    world.now=world.now+3; a.soundFail=true
+    local ok,message=a.ns.OfficerAlerts:Preview()
+    check(ok==nil and type(message)=="string" and #message>0 and #a.sounds==1,"preview returns a readable failure when the sound cannot play")
+    world.now=world.now+3; a.soundFail=false; a.soundThrow=true
+    ok,message=a.ns.OfficerAlerts:Preview()
+    check(ok==nil and type(message)=="string" and #a.sounds==1,"preview contains audio API exceptions")
+    a.soundThrow=false; a.env.PlaySoundFile=false
+    ok,message=a.ns.OfficerAlerts:Preview()
+    check(ok==nil and type(message)=="string","preview reports a missing native audio API")
+end
+
 print("Transport integration: " .. checks .. " assertions passed")

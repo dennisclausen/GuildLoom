@@ -1,0 +1,179 @@
+-- Real GL4 access, transport and receiving models. WoW supplies the source
+-- roster and sound API through the shared simulated game clients.
+local world,_,login=assert(loadfile("tests/access.lua"))("benchmark")
+local checks=0
+local function check(value,label)
+    checks=checks+1
+    assert(value,label)
+end
+local function client(name,guild)
+    local c=login(name,guild)
+    c.sounds={}
+    c.e.PlaySoundFile=function(path,channel)
+        c.sounds[#c.sounds+1]={path=path,channel=channel}
+        return true
+    end
+    c.ranks={}
+    local info=c.e.GetGuildRosterInfo
+    c.e.GetGuildRosterInfo=function(index)
+        local full,title,rank,level,class,zone,note,private,online,status,token=info(index)
+        local entry=c.ranks[full]
+        if entry then title,rank,online=entry.title,entry.rank,entry.online end
+        return full,title,rank,level,class,zone,note,private,online,status,token
+    end
+    return c
+end
+local function add(c,name,title,rank,online)
+    local entry={name=name,title=title,rank=rank,online=online}
+    c.roster[#c.roster+1]=name
+    c.ranks[name]=entry
+    return entry
+end
+local function visible(c,entry)
+    local full=c.ns:CanonicalName(entry.name)
+    for _,row in ipairs(c.ns.Model:Rows()) do if row.name==full then return row end end
+end
+local function publish(c)
+    c:event("GUILD_ROSTER_UPDATE")
+    world:Advance(7)
+end
+local function mute(c,value)
+    local config=c.ns.Copy(c.ns.db)
+    config.officerSound=not value
+    local ok,reset=c.ns:ApplyConfig(config)
+    check(ok and not reset and c.ns.db.officerSound==(not value),"changing sound preserves the connection")
+end
+local a=client("Story Scout","stories")
+local b=client("Garden Scout","ZDF Fernsehgarten")
+local guest=client("Visiting Player",nil)
+local existing=add(b,"Already Here","Officer",4,true)
+local leader=add(b,"Garden Leader","Guild Master",0,false)
+local deputy=add(b,"Garden Deputy","Raider",1,false)
+local named=add(b,"Garden Captain","  oFfI  ",5,false)
+local member=add(b,"Garden Recruit","Officer Alt",4,false)
+local reverse=add(a,"Story Captain","Offizier",5,false)
+local owner=a.ns.Access
+assert(owner:Create(a.ns.db.label,a.ns.db.guilds,a.ns.Crypto.SHA256("offline officer sync fixture")))
+assert(b.ns.Access:Join(assert(owner:Invite("member"))))
+assert(guest.ns.Access:Join(assert(owner:Invite("guest",guest.full,1,false,false))))
+world:Advance(15)
+check(a.ns.db.officerSound==true and b.ns.db.officerSound==true,"officer alerts are enabled by default")
+check(owner:Peer(b.full) and b.ns.Access:Peer(a.full),"guilds mutually authenticated")
+check(guest.ns.Access:Active() and owner:Peer(guest.full) and not guest.ns.Access:Can("roster"),
+    "guest is connected without roster access")
+check(visible(a,existing) and visible(b,existing) and not visible(a,leader),"the baseline contains only online members")
+check(#a.sounds==0 and #b.sounds==0 and #guest.sounds==0,"initial local and partner rosters are silent")
+
+-- A guild reporter observes people who have never installed the addon.
+local start=#world.sent
+leader.online=true
+publish(b)
+check(visible(a,leader) and not owner:Peer(a.ns:CanonicalName(leader.name)),"non-addon guild leader reaches the partner roster")
+check(#b.sounds==1 and #a.sounds==1,"rank zero login plays once in both guilds")
+check(a.sounds[1].channel=="SFX" and b.sounds[1].channel=="SFX" and a.sounds[1].path==b.sounds[1].path
+    and a.sounds[1].path=="Interface\\AddOns\\GuildLoom\\Media\\Achtung.ogg",
+    "both clients use the bundled sound on the effects channel")
+local replayed=0
+for i=start+1,#world.sent do
+    local m=world.sent[i]
+    if m.sender==b.full and m.target==a.full and m.prefix=="GLM4" then
+        local packet=assert(a.ns.Protocol.Decode(m.data))
+        if packet.kind=="D" then
+            a:event("CHAT_MSG_ADDON",m.prefix,m.data,"WHISPER",m.sender)
+            replayed=replayed+1
+        end
+    end
+end
+check(replayed>0 and #a.sounds==1,"duplicate compact roster packets do not replay the alert")
+publish(b)
+check(#a.sounds==1 and #b.sounds==1,"a repeated native roster event is silent")
+
+member.online=true
+publish(b)
+check(visible(a,member) and #a.sounds==1 and #b.sounds==1,"a rank containing the word officer is not an exact match")
+member.rank,member.title=1,"Officer"
+publish(b)
+check(#a.sounds==1 and #b.sounds==1,"promotion of an online member plays no sound")
+leader.online=false
+publish(b)
+check(not visible(a,leader) and #a.sounds==1 and #b.sounds==1,"officer logout is propagated silently")
+leader.online=true
+publish(b)
+check(visible(a,leader) and #a.sounds==2 and #b.sounds==2,"an observed logout followed by login produces a new alert")
+
+mute(b,true)
+deputy.online=true
+publish(b)
+check(visible(a,deputy) and #b.sounds==2 and #a.sounds==3,"muting the reporter still delivers a rank one login to the listener")
+mute(b,false)
+publish(b)
+check(#b.sounds==2 and #a.sounds==3,"unmuting never replays an observed login")
+mute(a,true)
+named.online=true
+publish(b)
+check(visible(a,named) and #a.sounds==3 and #b.sounds==3,"a muted listener still sees a named officer without affecting the reporter")
+mute(a,false)
+publish(b)
+check(#a.sounds==3,"a listener does not replay officers seen while muted")
+reverse.online=true
+publish(a)
+check(visible(b,reverse) and #b.sounds==4 and #a.sounds==4,"a named officer in the first guild reaches the second guild")
+check(not b.ns.Access:Can("invite") and not b.ns.Access:Can("manage"),"receiving officer flags grants no alliance permissions")
+check(#guest.sounds==0 and #guest.ns.Model:Rows()==0,"no officer alerts or roster entries for guests without roster permission")
+
+-- A guest with roster access can see online characters but should receive
+-- neither the optional officer marker nor the native rank title.
+local viewer=client("Guest Viewer",nil)
+assert(viewer.ns.Access:Join(assert(owner:Invite("guest",viewer.full,1,true,false))))
+world:Advance(15)
+check(visible(viewer,leader) and #viewer.sounds==0,"roster-enabled guest receives the initial roster silently")
+local nextOfficer=add(b,"New Arrival","Offi",5,true)
+publish(b)
+check(visible(viewer,nextOfficer) and #viewer.sounds==0 and #a.sounds==5 and #b.sounds==5,
+    "only full members hear the fresh officer login")
+for _,m in ipairs(world.sent) do
+    if m.prefix=="GLM4" and assert(a.ns.Protocol.Decode(m.data)).kind=="D" then
+        assert(m.target~=guest.full,"a restricted guest received a roster packet")
+        assert(not m.data:find("oFfI",1,true) and not m.data:find("Offizier",1,true),"native rank titles leaked into the roster")
+    end
+end
+check(not visible(viewer,nextOfficer).officer,"the guest's visible roster excludes officer flags")
+
+local config=a.ns.Copy(a.ns.db)
+config.shareRoster=false
+assert(a.ns:ApplyConfig(config))
+local missed=add(b,"During Pause","Officer",5,true)
+publish(b)
+check(not owner:Peer(b.full) and #a.sounds==5 and #b.sounds==6,"disabling sharing stops remote alerts while local detection continues")
+config=a.ns.Copy(a.ns.db)
+config.shareRoster=true
+assert(a.ns:ApplyConfig(config))
+world:Advance(20)
+check(owner:Peer(b.full) and visible(a,missed) and #a.sounds==5,
+    "resuming roster exchange starts with a silent fresh baseline")
+
+-- A peer that has not advertised support gets the original compact status
+-- format. Restoring support updates rank metadata without another login.
+local route=b.ns.Transport.peers[a.full]
+check(route and route.officerFlags,"the receiver advertised support after signing in")
+route.officerFlags=nil
+local old=add(b,"Old Client","Officer",1,true)
+publish(b)
+check(visible(a,old) and not visible(a,old).officer and #a.sounds==5,"ordinary compact rows still work without capability")
+b:event("CHAT_MSG_ADDON","GLA4","F|"..b.ns.Access.account.id.."|officer","WHISPER",a.full)
+publish(b)
+check(visible(a,old).officer and #a.sounds==5,"late capability updates only metadata for people already online")
+local cfg=b.ns.Copy(b.ns.db)
+cfg.sharing.stories={send={zone=false}}
+assert(b.ns:ApplyConfig(cfg))
+world:Advance(18)
+local hidden=add(b,"No Zone","Officer",1,true)
+publish(b)
+check(visible(a,hidden) and visible(a,hidden).zone=="" and #a.sounds==6,"zone privacy preserves authorized alerts")
+local saved=a:logout()
+local reloaded=login(a.name,a.guild,saved)
+local played=0
+reloaded.e.PlaySoundFile=function() played=played+1;return true end
+world:Advance(18)
+check(visible(reloaded,hidden) and played==0,"reloaded member hears no greeting for an already online officer")
+print("Officer sync: "..checks.." checks passed")

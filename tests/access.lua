@@ -86,7 +86,7 @@ local function login(name,guild,account,roster,fullUI,locale)
         return {RegisterEvent=function() end,SetScript=function(_,ev,fn) if ev=="OnEvent" then c.event=fn end end}
     end
     local ns=c.ns
-    for _,module in ipairs({"Locale","Core","Crypto","Access","ChatGuard","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Alliance"}) do loadIn(module,e,ns) end
+    for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","ChatGuard","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Alliance"}) do loadIn(module,e,ns) end
     if fullUI then
         for _,module in ipairs({"UI","SuiteUI","AllianceUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
     else

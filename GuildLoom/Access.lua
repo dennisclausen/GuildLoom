@@ -429,6 +429,12 @@ function A:Confirm(sender)
         local t=ns.Transport
         t.peers[sender]={last=p.last,guild=p.home,version=ns.VERSION,confirmed=true,native=p.native}
         t.nextPublish=0
+        -- Advertise support separately so older peers still understand V.
+        -- This is a receiver capability, independent of the local mute setting.
+        if ns.OfficerAlerts and not self.account.guest and p.native
+            and ns:Allows(p.home,"roster","receive") then
+            self:Queue(sender,{"F",self.account.id,"officer"})
+        end
         self:SendRules(sender)
         self:Presence(sender)
         ns:Changed()
@@ -586,7 +592,13 @@ function A:Receive(message,distribution,sender)
     if f[1]=="V" and #f==2 then self:Confirm(sender);return end
     local p=self:Peer(sender)
     if not p then return end
-    if f[1]=="Y" and #f==6 and not p.native and self:Can("roster") and self:PeerCan(sender,"roster")
+    if f[1]=="F" and #f==3 and f[3]=="officer" and p.role~="guest" and self:PeerCan(sender,"roster") then
+        local peer=ns.Transport.peers[sender]
+        if peer and not peer.officerFlags then
+            peer.officerFlags=true
+            ns.Transport.nextPublish=0
+        end
+    elseif f[1]=="Y" and #f==6 and not p.native and self:Can("roster") and self:PeerCan(sender,"roster")
         and ns:Allows(p.home,"roster","receive") then
         ns.Model:PersonalRow(sender,p.home,p.main,p.role,tonumber(f[3]),f[4],ns:Allows(p.home,"zone","receive") and f[6] or "",f[5])
     elseif f[1]=="R" and #f==6 and (f[5]=="1" or f[5]=="0") and self:PeerCan(sender,"invite") then

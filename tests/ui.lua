@@ -148,6 +148,8 @@ ns.Transport={Status=function() return "Alliance ready" end,
 assert(loadfile("GuildLoom/UI.lua"))("GuildLoom",ns)
 assert(loadfile("GuildLoom/Emoji.lua"))("GuildLoom",ns)
 assert(loadfile("GuildLoom/EmojiUI.lua"))("GuildLoom",ns)
+local welcomeOpened = false
+ns.Welcome = { Open=function() welcomeOpened=true end }
 ns.UI:Create()
 local ui=ns.UI
 check(ui.hud:IsShown() and not ui.window:IsShown(),"default HUD visible and roster closed")
@@ -226,6 +228,63 @@ for _,obj in ipairs(objects) do
 end
 check(save~=nil,"settings save action exists")
 ui.settings:Hide();ui.settings:Show()
+do
+    local panel,fields=ui.settings,ui.settings.fields
+    local sound,preview=fields.officerSound,fields.officerPreview
+    local calls,before=0,connects
+    local function click(button) button.scripts.OnClick(button) end
+    local function reopen() panel:Hide();panel:Show() end
+    ns.OfficerAlerts={Preview=function() calls=calls+1;return true end}
+    check(sound:GetChecked() and calls==0,"officer alerts are enabled by default without automatic previews")
+    check(sound.label:GetText()==ns.L["Play “Achtung!” on officer login"] and preview.label:GetText()==ns.L["Preview sound"],
+        "officer sound controls identify the spoken cue and preview")
+    check(sound.point[4]+sound.label.point[4]+sound.label.width<=preview.point[4]-8 and
+        sound.point[5]-sound.height/2==preview.point[5]-preview.height/2,"alert checkbox and preview fit side by side")
+    check(fields.chatEmoji.point[5]-fields.chatEmoji.height>preview.point[5],"emoji and officer controls occupy separate rows")
+    check(-save.point[5]+save.height<=panel.height and panel.error.point[5]-panel.error.height>save.point[5],
+        "preview messages and Save fit in the initial settings viewport")
+    local welcome,options
+    for _,obj in ipairs(objects) do
+        if obj.parent==save.parent and obj.label then
+            if obj.label:GetText()==ns.L["Welcome guide"] then welcome=obj end
+            if obj.label:GetText()==ns.L["Alliance options"] then options=obj end
+        end
+    end
+    check(welcome and options and -welcome.point[5]+welcome.height<save.parent.height and
+        save.point[5]-save.height>welcome.point[5] and options.point[4]+options.width<welcome.point[4],
+        "settings scroll area keeps the welcome guide and alliance options below Save")
+    click(welcome)
+    check(welcomeOpened,"welcome guide remains accessible")
+    for _,style in ipairs({"classic","modern"}) do
+        ns.db.style=style;ui:Refresh();reopen()
+        check(preview.label.font==(style=="classic" and "Fonts\\FRIZQT__.TTF" or "Fonts\\ARIALN.TTF"),
+            style.." alert preview uses the active font")
+        local saved,priorCalls=ns.db.officerSound,calls
+        sound:SetChecked(false);click(preview)
+        check(calls==priorCalls+1 and not sound:GetChecked() and ns.db.officerSound==saved,
+            style.." preview works without committing pending changes")
+        check(panel.error:GetText()==ns.L["Playing “Achtung!”"],style.." preview confirms playback")
+    end
+    click(save);reopen()
+    check(ns.db.officerSound==false and not sound:GetChecked() and fields.chatEmoji:GetChecked(),
+        "muting officer alerts preserves chat emoji on reopen")
+    local mutedCalls=calls
+    click(preview)
+    check(calls==mutedCalls+1 and not ns.db.officerSound,"manual preview works while muted and stays muted")
+    local unavailable=ns.L["Sound unavailable. Check your sound effects and addon installation."]
+    ns.OfficerAlerts.Preview=function() return nil,unavailable end
+    click(preview)
+    check(panel.error:GetText()==unavailable and panel.error.color[1]==1,"sound failure has visible recovery instructions")
+    ns.OfficerAlerts=nil
+    reopen();click(preview)
+    check(panel.error:GetText()==unavailable and not sound:GetChecked(),"missing audio module fails safely without unmuting")
+    fields.chatEmoji:SetChecked(false);click(save);reopen()
+    check(not ns.db.officerSound and not fields.chatEmoji:GetChecked(),"changing emoji keeps officer alerts muted")
+    sound:SetChecked(true);click(save);reopen()
+    check(ns.db.officerSound and not ns.db.chatEmoji and ns.db.hud and ns.db.shareRoster and
+        ns.db.hudAnchor=="free" and connects==before,"re-enabling alerts preserves other settings and does not reconnect")
+    fields.chatEmoji:SetChecked(true);click(save)
+end
 local labelCaption,localHint=false,false
 for _,obj in ipairs(objects) do
     if obj.kind=="FontString" and obj:GetText()==ns.L["Alliance name"] then labelCaption=true end

@@ -4,6 +4,12 @@ local _, ns = ...
 local translations = {}
 if GetLocale and GetLocale() == "deDE" then
     translations = {
+        -- Officer login alerts
+        ["Play “Achtung!” on officer login"] = "„Achtung!“ bei Offiziers-Login",
+        ["Preview sound"] = "Anhören",
+        ["Playing “Achtung!”"] = "„Achtung!“ wird abgespielt.",
+        ["Sound unavailable. Check your sound effects and addon installation."] = "Ton nicht verfügbar. Prüfe die Soundeffekte und die Addon-Installation.",
+        ["The alert covers guild leaders and officers across the alliance. You can preview it even when alerts are off."] = "Der Hinweis gilt für alle Gildenleitungen und Offiziere im Verbund. „Anhören“ funktioniert auch bei deaktiviertem Hinweis.",
         -- Chat emoji
         ["Emoji"] = "Emojis",
         ["Show emoji in GuildLoom chat"] = "Emojis im GuildLoom-Chat anzeigen",
@@ -562,7 +568,7 @@ if GetLocale and GetLocale() == "deDE" then
         ["Sharing settings saved."] = "Freigaben gespeichert.",
         ["Show HUD"] = "HUD anzeigen",
         ["Showing the latest complete rosters. A question mark indicates missing data."] = "Aktueller Stand der vollständigen Listen. Fehlende Daten erscheinen als Fragezeichen.",
-        ["The roster shares names, levels, classes, zones and status. Applications, decisions and the ledger stay local. Manage other sharing settings in Alliance options. Only your guild sees /g messages."] = "Der Online-Roster meldet Namen, Stufe, Klasse, Gebiet und Status. Bewerbungen, Entscheidungen und Kasse bleiben lokal. Weitere Freigaben stellst du unter Verbundoptionen ein. /g bleibt in deiner Gilde.",
+        ["The roster shares names, levels, classes, zones, online status and officer flags. Applications, decisions and the ledger stay local. Manage sharing in Alliance options. Only your guild sees /g messages."] = "Die Online-Liste meldet Namen, Stufe, Klasse, Gebiet, Onlinestatus und Offizierskennzeichnung. Bewerbungen, Entscheidungen und Kasse bleiben lokal. Freigaben verwaltest du in den Verbundoptionen. /g bleibt in deiner Gilde.",
         ["Unsaved changes discarded."] = "Ungespeicherte Änderungen verworfen.",
         ["Updated %d min ago"] = "Aktualisiert vor %d min",
         ["Updated %d s ago"] = "Aktualisiert vor %d s",
@@ -760,7 +766,7 @@ if GetLocale and GetLocale() == "deDE" then
         ["Skip invitations"] = "Später einladen",
         ["Issue a member key once, reveal it and copy it privately to your guild members. Choose a personal invitation above for individual access."] = "Stelle einen Mitgliederschlüssel aus. Wähle „Vertraulich anzeigen“, kopiere ihn und teile ihn privat mit deinen Gildenmitgliedern. Für eine einzelne Person wähle oben „Persönliche Einladung“.",
         ["Access is active. Guildless alts on this WoW account, realm and faction can join automatically. Keep your saved settings private."] = "Dein Zugang ist aktiv. Auch gildenlose Twinks dieses Accounts sind auf demselben Realm und in derselben Fraktion dabei. Halte deine gespeicherten Einstellungen privat.",
-        ["Authorized players can see your guild roster, including names, levels, classes, zones and status. Guildless alts share their main character. Published activities can also be shared."] = "Berechtigte Spieler sehen die Gildenliste mit Namen, Stufen, Klassen, Gebieten und Status. Bei gildenlosen Twinks wird der Main angezeigt. Auch veröffentlichte Aktivitäten können geteilt werden.",
+        ["Authorized players can see your guild roster, including names, levels, classes, zones, online status and officer flags. Guildless alts share their main character. Published activities can also be shared."] = "Berechtigte Spieler sehen Namen, Stufe, Klasse, Gebiet, Onlinestatus und Offizierskennzeichnung in der Gildenliste. Bei gildenlosen Twinks sehen sie den Main. Auch Aktivitäten können geteilt werden.",
         ["Bring several guilds together on your realm and faction. Your guild and its own chat stay separate."] = "Verbinde mehrere Gilden auf deinem Realm und deiner Fraktion. Deine Gilde und ihr Chat bleiben eigenständig.",
         ["Chat still works. Your addon will not exchange rosters or activities with other players. Another guild member may still report your character in the guild roster."] = "Der Chat bleibt nutzbar. Dein Addon tauscht keine Listen oder Aktivitäten aus. Andere Mitglieder deiner Gilde können deinen Charakter weiterhin über die Gildenliste melden.",
         ["Choose this if your guild already has an alliance. Ask an officer for a private invitation key if you need one."] = "Deine Gilde hat bereits eine Allianz? Dann bist du hier richtig. Den privaten Einladungsschlüssel bekommst du von einem Offizier.",

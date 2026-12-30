@@ -1,5 +1,13 @@
 # GuildLoom implementation
 
+## Officer alerts in 0.8.0
+
+The original [officer alert prototype](https://github.com/dennisclausen/guildloom/commit/37bc7046c1d772c5aaa6cb5a8fd72496ad1b13e2) predates closed alliances. This implementation keeps its rank rules, sound, debounce behavior and preview control and uses the current authenticated transport.
+
+After confirming access, a non-guest roster reader can send `F|<alliance ID>|officer` to an authenticated guild reporter. Older implementations ignore this optional capability. Only a permitted non-guest destination advertising it receives the optional `!` suffix after the compact row status (`O`, `A` or `D`). Unmarked rows are valid on every client. A late capability causes a delta for changed markers. No marker grants privileges or changes access. Rank names, indices and notes never enter the compact rows.
+
+Only a completely validated roster is compared with its predecessor. Local updates use the native guild roster and remote updates use the authenticated peer's guild. Stale data, protected or incomplete local rows, guest sessions, the player's own character and existing names do not trigger the sound. The two-second cooldown is local and shared across guilds. `GuildLoomDB.officerSound` controls playback and remains independent of reporting. The original German voice was generated with Sound, trimmed and encoded as mono Ogg Vorbis at 44.1 kHz.
+
 ## Chat emoji in 0.7.0
 
 `Emoji.lua` installs one read-only filter for `CHAT_MSG_CHANNEL`. It matches the current channel index and, when provided, the base name against approved ChatGuard rooms. The filter only replaces the first payload field and leaves all remaining arguments in place. Rendering uses a fixed local texture, skips links and caps output at 16 icons. History receives the unmodified chat event. No extra network traffic or protocol changes are needed.

@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Officer login sound for 0.8.0 (GL-OFFI)
+
+- [ ] Restart WoW with the complete ZIP installed. In each style and language, preview the German call from Settings. Check WoW's sound effects volume and mute controls. Switch the alert off and save. Check the preview and setting after a reload and on an alt.
+- [ ] Keep one 0.8.0 member in each guild online with a shared roster. Start with one officer already online. Confirm the initial lists are silent. Have another officer sign in and check for one short call on each enabled client, including a login without the addon. Repeat in the other direction.
+- [ ] Check the guild master, rank 1 and custom rank titles. Test a promotion, AFK, a zone change, self-login and a reload. Check two simultaneous logins, then a confirmed logout and later return. One muted listener should leave all other players' alerts intact.
+- [ ] Repeat with zone sharing disabled, a roster-enabled guest, an older reporter and a temporary interruption. Guests and older clients should receive ordinary rows. A new baseline after expiry must be silent. Verify that chat emoji and the welcome guide remain usable.
+
 ## Chat emoji checks for 0.7.0 (GL-EMOJI)
 
 - [ ] Restart both clients after installing the full ZIP. Test all four rows of the picker in Modern and Classic, in English and German. Check the texture orientation, borders and readability at several chat font sizes. Verify the smiley position on left and right chat tabs.

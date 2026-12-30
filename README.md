@@ -92,6 +92,16 @@ Alliance, group finder and trade chat display up to 16 icons per message. Famili
 
 The artwork is local. Older versions, clients with emoji disabled and **Copy history** retain the text. Guild, officer, whisper and unrelated channels are unchanged. To turn this feature off, uncheck **Show emoji in GuildLoom chat** in `/guildloom settings` and save.
 
+### Officer login sound
+
+When a guild leader or officer comes online, GuildLoom plays the short German call **“Achtung!”** through WoW's sound effects. The sound is enabled by default. In `/guildloom settings`, clear **Play “Achtung!” on officer login** and click **Save** to mute it on this account. **Preview sound** works even with the alert switched off and respects the WoW sound settings.
+
+GuildLoom recognizes the guild leader and first rank below the leader (indices 0 and 1), plus the exact titles `Offi`, `Offis`, `Offizier`, `Offiziere`, `Offizierin`, `Offizierinnen`, `Officer` and `Officers`, ignoring case and outer spaces. In-addon roles and custom offices are separate from these guild ranks.
+
+The first full roster after login, reload or expired data is silent. The sound requires a newly online officer other than yourself. Promotions, changes of zone, AFK and repeated updates are silent. Logins within two seconds share one cue.
+
+Local guild alerts work with roster sharing off. For another guild, you need an active member running 0.8.0 or later there who shares its roster with you. The officer can be an ordinary WoW player without the addon. Alerts arrive with the next complete update. Brief logouts and logins between updates can be missed. GuildLoom shares only a yes/no officer indicator with compatible members through authorized roster exchange. Guests do not receive it. Muting changes playback only.
+
 ## Roster and HUD
 
 The HUD shows the online count. A **?** means some reports are missing or stale. Left-click to open the roster, right-click for settings. You can also assign a shortcut under **Key Bindings → AddOns → GuildLoom**. Search and sort the roster or filter by guild, level range, class, zone and favorites.
