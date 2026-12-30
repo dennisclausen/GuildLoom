@@ -72,7 +72,7 @@ DEFAULT_CHAT_FRAME={GetID=function() return 1 end,AddChannel=function() end,SetC
 ChatFrameUtil={OpenChat=function(text) chatOpened=text end}
 C_ChatInfo={InChatMessagingLockdown=function() return false end}
 local ns={};local function load(name) assert(loadfile("GuildLoom/"..name..".lua"))("GuildLoom",ns) end
-load("Core");load("Model");assert(ns:Initialize());load("Features");load("Community");assert(ns.Features:Start())
+load("Locale"); load("Core");load("Model");assert(ns:Initialize());load("Features");load("Community");assert(ns.Features:Start())
 ns.Transport={OpenChat=function(_,text) chatOpened=text;return true end,Status=function() return "Verbunden" end}
 load("Activities");load("SuiteUI")
 ns.Services={Status=function() return "2 Gilden · Datenaustausch aktiv" end,Publish=function() end}
@@ -88,33 +88,33 @@ local function action(caption,allowDisabled)
     end end;error("Missing action: "..caption)
 end
 local function value(i,text) S.controls[i].edit:SetText(text) end
-S:Toggle("office");value(1,"Guild Friend");value(2,"Organisator");action("Amt vergeben")
+S:Toggle("office");value(1,"Guild Friend");value(2,"Organisator");action(ns.L["Assign office"])
 check(#F:List("OFFICE")==1,"office form creates real record")
-check(S.window.title:GetText()=="G‘schichten aus dem Fernsehgarten · Verbundzentrale","alliance name in suite title")
-local renamed=ns.Copy(ns.db); renamed.label="Andere Allianz"
+check(S.window.title:GetText()=="G‘schichten aus dem Fernsehgarten · "..ns.L["Alliance hub"],"alliance name in suite title")
+local renamed=ns.Copy(ns.db); renamed.label="Another alliance"
 local previousStore=F.store
-check(ns:ApplyConfig(renamed) and S.window.title:GetText()=="Andere Allianz · Verbundzentrale"
+check(ns:ApplyConfig(renamed) and S.window.title:GetText()=="Another alliance · "..ns.L["Alliance hub"]
     and F.store==previousStore and #F:List("OFFICE")==1,"live title change leaves shared data intact")
-S.window.rows[1].scripts.OnClick(S.window.rows[1]);value(2,"Raidleitung");action("Änderungen sichern")
+S.window.rows[1].scripts.OnClick(S.window.rows[1]);value(2,"Raidleitung");action(ns.L["Save changes"])
 check(F:List("OFFICE")[1].fields[2]=="Raidleitung","owned office update reaches domain API")
-rank=5;S:Refresh();check(not action("Amt vergeben",true):IsEnabled(),"ordinary native rank cannot assign offices");rank=0
-S:ShowTab("applications");value(1,"stories");value(2,"Ich möchte dabei sein");value(3,"Heiler");action("Selbst bewerben")
+rank=5;S:Refresh();check(not action(ns.L["Assign office"],true):IsEnabled(),"ordinary native rank cannot assign offices");rank=0
+S:ShowTab("applications");value(1,"stories");value(2,"Ich möchte dabei sein");value(3,"Heiler");action(ns.L["Apply to guild"])
 check(#F:List("APPLICATION")==1 and invited==nil,"application never auto-invites")
-S.window.rows[1].scripts.OnClick(S.window.rows[1]);action("Annehmen")
+S.window.rows[1].scripts.OnClick(S.window.rows[1]);action(ns.L["Accept"])
 check(F:List("DECISION")[1].fields[2]=="accepted" and invited==nil,"decision is separate from invitation")
-action("Spieler einladen");check(invited=="Test Captain-ForeverPvP","explicit invitation click reaches native API")
-inviteAllowed=false;S:Refresh();check(not action("Spieler einladen",true):IsEnabled(),"native invitation permission respected");inviteAllowed=true
-S:ShowTab("ledger");value(1,"12,3456");value(2,"Verbundevent");value(3,"Beleg 1");action("Buchung erfassen")
+action(ns.L["Invite player"]);check(invited=="Test Captain-ForeverPvP","explicit invitation click reaches native API")
+inviteAllowed=false;S:Refresh();check(not action(ns.L["Invite player"],true):IsEnabled(),"native invitation permission respected");inviteAllowed=true
+S:ShowTab("ledger");value(1,"12,3456");value(2,"Verbundevent");value(3,"Beleg 1");action(ns.L["Add entry"])
 check(F:LedgerBalance("stories")==123456,"ledger form parses exact copper")
-value(1,"nonsense");action("Buchung erfassen");check(#F:List("LEDGER")==1 and S.window.message:GetText()~="","invalid ledger input leaves data unchanged")
-action("CSV kopieren");check(S.copy:IsShown() and S.copy.edit:GetText():find("LEDGER",1,true),"ledger CSV is actually copyable")
+value(1,"nonsense");action(ns.L["Add entry"]);check(#F:List("LEDGER")==1 and S.window.message:GetText()~="","invalid ledger input leaves data unchanged")
+action(ns.L["Copy CSV"]);check(S.copy:IsShown() and S.copy.edit:GetText():find("LEDGER",1,true),"ledger CSV is actually copyable")
 for _,tab in ipairs({"notice","events","craft"}) do
     S:ShowTab(tab);value(1,tab=="notice" and "Willkommen im Verbund" or tab=="events" and "Dungeonabend" or "Alchemie")
     value(2,tab=="events" and "Freitag 20:00 CET" or "Tränke auf Anfrage");value(3,"Orgrimmar")
-    action(tab=="notice" and "Mitteilung posten" or tab=="events" and "Termin erstellen" or "Angebot posten")
+    action(tab=="notice" and ns.L["Post notice"] or tab=="events" and ns.L["Create event"] or ns.L["Post offer"])
     check(#F:List(tab=="notice" and "NOTICE" or tab=="events" and "EVENT" or "CRAFT")==1,tab.." form persists")
 end
-S:ShowTab("notice");S.window.rows[1].scripts.OnClick(S.window.rows[1]);action("Eigenen löschen")
+S:ShowTab("notice");S.window.rows[1].scripts.OnClick(S.window.rows[1]);action(ns.L["Delete my entry"])
 check(#F:List("NOTICE")==0,"owned notice deletion is a real tombstone")
 for i=1,28 do assert(F:PostNotice(string.format("Mitteilung %02d",i))) end
 S:Refresh();S.window.left.scripts.OnMouseWheel(S.window.left,-100)
@@ -122,64 +122,64 @@ check(S.offset==17 and S.window.rows[11].item~=nil,"long list virtual scrolling 
 S.window.search:SetText("Mitteilung 04");check(#S.items==1 and S.offset==0,"list search narrows real records")
 assert(F:Receive({kind="NOTICE",id="remote:1",owner="Foreign Captain-OtherRealm",guild="ZDF Fernsehgarten",created=clock,updated=clock,revision=1,fields={"NurFremd"}},"reported"))
 S.window.search:SetText("NurFremd");S.window.rows[1].scripts.OnClick(S.window.rows[1])
-check(not action("Änderungen sichern",true):IsEnabled() and not action("Eigenen löschen",true):IsEnabled(),"reported foreign ownership never enables editing")
-check(S.window.detailSource:GetText():find("gemeldet",1,true),"reported record provenance is visible")
-S:ShowTab("rooms");S.window.rows[1].scripts.OnClick(S.window.rows[1]);value(1,"Hallo Verbund");action("Raum öffnen")
+check(not action(ns.L["Save changes"],true):IsEnabled() and not action(ns.L["Delete my entry"],true):IsEnabled(),"reported foreign ownership never enables editing")
+check(S.window.detailSource:GetText():find(ns.L["reported"],1,true),"reported record provenance is visible")
+S:ShowTab("rooms");S.window.rows[1].scripts.OnClick(S.window.rows[1]);value(1,"Hallo Verbund");action(ns.L["Open room"])
 check(chatOpened=="Hallo Verbund","room action opens native input with message")
-check(S.window.sharing:GetText():find("Öffentlicher WoW-Channel",1,true),"native chat message form must never be mislabeled as local-only")
+check(S.window.sharing:GetText():find(ns.L["Public WoW channel · anyone can join"],1,true),"native chat message form must never be mislabeled as local-only")
 local rows={{name="Test Captain",level=60,class="WARRIOR",zone="Orgrimmar",status="ONLINE"}}
 assert(ns.Model:Replace("stories",rows,"Test Captain",clock,"local"))
-S:ShowTab("map");S.window.rows[1].scripts.OnClick(S.window.rows[1]);action("Spielerliste")
+S:ShowTab("map");S.window.rows[1].scripts.OnClick(S.window.rows[1]);action(ns.L["Player list"])
 check(S.copy.edit:GetText():find("Test Captain-ForeverPvP",1,true),"map player listing uses actual fresh roster")
-action("Native Karte");check(mapOpened==12,"map action uses native catalog identifier")
-S:ShowTab("games");action("Neues Spiel");check(S.window.gameCells[1]:IsShown() and S.window.gameCells[1]:IsEnabled(),"local game board is playable")
+action(ns.L["Open map"]);check(mapOpened==12,"map action uses native catalog identifier")
+S:ShowTab("games");action(ns.L["New game"]);check(S.window.gameCells[1]:IsShown() and S.window.gameCells[1]:IsEnabled(),"local game board is playable")
 S.window.gameCells[1].scripts.OnClick(S.window.gameCells[1]);check(A:GameState().board[1]=="X" and not S.window.gameCells[1]:IsEnabled(),"game click mutates real game and disables occupied square")
-check(S.window.detailOwner:GetText():find("lokal",1,true),"game locality is explicit")
+check(S.window.detailOwner:GetText():find(ns.L["local"],1,true),"game locality is explicit")
 ns.db.style="classic";S:Refresh();check(S.window.backdrop.edgeFile=="Interface\\Tooltips\\UI-Tooltip-Border","classic theme applied to suite")
 S:ShowCopy("Test","one\ntwo");local marked=false
-for _,o in ipairs(objects) do if o.label and o.label:GetText()=="Alles markieren" then o.scripts.OnClick(o);marked=S.copy.edit.highlighted end end
+for _,o in ipairs(objects) do if o.label and o.label:GetText()==ns.L["Select all"] then o.scripts.OnClick(o);marked=S.copy.edit.highlighted end end
 check(marked and S.copy.edit.focused,"copy dialog supports select all")
 -- Every new workflow is exercised through the actual themed action callbacks.
 for _,style in ipairs({"modern","classic"}) do
     ns.db.style=style;S:ShowTab("applications")
-    check(S.window.sharing:GetText()=="Nur lokal",style.." recruitment form explicitly identifies local-only data")
-    S:ShowTab("ledger");check(S.window.sharing:GetText()=="Nur lokal",style.." ledger form explicitly identifies local-only data")
+    check(S.window.sharing:GetText()==ns.L["Local only"],style.." recruitment form explicitly identifies local-only data")
+    S:ShowTab("ledger");check(S.window.sharing:GetText()==ns.L["Local only"],style.." ledger form explicitly identifies local-only data")
     S:ShowTab("groups");value(1,"Dungeon "..style);value(2,"Heiler");value(3,"1");value(4,"30");value(5,"Ready")
-    action("Wir brauchen")
+    action(ns.L["Looking for more"])
     local group
     for _,r in ipairs(F:Groups()) do if r.fields[2]=="Dungeon "..style then group=r end end
     check(group and group.fields[1]=="need",style.." group form publishes an expiring need listing")
-    check(S.window.sharing:GetText():find("Freigabe",1,true)~=nil,style.." public group form displays its recipients")
+    check(S.window.sharing:GetText():find(ns.L["Shared with the entire alliance"],1,true)~=nil,style.." public group form displays its recipients")
     local applicant="Candidate "..style.."-ForeverPvP"
     local request={kind="REQUEST",id="request:"..style,owner=applicant,guild="ZDF Fernsehgarten",created=clock,updated=clock,revision=1,fields={group.id,"pending","Heiler","Available",""}}
     assert(F:Receive(request,"reported"));S:ShowTab("requests");S.selected.requests=request.id;S:Refresh()
-    local beforeInvite=partyInvited;action("Bestätigen")
+    local beforeInvite=partyInvited;action(ns.L["Confirm"])
     check(F:RequestState(request.id)=="accepted" and partyInvited==beforeInvite,style.." confirmation must not automatically invite")
-    action("Gruppe einladen");check(partyInvited==applicant,style.." confirmed request requires a separate native invite click")
-    S:ShowTab("events");value(1,"Raid "..style);value(2,"2027-01-01 20:00 UTC");value(3,"Orgrimmar");action("Raid in UTC planen")
+    action(ns.L["Invite to group"]);check(partyInvited==applicant,style.." confirmed request requires a separate native invite click")
+    S:ShowTab("events");value(1,"Raid "..style);value(2,"2027-01-01 20:00 UTC");value(3,"Orgrimmar");action(ns.L["Schedule raid (UTC)"])
     local event
     for _,r in ipairs(F:Events()) do if r.fields[1]=="Raid "..style then event=r end end
     check(event and #event.fields==5,style.." raid form creates an explicit UTC schedule")
-    S.selected.events=event.id;S:Refresh();value(4,"Heiler");value(5,"Ready");action("Zusagen")
+    S.selected.events=event.id;S:Refresh();value(4,"Heiler");value(5,"Ready");action(ns.L["Attend"])
     check(F:EventRoster(event.id).yes==1 and F:EventRoster(event.id).roles.Heiler==1,style.." RSVP callback records role and attendance")
-    action("Absagen");check(F:EventRoster(event.id).yes==0 and F:EventRoster(event.id).no==1,style.." RSVP can change without double counting")
-    action("Vielleicht");check(F:EventRoster(event.id).maybe==1,style.." tentative RSVP is represented")
+    action(ns.L["Decline event"]);check(F:EventRoster(event.id).yes==0 and F:EventRoster(event.id).no==1,style.." RSVP can change without double counting")
+    action(ns.L["Maybe"]);check(F:EventRoster(event.id).maybe==1,style.." tentative RSVP is represented")
     check(S.window.formChild:GetHeight()>=6*42 and S.controls[6].bg.parent==S.window.formChild,style.." sixth raid field belongs to its scroll child")
     check(S.window.formScroll:GetHeight()==136 and S.window.formScroll.point[5]==-190,style.." scrolling form ends before the action buttons")
-    action("Anmeldungen kopieren");check(S.copy.edit:GetText():find("Heiler",1,true),style.." attendance export contains the declared role")
-    S:LoadFields(F:Find(event.id));value(3,"Thunder Bluff");action("Änderungen sichern")
+    action(ns.L["Copy RSVPs"]);check(S.copy.edit:GetText():find("Heiler",1,true),style.." attendance export contains the declared role")
+    S:LoadFields(F:Find(event.id));value(3,"Thunder Bluff");action(ns.L["Save changes"])
     check(#F:Find(event.id).fields==5 and F:Find(event.id).fields[3]=="Thunder Bluff" and F:EventRoster(event.id).maybe==1,style.." editing raid form preserves schedule and RSVP data")
-    S:ShowTab("polls");value(1,"Raid day "..style.."?");value(2,"Friday; Saturday");value(3,"30");action("Umfrage erstellen")
+    S:ShowTab("polls");value(1,"Raid day "..style.."?");value(2,"Friday; Saturday");value(3,"30");action(ns.L["Create poll"])
     local poll
     for _,r in ipairs(F:List("POLL")) do if r.fields[1]=="Raid day "..style.."?" then poll=r end end
     check(poll~=nil,style.." poll form creates a real shared record")
-    S.selected.polls=poll.id;S:Refresh();value(4,"2");action("Abstimmen")
+    S.selected.polls=poll.id;S:Refresh();value(4,"2");action(ns.L["Vote"])
     check(F:PollResults(poll.id).options[2].count==1,style.." poll action casts a valid character vote")
-    action("Ergebnis kopieren");check(S.copy.edit:GetText():find("Saturday: 1",1,true),style.." poll result export uses actual counted votes")
+    action(ns.L["Copy results"]);check(S.copy.edit:GetText():find("Saturday: 1",1,true),style.." poll result export uses actual counted votes")
     check(S.window.tabs.polls.point[5]==-109 and S.window.tabs.polls.width==139,style.." all tools fit into two tab rows")
 end
 S:ShowTab("polls");local expiring=assert(F:CreatePoll("Short vote",{"Yes","No"},1));S.selected.polls=expiring.id;S:Refresh()
 clock=clock+61;S.window.scripts.OnUpdate(S.window,1)
-check(not action("Abstimmen",true):IsEnabled() and S.window.detailSource:GetText():find("beendet",1,true),"visible polls expire and disable voting without receiving another network event")
+check(not action(ns.L["Vote"],true):IsEnabled() and S.window.detailSource:GetText():find(ns.L["closed"],1,true),"visible polls expire and disable voting without receiving another network event")
 for _,key in ipairs(keys) do _G[key]=saved[key] end
 print("Suite UI: "..checks.." checks passed (mock; real-client rendering required)")

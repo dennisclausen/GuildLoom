@@ -1,118 +1,127 @@
-# Client-Abnahme
+# In-game verification
 
-**Status: nicht durchgeführt.** Diese Liste ist ein Prüfauftrag, kein Testprotokoll mit bestandenen Ergebnissen. Offline-Tests können die tatsächlich verfügbaren APIs, Chat-Zustellung, Secret Values, Taint, Fraktionsgrenzen und die Darstellung im Forever-Client nicht bestätigen.
+**Live testing is still pending.** Each unchecked item describes a test to run. Offline tests cannot establish which APIs are available on the live client, whether chat is delivered, how secret values and taint behave, which faction boundaries apply or how the interface renders.
 
-Die Startgilden spielen auf Horde EU PvP. Der Zielclient ist Forever 1.60.1, Build 71619, Interface 16001. Vor dem Test die tatsächliche Ausgabe von `GetBuildInfo()` notieren.
+The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
-## Abnahme 0.4.0
+## Language checks for 0.5.0
 
-- [ ] Frischen Account und Update von 0.3 mit öffentlichem Kanal testen. Ohne Schlüssel bleibt nur die Einrichtung sichtbar. Alte Abos werden beim Einloggen der betreffenden Charaktere verlassen.
-- [ ] Auf dem ersten Account `Schluessel.html` lokal öffnen, einen neuen Schlüssel erzeugen und unter **Zugang → Allianz erstellen** verwenden. Bei beiden Gilden die Schreibweise einschließlich Leerzeichen kontrollieren. Für den Test keine Produktivschlüssel verwenden.
-- [ ] Mit dem zweiten Account einen Mitgliederschlüssel einmal einfügen. Verbindungsaufbau, Hover und vollständige Liste prüfen. Danach auf diesem Account zu einem gildenlosen Charakter wechseln. Er erscheint bei der Gegenseite als Twink mit Main, Stufe und Gebiet. Er meldet keine eigene Gildenliste.
-- [ ] Mit einem nicht freigeschalteten Testaccount die Isolation der Listen und die native Passwortabfrage für alle drei Testräume prüfen. Nach dem vollständigen Logout aller Teilnehmer erneut prüfen. Ein offener Raum oder ein Beitritt ohne Passwort wäre ein Fehler. Keine vertraulichen Chatnachrichten zum Test verwenden.
-- [ ] Persönliche Einladung an den angegebenen Charakter mit Aussteller online einlösen. Einen anderen Namen, eine zweite Einlösung und ein ausgelaufenes Gastrecht negativ testen. Optionale Gastrechte auf Liste und Termine einzeln kontrollieren.
-- [ ] Administrator ernennt und entfernt einen Offizier. Als Offizier Einladungen und Sperren prüfen. Mit einem Mitglied, Twink und Gast die fehlenden Verwaltungsrechte kontrollieren. Native Gildenrechte müssen getrennt bleiben.
-- [ ] Den Austausch pausieren und erneut aktivieren. Auch nach Instanzsperren, Zonenwechsel, Chatfensterwechsel, Reload und erneuter Anmeldung müssen die richtigen Partner und Chatfenster gewählt werden.
-- [ ] Schlüsselwechsel ausschließlich im Testverbund ausführen. Alte Zugangsdaten erreichen den neuen Verbund nicht. Nach dem Einfügen neuer Schlüssel verbinden sich beide Gilden wieder.
-- [ ] Classic und Modern auf dem Zielbildschirm testen. Maskierung, Kopieren, Abbrechen, Schließen und erneutes Öffnen ohne sichtbare Schlüssel prüfen.
+- [ ] Run one English and one German client on separate accounts. Record `GetLocale()` on each. Check that the addon description, access wizard, key binding, HUD, roster, settings, alliance options and hub use English on the English client and German on `deDE`. Check the English fallback on a third client locale when available.
+- [ ] Use **Access → Create alliance** on the English client and issue a test member key. Redeem it under **Zugang → Beitreten** on the German client. Verify that both see the same guild names, alliance name and player names. Check translated validation errors, roles, expiration dates, status messages and invitation controls in both styles.
+- [ ] Send a message using `/loom` on one client and `/bund` on the other. Check the pairs `/loomgroup` and `/bundgruppe`, `/loomtrade` and `/bundhandel`, and `/guildloom access` and `/guildloom zugang` on both clients. Each alias should open the same room or window as its counterpart.
+- [ ] Use a guildless alt and verify that the English roster shows **Alt** and the German roster shows **Twink**, both linked to the correct main. Send a group request and an event sign-up across languages. Verify that each client shows its own labels and keeps player-entered text intact.
+- [ ] Change the client language and restart using the same account, realm, faction and SavedVariables. Confirm that existing membership, custom labels, sharing settings and saved records survive. Repeat with an installation upgraded from 0.4.0.
+- [ ] Inspect long labels, hover text, numbers, dates and errors in Classic and Modern. Check for clipping, missing translations and unexpanded format placeholders.
 
-## Archiv der früheren Abnahme
+## Access checks introduced in 0.4.0
 
-Die folgenden Aufgaben sind der frühere Stand. Bei Widersprüchen gelten die Zugangsregeln der Version 0.4.0.
+- [ ] Test a fresh account and an upgrade from 0.3 with a public channel subscription. Without a key, only setup should open. Each character should leave its old subscriptions on login.
+- [ ] On the first account, open `KeyGenerator.html` locally and generate a new key. Use **Access → Create alliance**. Verify the spelling and spacing of both guild names. Use test keys only.
+- [ ] On a second account, enter a member key once. Check the connection, hover panel and full roster. Switch to a guildless alt on the same account. The other player should see the alt, main, level and shared zone. The alt must not report a guild roster.
+- [ ] Use an unauthorized test account to check roster isolation and the native password prompt for all three test rooms. Repeat after all participants have logged out. An open room or a passwordless join is a failure. Keep test chat free of private information.
+- [ ] Redeem a personal invitation on the named character with the issuer online. Try a different character, a second redemption and expired guest access. Each must fail. Check guest roster and event permissions independently.
+- [ ] As the administrator, appoint an officer and later revoke the role. As the officer, test invitations and blocks. Verify that members, alts and guests lack management permissions. Check that native guild permissions remain independent.
+- [ ] Pause sharing and resume it. Verify the selected peers and chat windows after instance restrictions, zone changes, chat window changes, a UI reload and another login.
+- [ ] Rotate the key only in the test alliance. Old credentials must not grant access to the new alliance. Both guilds should reconnect after entering new keys.
+- [ ] Test both Classic and Modern on the target display. Check masking, copying, canceling, closing and reopening. Keys should stay hidden unless explicitly revealed.
 
-### Zusätzliche Abnahme für 0.3.0
+## Earlier verification plans
 
-- [ ] Auf zwei Accounts mit demselben Profil die Kanalliste prüfen. Unter **Chat & Status** den rechten Gilden-Tab wählen. Nach `/reload`, Kanalverlust und Wiederbeitritt kommt der Verbundchat dort an. Andere Channels bleiben unverändert. Itemlinks und Entwurf mit Enter testen.
-- [ ] Eine dritte Gilde per Code einrichten. Ungültige Eingaben und eine bearbeitete Vorschau dürfen nichts automatisch übernehmen. Chat-Tab und Notizen bleiben lokal.
-- [ ] Pro Richtung und Gilde getrennt Gebiet und Online-Liste deaktivieren. Auch nach Reporterwechsel bleiben die gesperrten Angaben auf dem getesteten Übertragungsweg aus. Für Bewerbungen, Notizen und Kasse ausschließlich fiktive Testinhalte verwenden. Eine alte Version kann früher empfangene Inhalte erneut verteilen; die Einstellung eines Clients verhindert keine unabhängige Meldung durch andere Gildenclients.
-- [ ] Bewerbungen, Entscheidungen, Kassenbuchungen, private Notizen, Main-Zuordnung und Favoriten beim Partner vor und nach einem Relog ausschließen. Gruppenanfragen und Umfragen nur im freigegebenen Kreis prüfen.
-- [ ] Bei 20 + 20 und 2 + 20 Online-Spielern die ersten 14 Hover-Zeilen in Classic und Modern prüfen. Es sollen 7 + 7 und 2 + 12 erscheinen. Bis zu 14 aktive Gilden erhalten jeweils einen Platz; bei mehr Gilden alle per Mausrad erreichen. Favoriten, eigenes Gebiet, Forever-Nachnamen und fremde Realms sowie kombinierte Filter prüfen. Zeile unter dem Mauszeiger und geöffnetes Rechtsklickmenü dürfen bei Aktualisierung keinen anderen Spieler ansprechen. Die Gruppeneinladung aus dem Roster-Menü ist ein `/invite`-Entwurf, den erst Enter sendet.
-- [ ] Bei „Ich suche“ und „Wir brauchen“ Anfragen senden, bestätigen, ablehnen und zurückziehen. Eine Bestätigung lädt niemanden automatisch ein; die berechtigte Seite muss zusätzlich die Einladung auslösen. Ablauf und freie Plätze prüfen. Raid in UTC mit Dauer anlegen, zwei Clients mit unterschiedlichen Rollen anmelden, Zusage ändern und Übersicht prüfen. Umfrage mit Stimmenänderung und Ablauf testen; Stimmen und Notizen sind keine anonymen Daten.
-- [ ] Eigenes Berufsfenster öffnen, gelernte, ungelernte und ausgeblendete Rezepte mit der lokalen Vorschau vergleichen. Je nach Schnittstelle können auch ausgeblendete gelernte Rezepte erfasst werden. Eine bisher nicht veröffentlichte Liste darf vor Bestätigung beim zweiten Client nicht erscheinen. Erst **Liste teilen → Bestätigen** veröffentlicht sie. Fremde verknüpfte Berufsfenster ablehnen; bei fehlender API bleibt die manuelle Handwerkssuche nutzbar.
-- [ ] Einen Kartenpunkt und einen PvP-Hilferuf bestätigen. Weder Empfang noch Abbruch darf einen Wegpunkt setzen. Nur Klick setzt ihn. Nach 120 Sekunden verschwindet die Meldung. Gebietssperre und Chat-Lockdown beachten.
-- [ ] Bei großen Listen Übertragungsabbruch, verspätete Updates und Wechsel des Reporters simulieren. Unvollständige Daten dürfen den letzten gültigen Stand nicht ersetzen. Alter und Partnerstatus mit **Chat & Status** vergleichen.
+The following archive documents earlier behavior. Where a step conflicts with closed alliances, follow the [access rules introduced in 0.4.0](ACCESS.md). In particular, public joins, GL1 imports and relaying records through a third party belong to the older versions.
 
-### Grundaufbau
+### Additional checks for 0.3.0
 
-- Zwei reale Clients mit verschiedenen Accounts, einer in `stories`, einer in `ZDF Fernsehgarten`; zuerst gleiche Fraktion und gleicher Realm.
-- Auf beiden Clients denselben GuildLoom-Build und identische Verbundkennung, Gildenliste und Channel konfigurieren.
-- Je Gilde mindestens ein weiteres Mitglied ohne GuildLoom online haben, damit die Weitergabe des lokalen Rosters überprüft wird.
-- Lua-Fehler sichtbar machen, etwa über die clientseitige Script-Fehler-Einstellung; genaue Fehlermeldungen samt Stacktrace notieren.
-- Erst mit deaktivierten übrigen Addons prüfen. Anschließend die tatsächlich verwendete UI-Konfiguration zusätzlich prüfen.
+- [ ] Check the channel list on two accounts using the same profile. Under **Chat & status**, select the guild tab on the right. Alliance messages should reach it after `/reload`, a lost connection and a successful rejoin. Other channels should remain unchanged. Test item links and press Enter to send a draft.
+- [ ] Set up a third guild with a code. Invalid input and an edited preview should never apply automatically. Chat tab preferences and notes stay local.
+- [ ] Disable zone and roster sharing independently for each guild and direction. The blocked fields should stay absent on the tested route after a reporter change. Use fictional applications, notes and ledger entries only. Older versions could redistribute previously received content, and other guild clients can report independently.
+- [ ] Check the other client before and after a relog. Applications, decisions, ledger entries, private notes, main associations and favorites must stay local. Keep group requests and polls within the permitted audience.
+- [ ] With 20 + 20 and 2 + 20 players online, inspect the first 14 hover rows in both Classic and Modern. Expect 7 + 7 and 2 + 12 respectively. Up to 14 active guilds should each receive one slot. With more guilds, reach every guild using the mouse wheel. Check favorites, the current zone, Forever surnames, other realms and combined filters. A refresh must preserve the player under the cursor and the target of an open context menu. A group invitation from the roster menu should create an `/invite` draft that only Enter sends.
+- [ ] In **Looking for group** and **Looking for more**, send, accept, decline and withdraw requests. Acceptance should leave the actual invitation to the authorized player. Check expiry and available slots. Create a raid in UTC with a duration. Sign up on two clients with different roles, change a response and check the summary. Test changing a vote and closing a poll. Votes and notes can identify the author.
+- [ ] Open your own profession window. Compare learned, unlearned and hidden recipes with the local preview. Depending on the API, hidden learned recipes may also appear. Verify that an unpublished list stays off the second client until you choose **Share list → Confirm**. Reject linked profession windows belonging to other players. If the API is unavailable, manual crafting search should still work.
+- [ ] Confirm a map ping and a PvP help request. Verify that only clicking the relevant row sets a waypoint. Receiving or canceling a ping should leave the waypoint unchanged. The message should disappear after 120 seconds. Check zone-sharing restrictions and chat lockdown.
+- [ ] For large rosters, simulate interrupted transfers, late updates and a reporter change. Incomplete data must leave the last valid roster in place. Compare data age and peer status with **Chat & status**.
 
-## Laden und Konfiguration
+### Basic setup
 
-- [ ] Keine Lua-Fehler bei Login, Logout und `/reload`.
-- [ ] Bei ausgeschaltetem Addon-Datenaustausch bleibt der normale `/bund`-Channel bedienbar; Freigaben dürfen seine öffentlichen Nachrichten nicht als privat ausgeben.
-- [ ] SavedVariables und HUD-Position bleiben nach Reload und vollständigem Neustart erhalten.
-- [ ] Bei einer Neuinstallation sowie nach einem Update des unveränderten Startverbunds erscheint „G‘schichten aus dem Fernsehgarten“ vollständig in HUD, Hover, Hauptfenster und Verbundzentrale. In Modern und Classic mit unterschiedlich skaliertem HUD bleibt die Online-Zahl separat lesbar.
-- [ ] Unter `/guildloom settings` nur „Name der Gildenallianz“ ändern und speichern. Der Name aktualisiert sich sofort auf diesem Client und bleibt nach `/reload` erhalten. Der zweite Client behält seinen Anzeigenamen. Der gemeinsame Chat, Online-Daten und bestehende Einträge bleiben verfügbar.
-- [ ] Eine Installation mit eigenem Namen behält diesen beim Update. Änderungen von Channel, Kennung, Gildenliste, Kontakten und Roster-Freigabe funktionieren.
-- [ ] Ungültige Eingaben zeigen eine verständliche Meldung; die vorherige gültige Konfiguration bleibt aktiv.
-- [ ] Wechsel zu einer anderen Gilde oder zu einer anderen Verbundkonfiguration entfernt alte fremde Daten und ausstehende Transfers.
+- Use two actual clients on different accounts. Start with one character in `stories` and one in `ZDF Fernsehgarten`, on the same realm and faction.
+- Use the same GuildLoom build, alliance ID, guild list and channel on both clients.
+- Keep at least one additional player without GuildLoom online in each guild to test local roster reporting.
+- Enable Lua errors in the client's script error settings. Record exact errors and stack traces.
+- First disable other addons, then repeat with the UI configuration the players normally use.
 
-## Nativer gemeinsamer Chat
+### Loading and configuration
 
-- [ ] `/guildloom connect` tritt dem erwarteten Channel bei.
-- [ ] `/bund` öffnet das native Eingabefeld für den aktuellen Channel.
-- [ ] `/bund Test` füllt es vor; die Nachricht wird erst nach Enter gesendet.
-- [ ] Beide Clients empfangen die Nachricht genau einmal, in beiden Richtungen.
-- [ ] Item-/Quest-/Spielerlinks funktionieren wie im normalen WoW-Chat; Flüstern und Antworten funktionieren weiter.
-- [ ] `/g` bleibt beim normalen Gildenchat; nichts wird unaufgefordert gespiegelt.
-- [ ] Ein Nicht-Addon-Nutzer kann am gemeinsamen normalen Channel teilnehmen.
-- [ ] Channel verlassen und erneut verbinden; nach wechselnder Channel-Nummer trifft `/bund` weiterhin den richtigen Channel.
-- [ ] Hintergrundaktualisierung und Timer erzeugen keine sichtbaren Protokollzeilen oder automatisch getippten Nachrichten im Channel.
+- [ ] Check for Lua errors on login, logout and `/reload`.
+- [ ] With addon data exchange disabled, the normal `/bund` channel should remain usable. Sharing controls must make clear that its messages were public in this version.
+- [ ] Check that SavedVariables and the HUD position survive both a UI reload and a full restart.
+- [ ] On a fresh install and after upgrading the unchanged default alliance, check the full name “G‘schichten aus dem Fernsehgarten” on the HUD, hover panel, main window and alliance hub. The online count must remain separately readable at different HUD scales in Modern and Classic.
+- [ ] Under `/guildloom settings`, change only **Alliance name** and save. This client should update immediately and retain the new name after `/reload`. The second client should keep its own display name. Check that shared chat, presence and existing records are still available.
+- [ ] Verify that a custom name survives an update. Test changes to the channel, alliance ID, guild list, contacts and roster sharing.
+- [ ] Invalid input should show a clear message and leave the last valid configuration in place.
+- [ ] Switching guilds or alliance profiles should remove old remote data and pending transfers.
 
-## Gemeinsamer Roster
+### Native alliance chat
 
-- [ ] Beide Gilden erscheinen mit den tatsächlich online befindlichen Namen, Stufen, Klassen und Gebieten.
-- [ ] Die zusätzlichen Mitglieder ohne Addon erscheinen durch den Reporter ihrer Gilde.
-- [ ] Gilden mit unbekanntem Zustand werden von einer frischen Meldung mit tatsächlich null Online-Mitgliedern unterschieden.
-- [ ] Gebiet wechseln, Stufe erhöhen sowie AFK/DND setzen und löschen; Änderungen kommen an.
-- [ ] Logout eines Mitglieds entfernt es nach einer neuen vollständigen Meldung; abgebrochene Transfers erzeugen keine halbe Liste.
-- [ ] Ein Reporter loggt aus, ein anderer Addon-Nutzer derselben Gilde übernimmt nach der vorgesehenen Wahl-/Aktualisierungszeit.
-- [ ] Alle Addon-Nutzer einer Gilde loggen aus: deren Daten werden nach spätestens 180 Sekunden als nicht frisch behandelt und nicht als aktuelle Online-Namen gezählt.
-- [ ] Zehn Reloads/erneute Verbindungen erzeugen keine doppelten Charaktere, Nachrichten oder ungebremsten Paketschleifen.
-- [ ] Automatische Erkennung im gemeinsamen Channel testen. Danach ohne erfolgreiche Erkennung mit gegenseitig auf beiden Seiten konfigurierten Kontakten `Name-Realm` verbinden.
-- [ ] Unerreichbarer/offline Kontakt führt zu nachvollziehbarem Status; normale private Nachrichten und deren Fehlermeldungen bleiben bedienbar.
-- [ ] Empfang von Clients mit anderer Verbundkennung oder nicht konfigurierter Gilde verändert die Liste nicht.
-- [ ] Charaktere mit Forever-Nachnamen/Leerzeichen und Realm-Anhang bleiben eindeutig und lassen sich korrekt anflüstern.
+- [ ] `/guildloom connect` joins the expected channel.
+- [ ] `/bund` opens native chat input for the current channel.
+- [ ] `/bund Test` fills in the text, and pressing Enter sends it.
+- [ ] Both clients receive each message exactly once in both directions.
+- [ ] Item, quest and player links work as they do in regular WoW chat. Whispers and replies still work.
+- [ ] `/g` stays in guild chat. GuildLoom never mirrors messages automatically.
+- [ ] In the former public setup, a player without the addon could join the shared channel.
+- [ ] Leave the channel and reconnect. If its number changes, `/bund` should still open the right channel.
+- [ ] Background updates and timers must not create visible protocol lines or automatic chat messages.
 
-## HUD und beide Stile
+### Shared roster
 
-- [ ] HUD zeigt Online-Zahl und plausiblen Verbindungszustand.
-- [ ] Hover zeigt Namen, Stufe und Gebiet; längere Listen bleiben lesbar und verschwinden sauber beim Verlassen.
-- [ ] Linksklick öffnet das Verbundfenster, Rechtsklick Einstellungen; Escape schließt das Fenster.
-- [ ] Drag funktioniert nur entsperrt; Sperre, Skalierung, Sichtbarkeit und Positionsreset funktionieren.
-- [ ] Classic und Modern wirken konsistent in HUD, Fenster und Einstellungen.
-- [ ] Bei 100 %, 80 % und der tatsächlich genutzten UI-Skalierung prüfen: keine abgeschnittenen Texte, Modern-Ränder bleiben scharf.
-- [ ] Suche nach Name/Gilde/Gebiet, Gildenfilter und Scrollen bei mehr Einträgen als sichtbaren Zeilen prüfen.
-- [ ] Spieleraktion öffnet den richtigen Flüsterempfänger. Lange Namen und unbekannte Gebietswerte verursachen keinen Fehler.
+- [ ] Compare both guilds' online players, names, levels, classes and zones with the actual game state.
+- [ ] Check that each guild's reporter includes online members without the addon.
+- [ ] Distinguish an unknown guild state from a fresh report of zero online players.
+- [ ] Change zones, level up, and toggle AFK and DND. Verify that updates arrive.
+- [ ] After a player logs out, a new full report should remove the player. Interrupted transfers must never display a partial roster.
+- [ ] Log out a reporter. Another addon user in the same guild should take over after the expected election or refresh interval.
+- [ ] Log out every addon user in a guild. Within 180 seconds the guild's data should become stale and stop contributing to the current count.
+- [ ] Repeat reload or reconnect ten times. Check for duplicate characters, repeated messages or uncontrolled packet loops.
+- [ ] Test automatic discovery in the shared channel. Then test a connection without discovery, using reciprocal `Name-Realm` contacts.
+- [ ] An offline or unreachable contact should produce an understandable status. Normal whispers and their error messages should still work.
+- [ ] Messages from clients with another alliance ID or an unlisted guild should leave the roster unchanged.
+- [ ] Check that characters with Forever surnames, spaces and realm suffixes remain distinct and can receive whispers.
 
-## Forever-Beschränkungen und Belastung
+### HUD and styles
 
-- [ ] Beide Clients zunächst in der offenen Welt, danach einer und beide in Instanzen testen. Einschränkungen müssen erkennbar sein; nichts darf fälschlich als zugestellt gelten.
-- [ ] Kampf betreten/verlassen und währenddessen HUD/Fenster/Chat benutzen; keine Taint-/Blocked-Action-Fehler.
-- [ ] Bei verfügbarer Chat-Sperre/Secret-Value-Situation prüfen: keine Vergleichs-/Stringfehler und keine Umgehungsversuche.
-- [ ] Mit realistischer Mitgliederzahl prüfen: begrenzter Hintergrundverkehr, UI bleibt flüssig, keine unbeschränkte Warteschlange.
-- [ ] Abweichende Realms/Fraktionen nur in einem zusätzlichen Test bewerten und Ergebnis dokumentieren; keine Unterstützung aus dem Test auf gleicher Fraktion/Realm ableiten.
-- [ ] Mit der tatsächlich genutzten modernen UI und Classic-UI-Addons nachprüfen, insbesondere Chat-Overrides, UI-Skalierung und Settings.
+- [ ] Check the online count and connection status on the HUD.
+- [ ] Hover to view names, levels and zones. Long lists should remain readable and close cleanly when the pointer leaves.
+- [ ] Left-click to open the alliance window, right-click for settings and press Escape to close the window.
+- [ ] Dragging should work only while unlocked. Test locking, scale, visibility and position reset.
+- [ ] Check for consistent Classic and Modern styles across the HUD, windows and settings.
+- [ ] Test at 100%, 80% and the player's usual UI scale. Look for clipped text and blurred Modern borders.
+- [ ] Test searches by name, guild and zone, guild filtering and scrolling beyond the visible rows.
+- [ ] Select a player and verify the whisper recipient. Long names and unknown zones should not cause errors.
 
-## Werkzeuge und Veröffentlichung
+### Forever restrictions and load
 
-- [ ] Automatischer Login ohne Kontaktkonfiguration auf Horde EU PvP mit zwei Gilden und später beitretendem dritten Client.
-- [ ] Tastenbelegung unter AddOns → GuildLoom setzen, Hauptfenster umschalten und Belegung nach Neustart prüfen.
-- [ ] Modern neben vorhandenen anthrazitfarbenen Fenstern prüfen; Minimap-Dock, freie Position nach Drag, Skalierung und Reset.
-- [ ] Alle zwölf Bereiche der Verbundzentrale in Classic und Modern bedienen: Ämter, Räume, Bewerbungen, Kasse, Karte, Spiele, Pinnwand, Termine, Handwerk, Gruppensuche, Anfragen und Umfragen. Zusätzlich die sechs Verbundoptionen Freigaben, Chat & Status, Einladung, Rezepte, PvP & Karte und Aktivität prüfen. Eingaben bleiben bei Hintergrundaktualisierung erhalten.
-- [ ] Rollen und Buchungen nach Rangverlust oder Gildenwechsel nicht für die frühere Gilde ändern/löschen können.
-- [ ] Bewerbung, bewusste Entscheidung und separate native Einladung prüfen; keine automatische Einladung durch Statusänderung.
-- [ ] Bekannte Buchungen kupfergenau erfassen, CSV kopieren und Quellenanzeige prüfen; kein echter Goldtransfer.
-- [ ] Themenräume und nativen Offizierschat prüfen. Bei Änderung der Verbundkennung alte Themenräume verlassen.
-- [ ] Eindeutig auflösbare Gebietskarte öffnen; unbekannte/mehrdeutige Gebiete zeigen eine Fehlermeldung statt einer falschen Karte.
-- [ ] Lokale Partie beenden/neustarten und selbst gemeldeten Verlauf prüfen; kein Mehrspielerspiel oder Einsatz vorausgesetzt.
-- [ ] Einen ausdrücklich freigegebenen öffentlichen Eintrag ändern/löschen, Ersteller offline nehmen und späteren Client über einen verbleibenden Gateway aufholen lassen. Lokale Bewerbungen, Entscheidungen, Kassenbuchungen und persönliche Daten dürfen dabei nicht beim Partner erscheinen.
-- [ ] Öffentliches Repository, Release-Tag, ZIP-Version und tatsächlich zugehörigen CI-Lauf prüfen. Solange 0.3.0 „Unreleased“ ist, einen älteren Download nicht als diesen Entwicklungsstand abnehmen. Veröffentlichte ZIPs und Prüfberichte enthalten keine privaten Spielerlisten, Notizen, Kontaktkonfigurationen oder Zugangsdaten.
+- [ ] Start with both clients in the open world. Move one client into an instance, then both. Restrictions should be visible. Check for inaccurate delivery reports.
+- [ ] Enter and leave combat while using the HUD, windows and chat. Check for taint and blocked-action errors.
+- [ ] Where available, test chat lockdown and secret values. Check for comparison and string errors. GuildLoom must respect restrictions.
+- [ ] Use a realistic number of members. Verify bounded background traffic, responsive controls and limited queue sizes.
+- [ ] Test other realms or factions separately and record the results. A successful same-realm, same-faction run only covers that setup.
+- [ ] Repeat with the actual Modern and Classic UI addons, especially chat overrides, UI scale and settings.
 
-## Ergebnisprotokoll
+### Tools and release
 
-Pro Lauf festhalten: Datum, Addon-Commit/Version, Client-Build, Realm/Fraktion beider Clients, aktivierte andere Addons, beobachtete Verzögerungen, bestandene Punkte und genaue Fehlermeldungen. Fehlerfälle bleiben offen, bis sie erneut mit beiden realen Clients geprüft wurden. Keine privaten Charakterlisten oder Zugangsdaten ohne Zustimmung in öffentliche Issues übernehmen.
+- [ ] Verify automatic login without configured contacts on Horde EU PvP with two guilds and a third client joining later.
+- [ ] Assign a key under **AddOns → GuildLoom**, toggle the main window and check that the binding survives a restart.
+- [ ] Compare Modern with existing charcoal windows. Check minimap docking, free positioning after dragging, scale and reset.
+- [ ] Use all 12 alliance hub sections in Classic and Modern. Check Offices, Chat rooms, Applications, Ledger, Map, Games, Notice board, Events, Crafting, Group finder, Requests and Polls. Also test the six alliance options for this version, Sharing, Chat & status, Invitation, Recipes, PvP & map and Activity. Keep draft input intact during background updates.
+- [ ] After losing rank or changing guilds, try editing or deleting roles and ledger entries for the former guild. These actions must fail.
+- [ ] Test an application, a deliberate decision and a separate native invitation. A status change must never trigger an invitation automatically.
+- [ ] Record known ledger amounts down to the last copper. Copy the CSV and check the displayed source. No gold should change hands.
+- [ ] Check topic rooms and native officer chat. Changing the alliance ID should leave the previous topic rooms.
+- [ ] Open a map for an unambiguous zone. Unknown or ambiguous zones should produce an error without opening a different zone's map.
+- [ ] Finish and restart a local game. Check the self-reported history. The game requires neither multiplayer nor stakes.
+- [ ] For this historical relay test, edit or delete a record explicitly shared with the public, take its author offline and have a late client catch up through a remaining gateway. Applications, decisions, ledger entries and personal data must stay local.
+- [ ] Verify the public repository, release tag, ZIP version and corresponding CI run. While 0.3.0 is marked “Unreleased”, an older download cannot serve as verification of that development build. Published ZIPs and reports must exclude private rosters, notes, contacts and credentials.
+
+## Recording results
+
+For each run, record the date, addon commit and version, client build, client locales, both clients' realms and factions, other enabled addons, observed delays, passed checks and exact errors. Leave failures open until you have repeated the test with both live clients. Keep credentials out of public issues and obtain permission before sharing private character lists.

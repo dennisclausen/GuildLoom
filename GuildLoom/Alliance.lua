@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 local A = { points={}, recipes={}, serial=0 }
 ns.Alliance = A
 local function plain(x) return not (issecretvalue and issecretvalue(x)) end
@@ -21,21 +22,21 @@ function A:Profile(config)
     return table.concat(out,"/")
 end
 function A:ReadProfile(code)
-    if ns.Access then return nil,"GL1-Profile erteilen keine Verbundzulassung. Bitte eine gültige persönliche Einladung verwenden." end
+    if ns.Access then return nil,L["GL1 profiles do not grant alliance access. Use a valid personal invitation."] end
     code=ns.Trim(code)
     local count,pos=code:match("^GL1/(%d+)()")
     count=tonumber(count)
-    if #code>2400 or not integer(count,4,35) then return nil,"Ungültiger Einladungscode." end
+    if #code>2400 or not integer(count,4,35) then return nil,L["Invalid invitation code."] end
     local values={}
     for i=1,count do
         local n,nextPos=code:sub(pos):match("^/(%d+)%:()")
         n=tonumber(n)
-        if not integer(n,1,64) then return nil,"Profil unvollständig." end
+        if not integer(n,1,64) then return nil,L["Incomplete profile."] end
         pos=pos+nextPos-1
         values[i]=code:sub(pos,pos+n-1)
         pos=pos+n
     end
-    if pos~=#code+1 then return nil,"Bitte den vollständigen Code ohne Zusätze einfügen." end
+    if pos~=#code+1 then return nil,L["Paste the entire code without any extra text."] end
     local c=ns.Copy(ns.db)
     c.label,c.network,c.channel,c.guilds=values[1],values[2],values[3],{}
     for i=4,#values do c.guilds[#c.guilds+1]=values[i] end
@@ -44,7 +45,7 @@ function A:ReadProfile(code)
 end
 
 function A:ChatTabs()
-    local tabs={{id=0,name="Standardfenster"}}
+    local tabs={{id=0,name=L["Default window"]}}
     for id=1,math.min(50,NUM_CHAT_WINDOWS or 10) do
         local frame=_G["ChatFrame"..id]
         if frame and frame.AddChannel then
@@ -94,7 +95,7 @@ function A:Diagnostics()
         local s=ns.Model.snapshots[row.name:lower()]
         row.reporter=s and s.reporter or ""
         row.localGuild=row.name==own
-        row.link=row.localGuild and (ns.Access and "Registrierte Heimat" or "Eigene Gilde") or "Suche läuft"
+        row.link=row.localGuild and (ns.Access and L["Home guild"] or L["Your guild"]) or L["Searching"]
         if not row.localGuild then
             local peer,old
             for _,p in pairs(T.peers or {}) do
@@ -103,24 +104,24 @@ function A:Diagnostics()
                     if tostring(p.version):match("^0%.[12]%.") then old=true end
                 end
             end
-            if not ns:Allows(row.name,"roster","receive") then row.link="Empfang aus"
-            elseif peer then row.link=old and "Partner · ältere Version" or "Partner antwortet"
-            elseif row.fresh then row.link="Über Gildenkontakt"
-            elseif T.wasBlocked then row.link="WoW pausiert" end
+            if not ns:Allows(row.name,"roster","receive") then row.link=L["Receiving disabled"]
+            elseif peer then row.link=old and L["Peer · older version"] or L["Peer responding"]
+            elseif row.fresh then row.link=L["Via guild contact"]
+            elseif T.wasBlocked then row.link=L["Paused by WoW"] end
         end
     end
     return summary,plain(joined) and type(joined)=="number" and joined>0
 end
 function A:Repair()
-    if ns.Access and not ns.Access:Active() then return nil,"Keine aktive Verbundzulassung." end
+    if ns.Access and not ns.Access:Active() then return nil,L["No active alliance access."] end
     -- Use the normal handshake, restriction, probe and queue limits.
     if ns.Transport.wasBlocked or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
-        and C_ChatInfo.InChatMessagingLockdown()) then return nil,"WoW pausiert den Austausch." end
-    if now()<(self.nextRepair or 0) then return nil,"Erneute Prüfung läuft bereits." end
+        and C_ChatInfo.InChatMessagingLockdown()) then return nil,L["WoW has paused data sharing."] end
+    if now()<(self.nextRepair or 0) then return nil,L["A connection check is already running."] end
     self.nextRepair=now()+15
     ns.Transport:Connect()
     self:AttachChat()
-    return true,"Kanal und Verbindungen werden erneut geprüft."
+    return true,L["Checking the channel and connections again."]
 end
 
 -- Map points stay in memory and are never part of page sync or SavedVariables.
@@ -137,24 +138,24 @@ local function position()
     return id,math.floor(x*1000+.5),math.floor(y*1000+.5)
 end
 function A:SendPoint(help)
-    if not allowed("pvp") then return nil,"Keine Verbundberechtigung für PvP-Hilfe." end
-    if not ns.db.shareRoster or not ns.Services or not ns.Services.started or not GetServerTime then return nil,"Austausch ist aus." end
-    if now()<(self.nextPoint or 0) then return nil,"Bitte warte vor dem nächsten Ruf." end
+    if not allowed("pvp") then return nil,L["You do not have permission to request PvP help."] end
+    if not ns.db.shareRoster or not ns.Services or not ns.Services.started or not GetServerTime then return nil,L["Data sharing is off."] end
+    if now()<(self.nextPoint or 0) then return nil,L["Please wait before sending another call for help."] end
     local owner,guild=ns.Features:Self()
-    if not owner or not guild or not ns:Allows(guild,"pvp","send") then return nil,"Standortfreigabe für die eigene Gilde ist aus." end
+    if not owner or not guild or not ns:Allows(guild,"pvp","send") then return nil,L["Location sharing is off for your guild."] end
     if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
-        return nil,"WoW pausiert den Austausch."
+        return nil,L["WoW has paused data sharing."]
     end
     local ok,id,x,y=pcall(position)
-    if not ok or not id then return nil,"Hier liefert WoW keine nutzbare Position." end
+    if not ok or not id then return nil,L["WoW cannot provide your location here."] end
     local stamp=epoch()
     self.serial=self.serial+1
     local record={kind="HELP",id="loc:"..stamp..":"..self.serial,guild=guild,owner=owner,created=stamp,
         updated=stamp,revision=1,deleted=false,fields={tostring(id),tostring(x),tostring(y),help and "help" or "point"}}
-    if not ns.Services:Publish(record) then return nil,"Punkt konnte nicht vorgemerkt werden." end
+    if not ns.Services:Publish(record) then return nil,L["Could not queue the map pin."] end
     self.nextPoint=now()+15
     self:ReceivePoint(record)
-    return true,"Für zwei Minuten vorgemerkt. Zustellung hängt von der Verbindung ab."
+    return true,L["Queued for two minutes. Delivery depends on your connection."]
 end
 function A:ReceivePoint(record,sender)
     if not allowed("pvp") or type(record)~="table" or type(record.fields)~="table" then return false end
@@ -185,7 +186,7 @@ function A:ReceivePoint(record,sender)
     self.points[key]={owner=owner,guild=record.guild,map=map,x=x,y=y,time=record.created,help=f[4]=="help"}
     if f[4]=="help" and owner~=ns.Features:Self() and now()>=(self.nextNotice or 0) then
         self.nextNotice=now()+8
-        ns:Print("PvP-Hilferuf von "..owner.." · /guildloom pvp")
+        ns:Print(string.format(L["PvP help requested by %s · /guildloom pvp"],owner))
     end
     ns:Changed()
     return true
@@ -206,21 +207,21 @@ function A:Points()
     return rows
 end
 function A:Waypoint(point)
-    if not allowed("pvp") then return nil,"Keine Verbundberechtigung für PvP-Hilfe." end
+    if not allowed("pvp") then return nil,L["You do not have permission to request PvP help."] end
     if ns.Access then
         local visible=false;for _,p in ipairs(self:Points()) do if p==point then visible=true end end
-        if not visible then return nil,"Punktquelle nicht mehr zugelassen." end
+        if not visible then return nil,L["This source can no longer share map pins."] end
     end
-    if not point or self.points[point.owner:lower()]~=point or epoch()-point.time>=120 then return nil,"Punkt abgelaufen." end
+    if not point or self.points[point.owner:lower()]~=point or epoch()-point.time>=120 then return nil,L["This map pin has expired."] end
     if not C_Map or not C_Map.SetUserWaypoint or not UiMapPoint or not UiMapPoint.CreateFromCoordinates then
-        return nil,"Dieser Client unterstützt keine Wegpunkte. Die Koordinaten stehen in der Liste."
+        return nil,L["This client does not support waypoints. See the list for coordinates."]
     end
     local ok,result=pcall(function()
         if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(point.map) then return false end
         return C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(point.map,point.x/1000,point.y/1000))
     end)
-    if not ok or not result then return nil,"Wegpunkt in diesem Gebiet nicht verfügbar." end
-    return true,"Wegpunkt gesetzt."
+    if not ok or not result then return nil,L["Waypoints are unavailable in this zone."] end
+    return true,L["Waypoint set."]
 end
 
 -- Read only an open, personal profession. No scan performs a publication.
@@ -260,19 +261,19 @@ local function scan(craft)
     return profession,list
 end
 function A:Scan(craft)
-    if not allowed("craft") then return nil,"Keine Verbundberechtigung für Handwerk." end
+    if not allowed("craft") then return nil,L["You do not have permission to share professions."] end
     local ok,profession,recipes=pcall(scan,craft)
-    if not ok or not profession then return nil,"Öffne dein Berufsfenster und blende die Rezepte ein." end
+    if not ok or not profession then return nil,L["Open your profession window and show the recipes."] end
     self.recipes[profession]=recipes
     self.lastProfession=profession
     if ns.AllianceUI then ns.AllianceUI:Refresh() end
-    return true,profession.." · "..#recipes.." sichtbare Rezepte lokal erfasst."
+    return true,string.format(L["%s · Visible recipes saved locally: %d"],profession,#recipes)
 end
-local prefix="Rezepte · "
+local prefix=ns.RECIPE_PREFIX
 function A:PublishRecipes(profession)
-    if not allowed("craft") then return nil,"Keine Verbundberechtigung für Handwerk." end
+    if not allowed("craft") then return nil,L["You do not have permission to share professions."] end
     local recipes=self.recipes[profession]
-    if not recipes or #recipes==0 then return nil,"Erst das Berufsfenster öffnen." end
+    if not recipes or #recipes==0 then return nil,L["Open your profession window first."] end
     local groups={}
     for _,name in ipairs(recipes) do
         if not groups[#groups] or #groups[#groups]+#name+3>250 then
@@ -283,7 +284,7 @@ function A:PublishRecipes(profession)
     end
     local F,existing=ns.Features,{}
     local owner,guild=F:Self()
-    if not owner or not guild then return nil,"Deine Gilde fehlt im Verbund." end
+    if not owner or not guild then return nil,L["Your guild is outside the alliance."] end
     for _,r in ipairs(F:List("CRAFT")) do
         if r.owner==owner and r.guild==guild and r.fields[1]==profession and r.fields[2]:sub(1,#prefix)==prefix then
             existing[#existing+1]=r
@@ -294,7 +295,7 @@ function A:PublishRecipes(profession)
     local occupied=0
     for _,r in pairs(F.store or {}) do if r.kind=="CRAFT" then occupied=occupied+1 end end
     if occupied+math.max(0,#groups-#existing)>F.MAX_PER_KIND then
-        return nil,"Speichergrenze für Handwerk erreicht. Die bisherige Liste bleibt erhalten."
+        return nil,L["Profession storage is full. Your previous list is intact."]
     end
     table.sort(existing,function(a,b)
         if a.created~=b.created then return a.created<b.created end
@@ -308,9 +309,9 @@ function A:PublishRecipes(profession)
         if not content then ok,why=F:Delete(old.id)
         elseif not old then ok,why=F:OfferCraft(profession,content)
         elseif old.fields[2]~=content then ok,why=F:Update(old.id,{profession,content}) end
-        if not ok then return nil,"Abgleich unvollständig. "..tostring(why) end
+        if not ok then return nil,string.format(L["Sync incomplete. %s"],tostring(why)) end
     end
-    return true,#recipes.." Rezepte · "..ns:SharingLabel("CRAFT")
+    return true,string.format(L["Recipes: %d · %s"],#recipes,ns:SharingLabel("CRAFT"))
 end
 function A:RecipeRows(query)
     local hits={}
@@ -319,7 +320,7 @@ function A:RecipeRows(query)
     for profession,names in pairs(self.recipes) do
         for _,name in ipairs(names) do
             if (profession.." "..name):lower():find(query,1,true) then
-                hits[#hits+1]={owner="Lokal",profession=profession,text=name}
+                hits[#hits+1]={isLocal=true,owner=L["Local"],profession=profession,text=name}
             end
         end
     end

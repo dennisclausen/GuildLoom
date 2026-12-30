@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 
 -- Wire v1: H=guild,version,gateway,Q|A, then (GUILD only) up to four
 -- foreignGuild,endpoint pairs. Advertisements stay inside the sender's guild.
@@ -147,7 +148,7 @@ function T:QueuePackets(packets, channel, target, key, priority)
         end
     end
     if #self.queue >= MAX_BATCHES or (self.queuedFrames or 0) + #packets > MAX_QUEUED then
-        self.queueProblem = "Synchronisationswarteschlange voll; spaeter erneut versuchen"
+        self.queueProblem = L["Sync queue full. Try again later"]
         return false
     end
     self.queueProblem = nil
@@ -159,7 +160,7 @@ end
 
 function T:Queue(kind, fields, channel, target, key)
     local packet, err = ns.Protocol.Encode(ns.db.network, kind, fields)
-    if not packet then self.problem = "Protokoll: " .. tostring(err); return false end
+    if not packet then self.problem = string.format(L["Protocol: %s"],tostring(err)); return false end
     return self:QueuePackets({ packet }, channel, target, key, kind == "H")
 end
 
@@ -208,12 +209,12 @@ end
 
 function T:Pump(stamp)
     if blocked() or stamp < (self.nextSend or 0) or not self.queue[1] then return end
-    if not C_ChatInfo or not C_ChatInfo.SendAddonMessage then self.sendProblem = "Addon-Kommunikation fehlt"; return end
+    if not C_ChatInfo or not C_ChatInfo.SendAddonMessage then self.sendProblem = L["Addon messaging is unavailable"]; return end
     local batch = self.queue[1]
     if ns.Access and (batch.channel~="WHISPER" or not ns.Access:Can("roster") or not ns.Access:PeerCan(batch.target,"roster")) then
         self:DropBatch(1);return
     end
-    if stamp - batch.created > TRANSFER_TTL then self:DropBatch(1); self.sendProblem = "Synchronisation abgelaufen"; return end
+    if stamp - batch.created > TRANSFER_TTL then self:DropBatch(1); self.sendProblem = L["Sync timed out"]; return end
     if batch.channel == "GUILD" and not ownGuild() then self:DropBatch(1); return end
     local ok, result = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, batch.packets[batch.index], batch.channel, batch.target)
     self.nextSend = stamp + 0.125
@@ -225,9 +226,9 @@ function T:Pump(stamp)
     elseif ok and (result == 3 or result == 8 or result == 11) then
         -- Results are enum values, not booleans. A throttle never commits a row.
         self.nextSend = stamp + (result == 11 and 3 or 1.5)
-        self.sendProblem = result == 11 and "WoW pausiert die Addon-Kommunikation" or "WoW drosselt die Synchronisation"
+        self.sendProblem = result == 11 and L["WoW has paused addon messaging"] or L["WoW is throttling sync"]
     else
-        self.sendProblem = "Senden fehlgeschlagen (" .. tostring(ok and result or "API") .. ")"
+        self.sendProblem = string.format(L["Send failed (%s)"],tostring(ok and result or "API"))
         self:DropBatch(1)
         if batch.target and result == 12 then self.peers[batch.target] = nil end
     end
@@ -266,12 +267,12 @@ end
 function T:MakeSnapshot(guild, rows, reporter, id, observation)
     self.sequence = (self.sequence or 0) + 1
     id = id or ((self.session or "0") .. ":" .. self.sequence)
-    if not GetServerTime then self.problem = "Serverzeit fuer Rosteraustausch fehlt"; return end
+    if not GetServerTime then self.problem = L["Server time is unavailable for roster sync"]; return end
     local generated = observation or GetServerTime() - math.max(0, math.floor(now() - (self.lastScan or now())))
     local packets = {}
     local function add(kind, fields)
         local packet, err = ns.Protocol.Encode(ns.db.network, kind, fields)
-        if not packet then self.problem = "Roster zu gross fuer Protokoll: " .. tostring(err); return false end
+        if not packet then self.problem = string.format(L["Roster exceeds protocol limits: %s"],tostring(err)); return false end
         packets[#packets + 1] = packet
         return true
     end
@@ -288,12 +289,12 @@ function T:Publish(force, target)
     if not force and not self:IsReporter() then return end
     if not self.localRows or now() - (self.lastScan or 0) > 40 then self:ScanRoster() end
     if not self.localRows or now() - (self.lastScan or 0) > 40 or self.localGuild ~= ownGuild() then
-        self.problem = "Lokaler Gildenroster noch nicht verfuegbar"
+        self.problem = L["Local guild roster is not available yet"]
         return
     end
     local reporter = ownName()
     if not reporter then return end
-    if not GetServerTime then self.problem = "Serverzeit fuer Rosteraustausch fehlt"; return end
+    if not GetServerTime then self.problem = L["Server time is unavailable for roster sync"]; return end
     local generated = GetServerTime() - math.max(0, math.floor(now() - self.lastScan))
     self.problem = nil
     if ns.Access then
@@ -439,10 +440,10 @@ function T:JoinChannel()
         local frame = chatFrame()
         local frameID = frame and frame.GetID and frame:GetID() or 1
         local ok = pcall(JoinPermanentChannel, ns.db.channel, "", frameID, 1)
-        if not ok then self.problem = "Chatkanal konnte nicht verbunden werden" end
+        if not ok then self.problem = L["Could not join the chat channel"] end
         return ok
     end
-    self.problem = "Chatkanal-API fehlt"
+    self.problem = L["Chat channel API unavailable"]
     return false
 end
 
@@ -475,7 +476,7 @@ function T:FlushChat()
         ChatFrameUtil.OpenChat(initial, chatFrame())
     elseif ChatFrame_OpenChat then
         ChatFrame_OpenChat(initial, chatFrame())
-    else ns:Print("Die native Chateingabe ist nicht verfuegbar. Der Entwurf bleibt erhalten."); return false end
+    else ns:Print(L["WoW chat input is unavailable. Your draft has been saved."]); return false end
     self.pendingChat = nil
     return true
 end
@@ -489,7 +490,7 @@ function T:OpenChat(text)
     if not id then
         self:Connect()
         if self:FlushChat() then return true end
-        ns:Print("Chatkanal wird verbunden. Dein Entwurf oeffnet sich danach in der nativen Eingabe; Enter sendet.")
+        ns:Print(L["Joining chat. Your draft will open in WoW chat once connected. Press Enter to send."])
         return false -- The draft is retained, but no editor or delivery is claimed.
     end
     -- The user's Enter key sends through Blizzard's native edit box. No chat
@@ -700,7 +701,7 @@ function T:Tick()
         if self.pendingChat and not self.pendingChat.expired then
             if stamp >= self.pendingChat.expires then
                 self.pendingChat.expired = true
-                ns:Print("Der Chatentwurf bleibt erhalten. /bund oeffnet ihn, sobald der Kanal verbunden ist.")
+                ns:Print(L["Your draft has been saved. Use /loom to open it once connected."])
             else self:FlushChat() end
         end
     end
@@ -713,7 +714,7 @@ function T:Start()
     self.session = tostring(math.floor(now() * 1000)) .. ":" .. tostring(math.random(1000, 9999))
     if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
         local ok, result = pcall(C_ChatInfo.RegisterAddonMessagePrefix, ns.PREFIX)
-        if not ok or (result ~= 0 and result ~= true) then self.problem = "Addon-Praefix konnte nicht registriert werden" end
+        if not ok or (result ~= 0 and result ~= true) then self.problem = L["Could not register the addon message prefix"] end
     end
     self:JoinChannel()
     self.nextDiscovery = now() + 2
@@ -782,7 +783,7 @@ function T:OnEvent(event, ...)
                 self.nextChannelScan, self.nextDiscovery = 0, 0
             elseif notice == "YOU_LEFT" then
                 self.lastChannelID, self.requestedDisplay = nil, nil
-                self.problem = "Chatkanal getrennt; erneuter Verbindungsversuch folgt"
+                self.problem = L["Chat disconnected. GuildLoom will try again"]
             end
         end
     elseif event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED" or event == "PLAYER_LEVEL_UP" or event == "PLAYER_FLAGS_CHANGED" then
@@ -791,22 +792,22 @@ function T:OnEvent(event, ...)
 end
 
 function T:Status()
-    if not self.started then return "Noch nicht verbunden" end
+    if not self.started then return L["Not connected yet"] end
     if ns.Access and not ns.Access:Active() then return ns.Access:Status() end
     if ns.Access and ns.ChatGuard:Status() then return ns.ChatGuard:Status() end
-    local channel = connectedChannel() and "Chat verbunden" or "Chatkanal nicht verbunden"
-    if self.pendingChat then channel = channel .. " · Chatentwurf gespeichert" end
-    if not ns.db.shareRoster then return channel .. " · Rosteraustausch deaktiviert" end
-    if not ownGuild() and not ns.Access then return channel .. " · eigene Gilde nicht im Verbund" end
-    if ns.Access and not ownGuild() then channel=channel.." · "..(ns.Access:Role()=="guest" and "Gast" or "Twink") end
-    if blocked() then return channel .. " · Synchronisation durch WoW pausiert" end
+    local channel = connectedChannel() and L["Chat connected"] or L["Chat disconnected"]
+    if self.pendingChat then channel = channel .. L[" · Chat draft saved"] end
+    if not ns.db.shareRoster then return channel .. L[" · Roster sharing disabled"] end
+    if not ownGuild() and not ns.Access then return channel .. L[" · Your guild is outside the alliance"] end
+    if ns.Access and not ownGuild() then channel=channel.." · "..(ns.Access:Role()=="guest" and L["Guest"] or L["Alt"]) end
+    if blocked() then return channel .. L[" · Sync paused by WoW"] end
     local problem = self.problem or self.sendProblem or self.queueProblem
     local detail = problem and (" · " .. problem) or ""
     local confirmed, pending = 0, 0
     for _, peer in pairs(self.peers) do if peer.confirmed then confirmed = confirmed + 1 else pending = pending + 1 end end
-    local discovery = confirmed == 0 and " · automatische Partnersuche" or ""
-    if pending > 0 then discovery = discovery .. " · " .. pending .. " Handshakes laufen" end
-    if self.missingChannelRows then discovery = discovery .. " · Kanalroster wird angefordert" end
-    local queued = (self.queuedFrames or 0) > 0 and (" · " .. self.queuedFrames .. " Pakete ausstehend") or ""
-    return channel .. " · " .. confirmed .. " Partner" .. discovery .. detail .. queued
+    local discovery = confirmed == 0 and L[" · Finding peers"] or ""
+    if pending > 0 then discovery = discovery .. " · " .. string.format(L["Pending handshakes: %d"],pending) end
+    if self.missingChannelRows then discovery = discovery .. L[" · Requesting channel roster"] end
+    local queued = (self.queuedFrames or 0) > 0 and (" · " .. string.format(L["Queued packets: %d"],self.queuedFrames)) or ""
+    return channel .. " · " .. string.format(L["Peers: %d"],confirmed) .. discovery .. detail .. queued
 end

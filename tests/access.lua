@@ -28,10 +28,11 @@ function world:Advance(seconds)
         end
     end
 end
-local function login(name,guild,account,roster,fullUI)
+local function login(name,guild,account,roster,fullUI,locale)
     local c={ns={},playing=true,account=account or {},name=name,full=name.."-TestRealm",guild=guild,zone="Thunder Bluff",tickers={},joins=0,roster=roster or {name}}
     local e=setmetatable({},{__index=_G})
     e._G=e;e.SlashCmdList={};c.e=e
+    if locale then e.GetLocale=function() return locale end end
     for _,k in ipairs({"GuildLoomDB","GuildLoomAccess","GuildLoomPersonal","GuildLoomData","GuildLoomRecovery"}) do e[k]=c.account[k] or false end
     e.GetTime=function() return world.time end
     e.GetServerTime=function() return math.floor(world.time+1700000000) end
@@ -85,7 +86,7 @@ local function login(name,guild,account,roster,fullUI)
         return {RegisterEvent=function() end,SetScript=function(_,ev,fn) if ev=="OnEvent" then c.event=fn end end}
     end
     local ns=c.ns
-    for _,module in ipairs({"Core","Crypto","Access","ChatGuard","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Alliance"}) do loadIn(module,e,ns) end
+    for _,module in ipairs({"Locale","Core","Crypto","Access","ChatGuard","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Alliance"}) do loadIn(module,e,ns) end
     if fullUI then
         for _,module in ipairs({"UI","SuiteUI","AllianceUI","AccessUI"}) do loadIn(module,e,ns) end
     else
@@ -169,7 +170,7 @@ local z=alt.ns.Access
 check(z:Active() and z:Role()=="twink" and z:Home()==b.guild and not alt.prompt,"once per account including guildless alt")
 check(z:Peer(a.full) and x:Peer(alt.full),"guildless alt authenticated")
 local visible=find(a,alt.full)
-check(visible and visible.level==42 and visible.zone=="Thunder Bluff" and visible.main==b.full and visible.affiliation:find("Twink"),"alt presence in main roster")
+check(visible and visible.level==42 and visible.zone=="Thunder Bluff" and visible.main==b.full and visible.affiliation==string.format(a.ns.L["Alt · %s"],a.ns.Model:DisplayName(b.full)),"alt presence in main roster")
 check(#a.ns.Model:HoverRows(14)==4 and a.ns.Model:Summary().online==4,"alt included in HUD and total")
 check(not a.ns.Model.snapshots[b.guild:lower()] and find(alt,a.full),"alt reports no guild roster while receiving partner roster")
 alt.zone="Orgrimmar"
@@ -216,7 +217,7 @@ local stale=login("Stale","stories")
 assert(stale.ns.Access:Join(code))
 world:Advance(8)
 check(not x:Peer(stale.full) and not stale.ns.Access:Peer(a.full) and a.channel~=stale.channel,"old credential cannot join new network")
-local main=login("UI Admin","stories",nil,nil,true)
+local main=login("UI Admin","stories",nil,nil,true,"enGB")
 local v=main.ns.AccessUI
 check(v.page=="join" and not main.channel and not main.ns.UI.hud,"real first login only creates the access wizard")
 main.click(v.nav.create)
@@ -224,14 +225,21 @@ v.panels.create.master:SetText(crypto.SHA256("UI test seed"))
 main.click(v.panels.create.create)
 check(main.ns.Access:Active() and v.page=="members" and main.ns.UI.hud:IsShown(),"wizard activates real transport and HUD")
 main.click(v.nav.invite);main.click(v.panels.invite.issue)
-local client=login("UI Member","ZDF Fernsehgarten",nil,nil,true)
+local client=login("UI Member","ZDF Fernsehgarten",nil,nil,true,"deDE")
+check(v.nav.join.label:GetText()=="Join" and client.ns.AccessUI.nav.join.label:GetText()=="Beitreten","mixed client languages")
 local join=client.ns.AccessUI.panels.join
 join.code:SetText(v.pendingCode);client.click(join.join)
 world:Advance(10)
 check(client.ns.Access:Peer(main.full) and find(client,main.full),"real invite copy, join, handshake and roster")
+check(main.channel==client.channel and main.pw==client.pw and main.ns.db.label==client.ns.db.label,
+    "client locale is independent of alliance name and credentials")
+local note=assert(main.ns.Features:PostNotice("Schlüssel · Keep this text!"))
+world:Advance(10)
+check(client.ns.Features:Find(note.id).fields[1]=="Schlüssel · Keep this text!","shared player text is never translated")
 local memberSave=client:logout()
 world.messages={} -- simulate a lost logout message
-client=login("UI Member","ZDF Fernsehgarten",memberSave)
+client=login("UI Member","ZDF Fernsehgarten",memberSave,nil,false,"enUS")
+check(client.ns.Access:Active() and client.ns.L["Join"]=="Join","language change retains account access")
 world:Advance(14)
 check(client.ns.Access:Peer(main.full) and find(client,main.full),"quick login recovers even if logout was not delivered")
 local approved=login("Allowed Guest",nil)
@@ -239,7 +247,7 @@ assert(approved.ns.Access:Join(assert(main.ns.Access:Invite("guest",approved.ful
 world:Advance(18)
 check(approved.ns.Access:Can("roster") and not approved.ns.Access:Can("events"),"explicit guest list right independent of events")
 check(find(approved,client.full) and find(approved,client.full).zone=="","guest list omits detailed zones")
-check(find(client,approved.full) and find(client,approved.full).affiliation=="Gast","authorized guest visible in other guild")
+check(find(client,approved.full) and find(client,approved.full).affiliation==client.ns.L["Guest"],"authorized guest visible in other guild")
 local switch=main.ns.Copy(main.ns.db);switch.network="open"
 check(not main.ns:ApplyConfig(switch),"network cannot be changed through legacy configuration")
 local changed=main.ns.Copy(main.ns.db);changed.shareRoster=false

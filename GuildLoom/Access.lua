@@ -1,4 +1,5 @@
 local _,ns=...
+local L = ns.L
 local A={PREFIX="GLA4",online={},challenges={},outbox={},rates={}}
 ns.Access=A
 local C=ns.Crypto
@@ -105,8 +106,8 @@ function A:Password(room)
     end
 end
 function A:Status()
-    return self.problem or (self.pending and "Einlösung läuft. Der Aussteller muss online sein.")
-        or (self:Active() and "Zugang aktiv" or "Kein gültiger Zugang")
+    return self.problem or (self.pending and L["Redeeming invitation. The issuer must be online."])
+        or (self:Active() and L["Access active"] or L["No valid access"])
 end
 function A:Members()
     if not self:Active() then return {} end
@@ -160,16 +161,16 @@ function A:ResetOnline()
 end
 function A:Activate(a)
     local c,key,chat=prepare(a)
-    if not c or not self.name or not self.scope or epoch()==0 then return nil,"Zugang ungültig oder Spielwelt noch nicht geladen." end
+    if not c or not self.name or not self.scope or epoch()==0 then return nil,L["Invalid credentials or the game world is still loading."] end
     if a.disabled or (a.expires>0 and epoch()>=a.expires) or a.blocked[self.name:lower()] or a.blocked[a.main:lower()]
-        or (a.guest and not same(self.name,a.main)) then return nil,"Zugang gesperrt, abgelaufen oder an einen anderen Charakter gebunden." end
+        or (a.guest and not same(self.name,a.main)) then return nil,L["Access is blocked, expired or tied to a different character."] end
     self:ResetOnline()
     self.account,self.key,self.chat,self.pending,self.problem=a,key,chat,nil,nil
     self.store.accounts[self.scope]=a
     ns.db,GuildLoomDB=c,c
     remember(a,self.name,a.main,self:Role(),a.expires)
     if ns.AccessChanged then ns:AccessChanged(true) end
-    return true,"Zugang aktiv."
+    return true,L["Access active."]
 end
 
 local function newAccount(label,guilds,owner,main,home)
@@ -177,16 +178,16 @@ local function newAccount(label,guilds,owner,main,home)
         expires=0,flags="11",officers={},blocked={},known={},tickets={},rules={},sequence=0}
 end
 function A:Create(label,guilds,master)
-    if self:Active() then return nil,"Bitte zuerst die aktuelle Allianz verlassen." end
-    if not self.name or not self.scope or not self.session then return nil,"Spielwelt noch nicht geladen. Bitte /reload." end
+    if self:Active() then return nil,L["Leave your current alliance first."] end
+    if not self.name or not self.scope or not self.session then return nil,L["The game world is still loading. Try /reload."] end
     local seed=goodMaster(master)
-    if not seed then return nil,"Bitte 64 zufällige Hex-Zeichen aus Schluessel.html oder einem Passwortmanager verwenden." end
+    if not seed then return nil,L["Use KeyGenerator.html or a password manager to generate 64 random hex digits."] end
     local c=ns.Copy(ns.db)
     c.label,c.guilds=label,guilds
     local checked,err=ns:ValidateConfig(c)
     if not checked then return nil,err end
     local actual=GetGuildInfo and GetGuildInfo("player")
-    if not plain(actual) then return nil,"Gildeninformation noch nicht verfügbar." end
+    if not plain(actual) then return nil,L["Guild information is not available yet."] end
     for _,g in ipairs(checked.guilds) do
         if same(g,actual) then
             local a=newAccount(checked.label,checked.guilds,self.name,self.name,g)
@@ -197,7 +198,7 @@ function A:Create(label,guilds,master)
             return self:Activate(a)
         end
     end
-    return nil,"Zum Erstellen musst du Mitglied einer der angegebenen Gilden sein."
+    return nil,L["To create this alliance, you must belong to one of the listed guilds."]
 end
 
 -- Standard member invitations are reusable bearer credentials. Named invitations
@@ -207,24 +208,24 @@ local function guestKey(key,name,expires,flags)
     return mac(key,"guest/"..name:lower().."/"..expires.."/"..flags)
 end
 function A:Invite(kind,target,days,roster,events)
-    if not self:Can("invite") then return nil,"Nur Leitung und Offiziere können einladen." end
+    if not self:Can("invite") then return nil,L["Only the administrator and officers can invite players."] end
     local a=self.account
     local first,second,expires,flags=a.first,a.second,0,"11"
     if kind=="member" then target=""
     elseif kind=="guest" or kind=="personal" then
         target=ns:CanonicalName(target)
-        if not validName(target) or same(target,self.name) or a.blocked[target:lower()] then return nil,"Bitte gültiges Ziel als Name-Realm angeben." end
-        if size(a.tickets)>=500 then return nil,"Zu viele offene Einladungen." end
+        if not validName(target) or same(target,self.name) or a.blocked[target:lower()] then return nil,L["Enter a valid character as Name-Realm."] end
+        if size(a.tickets)>=500 then return nil,L["Too many pending invitations."] end
         if kind=="guest" then
             days=tonumber(days)
-            if days~=0 and days~=1 and days~=7 then return nil,"Gastdauer ungültig." end
+            if days~=0 and days~=1 and days~=7 then return nil,L["Invalid guest duration."] end
             expires=days==0 and 0 or epoch()+days*86400
             flags=(roster and "1" or "0")..(events and "1" or "0")
             first=guestKey(self.key,target,expires,flags)
         end
         a.sequence=a.sequence+1
         second=mac(self.key,table.concat({"ticket",self.name,target,epoch(),a.sequence,now()},"/"))
-    else return nil,"Unbekannter Einladungstyp." end
+    else return nil,L["Unknown invitation type."] end
     local data={kind,self.scope,a.id,a.channel,a.owner,self.name,target,self:Home(),expires,flags,first,second,ns.db.label}
     for _,g in ipairs(a.guilds) do data[#data+1]=g end
     local raw=table.concat(data,"|")
@@ -253,14 +254,14 @@ end
 function A:Claim()
     local t=self.pending
     local proof=mac(t.key,"claim/"..t.id.."/"..t.nonce)
-    if not send(table.concat({"J",t.id,t.nonce,proof},"|"),t.issuer) then self.problem="Einlösung wartet auf die Verbindung." end
+    if not send(table.concat({"J",t.id,t.nonce,proof},"|"),t.issuer) then self.problem=L["Waiting for a connection to redeem the invitation."] end
     t.nextTry=now()+8
 end
 function A:Join(code)
-    if self:Active() then return nil,"Bereits verbunden. Vor dem Wechsel bitte die Allianz verlassen." end
-    if not self.name or not self.scope or not self.session or epoch()==0 then return nil,"Spielwelt noch nicht geladen." end
+    if self:Active() then return nil,L["Already connected. Leave this alliance before switching."] end
+    if not self.name or not self.scope or not self.session or epoch()==0 then return nil,L["The game world is still loading."] end
     code=ns.Trim(code)
-    local bad="Einladung unvollständig, ungültig oder veraltet."
+    local bad=L["This invitation is incomplete, invalid or outdated."]
     if #code>4096 then return nil,bad end
     local encoded,id=code:match("^GL4%.([%w+/]+=*=*)%.([a-f0-9]+)$")
     if not encoded or #encoded%4~=0 or not hex(id,32) then return nil,bad end
@@ -269,13 +270,13 @@ function A:Join(code)
     local f=split(raw,"|")
     if #f<14 or #f>45 or not hex(f[3],16) or not validName(f[5]) or not validName(f[6])
         or not f[9]:match("^%d+$") or #f[9]>10 or not f[10]:match("^[01][01]$") or not hex(f[11],64) or not hex(f[12],64) then return nil,bad end
-    if f[2]~=self.scope then return nil,"Anderer Realm oder andere Fraktion." end
+    if f[2]~=self.scope then return nil,L["This invitation is for another realm or faction."] end
     local guilds={}
     for i=14,#f do guilds[#guilds+1]=f[i] end
     local a=newAccount(f[13],guilds,f[5],self.name,f[8])
     a.id,a.channel,a.expires,a.flags,a.first=f[3],f[4],tonumber(f[9]),f[10],f[11]
     local c=config(a)
-    if not c or (a.expires>0 and a.expires<=epoch()) then return nil,"Einladung ungültig oder abgelaufen." end
+    if not c or (a.expires>0 and a.expires<=epoch()) then return nil,L["This invitation is invalid or has expired."] end
     if f[1]=="member" then
         if f[7]~="" or a.expires~=0 or f[10]~="11" then return nil,bad end
         a.second=f[12]
@@ -285,15 +286,15 @@ function A:Join(code)
                 if same(actual,g) then a.home=g;return self:Activate(a) end
             end
         end
-        return nil,"Mitgliederschlüssel zuerst mit dem Gildencharakter einlösen. Für Gildenlose gibt es persönliche Einladungen."
+        return nil,L["Redeem your member key on a character in an alliance guild first. Guildless players can use personal invitations."]
     end
     if f[1]~="personal" and f[1]~="guest" then return nil,bad end
-    if not same(self.name,f[7]) then return nil,"Dieser Schlüssel ist an einen anderen Charakter gebunden." end
+    if not same(self.name,f[7]) then return nil,L["This key is tied to a different character."] end
     a.guest=f[1]=="guest"
     self.pending={issuer=f[6],account=a,key=f[12],nonce=nonce(),id=id,started=now()}
     self.problem=nil
     self:Claim()
-    return true,"Anfrage gesendet. Der Aussteller muss für die erste Bestätigung online sein."
+    return true,L["Request sent. The issuer must be online to confirm the first login."]
 end
 
 function A:Redeem(sender,f)
@@ -484,12 +485,12 @@ function A:Leave(reason)
     self.problem=type(reason)=="string" and reason or nil
     self:ResetOnline()
     if ns.AccessChanged then ns:AccessChanged(false) end
-    return true,self.problem or "Allianz verlassen. Lokale Daten bleiben gespeichert."
+    return true,self.problem or L["You left the alliance. Your local data is still saved."]
 end
 function A:Rotate(master)
-    if not self:Can("manage") then return nil,"Nur die Leitung kann den Schlüssel wechseln." end
+    if not self:Can("manage") then return nil,L["Only the administrator can rotate the key."] end
     local seed=goodMaster(master)
-    if not seed or mac(seed,"first")==self.account.first then return nil,"Bitte einen neuen 64-stelligen Hex-Schlüssel verwenden." end
+    if not seed or mac(seed,"first")==self.account.first then return nil,L["Use a new key with 64 hex digits."] end
     local old=self.account
     for _,p in pairs(self.online) do send("X|"..old.id,p.name) end
     ns.ChatGuard:Leave()
@@ -521,7 +522,7 @@ local function applyRule(sender,kind,name,value,stamp)
             end
         end
     end
-    if not A:Active() then A:Leave("Zugang gesperrt.") end
+    if not A:Active() then A:Leave(L["Access blocked."]) end
     if ns.AccessUI then ns.AccessUI:Refresh() end
     return true
 end
@@ -536,21 +537,21 @@ end
 local function change(kind,name,value)
     name=ns:CanonicalName(name)
     if not A:Can(kind=="O" and "manage" or "invite") or type(value)~="boolean" or not name or same(name,A.name) then
-        return nil,"Fehlende Berechtigung oder ungültiger Charakter."
+        return nil,L["Insufficient permissions or invalid character."]
     end
     local a=A.account
     local m=a.known[name:lower()]
     if not m or (kind=="O" and (m.role=="guest" or m.role=="twink" or a.blocked[name:lower()])) then
-        return nil,"Bitte ein bekanntes Mitglied auswählen."
+        return nil,L["Select a known member."]
     end
     local targets={}
     for _,p in pairs(A.online) do targets[#targets+1]=p.name end
     local stamp=epoch()
-    if not applyRule(A.name,kind,name,value,stamp) then return nil,"Änderung nicht zulässig oder bereits gespeichert." end
+    if not applyRule(A.name,kind,name,value,stamp) then return nil,L["This change is not allowed or has already been saved."] end
     for _,target in ipairs(targets) do
         A:Queue(target,{"R",a.id,kind,name,value and "1" or "0",stamp})
     end
-    return true,kind=="O" and "Rolle gespeichert." or "Zugangsregel gespeichert. Für dauerhaften Ausschluss Schlüssel wechseln."
+    return true,kind=="O" and L["Role saved."] or L["Access rule saved. Rotate the key to permanently exclude a member."]
 end
 function A:Block(name,value) return change("B",name,value) end
 function A:Officer(name,value) return change("O",name,value) end
@@ -584,7 +585,7 @@ function A:Receive(message,distribution,sender)
     elseif f[1]=="R" and #f==6 and (f[5]=="1" or f[5]=="0") and self:PeerCan(sender,"invite") then
         applyRule(sender,f[3],f[4],f[5]=="1",tonumber(f[6]))
     elseif f[1]=="L" and #f==2 then self:Drop(sender)
-    elseif f[1]=="X" and #f==2 and same(sender,self.account.owner) then self:Leave("Schlüssel gewechselt. Bitte neue Einladung einlösen.") end
+    elseif f[1]=="X" and #f==2 and same(sender,self.account.owner) then self:Leave(L["The alliance key has changed. Redeem a new invitation."]) end
 end
 
 function A:Tick()
@@ -592,13 +593,13 @@ function A:Tick()
     if self.pending and not restricted() then
         if t-self.pending.started>=60 then
             self.pending=nil
-            self.problem="Bestätigung fehlt. Aussteller muss online und der Code unbenutzt sein."
+            self.problem=L["No confirmation received. Make sure the issuer is online and the code is unused."]
             if ns.AccessUI then ns.AccessUI:Refresh() end
         elseif t>=self.pending.nextTry then self:Claim() end
     end
     if self.account and not self:Active() then
         if not environment() then return end
-        self:Leave("Zugang abgelaufen oder gesperrt.");return
+        self:Leave(L["Access expired or blocked."]);return
     end
     if self:Active() and not restricted() then
         local b=self.outbox[1]
@@ -642,10 +643,10 @@ function A:Start()
         self.timer=CreateFrame("Frame")
         self.timer:SetScript("OnUpdate",function() A:Tick() end)
     end
-    if not self.scope or not self.name or not C then self.problem="Spielwelt oder Zugangsmodul fehlt. Bitte /reload.";return end
+    if not self.scope or not self.name or not C then self.problem=L["The game world or access module is unavailable. Try /reload."];return end
     local ok,digest=pcall(C.HMAC,string.rep(string.char(11),20),"Hi There")
     if not ok or digest~="b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7" then
-        self.problem="Die lokale Schlüsselprüfung ist fehlgeschlagen. Zugang bleibt gesperrt."
+        self.problem=L["The local key check failed. Access remains locked."]
         return false
     end
     self.session=nonce()

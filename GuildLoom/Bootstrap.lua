@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 local frame = CreateFrame("Frame")
 local initialized, started = false, false
 local events = { "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "GUILD_ROSTER_UPDATE",
@@ -32,7 +33,7 @@ function ns:AccessChanged(active)
         return
     end
     live=true
-    if ns.Features and not ns.Features:Start() then ns:Print(ns.Features.problem or "Suite-Daten konnten nicht geladen werden.") end
+    if ns.Features and not ns.Features:Start() then ns:Print(ns.Features.problem or L["Could not load alliance hub data."]) end
     ns.UI:Create()
     ns.Transport:Start()
     if ns.Alliance then ns.Alliance:Start() end
@@ -42,16 +43,16 @@ end
 local function start()
     if started or not initialized then return end
     if not ns.Access or not ns.ChatGuard or not ns.AccessUI or not ns.Crypto then
-        ns:Print("Zugangsmodul fehlt. Keine Verbindung. Bitte die vollständige Version installieren.")
+        ns:Print(L["The access module is missing. Install the complete addon to connect."])
         return
     end
     started = true
     if not ns.Access:Start() then ns.AccessUI:Open() end
     local _, build, _, interface = GetBuildInfo()
     if tonumber(interface) ~= 16001 then
-        ns:Print("Entwickelt für Forever Interface 16001; dieser Client meldet " .. tostring(interface) .. ".")
+        ns:Print(string.format(L["Designed for Forever interface 16001. This client reports %s."],tostring(interface)))
     elseif tonumber(build) ~= ns.TARGET_BUILD then
-        ns:Print("Forever Build " .. tostring(build) .. "; Zielbuild ist 71619. Bitte die Client-Abnahme prüfen.")
+        ns:Print(string.format(L["Forever build %s. GuildLoom targets build 71619. Please check the in-game test plan."],tostring(build)))
     end
 end
 frame:RegisterEvent("ADDON_LOADED")
@@ -89,16 +90,17 @@ frame:SetScript("OnEvent",function(_,event,...)
     end
 end)
 local function ready()
-    if not started then ns:Print("Wird gestartet. Bitte nach dem Login erneut versuchen."); return false end
+    if not started then ns:Print(L["GuildLoom is starting. Try again after login."]); return false end
     if not ns.Access:Active() then ns.AccessUI:Open();return false end
     return true
 end
 BINDING_HEADER_GUILDLOOM = "GuildLoom"
-BINDING_NAME_GUILDLOOM_TOGGLE = "GuildLoom-Hauptfenster öffnen / schließen"
+BINDING_NAME_GUILDLOOM_TOGGLE = L["Toggle the GuildLoom main window"]
 function GuildLoom_ToggleMain()
     if ready() then ns.UI:Toggle() end
 end
-SLASH_GUILDLOOMCHAT1 = "/bund"
+SLASH_GUILDLOOMCHAT1 = "/loom"
+SLASH_GUILDLOOMCHAT2 = "/bund"
 SlashCmdList.GUILDLOOMCHAT = function(text)
     if ready() then ns.Transport:OpenChat(text or "") end
 end
@@ -120,13 +122,15 @@ SlashCmdList.GUILDLOOM = function(text)
     elseif command == "map" then if ns.SuiteUI then ns.SuiteUI:Toggle("map") end
     elseif command == "reset" then
         ns.db.position = ns.Copy(ns.DEFAULTS.position); ns.db.hud=true; ns.db.scale=1; ns.db.hudAnchor="minimap"; ns:Changed()
-        ns:Print("HUD-Position und Größe zurückgesetzt.")
+        ns:Print(L["HUD position and size reset."])
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print("/bund [Text] – Enter sendet. /guildloom [show|zugang|suite|rooms|games|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]")
+        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [show|access|suite|rooms|games|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
     end
 end
-SLASH_GUILDLOOMGROUP1="/bundgruppe"
+SLASH_GUILDLOOMGROUP1="/loomgroup"
+SLASH_GUILDLOOMGROUP2="/bundgruppe"
 SlashCmdList.GUILDLOOMGROUP=function(text) if ready() and ns.Activities then local ok,err=ns.Activities:OpenRoom("group",text);if not ok and err then ns:Print(err) end end end
-SLASH_GUILDLOOMTRADE1="/bundhandel"
+SLASH_GUILDLOOMTRADE1="/loomtrade"
+SLASH_GUILDLOOMTRADE2="/bundhandel"
 SlashCmdList.GUILDLOOMTRADE=function(text) if ready() and ns.Activities then local ok,err=ns.Activities:OpenRoom("trade",text);if not ok and err then ns:Print(err) end end end

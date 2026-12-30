@@ -1,69 +1,69 @@
-# Unabhängiges Review des 0.2-Arbeitsstands
+# Independent review of the 0.2 development build
 
-Stand: 30.12.2026, vor dem abschließenden Versions-/Release-Commit. Gelesen: Core, Bootstrap, Features, Activities, UI, SuiteUI, TOC und Bindings. Im ursprünglichen Review wurden keine Laufzeitdateien geändert. Die ursprünglichen Befunde bleiben unten zur Nachvollziehbarkeit dokumentiert; die Nachprüfung der inzwischen erfolgten Korrekturen steht in der folgenden Tabelle.
+The review took place on December 30, 2026, before the final version and release commit. It covered Core, Bootstrap, Features, Activities, UI, SuiteUI, the TOC and Bindings. The initial review left all runtime files unchanged. The table summarizes the follow-up checks. The original findings appear below for traceability.
 
-## Nachprüfung
+## Follow-up checks
 
-| Ursprünglicher Befund | Status nach Korrektur | Überprüfung |
+| Original finding | Status after fixes | Verification |
 | --- | --- | --- |
-| P1 Gildenbezug privilegierter Änderungen | Behoben | Dasselbe Reproduktionsskript verweigert jetzt die OFFICE-Änderung nach dem Gildenwechsel. `Allowed` erhält `old.guild`; `CanBook(targetGuild)` und Löschungen prüfen die betroffene Gilde ebenfalls. |
-| P2 ungültiger Schema-Datentyp | Behoben | `schema="corrupt"` verursacht keinen Lua-Fehler mehr. Der Code sichert den ungültigen Stand und lädt kontrolliert Standardwerte. |
-| P2 Themenchannel-Kollision | Behoben für den reproduzierten Fall | Die zwei Hauptchannels mit identischen ersten 23 Zeichen erhalten unterschiedliche Themenräume. Die Ableitung berücksichtigt nun vollständigen Channelnamen und Verbundkennung. |
-| P2 falscher Erfolg bei unbekannter Gebietskarte | Behoben | Der Reproduktionsfall liefert `nil` mit verständlicher Fehlermeldung; die alte Karte wird nicht mehr als Erfolg ausgegeben. |
-| P2 Bindings im allgemeinen TOC-Lader | Statisch behoben | `Bindings.xml` bleibt im Addon-Hauptordner und steht nicht mehr in der TOC-Dateiliste; die Versions-/Paketprüfung bestätigt die Bindings-Datei gesondert. Die tatsächliche Client-XML-Abnahme bleibt offen. |
+| P1 Guild scope of privileged changes | Fixed | The same reproduction script now rejects the OFFICE update after a guild change. `Allowed` receives `old.guild`. Both `CanBook(targetGuild)` and deletion checks also verify the affected guild. |
+| P2 Invalid schema data type | Fixed | `schema="corrupt"` no longer causes a Lua error. The addon backs up the invalid state and loads defaults. |
+| P2 Topic channel collision | Fixed for the reproduced case | Two main channels with identical first 23 characters now get different topic rooms. The naming logic uses the full channel name and alliance ID. |
+| P2 False success for an unknown zone map | Fixed | The reproduction now returns `nil` with a clear error message. The previous map no longer counts as a successful result. |
+| P2 Bindings in the general TOC loader | Verified by static checks | `Bindings.xml` stays in the addon's root folder and no longer appears in the TOC file list. The version and package checks verify the bindings file separately. In-client XML testing remains open. |
 
-Zusätzlich wurde bei der Integration festgestellt, dass Transport-Peers bereits während eines unbestätigten Handshakes existieren können. `Services` akzeptiert WHISPER-Empfang, Abfragen und Versand nun ausschließlich bei `peer.confirmed==true`. Neue Regressionen prüfen den Empfangsschutz, fehlende Antworten auf Cache-Anfragen, gesperrte Publikation und das Stoppen bereits eingereihter Pakete bei unbestätigten Gegenstellen. Die Services-Suite besteht jetzt aus 84 bestandenen Assertions einschließlich echter Features-Integration.
+Integration also revealed that transport peers may exist before a handshake completes. `Services` now allows incoming WHISPER messages, queries and outgoing messages only when `peer.confirmed==true`. New regression tests check that unconfirmed peers cannot submit data, get responses to cache queries or receive published records. They also verify that packets already in the queue stop flowing to unconfirmed peers. All 84 assertions in the Services suite passed, including integration with the actual Features module.
 
-Die Gesamtsuite meldete bei der Nachprüfung zwei bestehende Features-Maptests mit inzwischen überholter Erfolgs-/Fallback-Erwartung. Sie müssen die korrigierte Rückgabe `nil,error` bei fehlender oder nicht eindeutiger Karten-ID erwarten. Dieser Testabgleich wurde an den zuständigen Testautor gemeldet. Die Lua-5.1-Syntax- und Versionsprüfung ist bestanden; daraus folgt weiterhin keine reale Clientabnahme.
+During the follow-up, the full suite flagged two pre-existing Features map tests that still expected the old success or fallback behavior. They needed to expect `nil,error` when the map ID was missing or ambiguous. The test author received the finding. The Lua 5.1 syntax and version checks passed. In-game verification remained open.
 
-## Ursprüngliche konkrete Befunde
+## Original findings
 
-### P1 – Gildenwechsel umgeht den Gildenbezug einer privilegierten Änderung
+### P1 – Switching guilds bypasses the guild scope of a privileged update
 
-**Pfad:** `GuildLoom/Features.lua:160`, insbesondere der Aufruf von `Allowed(old.kind, fields)` in Zeile 164.
+The affected code was in `GuildLoom/Features.lua:160`, specifically the call to `Allowed(old.kind, fields)` on line 164.
 
-Ein Charakter erstellt als Gildenmeister von `stories` einen OFFICE-Datensatz, wechselt anschließend zu `ZDF Fernsehgarten` und ist dort Gildenmeister. Nach `Features:Reconfigure()` lässt sich der alte OFFICE-Datensatz erfolgreich ändern; sein `guild` bleibt `stories`. `Allowed` prüft die jetzige native Berechtigung, ohne sie gegen `old.guild` zu binden. Dass beide Gilden zum selben Verbund gehören und die Datensätze absichtlich gemeinsam sichtbar bleiben, darf keine Schreibberechtigung auf die frühere Gilde erzeugen. Das gleiche Muster betrifft den gildenbezogenen Buchungstyp.
+A character creates an OFFICE record as guild master of `stories`, switches to `ZDF Fernsehgarten` and becomes guild master there. After `Features:Reconfigure()`, the character can edit the old OFFICE record even though its `guild` remains `stories`. `Allowed` checks the current native permission without checking it against `old.guild`. Both guilds belong to the same alliance and intentionally share their record history. Shared visibility must not grant write access to records from the previous guild. The same issue affects guild ledger entries.
 
-**Reproduziert:** Update erfolgreich bei `nativeGuild=ZDF Fernsehgarten`, `recordGuild=stories`. Vor einer privilegierten Änderung die aktuelle native Berechtigung ausdrücklich für die Gilde des bestehenden Datensatzes prüfen. Die gemeinsam sichtbare Historie kann dabei erhalten bleiben. Entsprechende Lösch-/Widerrufsregeln ebenfalls bewusst festlegen.
+The update succeeded with `nativeGuild=ZDF Fernsehgarten` and `recordGuild=stories`. Before any privileged change, check the character's current native permission for the guild that owns the existing record. Keep the shared history visible and define the corresponding rules for deletion and revocation.
 
-### P2 – Nichtnumerische gespeicherte Schema-Version verhindert den gesamten Start
+### P2 – A nonnumeric saved schema version prevents startup
 
-**Pfad:** `GuildLoom/Core.lua:141`.
+The affected code was in `GuildLoom/Core.lua:141`.
 
-`GuildLoomDB={schema="corrupt"}` führt beim Vergleich mit der numerischen Default-Version zu `attempt to compare number with string`. Die vorhandene Sicherungs-/Reparaturlogik wird nicht erreicht. Ein beschädigtes einzelnes SavedVariables-Feld legt somit das komplette Addon lahm. Vor dem Versionsvergleich den Datentyp und eine gültige ganzzahlige Version prüfen; ungültige Daten sichern und kontrolliert behandeln.
+With `GuildLoomDB={schema="corrupt"}`, comparing the saved schema with the numeric default version raises `attempt to compare number with string`. Execution stops before the backup and repair logic runs. One damaged SavedVariables field can therefore disable the entire addon. Validate the type and require a valid integer version before comparing versions. Back up invalid data and handle it explicitly.
 
-**Reproduziert:** `pcall(ns.Initialize)` liefert `false` mit dem genannten Fehler.
+The reproduction returned `false` and the error above from `pcall(ns.Initialize)`.
 
-### P2 – Unterschiedliche gültige Verbünde können denselben Themenchannel erhalten
+### P2 – Distinct valid alliances can share the same topic channel
 
-**Pfad:** `GuildLoom/Activities.lua:13` und `:14`.
+The affected lines were `GuildLoom/Activities.lua:13` and `:14`.
 
-Gruppen- und Handelschannel werden allein aus den ersten 23 Zeichen des Hauptchannels abgeleitet. Die gültigen Hauptchannels `AAAAAAAAAAAAAAAAAAAAAAAOne` und `AAAAAAAAAAAAAAAAAAAAAAATwo` erzeugen daher beide `AAAAAAAAAAAAAAAAAAAAAAAGruppe` und denselben Handelsraum. Die eigentlichen Hauptchannels bleiben verschieden, Themenchat wird jedoch unbeabsichtigt vermischt. Die normale Öffentlichkeit eines Custom-Channels beseitigt diesen Routingfehler nicht.
+The group and trade channels use only the first 23 characters of the main channel name. The valid main channels `AAAAAAAAAAAAAAAAAAAAAAAOne` and `AAAAAAAAAAAAAAAAAAAAAAATwo` therefore both produce `AAAAAAAAAAAAAAAAAAAAAAAGruppe` and the same trade room. The main channels remain separate, but the topic rooms mix conversations. The public nature of custom channels does not resolve this routing error.
 
-**Reproduziert:** Gleichheit beider abgeleiteten Gruppenchannels. Die vollständige Hauptchannel-Identität muss die Themenraumnamen unterscheidbar beeinflussen, oder Themenchannel müssen ausdrücklich und eindeutig konfiguriert werden.
+The reproduction confirmed that both derived group channel names were identical. Use the complete main channel identity to distinguish topic room names, or require explicit, unique topic channel names in the configuration.
 
-### P2 – Nicht auflösbares Gebiet wird als erfolgreich geöffnete Gebietskarte gemeldet
+### P2 – An unresolved zone is reported as a successful map selection
 
-**Pfad:** `GuildLoom/Activities.lua:108`.
+The affected code was in `GuildLoom/Activities.lua:108`.
 
-Wenn kein eindeutiger nativer Kartenkatalog-Eintrag für das ausgewählte Gebiet existiert, bleibt `id=nil`. Dennoch öffnet `OpenMap` die vorhandene Weltkarte und liefert `true`; die Oberfläche meldet Erfolg. Die Karte kann weiterhin ein völlig anderes zuvor ausgewähltes Gebiet zeigen. Für nicht auflösbare oder mehrdeutige Gebiete sollte eine verständliche Rückmeldung erscheinen oder der Rückfall auf die allgemeine Karte ausdrücklich benannt werden.
+When the selected zone has no unique entry in the native map catalog, `id` remains `nil`. Even so, `OpenMap` opens the existing world map and returns `true`. The UI reports success while the map may still show a different, previously selected zone. For missing or ambiguous zones, return a clear message or explain that the general map opened instead.
 
-**Reproduziert:** `OpenMap("Unavailable Zone")` liefert `true`, während die aktive Karte unverändert `41` bleibt.
+In the reproduction, `OpenMap("Unavailable Zone")` returned `true` while the active map remained `41`.
 
-### P2 – Bindings-Datei wird zusätzlich durch den allgemeinen TOC-XML-Lader geladen
+### P2 – The general TOC XML loader loads the bindings file a second time
 
-**Pfad:** `GuildLoom/GuildLoom.toc`, letzter Dateieintrag `Bindings.xml`.
+The last file entry in `GuildLoom/GuildLoom.toc` was `Bindings.xml`.
 
-Die Bindings-Datei wird vom WoW-Client bereits über seinen eigenen Bindings-Lader gefunden. Der zusätzliche TOC-Eintrag gibt ihre `Bindings`-/`Binding`-Elemente an den allgemeinen XML-Lader und kann dessen Warnungen über nicht erkannte XML-Elemente auslösen. Die Lua-Tests prüfen diesen clientseitigen XML-Pfad nicht. Die Datei im Addon-Hauptordner behalten und aus der normalen TOC-Dateiliste entfernen; ihre Existenz weiterhin separat beim Paketbau prüfen.
+WoW already finds the file through its dedicated bindings loader. The extra TOC entry sends its `Bindings` and `Binding` elements to the general XML loader, which can warn about unknown XML elements. Lua tests do not exercise this client-side XML path. Keep the file in the addon's root folder, remove it from the standard TOC file list and continue checking for it separately during packaging.
 
-Quelle: [Warcraft Wiki – Creating key bindings](https://warcraft.wiki.gg/wiki/HOWTO%3A_Use_Bindings.xml_to_create_key_bindings_for_your_AddOn). Auch die untersuchte Referenz hält `Bindings.xml` ausdrücklich außerhalb ihrer TOC-Liste.
+See [Warcraft Wiki's guide to creating key bindings](https://warcraft.wiki.gg/wiki/HOWTO%3A_Use_Bindings.xml_to_create_key_bindings_for_your_AddOn). The reference project also explicitly keeps `Bindings.xml` out of its TOC list.
 
-## Nachvollziehbarkeit der Prüfung
+## How the review was conducted
 
-Die ersten vier Befunde wurden mit den tatsächlichen Core-/Features-/Activities-Modulen und kleinen isolierten API-Mocks reproduziert. Das Reproduktionsskript liegt nur im temporären Verzeichnis und verändert keine Projektdaten. Dies ist keine echte Forever-Client-Abnahme. Native Einladung über `C_GuildInfo.Invite` ist im aktuellen Forever-API-Verzeichnis vorhanden; daraus ergab sich kein zusätzlicher Befund. Quelle: [Forever GuildInfoDocumentation](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/GuildInfoDocumentation.lua).
+The reviewer reproduced the first four findings using the actual Core, Features and Activities modules with small, isolated API mocks. The reproduction script lived only in a temporary directory and left project data unchanged. The review did not include testing in the Forever client. The [Forever guild API documentation](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/GuildInfoDocumentation.lua) listed native invitations through `C_GuildInfo.Invite` at the time of review, so this raised no further finding.
 
-## Lieferumfang gegenüber dem Nutzerauftrag
+## Coverage of the original request
 
-Der derzeitige Stand ist keine vollständige funktionale Entsprechung der gesamten Referenz. Insbesondere fehlen ein Mehrspielerspiel, Farkle/Arena/Turniere, private gildenübergreifende Rollenräume, die automatische Verarbeitung eingehender `JOIN`-Whispers, native Kartenpins, automatische Trade-/Mail-Zahlungsbeobachtung und die vollständigen Moderations-/Planungsabläufe. Das vorhandene Spiel ist eine echte lokale Partie gegen den Computer; die Karte ist eine Zonenliste mit nativer Kartenöffnung; Rekrutierung erfolgt über das manuelle Bewerbungsmodell.
+The 0.2 build covered only part of the reference project's functionality. Missing features included multiplayer games, Farkle, arenas and tournaments, private cross-guild role channels, automatic handling of incoming `JOIN` whispers, native map pins, automatic payment tracking through trade and mail, and full moderation and scheduling workflows. The available game supported local play against the computer. The map feature listed zones and opened the native map. Recruitment used a manual application process.
 
-Die inzwischen aktualisierte README kennzeichnet diese Grenzen zutreffend. Die historische FEATURE-MATRIX beschreibt an mehreren Stellen noch einen geplanten weitergehenden Ablauf; sie sollte zusätzlich den tatsächlichen 0.2-Stand ausweisen. Ein Release oder Abschlussbericht darf weder vollständige Referenzparität noch eine reale Clientabnahme behaupten. Diese offen benannten Unterschiede erfüllen den weitergehenden Nutzerwunsch nicht automatisch; sie bleiben Produktumfang, der gesondert weiter umzusetzen ist.
+The updated README accurately described those limits. The historical [feature matrix](FEATURE-MATRIX.md) still described more extensive planned workflows in several places and needed to show the actual 0.2 behavior alongside those plans. A release or final report must avoid claiming full feature parity or successful in-game verification. The remaining requests still required separate implementation.

@@ -1,10 +1,11 @@
 local ADDON, ns = ...
+local L = ns.L
 local A, W = ns.Alliance, ns.UI.Widgets
 local unpack = unpack or table.unpack
 local V = { active="privacy", offset=0 }
 ns.AllianceUI=V
-local tabs={{"privacy","Freigaben"},{"diagnose","Chat & Status"},{"profile","Einladung"},
-    {"craft","Rezepte"},{"pvp","PvP & Karte"},{"stats","Aktivität"}}
+local tabs={{"privacy",L["Sharing"]},{"diagnose",L["Chat & status"]},{"profile",L["Invitation"]},
+    {"craft",L["Recipes"]},{"pvp",L["PvP & map"]},{"stats",L["Activity"]}}
 local function note(parent,value,x,y,width,size)
     local f=W.text(parent,size or 13,"TOPLEFT",x,-y,width)
     f:SetText(value)
@@ -52,8 +53,8 @@ local function privacy()
     p.prev=btn(p,"‹",22,0,32,function() cycleGuild(-1) end)
     p.guild=note(p,"",66,5,353,15)
     p.next=btn(p,"›",425,0,32,function() cycleGuild(1) end)
-    note(p,"Senden",510,5,95)
-    note(p,"Empfangen",633,5,110)
+    note(p,L["Send"],510,5,95)
+    note(p,L["Receive"],633,5,110)
     p.options={}
     for i,item in ipairs(ns.Categories) do
         local y=36+(i-1)*31
@@ -65,24 +66,24 @@ local function privacy()
                 local entry=V.draft[ns.db.guilds[V.index]:lower()][dir]
                 entry[category]=entry[category]==false
                 V:Refresh()
-                message(true,"Änderung vorgemerkt. „Speichern“ übernimmt alle Gilden.")
+                message(true,L["Change pending. Click Save to apply changes for all guilds."])
             end)
             p.options[category][dir]=b
         end
     end
     p.hint=note(p,"",24,321,710,12)
     wrap(p.hint,38)
-    p.save=btn(p,"Speichern",22,365,136,function()
+    p.save=btn(p,L["Save"],22,365,136,function()
         local c=ns.Copy(ns.db); c.sharing=ns.Copy(V.draft)
         local ok,err=ns:ApplyConfig(c)
-        message(ok,ok and "Freigaben gespeichert." or err)
+        message(ok,ok and L["Sharing settings saved."] or err)
     end)
-    btn(p,"Zurücksetzen",168,365,138,function()
+    btn(p,L["Reset"],168,365,138,function()
         V:LoadRules()
         V:Refresh()
-        message(true,"Ungespeicherte Änderungen verworfen.")
+        message(true,L["Unsaved changes discarded."])
     end)
-    btn(p,"Grundeinstellungen",544,365,188,function() V.window:Hide(); ns.UI:OpenSettings() end)
+    btn(p,L["General settings"],544,365,188,function() V.window:Hide(); ns.UI:OpenSettings() end)
     return p
 end
 function V:LoadRules()
@@ -96,7 +97,7 @@ function V:LoadRules()
 end
 local function makeChat()
     local p=panel()
-    note(p,"/bund im Chatfenster",24,6,155)
+    note(p,L["Chat tab for /loom"],24,6,155)
     p.tab=btn(p,"",184,0,316,function()
         local options=A:ChatTabs()
         local nextID=0
@@ -105,45 +106,45 @@ local function makeChat()
         end
         local c=ns.Copy(ns.db); c.chatTab=nextID
         local ok,err=ns:ApplyConfig(c)
-        message(ok,ok and "Chatfenster gespeichert. Klicke für das nächste Fenster erneut." or err)
+        message(ok,ok and L["Chat tab saved. Click again to select the next tab."] or err)
     end)
-    p.repair=btn(p,"Verbindung prüfen",533,0,198,function() message(A:Repair()); V:Refresh() end)
+    p.repair=btn(p,L["Check connection"],533,0,198,function() message(A:Repair()); V:Refresh() end)
     p.state=note(p,"",24,32,710,12); wrap(p.state,38)
     return p
 end
 local function profile()
     local p=panel()
     if ns.Access then
-        p.accessText=note(p,"Mitgliedschaften und vertrauliche Schlüssel werden unter Zugang verwaltet. Öffentliche GL1-Profilcodes sind keine Einladung mehr.",24,6,710,13)
+        p.accessText=note(p,L["Manage memberships and private keys under Access. Public GL1 profile codes no longer grant access."],24,6,710,13)
         wrap(p.accessText,65)
-        btn(p,"Zugang öffnen",24,94,260,function() if ns.AccessUI then V.window:Hide();ns.AccessUI:Open() end end)
+        btn(p,L["Open access"],24,94,260,function() if ns.AccessUI then V.window:Hide();ns.AccessUI:Open() end end)
         return p
     end
     p.code=input(p,22,0,437,2400)
     p.code:SetScript("OnTextChanged",function()
         V.pending=nil
         V.offset=0
-        p.apply.label:SetText("Vorschau")
+        p.apply.label:SetText(L["Preview"])
         V:Refresh()
     end)
-    p.copy=btn(p,"Eigener Code",472,1,128,function()
+    p.copy=btn(p,L["My code"],472,1,128,function()
         p.code:SetText(A:Profile())
         if p.code.SetFocus then p.code:SetFocus() end
         if p.code.HighlightText then p.code:HighlightText() end
-        message(true,"Strg+C kopiert den Code. Private Einstellungen sind nicht enthalten.")
+        message(true,L["Press Ctrl+C to copy the code. Your private settings are excluded."])
     end)
-    p.apply=btn(p,"Vorschau",612,1,119,function()
+    p.apply=btn(p,L["Preview"],612,1,119,function()
         local code=p.code:GetText()
         local candidate,err=A:ReadProfile(code)
         if not candidate then return message(false,err) end
         if V.pending~=code then
-            V.pending=code; V.offset=0; p.apply.label:SetText("Übernehmen")
+            V.pending=code; V.offset=0; p.apply.label:SetText(L["Apply"])
             V:Refresh()
-            return message(true,"Prüfe alle Gilden. Übernehmen ersetzt das Profil. Bei neuem Netz oder Chat werden Kontakte geleert.")
+            return message(true,L["Review all guilds. Applying replaces the profile. Changing the network or chat channel clears your contacts."])
         end
         local ok,why=ns:ApplyConfig(candidate)
-        if ok then V.pending=nil; V:LoadRules(); p.apply.label:SetText("Vorschau"); V:Refresh() end
-        message(ok,ok and "Profil übernommen. Der Code bestätigt keine Mitgliedschaft." or why)
+        if ok then V.pending=nil; V:LoadRules(); p.apply.label:SetText(L["Preview"]); V:Refresh() end
+        message(ok,ok and L["Profile applied. The code does not verify membership."] or why)
     end)
     p.details=note(p,"",24,33,710,12); wrap(p.details,38)
     return p
@@ -151,21 +152,21 @@ end
 local function craft()
     local p=panel()
     p.search=input(p,22,0,255,90)
-    p.scan=btn(p,"Einlesen",288,1,105,function() message(A:Scan()); V:Refresh() end)
-    p.prof=btn(p,"Beruf",404,1,161,function()
+    p.scan=btn(p,L["Scan"],288,1,105,function() message(A:Scan()); V:Refresh() end)
+    p.prof=btn(p,L["Profession"],404,1,161,function()
         local names={}
         for name in pairs(A.recipes) do names[#names+1]=name end
         table.sort(names)
         for i,name in ipairs(names) do if name==A.lastProfession then A.lastProfession=names[i%#names+1]; break end end
         V.confirm=nil; V:Refresh()
     end)
-    p.send=btn(p,"Liste teilen",576,1,155,function()
+    p.send=btn(p,L["Share list"],576,1,155,function()
         local name=A.lastProfession
-        if not name or not A.recipes[name] then return message(false,"Öffne erst dein Berufsfenster.") end
+        if not name or not A.recipes[name] then return message(false,L["Open your profession window first."]) end
         if V.confirm~=A.recipes[name] then
             V.confirm=A.recipes[name]
-            p.send.label:SetText("Bestätigen")
-            return message(true,#A.recipes[name].." sichtbare Rezepte ersetzen die geteilte Liste für "..name..". "..ns:SharingLabel("CRAFT"))
+            p.send.label:SetText(L["Confirm"])
+            return message(true,string.format(L["%d visible recipes will replace your shared list for %s."],#A.recipes[name],name).." "..ns:SharingLabel("CRAFT"))
         end
         V.confirm=nil
         message(A:PublishRecipes(name)); V:Refresh()
@@ -180,16 +181,16 @@ local function pvp()
         if V.confirm~=action then
             V.confirm=action
             V:Refresh()
-            return message(true,"Bestätigen teilt deine aktuelle Position für 2 Minuten. "..ns:SharingLabel("HELP"))
+            return message(true,L["Confirm to share your current location for 2 minutes."].." "..ns:SharingLabel("HELP"))
         end
         V.confirm=nil
         message(A:SendPoint(action=="help"))
         V:Refresh()
     end
-    p.help=btn(p,"PvP-Hilferuf",22,0,178,function() confirm("help") end)
-    p.point=btn(p,"Standort teilen",214,0,178,function() confirm("point") end)
-    btn(p,"Abbrechen",411,0,125,function() V.confirm=nil; message(true,""); V:Refresh() end)
-    p.hint=note(p,"Einmalige Meldung ohne Nachverfolgung. Klick auf eine Zeile setzt den Wegpunkt und ersetzt den bisherigen. Nur für freigegebene Gilden.",24,30,706,12)
+    p.help=btn(p,L["Call for PvP help"],22,0,178,function() confirm("help") end)
+    p.point=btn(p,L["Share location"],214,0,178,function() confirm("point") end)
+    btn(p,L["Cancel"],411,0,125,function() V.confirm=nil; message(true,""); V:Refresh() end)
+    p.hint=note(p,L["Shares your location once with approved guilds. There is no tracking. Click a row to replace your current waypoint."],24,30,706,12)
     wrap(p.hint,40)
     return p
 end
@@ -216,11 +217,11 @@ function V:Create()
     self.tabs={}
     for i,t in ipairs(tabs) do
         local id=t[1]
-        self.tabs[id]=btn(frame,id=="profile" and ns.Access and "Zugang" or t[2],22+(i-1)*122,53,113,function() V:Open(id) end)
+        self.tabs[id]=btn(frame,id=="profile" and ns.Access and L["Access"] or t[2],22+(i-1)*122,53,113,function() V:Open(id) end)
     end
     self.panels={privacy=privacy(),diagnose=makeChat(),profile=profile(),pvp=pvp(),craft=craft(),stats=panel()}
     self.panels.stats.summary=note(self.panels.stats,"",23,0,700,14)
-    note(self.panels.stats,"Aktueller Stand der vollständigen Listen. Fehlende Daten erscheinen als Fragezeichen.",23,32,710,12)
+    note(self.panels.stats,L["Showing the latest complete rosters. A question mark indicates missing data."],23,32,710,12)
     self.table=panel()
     self.table:EnableMouse(false)
     self.columns={}
@@ -245,72 +246,72 @@ function V:Create()
         row:SetScript("OnLeave",function(b) b.hovered=nil; if GameTooltip then GameTooltip:Hide() end; V:Refresh() end)
         row:SetScript("OnClick",function(b) if b.item and b.item.action then b.item.action() end end)
     end
-    btn(self.table,"Zurück",22,365,108,function() move(-PAGE) end)
+    btn(self.table,L["Back"],22,365,108,function() move(-PAGE) end)
     self.range=note(self.table,"",147,370,411)
-    btn(self.table,"Weiter",622,365,108,function() move(PAGE) end)
+    btn(self.table,L["Next"],622,365,108,function() move(PAGE) end)
     self.status=note(frame,"",24,505,715,12); wrap(self.status,46)
 end
 local function whisper(owner)
     local f=ChatFrameUtil and ChatFrameUtil.SendTell or ChatFrame_SendTell
     if f then f(owner)
-    else message(false,"Flüsterfunktion nicht verfügbar.") end
+    else message(false,L["Whispering is unavailable."]) end
 end
 function V:Data(p)
     local rows={}
     if self.active=="diagnose" then
         local summary,joined=A:Diagnostics()
-        local label="Standardfenster (Ersatz)"
+        local label=L["Default chat tab (fallback)"]
         for _,t in ipairs(A:ChatTabs()) do if t.id==ns.db.chatTab then label=t.name end end
         p.tab.label:SetText(ns:SafeText(label))
-        p.state:SetText(ns:SafeText((joined and "Kanal beigetreten" or "Kanal fehlt").." · "..ns.db.channel.." · "..ns:Status()))
+        p.state:SetText(ns:SafeText((joined and L["Joined channel"] or L["Channel unavailable"]).." · "..ns.db.channel.." · "..ns:Status()))
         for _,r in ipairs(summary.guilds) do
-            local age=r.age and math.floor(r.age).." s" or "noch keine"
-            rows[#rows+1]={r.name,r.link,r.fresh and ("vor "..age) or "? · "..age, r.reporter~="" and r.reporter or "–"}
+            local age=r.age and string.format(L["%d s ago"],math.floor(r.age)) or L["No roster yet"]
+            rows[#rows+1]={r.name,r.link,r.fresh and age or "? · "..age, r.reporter~="" and r.reporter or "–"}
         end
-        return {"Gilde","Verbindung","Letzte gültige Liste","Gemeldet von"},rows
+        return {L["Guild"],L["Connection"],L["Last valid roster"],L["Reported by"]},rows
     elseif self.active=="profile" then
         if ns.Access then
-            p.accessText:SetText(ns:SafeText(ns.Access:Status().." · Vertrauliche Schlüssel und Mitglieder unter Zugang verwalten."))
+            p.accessText:SetText(ns:SafeText(ns.Access:Status().." · "..L["Manage private keys and members under Access."]))
             return {"","","",""},{}
         end
         local c=self.pending and A:ReadProfile(self.pending) or ns.db
         p.code:SetFont(W.theme().font,13)
-        p.details:SetText(ns:SafeText((self.pending and "Vorschau" or "Aktuelles Profil").." · "..c.label.." · "..c.network.." · "..c.channel.."\nCode einfügen und prüfen. Neue Gilden verwenden zunächst die Standardfreigaben."))
-        for i,g in ipairs(c.guilds) do rows[#rows+1]={g,"Gilde "..i,ns:IsMemberGuild(g) and "Bereits im Profil" or "Neue Gilde",""} end
-        return {"Gildenname","Reihenfolge","Status",""},rows
+        p.details:SetText(ns:SafeText((self.pending and L["Preview"] or L["Current profile"]).." · "..c.label.." · "..c.network.." · "..c.channel.."\n"..L["Paste and review the code. New guilds start with the default sharing settings."]))
+        for i,g in ipairs(c.guilds) do rows[#rows+1]={g,string.format(L["Guild %d"],i),ns:IsMemberGuild(g) and L["Already in profile"] or L["New guild"],""} end
+        return {L["Guild name"],L["Order"],"Status",""},rows
     elseif self.active=="craft" then
         p.search:SetFont(W.theme().font,13)
-        p.prof.label:SetText(ns:SafeText(A.lastProfession or "Kein Beruf"))
+        p.prof.label:SetText(ns:SafeText(A.lastProfession or L["No profession"]))
         local pending=self.confirm and self.confirm==A.recipes[A.lastProfession]
-        p.send.label:SetText(pending and "Bestätigen" or "Liste teilen")
-        p.hint:SetText(ns:SafeText("Suche nach Rezept, Beruf oder Spieler. Berufsfenster öffnen erfasst sichtbare Rezepte lokal. Klick auf einen Anbieter flüstert. "..ns:SharingLabel("CRAFT")))
+        p.send.label:SetText(pending and L["Confirm"] or L["Share list"])
+        p.hint:SetText(ns:SafeText(L["Search by recipe, profession or player. Open a profession to scan visible recipes locally. Click a crafter to whisper."].." "..ns:SharingLabel("CRAFT")))
         for _,r in ipairs(A:RecipeRows(p.search:GetText())) do
             local owner=r.owner
-            rows[#rows+1]={r.text,r.profession,owner,owner=="Lokal" and "Privat" or "Flüstern",
-                action=owner~="Lokal" and function() whisper(owner) end or nil}
+            rows[#rows+1]={r.text,r.profession,owner,r.isLocal and L["Private"] or L["Whisper"],
+                action=not r.isLocal and function() whisper(owner) end or nil}
         end
-        return {"Rezept / Angebot","Beruf","Anbieter","Aktion"},rows
+        return {L["Recipe / offer"],L["Profession"],L["Crafter"],L["Action"]},rows
     elseif self.active=="pvp" then
-        p.help.label:SetText(self.confirm=="help" and "Ruf bestätigen" or "PvP-Hilferuf")
-        p.point.label:SetText(self.confirm=="point" and "Punkt bestätigen" or "Standort teilen")
+        p.help.label:SetText(self.confirm=="help" and L["Confirm call"] or L["Call for PvP help"])
+        p.point.label:SetText(self.confirm=="point" and L["Confirm location"] or L["Share location"])
         for _,r in ipairs(A:Points()) do
             local point=r
             local zone=C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(r.map)
             local pos=string.format("%.1f / %.1f",r.x/10,r.y/10)
-            rows[#rows+1]={r.owner,r.help and "Hilfe gesucht" or "Standort",zone and zone.name or "Karte "..r.map,pos,
-                tip=r.owner.." · "..r.guild.." · "..pos.." · noch "..math.max(0,r.time+120-GetServerTime()).." s",
+            rows[#rows+1]={r.owner,r.help and L["Needs help"] or L["Location"],zone and zone.name or string.format(L["Map %d"],r.map),pos,
+                tip=r.owner.." · "..r.guild.." · "..pos.." · "..string.format(L["%d s left"],math.max(0,r.time+120-GetServerTime())),
                 action=function() message(A:Waypoint(point)) end}
         end
-        return {"Spieler","Meldung","Gebiet","Koordinaten"},rows
+        return {L["Player"],L["Report"],L["Zone"],L["Coordinates"]},rows
     else
         local summary=ns.Model:Summary()
-        p.summary:SetText(summary.online.." online · "..summary.fresh.." von "..summary.total.." Gilden aktuell")
+        p.summary:SetText(string.format(L["%d online · %d of %d guilds up to date"],summary.online,summary.fresh,summary.total))
         for _,r in ipairs(A:Statistics()) do
             rows[#rows+1]={r.guild,r.count and string.format("%d   /   %.1f",r.count,r.average) or "?",
                 r.count and string.format("%d   /   %d   /   %d",r.active,r.afk,r.dnd) or "?",
                 r.count and activity(r.zone)..(r.players>0 and " ("..r.players..")" or "") or "?"}
         end
-        return {"Gilde","Online / Ø Stufe","Aktiv / AFK / DND","Häufigstes Gebiet"},rows
+        return {L["Guild"],L["Online / Avg. level"],L["Active / AFK / DND"],L["Most common zone"]},rows
     end
 end
 
@@ -320,7 +321,7 @@ function V:Refresh(timer)
     if self.configKey~=ns.db.network.."\031"..table.concat(ns.db.guilds,"\031") then
         self:LoadRules(); self.confirm=nil; self.pending=nil
     end
-    self.title:SetText(ns:SafeText(ns.db.label.."  ·  Verbundoptionen"))
+    self.title:SetText(ns:SafeText(ns.db.label.."  ·  "..L["Alliance options"]))
     self.title:SetTextColor(unpack(W.theme().accent))
     for k,b in pairs(self.tabs) do
         self.panels[k]:SetShown(k==self.active)
@@ -335,12 +336,12 @@ function V:Refresh(timer)
             for dir,b in pairs(directions) do
                 local rule=self.draft[guild:lower()][dir]
                 local on=rule[category]~=false
-                b.label:SetText(on and "Ein" or "Aus")
+                b.label:SetText(on and L["On"] or L["Off"])
                 b.label:SetTextColor(unpack(on and W.theme().accent or W.theme().muted))
             end
         end
-        p.hint:SetText((ns.db.shareRoster and "Pro Gilde und Richtung." or "Gesamter Austausch ist ausgeschaltet.")..
-            " Bewerbungen, Entscheidungen, Kasse und Notizen bleiben lokal. Ohne Gebiet gibt es keine Kartenpunkte. Ein Standort wird nur nach Bestätigung gesendet.")
+        p.hint:SetText((ns.db.shareRoster and L["Set sending and receiving separately for each guild."] or L["All sharing is off."])..
+            " "..L["Applications, decisions, ledger and notes stay local. Map pins require zone sharing. Confirm before sharing your location."])
         return
     end
     for _,row in ipairs(self.rows) do if row.hovered then return end end
@@ -355,7 +356,7 @@ function V:Refresh(timer)
             for j,f in ipairs(row.cells) do f:SetText(ns:SafeText(row.item[j])) end
         end
     end
-    self.range:SetText(#items==0 and "Keine Einträge" or (self.offset+1).."–"..math.min(#items,self.offset+PAGE).." von "..#items)
+    self.range:SetText(#items==0 and L["No entries"] or string.format(L["%d–%d of %d"],self.offset+1,math.min(#items,self.offset+PAGE),#items))
 end
 function V:Open(id)
     if ns.Access and (id=="profile" or not ns.Access:Active()) then
@@ -367,7 +368,7 @@ function V:Open(id)
     if not self.window:IsShown() then self:LoadRules() end
     self.active=self.panels[id] and id or "privacy"
     self.offset,self.confirm,self.pending=0,nil,nil
-    if self.panels.profile.apply then self.panels.profile.apply.label:SetText("Vorschau") end
+    if self.panels.profile.apply then self.panels.profile.apply.label:SetText(L["Preview"]) end
     for _,row in ipairs(self.rows) do row.hovered=nil end
     self.window:SetScale(math.min(1,(UIParent:GetWidth()-20)/770,(UIParent:GetHeight()-20)/566))
     self.window:Show()

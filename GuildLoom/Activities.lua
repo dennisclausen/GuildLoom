@@ -1,9 +1,10 @@
 local ADDON, ns = ...
+local L = ns.L
 local A={history={},joined={},rooms={
-    {id="all",label="Verbund",description="Gemeinsamer WoW-Kanal mit Verbundpasswort."},
-    {id="group",label="Gruppensuche",description="Passwortgeschützter Kanal für Gruppen und Aktivitäten."},
-    {id="trade",label="Handel & Handwerk",description="Passwortgeschützter Kanal für Handel und Handwerk."},
-    {id="officer",label="Offiziere · eigene Gilde",description="Nativer Offizierschat deiner eigenen Gilde; WoW prüft den Zugriff."}}}
+    {id="all",label=L["Alliance"],description=L["Shared WoW channel with an alliance password."]},
+    {id="group",label=L["Group finder"],description=L["Password-protected channel for groups and activities."]},
+    {id="trade",label=L["Trade and professions"],description=L["Password-protected channel for trading and crafting."]},
+    {id="officer",label=L["Officers · Your guild"],description=L["Your guild’s officer chat. WoW checks your permissions."]}}}
 ns.Activities=A
 local function now() return GetServerTime and GetServerTime() or math.floor(GetTime and GetTime() or 0) end
 local function plain(v) return not(issecretvalue and issecretvalue(v)) end
@@ -26,42 +27,42 @@ local function officerAllowed()
 end
 function A:OpenRoom(room,value)
     value=value or ""
-    if ns.ChatGuard and not ns.Access then return nil,"Zugangsprüfung nicht verfügbar." end
-    if ns.Access and not ns.Access:Active() then return nil,"Kein aktiver Verbundzugang." end
+    if ns.ChatGuard and not ns.Access then return nil,L["Access checks are unavailable."] end
+    if ns.Access and not ns.Access:Active() then return nil,L["No active alliance membership."] end
     if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
-        return nil,"WoW pausiert den Chat."
+        return nil,L["WoW has paused chat."]
     end
     if room=="all" then return ns.Transport:OpenChat(value) end
     local prefix
     if room=="officer" then
-        if not officerAllowed() then return nil,"Der Offizierschat gehört zur eigenen Gilde. WoW prüft den Zugriff." end
+        if not officerAllowed() then return nil,L["Officer chat is for your own guild. WoW checks your permissions."] end
         prefix="/o "
     else
         local channel=self:Channel(room)
-        if not channel then return nil,"Unbekannter Raum." end
+        if not channel then return nil,L["Unknown room."] end
         if ns.Access then
-            if not ns.ChatGuard then return nil,"Geschützter Chat ist nicht verfügbar." end
+            if not ns.ChatGuard then return nil,L["Protected chat is unavailable."] end
             if not ns.ChatGuard:Ready(room) then
                 local ok,err=ns.ChatGuard:Join(room,DEFAULT_CHAT_FRAME)
                 if not ok then return nil,err end
-                if not ns.ChatGuard:Ready(room) then return nil,"Raum wird verbunden. Bitte danach erneut öffnen." end
+                if not ns.ChatGuard:Ready(room) then return nil,L["Joining the room. Open it again once connected."] end
             end
         end
         local id=GetChannelName and GetChannelName(channel)
-        if not plain(id) then return nil,"WoW pausiert den Chat." end
+        if not plain(id) then return nil,L["WoW has paused chat."] end
         if not id or id==0 then
-            if ns.Access then return nil,"Warte auf den Kanalbeitritt." end
-            if not JoinPermanentChannel then return nil,"Channel-API fehlt." end
+            if ns.Access then return nil,L["Waiting to join the channel."] end
+            if not JoinPermanentChannel then return nil,L["The channel API is unavailable."] end
             local ok=pcall(JoinPermanentChannel,channel,"",DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME:GetID() or 1,1)
-            if not ok then return nil,"WoW konnte den Raum nicht öffnen." end
+            if not ok then return nil,L["WoW could not open the room."] end
             self.joined[channel]=true
-            return nil,"Raum wird verbunden. Bitte danach erneut öffnen."
+            return nil,L["Joining the room. Open it again once connected."]
         end
         prefix="/"..id.." "
         if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddChannel then DEFAULT_CHAT_FRAME:AddChannel(channel) end
     end
     local open=ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
-    if not open then return nil,"Native Chateingabe fehlt." end
+    if not open then return nil,L["The WoW chat input is unavailable."] end
     open(prefix..value,DEFAULT_CHAT_FRAME)
     return true
 end
@@ -107,7 +108,7 @@ end
 function A:ZoneGroups(search)
     local groups={};search=ns.Trim(search):lower()
     for _,row in ipairs(ns.Model:Rows(nil,nil,GetTime and GetTime() or 0)) do
-        local zone=row.zone~="" and row.zone or "Unbekannt"
+        local zone=row.zone~="" and row.zone or L["Unknown"]
         if search=="" or (zone.." "..row.name.." "..row.guild):lower():find(search,1,true) then
             groups[zone]=groups[zone] or {zone=zone,count=0,players={}}
             local g=groups[zone];g.count=g.count+1;g.players[#g.players+1]=row
@@ -134,7 +135,7 @@ function A:OpenMap(zone)
         end
         if #matches==1 then id=matches[1] end
     end
-    if not id then return nil,"Für dieses Gebiet ist keine eindeutige native Karte verfügbar. Es wird keine andere Gebietskarte angezeigt." end
+    if not id then return nil,L["WoW could not identify a unique map for this zone."] end
     if not WorldMapFrame and UIParentLoadAddOn then UIParentLoadAddOn("Blizzard_WorldMap") end
     if WorldMapFrame then
         if not WorldMapFrame:IsShown() then
@@ -144,7 +145,7 @@ function A:OpenMap(zone)
         return true
     end
     if ToggleWorldMap then ToggleWorldMap();return true end
-    return nil,"Die Weltkarte ist in diesem Client nicht verfügbar."
+    return nil,L["The world map is unavailable on this client."]
 end
 local wins={{1,2,3},{4,5,6},{7,8,9},{1,4,7},{2,5,8},{3,6,9},{1,5,9},{3,5,7}}
 local order={5,1,3,7,9,2,4,6,8}
@@ -186,16 +187,17 @@ function A:FinishGame()
     self.game[field]=self.game[field]+1
     if ns.Features.saved then ns.Features.saved.gameStats={wins=self.game.wins,losses=self.game.losses,draws=self.game.draws} end
     local moves=0;for i=1,9 do if self.game.board[i]~="" then moves=moves+1 end end
-    local label=({won="Sieg",lost="Niederlage",draw="Unentschieden"})[self.game.status]
-    ns.Features:Create("GAME",{"Drei gewinnt · Computer",label,tostring(moves).." Züge · lokale Partie"})
+    -- Store the same result on every client. FormatRecord translates it for the reader.
+    local label=({won="Win",lost="Loss",draw="Draw"})[self.game.status]
+    ns.Features:Create("GAME",{"Tic-tac-toe · Computer",label,tostring(moves).." moves · local game"})
     return true
 end
 function A:Play(cell)
     if not self.game then self:NewGame() end
-    if type(cell)~="number" or cell~=math.floor(cell) or cell<1 or cell>9 then return nil,"Ungültiges Feld." end
-    if self.game.status~="playing" then return nil,"Partie beendet. Starte eine neue Partie." end
+    if type(cell)~="number" or cell~=math.floor(cell) or cell<1 or cell>9 then return nil,L["Invalid square."] end
+    if self.game.status~="playing" then return nil,L["The game is over. Start a new game."] end
     local b=self.game.board
-    if b[cell]~="" then return nil,"Dieses Feld ist belegt." end
+    if b[cell]~="" then return nil,L["This square is taken."] end
     b[cell]="X"
     if not self:FinishGame() then
         local best,chosen=-2,nil

@@ -1,7 +1,11 @@
 local ADDON, ns = ...
-ns.VERSION = "0.4.0"
+local L = ns.L
+ns.VERSION = "0.5.0"
 ns.PREFIX = "GLM4"
 ns.TARGET_BUILD = 71619
+-- Version 0.4 uses this literal to identify generated recipe batches on the
+-- wire and in saved records. Changing it would duplicate old listings.
+ns.RECIPE_PREFIX = "Rezepte · "
 ns.DEFAULTS = {
     schema = 1, network = "stories-zdf",
     label = "G‘schichten aus dem Fernsehgarten", labelVersion = 2,
@@ -59,10 +63,10 @@ function ns:GuildName(guild)
 end
 
 ns.Categories = {
-    {"roster","Online-Liste"}, {"zone","Aufenthaltsgebiet"}, {"notices","Pinnwand"},
-    {"events","Termine und Anmeldungen"}, {"groups","Gruppensuche und Anfragen"},
-    {"craft","Handwerk und Rezepte"}, {"polls","Umfragen und Stimmen"},
-    {"pvp","Freiwillige Kartenpunkte und Hilferufe"}, {"other","Ämter und Spielergebnisse"},
+    {"roster",L["Online roster"]}, {"zone",L["Zone"]}, {"notices",L["Notice board"]},
+    {"events",L["Events and sign-ups"]}, {"groups",L["Group finder and requests"]},
+    {"craft",L["Professions and recipes"]}, {"polls",L["Polls and votes"]},
+    {"pvp",L["Optional map pins and calls for help"]}, {"other",L["Offices and game results"]},
 }
 local categories = {}
 for _, item in ipairs(ns.Categories) do categories[item[1]] = true end
@@ -84,10 +88,10 @@ function ns:SharingLabel(kind)
     for _, guild in ipairs(self.db.guilds) do
         if self:Allows(guild, category, "send") then names[#names+1] = guild end
     end
-    if #names == 0 then return "Nur lokal" end
-    if #names == #self.db.guilds then return "Freigabe an den ganzen Verbund" end
-    if #names > 2 then return "Freigabe an " .. #names .. " Gilden · Details in den Verbundoptionen" end
-    return "Freigabe an " .. table.concat(names, ", ")
+    if #names == 0 then return L["Local only"] end
+    if #names == #self.db.guilds then return L["Shared with the entire alliance"] end
+    if #names > 2 then return string.format(L["Shared with %d guilds · See alliance options for details"],#names) end
+    return string.format(L["Shared with %s"],table.concat(names, ", "))
 end
 local function sharingKey(c)
     local denied = {}
@@ -104,38 +108,38 @@ local function sharingKey(c)
     return table.concat(denied, "\030")
 end
 function ns:ValidateConfig(candidate)
-    if type(candidate) ~= "table" then return nil, "Ungültige Einstellungen." end
+    if type(candidate) ~= "table" then return nil, L["Invalid settings."] end
     local c = copy(candidate)
     c.network, c.label, c.channel = trim(c.network), trim(c.label), trim(c.channel)
     if not c.network:match("^[a-zA-Z0-9_-]+$") or #c.network > 32 then
-        return nil, "Verbund-ID: 1–32 Buchstaben, Ziffern, _ oder -."
+        return nil, L["Use 1–32 letters, numbers, underscores or hyphens for the alliance ID."]
     end
-    if not clean(c.label, 48) then return nil, "Name der Gildenallianz: 1–48 Bytes ohne Steuerzeichen oder |." end
+    if not clean(c.label, 48) then return nil, L["The alliance name must be 1–48 bytes long and cannot contain control characters or |."] end
     if not c.channel:match("^[a-zA-Z][a-zA-Z0-9]+$") or #c.channel > 31 then
-        return nil, "Channel: 2–31 Buchstaben/Ziffern, mit Buchstaben beginnen."
+        return nil, L["The channel name must start with a letter and contain 2–31 letters or numbers."]
     end
     if type(c.guilds) ~= "table" or #c.guilds < 1 or #c.guilds > 32 then
-        return nil, "Bitte 1–32 Gilden angeben."
+        return nil, L["Enter 1–32 guilds."]
     end
     local seen = {}
     for i, guild in ipairs(c.guilds) do
         guild = trim(guild)
-        if not clean(guild, 64) then return nil, "Ungültiger Gildenname (maximal 64 Bytes)." end
-        if seen[guild:lower()] then return nil, "Gilde doppelt eingetragen: " .. guild end
+        if not clean(guild, 64) then return nil, L["Invalid guild name. Use up to 64 bytes."] end
+        if seen[guild:lower()] then return nil, string.format(L["Duplicate guild: %s"],guild) end
         seen[guild:lower()], c.guilds[i] = true, guild
     end
-    if type(c.contacts) ~= "table" or #c.contacts > 16 then return nil, "Maximal 16 Kontaktspieler." end
-    if type(c.sharing) ~= "table" then return nil, "Ungültige Freigaben." end
+    if type(c.contacts) ~= "table" or #c.contacts > 16 then return nil, L["You can add up to 16 contacts."] end
+    if type(c.sharing) ~= "table" then return nil, L["Invalid sharing settings."] end
     local sharing = {}
     for key, rule in pairs(c.sharing) do
-        if type(key) ~= "string" or type(rule) ~= "table" then return nil, "Ungültige Freigabe." end
+        if type(key) ~= "string" or type(rule) ~= "table" then return nil, L["Invalid sharing rule."] end
         key = key:lower()
         if seen[key] then
             local cleanRule = {send={}, receive={}}
             for dir, options in pairs(rule) do
-                if not cleanRule[dir] or type(options) ~= "table" then return nil, "Ungültige Richtung." end
+                if not cleanRule[dir] or type(options) ~= "table" then return nil, L["Invalid direction."] end
                 for category, yes in pairs(options) do
-                    if not categories[category] or type(yes) ~= "boolean" then return nil, "Ungültige Freigabe." end
+                    if not categories[category] or type(yes) ~= "boolean" then return nil, L["Invalid sharing rule."] end
                     if not yes then cleanRule[dir][category] = false end
                 end
             end
@@ -144,33 +148,33 @@ function ns:ValidateConfig(candidate)
     end
     c.sharing = sharing
     if type(c.chatTab) ~= "number" or c.chatTab ~= math.floor(c.chatTab) or c.chatTab < 0 or c.chatTab > 50 then
-        return nil, "Ungültiges Chatfenster."
+        return nil, L["Invalid chat window."]
     end
     seen = {}
     local contacts = {}
     for _, contact in ipairs(c.contacts) do
         local full = self:CanonicalName(contact)
-        if not full then return nil, "Ungültiger Kontaktspieler." end
+        if not full then return nil, L["Invalid contact."] end
         if not seen[full:lower()] then
             contacts[#contacts+1], seen[full:lower()] = full, true
         end
     end
     c.contacts = contacts
-    if c.style ~= "modern" and c.style ~= "classic" then return nil, "Stil muss modern oder classic sein." end
+    if c.style ~= "modern" and c.style ~= "classic" then return nil, L["Choose the Modern or Classic style."] end
     c.hudAnchor=c.hudAnchor or "minimap"
-    if c.hudAnchor~="minimap" and c.hudAnchor~="free" then return nil,"Ungültiger HUD-Anker." end
+    if c.hudAnchor~="minimap" and c.hudAnchor~="free" then return nil,L["Invalid HUD anchor."] end
     c.scale = tonumber(c.scale)
     if not c.scale or c.scale ~= c.scale or c.scale < 0.6 or c.scale > 2 then
-        return nil, "HUD-Skalierung: 0.6 bis 2.0."
+        return nil, L["Set the HUD scale between 0.6 and 2.0."]
     end
     for _, k in ipairs({ "locked", "hud", "shareRoster" }) do
-        if type(c[k]) ~= "boolean" then return nil, "Ungültige Option: " .. k end
+        if type(c[k]) ~= "boolean" then return nil, string.format(L["Invalid option: %s"],k) end
     end
     local p = c.position
     if type(p) ~= "table" or not points[p.point] or not points[p.relativePoint]
         or type(p.x) ~= "number" or type(p.y) ~= "number"
         or p.x ~= p.x or p.y ~= p.y or math.abs(p.x) > 10000 or math.abs(p.y) > 10000 then
-        return nil, "Ungültige HUD-Position."
+        return nil, L["Invalid HUD position."]
     end
     c.position = { point=p.point, relativePoint=p.relativePoint, x=p.x, y=p.y }
     c.schema = 1
@@ -186,12 +190,12 @@ function ns:Changed()
     if self.AllianceUI then self.AllianceUI:Refresh() end
 end
 function ns:Status()
-    return self.Transport and self.Transport:Status() or "Wird gestartet"
+    return self.Transport and self.Transport:Status() or L["Starting"]
 end
 function ns:ApplyConfig(candidate)
     local checked, err = self:ValidateConfig(candidate)
     if not checked then return nil, err end
-    if self.Access and not self.Access:Matches(checked) then return nil,"Geschlossene Allianz nur über Zugang wechseln." end
+    if self.Access and not self.Access:Matches(checked) then return nil,L["Use Access to switch alliances."] end
     if self.Access then self.Access.account.label=checked.label end
     local old = self.db
     self.db = checked
@@ -232,18 +236,18 @@ function ns:Initialize()
     local saved = type(GuildLoomDB) == "table" and GuildLoomDB or {}
     if saved.schema~=nil and (type(saved.schema)~="number" or saved.schema~=saved.schema or saved.schema~=math.floor(saved.schema) or saved.schema<1) then
         GuildLoomRecovery=copy(saved)
-        self:Print("Ungültige Einstellungs-Version gesichert; Standardwerte werden geladen.")
+        self:Print(L["GuildLoom backed up the invalid settings and will load the defaults."])
         saved={shareRoster=false}
     end
     if saved.schema and saved.schema > self.DEFAULTS.schema then
-        self:Print("Neuere Einstellungs-Version erkannt. Bitte GuildLoom aktualisieren; gespeicherte Daten bleiben erhalten.")
+        self:Print(L["Your settings require a newer version of GuildLoom. Update the addon to use them. Your saved data is intact."])
         return false
     end
     local merged = copy(self.DEFAULTS)
     if damaged then
         GuildLoomRecovery=GuildLoomDB
         merged.shareRoster=false
-        self:Print("Einstellungen beschädigt. Datenaustausch bis zur Prüfung deaktiviert.")
+        self:Print(L["Your settings are damaged. Review them before turning sharing back on."])
     end
     for k in pairs(self.DEFAULTS) do if saved[k] ~= nil then merged[k] = copy(saved[k]) end end
     if saved.position and not saved.hudAnchor then merged.hudAnchor="free" end
@@ -253,10 +257,10 @@ function ns:Initialize()
         GuildLoomRecovery = copy(saved)
         checked = copy(self.DEFAULTS)
         checked.shareRoster = false
-        self:Print("Einstellungen repariert: " .. err .. " Sicherung: GuildLoomRecovery.")
+        self:Print(string.format(L["GuildLoom repaired your settings. %s A backup is saved in GuildLoomRecovery."],err))
     elseif saved.labelVersion == nil and (saved.label == nil or checked.label == "Gildenbund") then
         -- Migrate the former placeholder once. A later explicit "Gildenbund" must stick.
-        checked.label = isStartAlliance(checked) and self.DEFAULTS.label or "Gildenbund"
+        checked.label = isStartAlliance(checked) and self.DEFAULTS.label or saved.label or L["Guild alliance"]
     elseif saved.labelVersion == 1 and checked.label == "Gschichten aus dem Fernsehgarten"
         and isStartAlliance(checked) then
         checked.label = self.DEFAULTS.label

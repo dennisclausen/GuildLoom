@@ -18,11 +18,11 @@ local function scenario(loggedIn, saved)
         else chunk=assert(loadfile("GuildLoom/"..name..".lua","t",env)) end
         chunk("GuildLoom",ns)
     end
-    load("Core")
+    load("Locale"); load("Core")
     ns.Access={Active=function() return true end,Start=function() ns:AccessChanged(true);return true end,OnEvent=function() end}
     ns.Crypto={}
     ns.ChatGuard={OnEvent=function() end}
-    ns.AccessUI={Refresh=function() end}
+    ns.AccessUI={Refresh=function() end, Open=function(self) self.opens=(self.opens or 0)+1 end}
     ns.UI={created=0,toggled=0,settings=0,refreshes=0}
     function ns.UI:Create() self.created=self.created+1 end
     function ns.UI:Toggle() self.toggled=self.toggled+1 end
@@ -52,6 +52,13 @@ do
     event("PLAYER_LOGIN")
     check(ns.UI.created==1 and ns.Transport.started==1,"startup idempotent")
     check(env.BINDING_HEADER_GUILDLOOM=="GuildLoom" and type(env.GuildLoom_ToggleMain)=="function","keybinding registered")
+    check(env.BINDING_NAME_GUILDLOOM_TOGGLE==ns.L["Toggle the GuildLoom main window"],"localized keybinding")
+    check(env.SLASH_GUILDLOOMCHAT1=="/loom" and env.SLASH_GUILDLOOMCHAT2=="/bund","both chat commands")
+    check(env.SLASH_GUILDLOOMGROUP1=="/loomgroup" and env.SLASH_GUILDLOOMGROUP2=="/bundgruppe","both group commands")
+    check(env.SLASH_GUILDLOOMTRADE1=="/loomtrade" and env.SLASH_GUILDLOOMTRADE2=="/bundhandel","both trade commands")
+    env.SlashCmdList.GUILDLOOM("access")
+    env.SlashCmdList.GUILDLOOM("zugang")
+    check(ns.AccessUI.opens==2,"both access commands open the same screen")
     env.GuildLoom_ToggleMain()
     check(ns.UI.toggled==1,"keybinding toggles main window")
     event("GUILD_ROSTER_UPDATE")

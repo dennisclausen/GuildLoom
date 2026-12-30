@@ -33,7 +33,7 @@ local function worldNew()
                 local m={from=c,prefix=prefix,packet=packet,distribution=distribution,target=target}
                 w.sent[#w.sent+1]=m;w.pending[#w.pending+1]=m;return 0
             end}
-        loadIn("Core",e,ns);ns.db=ns.Copy(ns.DEFAULTS)
+        loadIn("Locale",e,ns); loadIn("Core",e,ns);ns.db=ns.Copy(ns.DEFAULTS)
         ns.Access={}
         function ns.Access:Active() return c.active end
         function ns.Access:Home() return c.home end

@@ -121,7 +121,7 @@ local function worldNew(discovery)
         end }
         local ns = {}
         client.ns = ns
-        loadIn("GuildLoom/Core.lua", env, ns)
+        loadIn("GuildLoom/Locale.lua", env, ns); loadIn("GuildLoom/Core.lua", env, ns)
         ns.db = ns.Copy(ns.DEFAULTS)
         ns.db.contacts = contacts or {}
         for key, value in pairs(overrides or {}) do ns.db[key] = value end

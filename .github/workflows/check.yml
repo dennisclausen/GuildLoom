@@ -21,8 +21,12 @@ jobs:
         run: find GuildLoom tests -name '*.lua' -print0 | xargs -0 -n1 luac5.1 -p
       - name: Check versions and keybinding packaging
         run: node scripts/verify-release.mjs
-      - name: Run offline tests
+      - name: Check translation coverage and format arguments
+        run: node scripts/check-locales.mjs
+      - name: Run offline tests in English
         run: lua5.1 tests/run.lua
+      - name: Run offline tests in German
+        run: lua5.1 tests/run-de.lua
       - name: Simulate large alliance rosters
         run: lua5.1 scripts/benchmark.lua
       - name: Check authenticated roster and alt sessions

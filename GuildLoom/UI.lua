@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 local unpack = unpack or table.unpack
 
 local UI = {}
@@ -119,9 +120,9 @@ local function whisper(name)
 end
 
 local function ageLabel(age)
-    if not age then return "noch keine Meldung" end
-    if age < 60 then return string.format("vor %d s", math.max(0, math.floor(age))) end
-    return string.format("vor %d min", math.floor(age / 60))
+    if not age then return L["No updates yet."] end
+    if age < 60 then return string.format(L["Updated %d s ago"], math.max(0, math.floor(age))) end
+    return string.format(L["Updated %d min ago"], math.floor(age / 60))
 end
 
 local function guildSummary(summary)
@@ -160,7 +161,7 @@ function UI:ShowHover()
         self.hover.title = text(self.hover, 14, "TOPLEFT", 14, -13, 580)
         self.hover.subtitle = text(self.hover, 11, "TOPLEFT", 14, -34, 580)
         self.hover.headers = {}
-        for _, h in ipairs({ { "SPIELER", 14, 180 }, { "STUFE", 199, 38 }, { "GILDE", 244, 165 }, { "GEBIET", 416, 178 } }) do
+        for _, h in ipairs({ { L["PLAYER"], 14, 180 }, { L["LEVEL"], 199, 38 }, { L["GUILD"], 244, 165 }, { L["ZONE"], 416, 178 } }) do
             local label = text(self.hover, 11, "TOPLEFT", h[2], -56, h[3])
             label:SetText(h[1])
             self.hover.headers[#self.hover.headers + 1] = label
@@ -207,7 +208,7 @@ function UI:ShowHover()
     self.hover.title:SetWidth(modern and 472 or 580)
     self.hover.headers[3]:SetWidth(modern and 74 or 165)
     self.hover.headers[4]:SetWidth(modern and 158 or 178)
-    self.hover.title:SetText(safe(ns.db.label) .. "  ·  " .. summary.online .. " online")
+    self.hover.title:SetText(safe(ns.db.label) .. "  ·  " .. string.format(L["%d online"], summary.online))
     self.hover.subtitle:SetText(guildSummary(summary))
     self.hover.subtitle:SetTextColor(unpack(theme().muted))
     for _, header in ipairs(self.hover.headers) do header:SetTextColor(unpack(theme().muted)) end
@@ -229,14 +230,14 @@ function UI:ShowHover()
             row.guild:SetText(safe(item.affiliation or (modern and ns.Model:GuildTag(item.guild) or item.guild)))
             row.zone:ClearAllPoints();row.zone:SetPoint("TOPLEFT",modern and 312 or 402,0)
             row.zone:SetWidth(modern and 158 or 178)
-            row.zone:SetText(safe(item.zone ~= "" and item.zone or "Unbekannt"))
+            row.zone:SetText(safe(item.zone ~= "" and item.zone or L["Unknown"]))
             row.zone:SetTextColor(unpack(item.sameZone and theme().accent or theme().text))
         end
     end
     self.hover.headers[4]:ClearAllPoints();self.hover.headers[4]:SetPoint("TOPLEFT",modern and 326 or 416,-56)
     self.hover.subtitle:SetWidth(modern and 472 or 580);self.hover.footer:SetWidth(modern and 472 or 580)
-    self.hover.footer:SetText(total>count and string.format("%d weitere · Mausrad: blättern · Rechtsklick: Aktionen",total-count)
-        or "Linksklick: flüstern · Rechtsklick: Aktionen")
+    self.hover.footer:SetText(total>count and string.format(L["%d more · Scroll for more players · Right-click for actions"],total-count)
+        or L["Left-click to whisper · Right-click for actions"])
     self.hover.footer:SetTextColor(unpack(theme().muted))
     backdrop(self.hover, true)
     self.hover:Show()
@@ -301,21 +302,21 @@ function UI:PlayerTooltip(owner,item)
     if not item or not GameTooltip then return end
     GameTooltip:SetOwner(owner,"ANCHOR_RIGHT");GameTooltip:SetText(safe(item.name))
     GameTooltip:AddLine(safe(item.guild),1,.82,.36)
-    if item.affiliation then GameTooltip:AddLine("Verbundzuordnung: "..safe(item.affiliation),.8,.85,.9,true) end
-    if item.obsolete then GameTooltip:AddLine("Keine aktuelle Onlinemeldung.",1,.65,.3) end
-    GameTooltip:AddLine("Aktualisiert "..ageLabel(item.age),.7,.7,.7)
+    if item.affiliation then GameTooltip:AddLine(string.format(L["Alliance role · %s"],safe(item.affiliation)),.8,.85,.9,true) end
+    if item.obsolete then GameTooltip:AddLine(L["No recent online status."],1,.65,.3) end
+    GameTooltip:AddLine(ageLabel(item.age),.7,.7,.7)
     local note=ns.Model:Note(item.name);local main=ns.Model:Main(item.name)
-    if note~="" then GameTooltip:AddLine("Private Notiz: "..safe(note),.8,.85,.9,true) end
-    if main and main~=item.name then GameTooltip:AddLine("Lokaler Main: "..safe(main),.8,.85,.9,true) end
-    for _,alt in ipairs(item.alts or {}) do GameTooltip:AddLine("Weiterer Charakter: "..safe(alt),.8,.85,.9,true) end
-    GameTooltip:AddLine("Linksklick: flüstern · Rechtsklick: Aktionen",.36,.88,.74);GameTooltip:Show()
+    if note~="" then GameTooltip:AddLine(string.format(L["Private note · %s"],safe(note)),.8,.85,.9,true) end
+    if main and main~=item.name then GameTooltip:AddLine(string.format(L["Local main · %s"],safe(main)),.8,.85,.9,true) end
+    for _,alt in ipairs(item.alts or {}) do GameTooltip:AddLine(string.format(L["Alt · %s"],safe(alt)),.8,.85,.9,true) end
+    GameTooltip:AddLine(L["Left-click to whisper · Right-click for actions"],.36,.88,.74);GameTooltip:Show()
 end
 function UI:InvitePlayer(name)
     local full=ns:CanonicalName(name);if not full then return end
     local open=ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
-    if not open then ns:Print("Native Chateingabe nicht verfügbar.");return end
+    if not open then ns:Print(L["Chat input is unavailable."]);return end
     open("/invite "..full,DEFAULT_CHAT_FRAME)
-    ns:Print("Gruppeneinladung vorbereitet. Enter sendet sie.")
+    ns:Print(L["Group invite ready. Press Enter to send it."])
 end
 function UI:EditPersonal(name,kind)
     if not self.personalEditor then
@@ -328,20 +329,20 @@ function UI:EditPersonal(name,kind)
         f.edit:SetFont(theme().font,12);f.edit:SetAutoFocus(false);f.edit:SetMaxLetters(256)
         f.edit:SetScript("OnEscapePressed",function() f:Hide() end)
         f.error=text(f,11,"TOPLEFT",15,-120,390)
-        button(f,"Speichern",120,15,-151,function()
+        button(f,L["Save"],120,15,-151,function()
             local ok,err
             if f.kind=="note" then ok,err=ns.Model:SetNote(f.target,f.edit:GetText()) else ok,err=ns.Model:SetMain(f.target,f.edit:GetText()) end
             if ok then f:Hide() else f.error:SetText(safe(err));f.error:SetTextColor(1,.35,.3) end
         end)
-        button(f,"Entfernen",120,145,-151,function()
+        button(f,L["Remove"],120,145,-151,function()
             if f.kind=="note" then ns.Model:SetNote(f.target,"") else ns.Model:SetMain(f.target,"") end;f:Hide()
         end)
-        button(f,"Schließen",120,275,-151,function() f:Hide() end)
+        button(f,L["Close"],120,275,-151,function() f:Hide() end)
         f:Hide();if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomPersonalEditor" end
     end
     local f=self.personalEditor;f.target=name;f.kind=kind
-    f.title:SetText(kind=="note" and "Private Notiz" or "Main / Twink zuordnen")
-    f.caption:SetText(safe(name).."\nNur lokal. "..(kind=="note" and "Maximal 256 Bytes." or "Main als vollständigen Name-Realm angeben."))
+    f.title:SetText(kind=="note" and L["Private note"] or L["Link alt to main"])
+    f.caption:SetText(safe(name).."\n"..(kind=="note" and L["Saved locally. Up to 256 bytes."] or L["Saved locally. Enter the main's full Name-Realm."]))
     f.edit:SetText(kind=="note" and ns.Model:Note(name) or ((ns.Model:Main(name)~=name and ns.Model:Main(name)) or ""))
     f.error:SetText("");f:Show()
 end
@@ -358,20 +359,20 @@ function UI:OpenPlayerMenu(name,owner)
             local b=button(f,caption,286,12,-70-#f.actions*31,function() local captured=f.target;f:Hide();fn(captured) end)
             f.actions[#f.actions+1]=b;return b
         end
-        action("Flüstern",whisper)
-        action("Zur Gruppe einladen",function(full) UI:InvitePlayer(full) end)
-        f.favorite=action("Favorit setzen",function(full) local ok,err=ns.Model:SetFavorite(full,not ns.Model:IsFavorite(full));if not ok then ns:Print(err) end end)
-        action("Private Notiz",function(full) UI:EditPersonal(full,"note") end)
-        action("Main / Twink zuordnen",function(full) UI:EditPersonal(full,"main") end)
-        action("Schließen",function() end)
+        action(L["Whisper"],whisper)
+        action(L["Invite to group"],function(full) UI:InvitePlayer(full) end)
+        f.favorite=action(L["Add to favorites"],function(full) local ok,err=ns.Model:SetFavorite(full,not ns.Model:IsFavorite(full));if not ok then ns:Print(err) end end)
+        action(L["Private note"],function(full) UI:EditPersonal(full,"note") end)
+        action(L["Link alt to main"],function(full) UI:EditPersonal(full,"main") end)
+        action(L["Close"],function() end)
         f:Hide();if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomPlayerMenu" end
     end
     local f=self.playerMenu;f.target=target;f.title:SetText(safe(target))
-    f.favorite.label:SetText(ns.Model:IsFavorite(target) and "Favorit entfernen" or "Favorit setzen")
+    f.favorite.label:SetText(ns.Model:IsFavorite(target) and L["Remove from favorites"] or L["Add to favorites"])
     f:ClearAllPoints();f:SetPoint("TOPLEFT",owner or self.hud,"BOTTOMLEFT",0,-3);f:Show()
 end
 local function openAllianceOptions()
-    if ns.AllianceUI and ns.AllianceUI.Toggle then ns.AllianceUI:Toggle() else ns:Print("Verbundoptionen sind noch nicht verfügbar.") end
+    if ns.AllianceUI and ns.AllianceUI.Toggle then ns.AllianceUI:Toggle() else ns:Print(L["Alliance options are not available yet."]) end
 end
 
 local function createMain()
@@ -397,25 +398,25 @@ local function createMain()
     f.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     f.search:SetScript("OnTextChanged", function() UI.offset = 0;UI.allowReorder=true;UI:RefreshRows() end)
     f.searchHint = text(searchBG, 12, "LEFT", 9, 0, 355)
-    f.searchHint:SetText("Suchen: Spieler, Gilde oder Gebiet")
+    f.searchHint:SetText(L["Search by player, guild or zone"])
     f.searchHint:SetTextColor(unpack(theme().muted))
-    f.filter = button(f, "Alle Gilden", 205, 413, -68, function()
+    f.filter = button(f, L["All guilds"], 205, 413, -68, function()
         local guilds = ns.db.guilds
         UI.filterIndex = ((UI.filterIndex or 0) + 1) % (#guilds + 1)
         UI.offset = 0
         UI.allowReorder=true
         UI:RefreshRows()
     end)
-    button(f, "Aktualisieren", 112, 628, -68, function() ns.Transport:RequestRefresh() end)
+    button(f, L["Refresh"], 112, 628, -68, function() ns.Transport:RequestRefresh() end)
     local function filterChanged() UI.offset=0;UI.allowReorder=true;UI:RefreshRows() end
     local classOrder={false,"WARRIOR","PALADIN","HUNTER","ROGUE","PRIEST","SHAMAN","MAGE","WARLOCK","DRUID","DEATHKNIGHT","MONK","DEMONHUNTER","EVOKER"}
-    f.classFilter=button(f,"Alle Klassen",100,20,-107,function()
+    f.classFilter=button(f,L["All classes"],100,20,-107,function()
         UI.classIndex=((UI.classIndex or 1)%#classOrder)+1;UI.classToken=classOrder[UI.classIndex] or nil;filterChanged()
     end)
-    f.zoneFilter=button(f,"Mein Gebiet",104,130,-107,function() UI.myZone=not UI.myZone;filterChanged() end)
-    f.favoriteFilter=button(f,"Favoriten",94,244,-107,function() UI.onlyFavorites=not UI.onlyFavorites;filterChanged() end)
-    f.altFilter=button(f,"Twinks bündeln",118,348,-107,function() UI.collapseAlts=not UI.collapseAlts;filterChanged() end)
-    local levelLabel=text(f,11,"TOPLEFT",478,-114,42);levelLabel:SetText("Stufe")
+    f.zoneFilter=button(f,L["My zone"],104,130,-107,function() UI.myZone=not UI.myZone;filterChanged() end)
+    f.favoriteFilter=button(f,L["Favorites"],94,244,-107,function() UI.onlyFavorites=not UI.onlyFavorites;filterChanged() end)
+    f.altFilter=button(f,L["Group alts"],118,348,-107,function() UI.collapseAlts=not UI.collapseAlts;filterChanged() end)
+    local levelLabel=text(f,11,"TOPLEFT",478,-114,42);levelLabel:SetText(L["Level"])
     local function levelInput(x)
         local bg=surface("Frame",nil,f);bg:SetSize(48,26);bg:SetPoint("TOPLEFT",x,-107)
         local edit=CreateFrame("EditBox",nil,bg);edit:SetPoint("TOPLEFT",6,-5);edit:SetPoint("BOTTOMRIGHT",-6,5)
@@ -424,11 +425,11 @@ local function createMain()
         edit:SetScript("OnTextChanged",filterChanged);edit:SetScript("OnEscapePressed",function(self) self:ClearFocus() end);return edit
     end
     f.minLevel=levelInput(520);local dash=text(f,12,"TOPLEFT",578,-113,12);dash:SetText("–");f.maxLevel=levelInput(598)
-    button(f,"Filter zurück",84,656,-107,function()
+    button(f,L["Reset filters"],84,656,-107,function()
         UI.classIndex=1;UI.classToken=nil;UI.myZone=false;UI.onlyFavorites=false;UI.collapseAlts=false
         f.minLevel:SetText("");f.maxLevel:SetText("");f.search:SetText("");filterChanged()
     end)
-    local headers = { { "SPIELER", 22, 234,"name" }, { "LVL", 263, 49,"level" }, { "GILDE", 322, 184,"guild" }, { "GEBIET", 512, 198,"zone" } }
+    local headers = { { L["PLAYER"], 22, 234,"name" }, { "LVL", 263, 49,"level" }, { L["GUILD"], 322, 184,"guild" }, { L["ZONE"], 512, 198,"zone" } }
     f.headers={}
     for _, h in ipairs(headers) do
         local key=h[4]
@@ -488,17 +489,17 @@ local function createMain()
         UI:RefreshRows()
     end)
     f.empty = text(f, 13, "TOPLEFT", 24, -188, 680)
-    f.empty:SetText("Noch keine Online-Daten. Verbinden und einen Reporter je Partnergilde erreichen.")
+    f.empty:SetText(L["No roster data yet. Connect to a GuildLoom user in each partner guild."])
     f.page = text(f, 11, "TOPLEFT", 22, -466, 690)
     f.guildSummary = text(f, 12, "TOPLEFT", 22, -489, 713)
     f.guildSummary:SetHeight(35)
     f.guildSummary:SetWordWrap(true)
-    button(f, "Verbundchat", 122, 20, -534, function() ns.Transport:OpenChat("") end)
-    button(f, "Verbinden", 112, 152, -534, function() ns.Transport:Connect() end)
-    button(f, "Einstellungen", 122, 274, -534, function() UI:OpenSettings() end)
-    button(f, "Verbund-Zentrale", 138, 406, -534, function() if ns.SuiteUI then ns.SuiteUI:Toggle() end end)
-    button(f,"Verbundoptionen",138,554,-534,openAllianceOptions)
-    if ns.Access then button(f,"Zugang",110,594,-17,function() if ns.AccessUI then ns.AccessUI:Open() end end) end
+    button(f, L["Alliance chat"], 122, 20, -534, function() ns.Transport:OpenChat("") end)
+    button(f, L["Connect"], 112, 152, -534, function() ns.Transport:Connect() end)
+    button(f, L["Settings"], 122, 274, -534, function() UI:OpenSettings() end)
+    button(f, L["Alliance hub"], 138, 406, -534, function() if ns.SuiteUI then ns.SuiteUI:Toggle() end end)
+    button(f,L["Alliance options"],138,554,-534,openAllianceOptions)
+    if ns.Access then button(f,L["Access"],110,594,-17,function() if ns.AccessUI then ns.AccessUI:Open() end end) end
     f.brand = text(f, 11, "TOPRIGHT", -20, -507, 180)
     f.brand:SetJustifyH("RIGHT")
     f.brand:SetText("GuildLoom " .. tostring(ns.VERSION or ""))
@@ -519,7 +520,7 @@ function UI:RefreshRows()
     local guild = index > 0 and ns.db.guilds[index] or nil
     local search = f.search:GetText() or ""
     f.searchHint:SetShown(search == "")
-    f.filter.label:SetText(guild and safe(guild) or "Alle Gilden")
+    f.filter.label:SetText(guild and safe(guild) or L["All guilds"])
     local minText,maxText=f.minLevel:GetText() or "",f.maxLevel:GetText() or ""
     local minLevel,maxLevel=tonumber(minText),tonumber(maxText)
     local invalid=(minText~="" and (not minLevel or minLevel<1 or minLevel>255 or minLevel~=math.floor(minLevel)))
@@ -527,12 +528,12 @@ function UI:RefreshRows()
     local rows=invalid and {} or ns.Model:RosterRows({search=search,guild=guild,class=self.classToken,
         minLevel=minLevel,maxLevel=maxLevel,myZone=self.myZone,favorites=self.onlyFavorites,collapseAlts=self.collapseAlts,
         sort=self.sortKey or "name",descending=self.sortDescending},now())
-    f.classFilter.label:SetText(self.classToken and ((LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[self.classToken]) or self.classToken) or "Alle Klassen")
-    f.zoneFilter.label:SetText("Mein Gebiet");f.zoneFilter.label:SetTextColor(unpack(self.myZone and theme().accent or theme().text))
-    f.favoriteFilter.label:SetText("Favoriten");f.favoriteFilter.label:SetTextColor(unpack(self.onlyFavorites and theme().accent or theme().text))
-    f.altFilter.label:SetText("Twinks bündeln");f.altFilter.label:SetTextColor(unpack(self.collapseAlts and theme().accent or theme().text))
+    f.classFilter.label:SetText(self.classToken and ((LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[self.classToken]) or self.classToken) or L["All classes"])
+    f.zoneFilter.label:SetText(L["My zone"]);f.zoneFilter.label:SetTextColor(unpack(self.myZone and theme().accent or theme().text))
+    f.favoriteFilter.label:SetText(L["Favorites"]);f.favoriteFilter.label:SetTextColor(unpack(self.onlyFavorites and theme().accent or theme().text))
+    f.altFilter.label:SetText(L["Group alts"]);f.altFilter.label:SetTextColor(unpack(self.collapseAlts and theme().accent or theme().text))
     for key,header in pairs(f.headers) do
-        local title=({name="SPIELER",level="LVL",guild="GILDE",zone="GEBIET"})[key]
+        local title=({name=L["PLAYER"],level="LVL",guild=L["GUILD"],zone=L["ZONE"]})[key]
         header.label:SetText(title..((self.sortKey or "name")==key and (self.sortDescending and "↓" or "↑") or ""))
     end
     self.maxOffset = math.max(0, #rows - ROWS)
@@ -554,13 +555,13 @@ function UI:RefreshRows()
             row.name:SetTextColor(color and color.r or theme().text[1], color and color.g or theme().text[2], color and color.b or theme().text[3])
             row.level:SetText(tostring(item.level or "?"))
             row.guild:SetText(safe(item.affiliation or (ns.db.style=="modern" and ns.Model:GuildTag(item.guild) or item.guild)))
-            row.zone:SetText(safe(item.zone ~= "" and item.zone or "Unbekannt"))
+            row.zone:SetText(safe(item.zone ~= "" and item.zone or L["Unknown"]))
             row.zone:SetTextColor(unpack(item.sameZone and theme().accent or theme().text))
         end
     end
     f.empty:SetShown(#rows == 0)
-    f.empty:SetText(invalid and "Stufenbereich prüfen: 1–255, von höchstens bis." or "Keine passenden aktuellen Spieler. Filter oder Verbundverbindung prüfen.")
-    f.page:SetText(#rows == 0 and "0 Spieler" or string.format("%d–%d von %d Spielern · Mausrad zum Scrollen · Klick zum Flüstern", self.offset + 1, math.min(#rows, self.offset + ROWS), #rows))
+    f.empty:SetText(invalid and L["Check the level range. Use 1–255 and keep the minimum at or below the maximum."] or L["No players match. Check your filters and alliance connection."])
+    f.page:SetText(#rows == 0 and L["0 players"] or string.format(L["%d–%d of %d players · Use the mouse wheel to scroll · Click to whisper"], self.offset + 1, math.min(#rows, self.offset + ROWS), #rows))
     f.page:SetTextColor(unpack(theme().muted))
 end
 
@@ -658,46 +659,46 @@ local function createSettings()
     title:SetText("GuildLoom")
     local intro = text(c, 12, "TOPLEFT", 18, -48, 590)
     intro:SetWordWrap(true)
-    intro:SetText(ns.Access and "Dein lokaler Anzeigename und deine Darstellung sind unabhängig vom Zugang. Mitgliedschaft und vertrauliche Schlüssel verwaltest du unter Zugang. Schlüssel niemals in einen Chat senden."
-        or "Dein lokaler Anzeigename (max. 48 Bytes) ist unabhängig von der Verbindung. Verbundkennung, Channel und Gildenliste müssen in allen Gilden übereinstimmen.")
+    intro:SetText(ns.Access and L["Your local display name and appearance are independent of your access settings. Manage membership and keys under Access. Never paste keys into chat."]
+        or L["Your local display name (up to 48 bytes) is independent of the connection. All guilds must use the same alliance ID, channel and guild list."])
     intro:SetHeight(36)
     panel.fields = {}
     local fields = panel.fields
-    fields.label = input(c, "Name der Gildenallianz", 18, -96, 290, 28)
+    fields.label = input(c, L["Alliance name"], 18, -96, 290, 28)
     fields.label:SetMaxLetters(48)
-    fields.network = input(c, "Verbundkennung (z. B. stories-zdf)", 326, -96, 290, 28)
-    fields.channel = input(c, "Gemeinsamer WoW-Channel", 18, -158, 598, 28)
-    fields.guilds = input(c, "Gilden – ein Name pro Zeile", 18, -220, 290, 78, true)
-    fields.contacts = input(c, "Kontaktspieler – Name-Realm pro Zeile", 326, -220, 290, 78, true)
+    fields.network = input(c, L["Alliance ID (e.g. stories-zdf)"], 326, -96, 290, 28)
+    fields.channel = input(c, L["Shared WoW channel"], 18, -158, 598, 28)
+    fields.guilds = input(c, L["Guilds – one name per line"], 18, -220, 290, 78, true)
+    fields.contacts = input(c, L["Contacts – one Name-Realm per line"], 326, -220, 290, 78, true)
     local accessEntry
     if ns.Access then
-        accessEntry=button(c,"Zugang verwalten",290,326,-116,function() if ns.AccessUI then ns.AccessUI:Open() end end)
+        accessEntry=button(c,L["Manage access"],290,326,-116,function() if ns.AccessUI then ns.AccessUI:Open() end end)
         local accessHint=text(c,12,"TOPLEFT",18,-163,598)
         accessHint:SetWordWrap(true);accessHint:SetHeight(130)
-        accessHint:SetText("Allianzprofil, Gilden und Verbindung werden aus deinem Zugang geladen. Es werden hier keine öffentlichen Profilcodes importiert und keine Verbindungskennung oder Channels manuell geändert.\n\nZum Beitreten einen vollständigen vertraulichen Schlüssel unter Zugang einfügen. Persönliche Einladungen können auf den online befindlichen Aussteller warten.")
+        accessHint:SetText(L["Your access key supplies the alliance profile, guilds and connection settings. You cannot import public profile codes or edit the alliance ID or channels here.\n\nTo join, paste your full private key under Access. For personal invitations, the issuer must be online to confirm your request."])
     end
     local hint = text(c, 11, "TOPLEFT", 18, -326, 598)
     hint:SetWordWrap(true)
-    hint:SetText(ns.Access and "Zugangsschlüssel sind vertraulich. Sie gehören nicht in WoW-Chat, öffentliche Profile, Screenshots oder Fehlerberichte."
-        or "Kontakte helfen, wenn die automatische Erkennung ausbleibt. Ein erreichbarer Addon-Nutzer pro Partnergilde genügt als Ansprechpartner. Gildenangaben fremder Clients sind nicht authentifiziert.")
+    hint:SetText(ns.Access and L["Keep access keys private. Never include them in WoW chat, public profiles, screenshots or bug reports."]
+        or L["If automatic discovery fails, add one online GuildLoom user from each partner guild as a contact. Guild names reported by other clients are unverified."])
     hint:SetHeight(45)
-    fields.style = button(c, "Stil: Modern", 190, 18, -385, function(self)
+    fields.style = button(c, L["Modern style"], 190, 18, -385, function(self)
         panel.pendingStyle = panel.pendingStyle == "classic" and "modern" or "classic"
-        self.label:SetText(panel.pendingStyle == "classic" and "Stil: Classic" or "Stil: Modern")
+        self.label:SetText(panel.pendingStyle == "classic" and L["Classic style"] or L["Modern style"])
     end)
-    fields.scale = input(c, "HUD-Skalierung (0.60–2.00)", 326, -367, 290, 28)
-    fields.hud = checkbox(c, "HUD anzeigen", 18, -437)
-    fields.locked = checkbox(c, "HUD-Position sperren", 326, -437)
-    fields.shareRoster = checkbox(c, "Online-Roster meiner Gilde teilen", 18, -475)
-    fields.hudDock = checkbox(c, "HUD neben der Minimap", 326, -475)
+    fields.scale = input(c, L["HUD scale (0.60–2.00)"], 326, -367, 290, 28)
+    fields.hud = checkbox(c, L["Show HUD"], 18, -437)
+    fields.locked = checkbox(c, L["Lock HUD position"], 326, -437)
+    fields.shareRoster = checkbox(c, L["Share my guild's online roster"], 18, -475)
+    fields.hudDock = checkbox(c, L["Dock HUD by the minimap"], 326, -475)
     local explanation = text(c, 11, "TOPLEFT", 18, -510, 598)
     explanation:SetWordWrap(true)
-    explanation:SetText("Der Online-Roster meldet Namen, Stufe, Klasse, Gebiet und Status. Bewerbungen, Entscheidungen und Kasse bleiben lokal. Weitere Freigaben stellst du unter Verbundoptionen ein. /g bleibt in deiner Gilde.")
+    explanation:SetText(L["The roster shares names, levels, classes, zones and status. Applications, decisions and the ledger stay local. Manage other sharing settings in Alliance options. Only your guild sees /g messages."])
     explanation:SetHeight(48)
     panel.error = text(c, 12, "TOPLEFT", 18, -570, 598)
     panel.error:SetWordWrap(true)
     panel.error:SetHeight(40)
-    button(c, "Speichern", 194, 18, -620, function()
+    button(c, L["Save"], 194, 18, -620, function()
         local candidate = copyConfig(ns.db)
         candidate.label = fields.label:GetText()
         if not ns.Access then
@@ -715,22 +716,22 @@ local function createSettings()
         candidate.hudAnchor = fields.hudDock:GetChecked() and "minimap" or "free"
         local applied, connectionChanged = ns:ApplyConfig(candidate)
         if not applied then
-            panel.error:SetText(safe(connectionChanged or "Einstellungen konnten nicht gespeichert werden."))
+            panel.error:SetText(safe(connectionChanged or L["Could not save settings."]))
             panel.error:SetTextColor(1, 0.35, 0.3)
             return
         end
-        panel.error:SetText(connectionChanged and "Gespeichert. Verbundverbindung wird aktualisiert."
-            or "Gespeichert. Lokale Anzeige aktualisiert.")
+        panel.error:SetText(connectionChanged and L["Saved. Updating the alliance connection."]
+            or L["Saved. Local display updated."])
         panel.error:SetTextColor(unpack(theme().accent))
     end)
-    button(c, "HUD zurücksetzen", 166, 224, -620, function()
+    button(c, L["Reset HUD"], 166, 224, -620, function()
         ns.db.position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 }
         ns.db.hudAnchor = "minimap"
         UI:Refresh()
-        panel.error:SetText("HUD-Position zurückgesetzt.")
+        panel.error:SetText(L["HUD position reset."])
     end)
-    button(c, "Verbundfenster", 166, 402, -620, function() UI:Toggle() end)
-    button(c,"Verbundoptionen",194,18,-658,openAllianceOptions)
+    button(c, L["Alliance roster"], 166, 402, -620, function() UI:Toggle() end)
+    button(c,L["Alliance options"],194,18,-658,openAllianceOptions)
     panel:SetScript("OnShow", function()
         if not ns.db then return end
         fields.label:SetText(ns.db.label)
@@ -747,7 +748,7 @@ local function createSettings()
         fields.shareRoster:SetChecked(ns.db.shareRoster)
         fields.hudDock:SetChecked(ns.db.hudAnchor=="minimap")
         panel.pendingStyle = ns.db.style
-        fields.style.label:SetText(ns.db.style == "classic" and "Stil: Classic" or "Stil: Modern")
+        fields.style.label:SetText(ns.db.style == "classic" and L["Classic style"] or L["Modern style"])
         panel.error:SetText("")
     end)
     if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
@@ -818,11 +819,11 @@ function UI:Refresh()
     self.hud.count:SetText(tostring(summary.online) .. " ●")
     sizeHUD(self.hud)
     self.hud.count:SetTextColor(unpack(summary.fresh == summary.total and p.accent or p.muted))
-    self.window.title:SetText(safe(ns.db.label) .. "  ·  " .. tostring(summary.online) .. " online")
+    self.window.title:SetText(safe(ns.db.label) .. "  ·  " .. string.format(L["%d online"], summary.online))
     self.window.title:SetTextColor(unpack(p.accent))
     self.window.caption:SetText(safe(ns:Status()))
     self.window.caption:SetTextColor(unpack(p.muted))
-    self.window.guildSummary:SetText(guildSummary(summary) .. (summary.fresh < summary.total and "\n? = keine aktuelle Meldung; die Online-Liste ist unvollständig." or ""))
+    self.window.guildSummary:SetText(guildSummary(summary) .. (summary.fresh < summary.total and "\n"..L["? = no recent update. The roster is incomplete."] or ""))
     self.window.guildSummary:SetTextColor(unpack(p.muted))
     self.window.brand:SetTextColor(unpack(p.muted))
     self.window.searchHint:SetTextColor(unpack(p.muted))

@@ -72,7 +72,7 @@ local function scenario(options)
     env.SendChatMessage=env.C_ChatInfo.SendChatMessage
     env.C_Timer={NewTicker=function(_,fn) c.tickers[#c.tickers+1]=fn; return {Cancel=function() end} end}
     local ns={}; c.ns=ns
-    for _,module in ipairs({"Core","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services"}) do
+    for _,module in ipairs({"Locale","Core","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services"}) do
         loadIn(module,env,ns)
     end
     ns.db=ns.Copy(ns.DEFAULTS)
@@ -341,7 +341,7 @@ end
 do
     local c,_,A=scenario()
     local rooms=A:Rooms(); rooms[1].label="Mutated"
-    check(A:Rooms()[1].label=="Verbund" and #A:Rooms()==4,"room descriptions must be returned as independent values")
+    check(A:Rooms()[1].label==c.ns.L["Alliance"] and #A:Rooms()==4,"room descriptions must be returned as independent values")
     check(A:OpenRoom("all","Hallo Bund") and c.drafts[#c.drafts]=="/7 Hallo Bund","the main room must delegate to the native shared-channel input")
     check(A:OpenRoom("officer","Nur eigene Offiziere") and c.drafts[#c.drafts]=="/o Nur eigene Offiziere","officer room must open the native own-guild officer input")
     check(not A:OpenRoom("unknown","text"),"unknown room IDs must be rejected")

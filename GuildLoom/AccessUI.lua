@@ -1,8 +1,9 @@
 local ADDON,ns=...
+local L = ns.L
 local unpack=unpack or table.unpack
 local V={page="join",offset=0,kind="member",days=7}
 ns.AccessUI=V
-local roles={admin="Administrator",officer="Offizier",member="Mitglied",twink="Twink",guest="Gast"}
+local roles={admin=L["Administrator"],officer=L["Officer"],member=L["Member"],twink=L["Alt"],guest=L["Guest"]}
 local function safe(value) return ns:SafeText(tostring(value or "")) end
 local function api() return ns.Access end
 local function active() return api() and api():Active()==true end
@@ -79,20 +80,20 @@ function V:Close()
     self.lastActive=nil;self.selected=nil;self.offset=0;self.closing=nil
 end
 function V:Call(method,...)
-    if not api() or type(api()[method])~="function" then self:Message(false,"Zugangsverwaltung ist noch nicht verfügbar.");return end
+    if not api() or type(api()[method])~="function" then self:Message(false,L["Access management is not available yet."]);return end
     local ok,message=api()[method](api(),...)
-    self:Refresh();self:Message(ok,message or (ok and "Gespeichert." or "Aktion fehlgeschlagen."));return ok,message
+    self:Refresh();self:Message(ok,message or (ok and L["Saved."] or L["Action failed."]));return ok,message
 end
 function V:ShowCode()
-    if not self.pendingCode then self:Message(false,"Erst einen Einladungsschlüssel ausstellen.");return end
+    if not self.pendingCode then self:Message(false,L["Issue an invitation key first."]);return end
     if not self.copy then
         local f=surface("Frame","GuildLoomAccessCopy",self.window);self.copy=f
         f:SetSize(710,230);f:SetPoint("CENTER");f:SetFrameStrata("FULLSCREEN_DIALOG");f:EnableMouse(true)
-        label(f,"Vertraulicher Einladungsschlüssel",18,16,670,18)
-        label(f,"Nur persönlich an die berechtigte Person weitergeben. Niemals in WoW-Chat, Screenshots, öffentliche Profile oder Fehlerberichte kopieren.",18,48,670,12,42)
-        f.edit=field(f,"Vollständiger Schlüssel · Strg+A / Strg+C",18,102,670,true)
-        button(f,"Alles markieren",18,187,190,function() f.edit:SetFocus();f.edit:HighlightText() end)
-        button(f,"Verbergen",502,187,186,function() f.edit:SetText("");f:Hide() end)
+        label(f,L["Private invitation key"],18,16,670,18)
+        label(f,L["Share this key privately with the intended recipient. Keep it out of WoW chat, screenshots, public profiles and bug reports."],18,48,670,12,42)
+        f.edit=field(f,L["Full key · Ctrl+A / Ctrl+C"],18,102,670,true)
+        button(f,L["Select all"],18,187,190,function() f.edit:SetFocus();f.edit:HighlightText() end)
+        button(f,L["Hide"],502,187,186,function() f.edit:SetText("");f:Hide() end)
         f:SetScript("OnHide",function() f.edit:SetText("") end);f:Hide()
     end
     if self.copy.edit.SetPassword then self.copy.edit:SetPassword(false) end
@@ -107,11 +108,11 @@ function V:Create()
     if self.window then return end
     local W=widgets();local f=surface("Frame","GuildLoomAccessWindow",UIParent);self.window=f
     f:SetSize(860,650);f:SetPoint("CENTER");f:SetFrameStrata("FULLSCREEN_DIALOG");W.movable(f);f:EnableMouse(true)
-    self.title=label(f,"GuildLoom · Zugang",20,17,770,21)
+    self.title=label(f,string.format(L["%s · Access"],"GuildLoom"),20,17,770,21)
     self.summary=label(f,"",20,48,815,12)
     button(f,"×",807,13,30,function() V:Close() end)
     self.nav={}
-    for i,item in ipairs({{"join","Beitreten"},{"create","Allianz erstellen"},{"members","Mitglieder"},{"invite","Einladen"},{"rotate","Schlüsselwechsel"},{"leave","Verlassen"}}) do
+    for i,item in ipairs({{"join",L["Join"]},{"create",L["Create alliance"]},{"members",L["Members"]},{"invite",L["Invite"]},{"rotate",L["Rotate key"]},{"leave",L["Leave"]}}) do
         local id=item[1];self.nav[id]=button(f,item[2],20+(i-1)*136,78,128,function() V:Go(id) end)
     end
     self.panels={}
@@ -119,36 +120,36 @@ function V:Create()
         local p=CreateFrame("Frame",nil,f);p:SetPoint("TOPLEFT",0,-120);p:SetSize(860,470);self.panels[id]=p
     end
     local p=self.panels.join
-    label(p,"Mit einem vollständigen Einladungsschlüssel beitreten",20,6,810,17)
-    label(p,"Füge den langen Schlüssel vollständig ein. Er wird verdeckt angezeigt. Schlüssel gehören niemals in einen Chat. Persönliche Einladungen können auf die Bestätigung des online befindlichen Ausstellers warten.",20,42,810,12,45)
-    p.code=field(p,"Einladungsschlüssel",20,106,810,true)
+    label(p,L["Join with an invitation key"],20,6,810,17)
+    label(p,L["Paste the entire key below. GuildLoom hides it as you type. Never post keys in chat. For personal invitations, the issuer must be online to confirm your request."],20,42,810,12,45)
+    p.code=field(p,L["Invitation key"],20,106,810,true)
     local joinPanel=p
-    p.join=button(p,"Beitreten",20,176,190,function()
+    p.join=button(p,L["Join"],20,176,190,function()
         local code=ns.Trim(joinPanel.code:GetText())
-        if code=="" then V:Message(false,"Bitte den vollständigen Einladungsschlüssel einfügen.");return end
-        if code:sub(1,4)=="GL1/" then V:Message(false,"Dieser alte öffentliche Profilcode ist kein Zugangsschlüssel.");return end
+        if code=="" then V:Message(false,L["Paste the entire invitation key."]);return end
+        if code:sub(1,4)=="GL1/" then V:Message(false,L["This old public profile code cannot grant access."]);return end
         V:Call("Join",code);joinPanel.code:SetText("")
     end)
-    label(p,"Noch kein Zugang? Bitte einen Administrator oder ein einladungsberechtigtes Mitglied um einen persönlichen Schlüssel bitten.",20,230,810,12,42)
+    label(p,L["Need an invitation? Ask an administrator or officer for a personal key."],20,230,810,12,42)
     p=self.panels.create
-    label(p,"Eine eigene Allianz erstellen",20,3,810,17)
-    p.name=field(p,"Name der Gildenallianz",20,39,810,false)
-    p.guilds=field(p,"Gilden · ein vollständiger Name pro Zeile",20,105,810,false,true)
-    label(p,"Erzeuge außerhalb des Spiels einen zufälligen privaten 64-stelligen Hex-Masterschlüssel: Interface/AddOns/GuildLoom/Schluessel.html oder Passwortmanager. Sichere ihn privat. GuildLoom zeigt ihn später nicht erneut an.",20,215,810,12,47)
-    p.master=field(p,"Privater Masterschlüssel · 64 Hex-Zeichen",20,281,810,true)
+    label(p,L["Create your own alliance"],20,3,810,17)
+    p.name=field(p,L["Alliance name"],20,39,810,false)
+    p.guilds=field(p,L["Guilds · one full name per line"],20,105,810,false,true)
+    label(p,L["Open Interface/AddOns/GuildLoom/KeyGenerator.html outside the game or use a password manager to generate a random 64-digit hex master key. Save it securely. GuildLoom will not show it again."],20,215,810,12,47)
+    p.master=field(p,L["Private master key · 64 hex digits"],20,281,810,true)
     local createPanel=p
-    p.create=button(p,"Allianz erstellen",20,352,206,function()
+    p.create=button(p,L["Create alliance"],20,352,206,function()
         local name=ns.Trim(createPanel.name:GetText());local list=guilds(createPanel.guilds:GetText());local key=ns.Trim(createPanel.master:GetText())
-        if name=="" or #name>48 or name:find("[%c|]") then V:Message(false,"Allianzname: 1–48 Bytes ohne Steuerzeichen oder |.");return end
-        if #list<1 or #list>32 then V:Message(false,"Bitte 1–32 Gilden angeben.");return end
-        local seen={};for _,g in ipairs(list) do if #g>64 or g:find("[%c|]") or seen[g:lower()] then V:Message(false,"Gildennamen prüfen: maximal 64 Bytes, keine Duplikate.");return end;seen[g:lower()]=true end
-        if not master(key) then V:Message(false,"Masterschlüssel: genau 64 Hex-Zeichen (0–9, a–f).");return end
+        if name=="" or #name>48 or name:find("[%c|]") then V:Message(false,L["Use 1–48 bytes for the alliance name. Control characters and | are not allowed."]);return end
+        if #list<1 or #list>32 then V:Message(false,L["Enter 1–32 guilds."]);return end
+        local seen={};for _,g in ipairs(list) do if #g>64 or g:find("[%c|]") or seen[g:lower()] then V:Message(false,L["Use unique guild names of up to 64 bytes each."]);return end;seen[g:lower()]=true end
+        if not master(key) then V:Message(false,L["The master key must contain exactly 64 hex digits (0–9, a–f)."]);return end
         V:Call("Create",name,list,key);createPanel.master:SetText("")
     end)
     p=self.panels.members
-    p.search=field(p,"Mitglieder suchen",20,0,810,false)
+    p.search=field(p,L["Search members"],20,0,810,false)
     p.search:SetScript("OnTextChanged",function() V.offset=0;V:Refresh() end)
-    local columns={{"Name",20,210},{"Main",235,185},{"Rolle",435,100},{"Ablauf",545,130},{"Status",690,140}}
+    local columns={{L["Name"],20,210},{L["Main"],235,185},{L["Role"],435,100},{L["Expires"],545,130},{L["Status"],690,140}}
     for _,col in ipairs(columns) do label(p,col[1],col[2],71,col[3],11) end
     p.rows={};for i=1,10 do
         local row=CreateFrame("Button",nil,p);row:SetPoint("TOPLEFT",20,-93-(i-1)*30);row:SetSize(810,29);row.cells={}
@@ -157,60 +158,60 @@ function V:Create()
         row:SetScript("OnEnter",function(self)
             if not self.item or not GameTooltip then return end
             local member=self.item;GameTooltip:SetOwner(self,"ANCHOR_RIGHT");GameTooltip:SetText(safe(member.name))
-            GameTooltip:AddLine("Main: "..safe(member.main or "–"),.8,.85,.9,true)
-            GameTooltip:AddLine("Rolle: "..safe(roles[member.role] or member.role),.8,.85,.9,true)
-            GameTooltip:AddLine(member.blocked and "Gesperrt" or "Aktiv",.8,.85,.9);GameTooltip:Show()
+            GameTooltip:AddLine(string.format(L["Main: %s"],safe(member.main or "–")),.8,.85,.9,true)
+            GameTooltip:AddLine(string.format(L["Role: %s"],safe(roles[member.role] or member.role)),.8,.85,.9,true)
+            GameTooltip:AddLine(member.blocked and L["Blocked"] or L["Active"],.8,.85,.9);GameTooltip:Show()
         end)
         row:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end;V:Refresh() end)
     end
-    p.prev=button(p,"Zurück",20,399,100,function() V.offset=math.max(0,V.offset-10);V:Refresh() end)
-    p.next=button(p,"Weiter",130,399,100,function() V.offset=math.min(V.maxOffset or 0,V.offset+10);V:Refresh() end)
+    p.prev=button(p,L["Previous"],20,399,100,function() V.offset=math.max(0,V.offset-10);V:Refresh() end)
+    p.next=button(p,L["Next"],130,399,100,function() V.offset=math.min(V.maxOffset or 0,V.offset+10);V:Refresh() end)
     p.selection=label(p,"",248,407,582,11)
-    p.block=button(p,"Sperren",20,438,180,function() local member=V:Selected();if member and can("manage") then V:Call("Block",member.name,not member.blocked) end end)
-    p.officer=button(p,"Offizier ernennen",213,438,220,function() local member=V:Selected();if member and role()=="admin" then V:Call("Officer",member.name,member.role~="officer") end end)
+    p.block=button(p,L["Block"],20,438,180,function() local member=V:Selected();if member and can("manage") then V:Call("Block",member.name,not member.blocked) end end)
+    p.officer=button(p,L["Promote to officer"],213,438,220,function() local member=V:Selected();if member and role()=="admin" then V:Call("Officer",member.name,member.role~="officer") end end)
     p=self.panels.invite
     local invitePanel=p
-    label(p,"Zugang persönlich und vertraulich weitergeben",20,2,810,17)
-    p.kind=button(p,"Mitgliederschlüssel",20,40,260,function()
+    label(p,L["Share access privately"],20,2,810,17)
+    p.kind=button(p,L["Member key"],20,40,260,function()
         local kinds={"member","personal","guest"};local index=V.kind=="member" and 1 or V.kind=="personal" and 2 or 3
         V.kind=kinds[index%3+1];V:InvalidateCode();V:Refresh()
     end)
-    p.days=button(p,"Laufzeit: 7 Tage",296,40,245,function() V.days=V.days==1 and 7 or V.days==7 and 0 or 1;V:InvalidateCode();V:Refresh() end)
-    p.target=field(p,"Zielcharakter · Name-Realm (persönlich / Gast)",20,98,810,false)
+    p.days=button(p,L["Duration: 7 days"],296,40,245,function() V.days=V.days==1 and 7 or V.days==7 and 0 or 1;V:InvalidateCode();V:Refresh() end)
+    p.target=field(p,L["Character · Name-Realm (personal or guest)"],20,98,810,false)
     p.target:SetScript("OnTextChanged",function() V:InvalidateCode();V:Refresh() end)
-    p.roster=button(p,"Gast: Liste aus",20,173,260,function() V.allowRoster=not V.allowRoster;V:InvalidateCode();V:Refresh() end)
-    p.events=button(p,"Gast: Raids aus",296,173,245,function() V.allowEvents=not V.allowEvents;V:InvalidateCode();V:Refresh() end)
-    label(p,"Mitgliederschlüssel sind weitergebbare Zugangsdaten. Persönliche und Gast-Einladungen gelten für den Zielcharakter. Gäste erhalten nur die ausdrücklich gewählten Listen-/Raidrechte.",20,220,810,12,43)
-    p.issue=button(p,"Schlüssel ausstellen",20,287,245,function()
-        if not can("invite") then V:Message(false,"Keine Berechtigung zum Einladen.");return end
+    p.roster=button(p,L["Guest roster access: off"],20,173,260,function() V.allowRoster=not V.allowRoster;V:InvalidateCode();V:Refresh() end)
+    p.events=button(p,L["Guest raid access: off"],296,173,245,function() V.allowEvents=not V.allowEvents;V:InvalidateCode();V:Refresh() end)
+    label(p,L["Anyone with a member key can forward it. Only the named character can redeem a personal or guest invitation. Guests get roster and raid access only if you enable those options."],20,220,810,12,43)
+    p.issue=button(p,L["Issue key"],20,287,245,function()
+        if not can("invite") then V:Message(false,L["You do not have permission to invite players."]);return end
         local target=ns.Trim(invitePanel.target:GetText())
-        if V.kind~="member" then target=namedTarget(target);if not target then V:Message(false,"Bitte den vollständigen Zielcharakter als Name-Realm angeben.");return end else target="" end
+        if V.kind~="member" then target=namedTarget(target);if not target then V:Message(false,L["Enter the full character name as Name-Realm."]);return end else target="" end
         V:InvalidateCode()
         local code,err=api():Invite(V.kind,target,V.days,V.kind=="guest" and V.allowRoster==true,V.kind=="guest" and V.allowEvents==true)
         V.pendingCode=type(code)=="string" and code or nil;V:Refresh()
-        V:Message(V.pendingCode~=nil,V.pendingCode and "Schlüssel ausgestellt. Erst „Vertraulich anzeigen“ macht ihn sichtbar. Persönlich weitergeben." or err)
+        V:Message(V.pendingCode~=nil,V.pendingCode and L["Key issued. Click “Reveal key” to view it. Share it privately."] or err)
     end)
-    p.reveal=button(p,"Vertraulich anzeigen",280,287,260,function() V:ShowCode() end)
-    label(p,"Nicht in WoW-Chat senden. Keine Schlüssel in Screenshots, öffentliche Profile oder Diagnosen übernehmen. Zum Kopieren anschließend Strg+A / Strg+C verwenden.",20,339,810,12,45)
+    p.reveal=button(p,L["Reveal key"],280,287,260,function() V:ShowCode() end)
+    label(p,L["Keep keys out of WoW chat, screenshots, public profiles and diagnostics. To copy the key, press Ctrl+A, then Ctrl+C."],20,339,810,12,45)
     p=self.panels.rotate
     local rotatePanel=p
-    label(p,"Privaten Masterschlüssel wechseln",20,4,810,17)
-    label(p,"Nur Administratoren. Erzeuge außerhalb des Spiels einen neuen zufälligen 64-stelligen Hex-Schlüssel mit Schluessel.html oder einem Passwortmanager. Der bestehende Zugang wird ersetzt. Sichere den neuen Schlüssel und plane die Weitergabe neuer Einladungen.",20,45,810,12,56)
-    p.master=field(p,"Neuer privater Masterschlüssel",20,130,810,true)
-    p.master:SetScript("OnTextChanged",function() V.rotateKey=nil;if rotatePanel.apply then rotatePanel.apply.label:SetText("Schlüsselwechsel vorbereiten") end end)
-    p.apply=button(p,"Schlüsselwechsel vorbereiten",20,204,330,function()
-        if role()~="admin" then V:Message(false,"Nur Administratoren dürfen den Masterschlüssel wechseln.");return end
+    label(p,L["Rotate your private master key"],20,4,810,17)
+    label(p,L["Administrators only. Use KeyGenerator.html or a password manager outside the game to generate a new random key with 64 hex digits. This replaces the current credentials. Save the new key and prepare to send new invitations."],20,45,810,12,56)
+    p.master=field(p,L["New private master key"],20,130,810,true)
+    p.master:SetScript("OnTextChanged",function() V.rotateKey=nil;if rotatePanel.apply then rotatePanel.apply.label:SetText(L["Prepare key rotation"]) end end)
+    p.apply=button(p,L["Prepare key rotation"],20,204,330,function()
+        if role()~="admin" then V:Message(false,L["Only administrators can rotate the master key."]);return end
         local key=ns.Trim(rotatePanel.master:GetText())
-        if not master(key) then V:Message(false,"Neuer Masterschlüssel: genau 64 Hex-Zeichen.");return end
-        if V.rotateKey~=key then V.rotateKey=key;rotatePanel.apply.label:SetText("Schlüsselwechsel bestätigen");V:Message(true,"Erneut klicken, um den bisherigen Zugang durch den neuen Masterschlüssel zu ersetzen.");return end
+        if not master(key) then V:Message(false,L["The new master key must contain exactly 64 hex digits."]);return end
+        if V.rotateKey~=key then V.rotateKey=key;rotatePanel.apply.label:SetText(L["Confirm key rotation"]);V:Message(true,L["Click again to replace the current credentials with the new master key."]);return end
         V:Call("Rotate",key);rotatePanel.master:SetText("");V.rotateKey=nil
     end)
     p=self.panels.leave
     local leavePanel=p
-    label(p,"Diesen Zugang verlassen",20,4,810,17)
-    label(p,"Für einen erneuten Beitritt benötigst du einen gültigen Schlüssel. Erst der zweite Klick bestätigt das Verlassen. Es wird keine Nachricht mit einem Schlüssel an andere Spieler gesendet.",20,45,810,12,50)
-    p.apply=button(p,"Verlassen vorbereiten",20,130,300,function()
-        if not V.leaveConfirmed then V.leaveConfirmed=true;leavePanel.apply.label:SetText("Verlassen bestätigen");V:Message(true,"Erneut klicken, um diesen Zugang zu verlassen.");return end
+    label(p,L["Leave this alliance"],20,4,810,17)
+    label(p,L["You will need a valid key to rejoin. Click twice to confirm that you want to leave. GuildLoom will not send your key to other players."],20,45,810,12,50)
+    p.apply=button(p,L["Leave alliance"],20,130,300,function()
+        if not V.leaveConfirmed then V.leaveConfirmed=true;leavePanel.apply.label:SetText(L["Confirm departure"]);V:Message(true,L["Click again to leave this alliance."]);return end
         local ok=V:Call("Leave");if ok then V:Close() end
     end)
     self.status=label(f,"",20,605,815,12,32)
@@ -247,13 +248,14 @@ function V:Refresh()
         b.label:SetTextColor(unpack(self.page==id and widgets().theme().accent or widgets().theme().text))
         self.panels[id]:SetShown(self.page==id)
     end
-    self.summary:SetText(safe(api() and api():Status() or "Zugangsverwaltung nicht verfügbar").." · "..(roles[role()] or "Kein aktiver Zugang"))
-    self.title:SetText(safe((ns.db.label or "GuildLoom").." · Zugang"))
+    self.summary:SetText(safe(api() and api():Status() or L["Access management unavailable"]).." · "..(roles[role()] or L["No active access"]))
+    self.title:SetText(string.format(L["%s · Access"],safe(ns.db.label or "GuildLoom")))
     self.title:SetTextColor(unpack(widgets().theme().accent))
     self.members=enabled and api():Members() or {}
     local panel=self.panels.members;local query=(panel.search:GetText() or ""):lower();local rows={}
     for _,member in ipairs(self.members) do
-        if query=="" or (member.name.." "..tostring(member.main or "").." "..tostring(member.role or "")):lower():find(query,1,true) then rows[#rows+1]=member end
+        local searchable=table.concat({member.name,member.main or "",roles[member.role] or "",member.role or ""}," ")
+        if query=="" or searchable:lower():find(query,1,true) then rows[#rows+1]=member end
     end
     self.maxOffset=math.max(0,#rows-10);self.offset=math.min(self.offset,self.maxOffset)
     panel.prev:SetEnabled(self.offset>0);panel.next:SetEnabled(self.offset<self.maxOffset)
@@ -263,24 +265,25 @@ function V:Refresh()
         local member=row.item
         if member then
             local expires=tonumber(member.expires) or 0
-            local expiry=expires==0 and "Unbefristet" or ((GetServerTime and expires<=GetServerTime()) and "Abgelaufen" or (date and date("%d.%m.%Y %H:%M",expires) or tostring(expires)))
-            local values={member.name,member.main or "–",roles[member.role] or member.role,expiry,member.blocked and "Gesperrt" or "Aktiv"}
+            local expiry=expires==0 and L["Never"] or ((GetServerTime and expires<=GetServerTime()) and L["Expired"] or (date and date(L["%Y-%m-%d %H:%M"],expires) or tostring(expires)))
+            local values={member.name,member.main or "–",roles[member.role] or member.role,expiry,member.blocked and L["Blocked"] or L["Active"]}
             for j,text in ipairs(row.cells) do text:SetText(safe(values[j]));text:SetTextColor(unpack(self.selected==member.name and widgets().theme().accent or widgets().theme().text)) end
         end
     end
     local selected=self:Selected()
-    panel.selection:SetText(selected and ("Auswahl: "..safe(selected.name)) or "Mitglied anklicken, um Aktionen auszuwählen.")
+    panel.selection:SetText(selected and string.format(L["Selected: %s"],safe(selected.name)) or L["Select a member to see available actions."])
     panel.block:SetShown(can("manage"));panel.block:SetEnabled(selected~=nil and can("manage"))
-    panel.block.label:SetText(selected and selected.blocked and "Entsperren" or "Sperren")
+    panel.block.label:SetText(selected and selected.blocked and L["Unblock"] or L["Block"])
     panel.officer:SetShown(role()=="admin");panel.officer:SetEnabled(selected~=nil and role()=="admin")
-    panel.officer.label:SetText(selected and selected.role=="officer" and "Offizier entziehen" or "Offizier ernennen")
+    panel.officer.label:SetText(selected and selected.role=="officer" and L["Remove officer role"] or L["Promote to officer"])
     local invite=self.panels.invite
-    invite.kind.label:SetText(({member="Mitgliederschlüssel",personal="Persönliche Einladung",guest="Gast-Einladung"})[self.kind])
-    invite.days.label:SetText(self.days==0 and "Laufzeit: unbefristet" or ("Laufzeit: "..self.days..(self.days==1 and " Tag" or " Tage")))
+    invite.kind.label:SetText(({member=L["Member key"],personal=L["Personal invitation"],guest=L["Guest invitation"]})[self.kind])
+    invite.days.label:SetText(self.days==0 and L["Duration: unlimited"] or (self.days==1 and L["Duration: 1 day"] or L["Duration: 7 days"]))
     invite.roster:SetShown(self.kind=="guest");invite.events:SetShown(self.kind=="guest")
-    invite.roster.label:SetText("Gast: Liste "..(self.allowRoster and "ein" or "aus"));invite.events.label:SetText("Gast: Raids "..(self.allowEvents and "ein" or "aus"))
+    invite.roster.label:SetText(self.allowRoster and L["Guest roster access: on"] or L["Guest roster access: off"])
+    invite.events.label:SetText(self.allowEvents and L["Guest raid access: on"] or L["Guest raid access: off"])
     invite.issue:SetEnabled(can("invite"));invite.reveal:SetEnabled(self.pendingCode~=nil)
-    if not self.leaveConfirmed then self.panels.leave.apply.label:SetText("Verlassen vorbereiten") end
+    if not self.leaveConfirmed then self.panels.leave.apply.label:SetText(L["Leave alliance"]) end
     self.refreshing=nil
 end
 function V:Open()

@@ -1,87 +1,92 @@
 # GuildLoom
 
-**G‘schichten aus dem Fernsehgarten** verbindet **stories** und **ZDF Fernsehgarten** auf **Horde, EU PvP**. Dieses README beschreibt GuildLoom **0.4.0** für WoW Forever 1.60.1, Build 71619, Interface 16001. Den Veröffentlichungsstand nennt der [Changelog](CHANGELOG.md). Die Abnahme mit echten Spielclients steht noch aus.
+GuildLoom connects guilds on the same realm and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default alliance **G‘schichten aus dem Fernsehgarten** includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 
-Das [GitHub-Repository](https://github.com/dennisclausen/guildloom) ist öffentlich. Beispielinhalte und Fehlerberichte dürfen keine privaten Spielerlisten, Notizen oder Zugangsdaten enthalten.
+[Download the latest release](https://github.com/dennisclausen/guildloom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-## Installation
+**Version 0.5.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Testing on live clients is still pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild names, alliance names, chat and player-written content stay as entered. A zone or recipe name supplied by another player's client may appear in that player's language.
 
-1. Im [aktuellen Release](https://github.com/dennisclausen/guildloom/releases/latest) das **GuildLoom-ZIP** herunterladen. Den enthaltenen Ordner in `World of Warcraft/_forever_/Interface/AddOns/` entpacken. Die Datei `Interface/AddOns/GuildLoom/GuildLoom.toc` muss direkt dort liegen.
-2. WoW komplett neu starten. Beim ersten Login öffnet sich die Zugangsverwaltung. Ohne Freischaltung bleibt der Verbund getrennt. Das frühere öffentliche Profil GL1 gewährt keinen Zugang.
-3. **Nur die Leitung erstellt die Allianz.** Im Addon-Ordner die Datei `Schluessel.html` lokal im Browser öffnen, den privaten Masterschlüssel erzeugen und im Passwortmanager sichern. Im Spiel unter `/guildloom zugang` auf **Allianz erstellen** gehen, Namen und Gildenliste prüfen, den Masterschlüssel einfügen und bestätigen. Die beiden Startgilden sind vorausgefüllt. Für andere Verbünde vor dem Erstellen die gewünschte Gildenliste eintragen.
-4. Unter **Einladen** den Typ wählen und **Schlüssel ausstellen → Vertraulich anzeigen** anklicken. Den vollständigen Einladungsschlüssel kopieren und über einen privaten Weg weitergeben. Den Masterschlüssel behält die Leitung. Keine Schlüssel in WoW-Chat, Fehlerberichte oder Screenshots einfügen.
-5. **Mitglieder** fügen ihren Einladungsschlüssel unter **Beitreten** ein. Danach kann man sich auf demselben WoW-Account, Realm und derselben Fraktion mit gildenlosen Twinks einloggen. Diese erscheinen automatisch mit Main, Level und freigegebenem Gebiet. Die Freischaltung liegt in den lokalen WoW-SavedVariables. Auf einem neuen Rechner oder nach dem Löschen der Einstellungen wird ein neuer Zugang benötigt.
-6. Das HUD zeigt die gemeinsame Online-Zahl. Ein **?** weist auf unvollständige Angaben hin. Linksklick öffnet das Hauptfenster, Rechtsklick die Einstellungen. Unter **Tastenbelegung → AddOns → GuildLoom** ist eine Taste für das Hauptfenster wählbar. `/bund Hallo!` öffnet die native Eingabe. Enter sendet. Der Gildenchat bleibt getrennt.
+## Install or update
 
-### Wer erhält welchen Zugang?
+1. Download **GuildLoom-0.5.0.zip** from the release. With WoW closed, replace the `GuildLoom` folder under `World of Warcraft/_forever_/Interface/AddOns/`. Check that `GuildLoom/GuildLoom.toc` is directly inside `AddOns`.
+2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
+3. **Updating from 0.4.0** keeps your existing membership, settings and data. Skip setup if you already have access. The offline helper is now called `KeyGenerator.html`.
+4. **New users and players on 0.3 or earlier** start at the access window. All players should update together. Old GL1 profiles cannot join a closed alliance. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
 
-| Typ | Erste Freischaltung | Gültigkeit |
+## Set up an alliance
+
+**Only one person creates the alliance.** Everyone else joins by invitation.
+
+1. As the organizer, open `KeyGenerator.html` in the addon folder in a browser. Generate a random private master key and save it in a password manager. The page runs offline. Keep the master key private.
+2. On a character in one of the guilds, enter `/guildloom access` and select **Create alliance**. Check the name and guild list, paste your master key and confirm.
+3. Select **Invite**, choose the invitation type and click **Issue key → Reveal key**. Send the full invitation privately. Keep keys out of WoW chat, screenshots and public bug reports.
+4. As a member, open **Join** and paste the invitation once. On the same local WoW account, realm and faction, guildless alts now appear automatically with their main character, level and shared zone. Setting up a different computer without those SavedVariables requires a new sign-in.
+
+| Invitation | First use | Scope |
 | --- | --- | --- |
-| Mitgliederschlüssel | Mit einem Charakter aus einer eingetragenen Gilde einlösen | Wiederverwendbar. Gilt anschließend auch für eigene Twinks |
-| Persönliche Einladung | An `Name-Realm` gebunden, auch ohne Gilde. Aussteller und Empfänger müssen zur ersten Bestätigung gleichzeitig online sein | Einmalig einlösbar. Schaltet den Account einschließlich Twinks frei |
-| Gast | An einen einzelnen Charakter gebunden. Aussteller muss beim Einlösen online sein | 24 Stunden, 7 Tage oder unbefristet. Chat und Gruppensuche, optional Liste und Termine. Keine automatische Twink-Freigabe |
+| Member key | Redeem on a character in a listed guild | Reusable key. Includes the account's alts |
+| Personal invitation | Bound to `Name-Realm`. A guildless main can join. Both characters must be online to redeem | Single use. Includes the account's alts |
+| Guest invitation | Bound to one character. The issuer must be online to redeem | 24 hours, seven days or unlimited. Chat and group finder, with optional roster and events. No alt access |
 
-Der erstellende Charakter ist Administrator. Er kann bestätigte Mitglieder zu Offizieren ernennen, die Einladungen ausstellen und Mitglieder sperren dürfen. Die Allianzrolle verleiht keine nativen WoW-Gildenrechte. Twinks und Gäste erhalten keine Verwaltungsrechte.
+The creator is the administrator and can promote confirmed members to officers. Officers may issue invitations and block members. Alts and guests have no administrative privileges. Alliance roles do not change WoW guild permissions.
 
-### Grenzen und Wechsel von älteren Versionen
+## Chat and commands
 
-Alle Beteiligten sollten gemeinsam auf 0.4.0 aktualisieren. Der neue Verbund hat eigene Räume und einen neuen Datenbereich. Bestehende 0.3-Einträge werden nicht automatisch übernommen. Frühere öffentliche Kanäle können außerhalb von GuildLoom weiterhin existieren.
+Enter `/loom` followed by your message. GuildLoom opens the native chat editor. Press Enter to send. Your guild chat stays separate. The original commands work on every client, including existing macros.
 
-GuildLoom arbeitet **ohne externen Dienst**. Es verwendet temporäre Passwortkanäle und prüft verbundene Addon-Teilnehmer gegenseitig. Die Mitgliedschaftsdaten auf dem Rechner sind vertraulich. Ein weitergegebener Mitgliederschlüssel kann erneut benutzt werden. Für Einzelpersonen sind persönliche Einladungen vorzuziehen.
+| Command | Alias | Action |
+| --- | --- | --- |
+| `/loom` | `/bund` | Alliance chat |
+| `/loomgroup` | `/bundgruppe` | Group finder chat |
+| `/loomtrade` | `/bundhandel` | Trade and profession chat, subject to access |
+| `/guildloom access` | `/guildloom zugang` | Join, create, invite, manage members, rotate keys or leave |
 
-**Bei Schlüsselverlust oder dauerhaftem Ausschluss** als Administrator unter **Zugang → Schlüsselwechsel** einen neuen Masterschlüssel einsetzen und neue Einladungen ausgeben. Ein Schlüsselwechsel eröffnet einen neuen geschlossenen Verbund mit eigenem Datenbereich. Offline gebliebene Teilnehmer verlassen den alten Zugang vor dem erneuten Beitritt. Sperren erreichen verbundene Teilnehmer und werden vom jeweiligen Aussteller bei erneuter Verbindung nachgereicht. Es gibt keine zentrale Sperrliste. Alte Zugangsdaten, fremde Kopien oder ein früherer Chatraum lassen sich auf anderen Rechnern nicht löschen.
+Use `/guildloom` alone to toggle the roster. Add one of these subcommands after it.
 
-Die [technischen Grenzen und Tests](docs/ZUGANG.md) erklären, was das Addon und der WoW-Server jeweils prüfen. Eine Live-Abnahme des Chatpassworts auf EU PvP steht aus.
-
-## Schnelleinstieg
-
-| Befehl | Was du dort tun kannst |
+| Subcommand | Action |
 | --- | --- |
-| `/guildloom` | Online-Liste durchsuchen, nach Spalten sortieren, Stufenbereich, Klasse, Gebiet und Favoriten filtern |
-| `/guildloom settings` | Lokalen Anzeigenamen, Kontakte, Austausch, HUD und Stil ändern |
-| `/guildloom privacy` | Pro Gilde und Datenart Senden und Empfangen getrennt einstellen und **Speichern** |
-| `/guildloom diagnose` | Chat-Tab auswählen, Kanalbeitritt, Partner und Alter der Listen prüfen, Verbindung neu anstoßen |
-| `/guildloom zugang` | Beitreten, Mitglieder, Einladungen, Sperren, Schlüsselwechsel und Verlassen |
-| `/guildloom suite` | Die zwölf Bereiche der Verbundzentrale öffnen: Ämter, Räume, Bewerbungen, Kasse, Karte, Spiele, Pinnwand, Termine, Handwerk, Gruppensuche, Anfragen und Umfragen |
-| `/guildloom craft` | Eigene gelernte Rezepte einlesen, Vorschau durchsuchen und bei Bedarf teilen |
-| `/guildloom pvp` | Einmalig Position oder Hilferuf senden, gemeldete Koordinaten ansehen oder als Wegpunkt verwenden |
-| `/guildloom stats` | Aktuelle Online-Zahl, mittlere Stufe, AFK/DND und häufigstes Gebiet je Gilde vergleichen |
-| `/guildloom rooms` · `/guildloom map` · `/guildloom games` | Räume, Gebietsliste oder lokales Drei gewinnt öffnen |
-| `/bundgruppe` · `/bundhandel` | Geschützte Themenräume je nach Rolle nutzen |
-| `/guildloom status` · `/guildloom connect` · `/guildloom refresh` | Status ausgeben, Verbindung erneuern, Daten aktualisieren |
-| `/guildloom reset` | HUD neben die Minimap zurücksetzen |
+| `settings` | Edit your local display name, contacts, sharing, HUD and style |
+| `privacy` | Configure sending and receiving by guild and category, then click **Save** |
+| `diagnose` | Pick a chat tab, check channel membership and roster age, or reconnect |
+| `suite` | Open the alliance hub with all twelve sections |
+| `rooms`, `map`, `games` | Open chat rooms, the zone list or local tic-tac-toe |
+| `craft` | Scan known recipes, search the preview and choose what to publish |
+| `pvp` | Share a location or call for help, read coordinates and set waypoints |
+| `stats` | Compare online counts, average levels, AFK/DND and activity by zone |
+| `status`, `connect`, `refresh` | Print connection status, reconnect or request fresh data |
+| `reset` | Restore HUD position and scale by the minimap |
 
-## Online-Liste und HUD
+## Roster and HUD
 
-Die Hover-Liste am HUD verteilt ihre 14 sichtbaren Plätze auf die aktiven Gilden. Bei 20 + 20 Spielern erscheinen 7 + 7, bei 2 + 20 entsprechend 2 + 12. Pro Gilde stehen Favoriten vor Spielern im eigenen Gebiet. Das Mausrad zeigt weitere Mitglieder und Gilden. Die Modern-Ansicht kürzt Gildennamen und blendet den eigenen Realm aus. Die vollständige Identität bleibt für Aktionen erhalten. Classic verwendet die Blizzard-Rahmen und warme Akzente, Modern dunkle Flächen mit dünnen Rändern und cyanfarbenen Überschriften.
+The HUD shows the online count. A **?** means some reports are missing or stale. Left-click to open the roster, right-click for settings. You can also assign a shortcut under **Key Bindings → AddOns → GuildLoom**. Search and sort the roster or filter by guild, level range, class, zone and favorites.
 
-**Linksklick auf einen Namen** öffnet die Flüstereingabe. Das **Rechtsklickmenü** bietet eine manuell mit Enter zu sendende Gruppeneinladung, Favoriten, persönliche Notizen und die Zuordnung zu einem Main. Mit „Twinks bündeln“ gruppierst du zugeordnete Charaktere. Diese Zuordnungen sind persönliche Angaben; sie bestätigen keine gemeinsame Spieleridentität und verleihen keine Rechte. Favoriten, Notizen und Zuordnungen bleiben lokal nach Realm, Fraktion und Verbundkennung getrennt. Zeilen unter dem Mauszeiger und offene Menüs behalten bei Aktualisierungen ihren ursprünglichen Empfänger.
+Hover over the HUD for a scrollable preview. It divides 14 rows among active guilds. For example, two guilds with 20 players each get seven rows each. With two and 20 players they get two and twelve rows. Favorites and nearby players take priority within each guild. **Modern** uses charcoal backgrounds, thin borders, cyan headings and abbreviated guild tags. **Classic** uses Blizzard frames and warm accents.
 
-Die Liste berücksichtigt auch Mitglieder ohne Addon, sofern ein teilnehmender Client ihren Gildenroster melden kann. Nach 180 Sekunden ohne gültige Meldung gilt eine Liste als veraltet. Unter **Chat & Status** sind Chatbeitritt, Partnerkontakt und aktuelle Mitgliederdaten separat zu sehen. Bei Problemen zunächst den Chat-Tab, die Freigaben und den Channel prüfen. Gegenseitig eingetragene Kontakte im Format `Name-Realm` sind eine Rückfallebene. Forever-Nachnamen mit Leerzeichen beibehalten.
+Left-click a player to whisper. Right-click for a group invitation draft, favorites, personal notes and main character links. Press Enter to send an invitation draft. **Group alts** groups characters by their assigned main. Manual links stay local and grant no permissions. Hovered rows and open menus keep their target when the list refreshes.
 
-## Freigaben und weitere Gilden
+One authorized character per guild must be online and sharing for a complete roster. Guild members without GuildLoom can appear through their guild's report. Reports expire after 180 seconds. **Chat & status** distinguishes channel access, connected peers and fresh roster data. If a guild is missing, check the chat tab, sharing settings and channel. Players can also add each other as fallback contacts using `Name-Realm`. Keep spaces in Forever surnames.
 
-Der Austauschschalter in den Grundeinstellungen steuert den Datenaustausch über Addon-Nachrichten; der normale `/bund`-Chat bleibt unabhängig davon nutzbar. In den **Verbundoptionen** mit den Pfeilen eine Gilde auswählen. Bei jeder Kategorie lässt sich die Richtung getrennt ausschalten. **Speichern** übernimmt alle vorgemerkten Änderungen. Die Regeln gelten für diesen Account. Ein anderer Gildenclient kann den Gildenroster unabhängig davon melden.
+## Activities and sharing
 
-- **Nur lokal** bleiben persönliche Notizen, Favoriten, manuelle Main-Zuordnungen, Bewerbungen, Entscheidungen und Kassenbuchungen. Wer sich selbst als Bewerber erfasst, erstellt eine lokale Notiz. Es wird keine Bewerbung an eine andere Gilde verschickt.
-- **Standardmäßig geteilt** werden die Online-Liste mit Gebiet, Ämter, Pinnwand, Termine, Gruppen, Umfragen, veröffentlichte Handwerksangebote und Spielergebnisse. Auch Anfragen, Rollen, Stimmen und Anmeldenotizen können andere Mitglieder lesen. Umfragen sind nicht anonym.
-- **Nur auf ausdrückliche Bestätigung** werden eingelesene Rezepte oder ein Kartenpunkt veröffentlicht. Standort und PvP-Hilferufe laufen nach zwei Minuten ab. Ohne Gebietsfreigabe sind auch Koordinaten gesperrt.
-- Der Offiziersraum verwendet ausschließlich den nativen Offizierschat der eigenen Gilde. Eine gemeldete Rolle verleiht keine Berechtigung. Native Gildeneinladungen, Gruppenbeitritte und Kartenfunktionen bleiben von WoW abhängig.
-- Bereits verteilte Kopien, insbesondere aus älteren Versionen, lassen sich auf fremden Rechnern nicht zurückrufen. Einladungsprofile und Meldungen sind keine Mitgliedschaftsnachweise.
+- **Group finder** lists activities, roles, spots, duration and a public note. Manage responses under requests. Sending an invitation requires a separate click.
+- **Events** sorts scheduled raids by time. Enter a future date in `YYYY-MM-DD HH:MM UTC` format and a duration. Each character has one current RSVP, role and note. The organizer can invite confirmed players. Old free-text events remain readable. Events do not create calendar entries or reminders.
+- **Polls** support two to eight options and a time limit. Results reflect votes received. Votes are visible to other participants.
+- **Recipes** reads the open profession window. Some clients expose only visible recipes. Expand categories and clear filters before scanning. Check the preview and select **Share list → Confirm** to replace your published list for the profession. You can also post offers manually.
+- **Map** groups players by zone and opens a native map only for an unambiguous match. **PvP & map** shares individual pins and calls for help for two minutes. Click a report to replace your current waypoint. Coordinates remain readable on clients without waypoint support. There is no continuous tracking or layer detection.
+- **Applications and ledger** stay local. An application is a personal record. It is never sent to another guild. The ledger supports manual entries and CSV export without accessing a bank balance or moving gold.
 
-Die automatische Twink-Anzeige übermittelt die Main-Zuordnung an berechtigte Kontakte. Für vollständige Gildenlisten muss je Gilde mindestens ein berechtigter Gildencharakter mit freigegebenem Austausch erreichbar sein. Nachlieferungen von Einträgen erfolgen direkt durch den jeweiligen Autor, wenn er online ist.
+Use **Alliance options** to select a guild and set send and receive permissions for each category. Click **Save** to apply your choices. The main sharing switch controls addon data independently of native chat. Another guild member can still report the guild roster.
 
-## Gruppen, Termine und Handwerk
+Personal notes, favorites, manual main links, applications, decisions and ledger entries stay local. Authorized contacts can see automatic alt links. The roster, zones, offices, notices, events, group listings, polls, published offers and game results are shared by default. Requests, roles, votes and sign-up notes may also be visible. Publishing scanned recipes or a map pin requires confirmation. Disabling zone sharing also disables coordinates. The officer room uses only your own guild's officer chat.
 
-- Unter **Gruppensuche** Aktivität, Rolle, freie Plätze, Laufzeit und eine öffentliche Notiz eintragen. Anfragen werden im eigenen Tab bestätigt oder abgelehnt. Eine Einladung braucht einen eigenen Klick.
-- **Termine** zeigt geplante Raids chronologisch. Verwende für strukturierte Termine **UTC** im Format `JJJJ-MM-TT HH:MM` und gib die Dauer an. Jeder Charakter hat eine aktuelle Zusage, Absage oder Vielleicht-Antwort mit Rolle und Notiz. Der Terminverfasser kann zugesagte Spieler bewusst einladen. Ältere Freitexttermine bleiben lesbar. Es gibt keine automatische Kalenderübernahme oder Erinnerung.
-- **Umfragen** erlauben zwei bis acht Optionen und eine Laufzeit. Ergebnisse beruhen auf den eingegangenen Stimmen.
-- **Rezepte** liest die gelernten Rezepte aus dem geöffneten eigenen Berufsfenster ein. Je nach Clientschnittstelle werden nur sichtbare Einträge oder auch ausgeblendete gelernte Rezepte erfasst. Deshalb vor **Liste teilen → Bestätigen** die lokale Vorschau prüfen; bei älteren Berufsfenstern gewünschte Kategorien aufklappen und Filter zurücksetzen. Die neue Liste ersetzt die vorherige Veröffentlichung dieses Berufs. Angebote können weiterhin manuell unter **Handwerk** erfasst werden.
-- **Karte** zeigt Spieler nach Gebiet und öffnet nur eine eindeutig im nativen Kartenkatalog aufgelöste Gebietskarte. **PvP & Karte** übernimmt einzelne freiwillige Meldungen für zwei Minuten. Erst ein Klick auf eine Meldung setzt den Wegpunkt und ersetzt dabei den bisherigen. Bei fehlender Unterstützung bleiben die Koordinaten ablesbar. Es gibt keine dauerhafte Positionsverfolgung oder automatische Gruppierung nach Layer.
-- **Bewerbungen** und **Kasse** dienen der lokalen Verwaltung. Das Kassenbuch enthält manuelle Einträge mit CSV-Export. Es greift weder auf Bankbestände zu noch bewegt es Gold.
+## Security and key rotation
 
-## Entwicklung
+GuildLoom works without an external service. Peers confirm access before exchanging addon data directly. Authors must be online to resend their entries. WoW manages chat channel passwords and native guild and group actions. Chat and addon messages have no end-to-end encryption. The server's password checks and channel rejoin behavior still need live testing on EU PvP.
 
-Für den Spielbetrieb genügt der Addon-Ordner. Offline prüfen mit `npm ci`, `npm run check` und `npm test` oder nativ mit `lua5.1 tests/run.lua`. Der Lasttest des geschlossenen Verbunds läuft mit `lua5.1 scripts/closed-benchmark.lua`, der isolierte Vergleich des älteren Transports mit `lua5.1 scripts/benchmark.lua`. Den lokalen Generator prüft `node scripts/test-generator.mjs`. Unter Windows baut `./scripts/package.ps1` das installierbare ZIP.
+Treat local SavedVariables, backups and invitations as sensitive. Anyone who obtains a reusable member key can copy it. Prefer personal invitations for individual access. Blocks propagate between connected clients and may reach offline users later. **If credentials leak or you permanently exclude someone**, use **Access → Rotate key** and issue new invitations. This creates a separate network and rooms. Offline members may need to leave the old alliance before joining again. Older rooms and copies on other computers cannot be erased remotely.
 
-Der [Versionsverlauf](CHANGELOG.md), der [Git-Ablauf](docs/GIT-WORKFLOW.md), die [technische Übersicht](docs/IMPLEMENTATION.md) und die [Client-Prüfliste](docs/IN-GAME-TESTS.md) dokumentieren Änderungen und Grenzen. Die [Funktionsmatrix für 0.2](docs/FEATURE-MATRIX.md) beschreibt den historischen Stand.
+## Development
+
+Only the addon folder is needed to play. For local checks, run `npm ci`, `npm run check` and `npm test`. The latter runs English and German suites and tests the offline key generator. For native Lua 5.1 use `lua5.1 tests/run.lua` and `lua5.1 tests/run-de.lua`. Run `lua5.1 scripts/closed-benchmark.lua` for the closed alliance and `lua5.1 scripts/benchmark.lua` for the legacy transport comparison. Build the installable ZIP with PowerShell using `./scripts/package.ps1`.
+
+See the [requirements](docs/REQUIREMENTS.md), [implementation notes](docs/IMPLEMENTATION.md), [release workflow](docs/GIT-WORKFLOW.md), [test results](docs/TEST-RESULTS.md), [in-game checklist](docs/IN-GAME-TESTS.md) and [feature matrix](docs/FEATURE-MATRIX.md).

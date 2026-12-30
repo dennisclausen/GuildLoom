@@ -23,7 +23,7 @@ for _,style in ipairs({"modern","classic"}) do
     click(p.save)
     check(ns:Allows(guild,"zone","send")~=before and ns:Allows(guild,"zone","receive"),"save per-direction option")
     click(v.tabs.diagnose)
-    check(v.rows[1].item[2]=="Eigene Gilde" and v.rows[2].item[3]:find("?"),"connection details distinguish unknown")
+    check(v.rows[1].item[2]==ns.L["Your guild"] and v.rows[2].item[3]:find("?"),"connection details distinguish unknown")
     click(v.tabs.profile)
     local editor=v.panels.profile
     click(editor.copy)

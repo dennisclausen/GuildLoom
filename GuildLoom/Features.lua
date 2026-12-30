@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 local F = { MAX_PER_KIND=1000, sequence=0 }
 ns.Features = F
 local kinds = { OFFICE=2, APPLICATION=4, DECISION=3, LEDGER=3, NOTICE=1, EVENT=-1, CRAFT=2, GAME=3,
@@ -75,14 +76,14 @@ function F:Validate(r,stored)
         or not text(r.owner,96) or ns:CanonicalName(r.owner)~=r.owner or not text(r.guild,64) or (not stored and not ns:GuildName(r.guild))
         or not integer(r.created,0,4102444800) or not integer(r.updated,r.created,4102444800)
         or r.updated>epoch()+300 or not integer(r.revision,1,1000000000)
-        or type(r.fields)~="table" or #r.fields>12 or (r.deleted~=nil and type(r.deleted)~="boolean") then return nil,"Ungültiger Datensatz." end
-    if not validFields(r,stored) then return nil,"Ungültiger Inhalt." end
+        or type(r.fields)~="table" or #r.fields>12 or (r.deleted~=nil and type(r.deleted)~="boolean") then return nil,L["Invalid record."] end
+    if not validFields(r,stored) then return nil,L["Invalid content."] end
     local bytes=#r.owner+#r.guild+#r.id+80
     for k,v in pairs(r.fields) do
-        if type(k)~="number" or k<1 or k>#r.fields or k~=math.floor(k) then return nil,"Ungültige Felder." end
+        if type(k)~="number" or k<1 or k>#r.fields or k~=math.floor(k) then return nil,L["Invalid fields."] end
         bytes=bytes+#v
     end
-    if bytes>4096 then return nil,"Datensatz zu groß." end
+    if bytes>4096 then return nil,L["Record too large."] end
     return {kind=r.kind,id=r.id,owner=r.owner,guild=ns:GuildName(r.guild) or r.guild,created=r.created,
         updated=r.updated,revision=r.revision,fields=ns.Copy(r.fields),deleted=r.deleted==true,
         audience=type(r.audience)=="string" and #r.audience<=2200 and r.audience or nil}
@@ -90,7 +91,7 @@ end
 function F:Start()
     if self.started then return true end
     if type(GuildLoomData)~="table" then GuildLoomData={schema=1,networks={}} end
-    if GuildLoomData.schema~=1 then self.problem="Neuere Suite-Daten: bitte Addon aktualisieren.";return false end
+    if GuildLoomData.schema~=1 then self.problem=L["Update GuildLoom to read this newer alliance hub data."];return false end
     if type(GuildLoomData.networks)~="table" then GuildLoomData.networks={} end
     self.started=true
     return self:Reconfigure()
@@ -135,31 +136,31 @@ end
 function F:Receive(r,source,sender)
     if not self.started and not self:Start() then return nil,self.problem end
     local valid,err=self:Validate(r);if not valid then return nil,err end
-    if source~="local" and localKinds[valid.kind] then return nil,"Bewerbungen, Entscheidungen und Kasse bleiben ausschließlich lokal." end
+    if source~="local" and localKinds[valid.kind] then return nil,L["Applications, decisions and the ledger stay on this device."] end
     if ns.Access then
-        if not self:CanUse(valid.kind) then return nil,"Für diesen Bereich fehlt die Verbundberechtigung." end
+        if not self:CanUse(valid.kind) then return nil,L["You do not have permission to use this section."] end
         local name,home=self:Self()
         if source=="local" then
-            if not same(valid.owner,name) or not same(valid.guild,home) then return nil,"Datensatz gehört nicht zu diesem Charakter und seiner Heimat." end
+            if not same(valid.owner,name) or not same(valid.guild,home) then return nil,L["This record does not belong to this character and home guild."] end
         else
             local peer=type(sender)=="string" and ns.Access:Peer(sender)
             if not peer or not same(valid.owner,sender) or not same(valid.guild,peer.home)
-                or not ns.Access:PeerCan(sender,self:Category(valid.kind)) then return nil,"Unbestätigte Datenquelle." end
-            if valid.kind=="OFFICE" and not ns.Access:PeerCan(sender,"manage") then return nil,"Die Quelle darf keine Ämter melden." end
+                or not ns.Access:PeerCan(sender,self:Category(valid.kind)) then return nil,L["Unverified data source."] end
+            if valid.kind=="OFFICE" and not ns.Access:PeerCan(sender,"manage") then return nil,L["This source cannot report offices."] end
         end
     end
     if source~="local" and ns.RecordCategory and ns.Allows then
         local category=ns:RecordCategory(valid.kind)
-        if category and not ns:Allows(valid.guild,category,"receive") then return nil,"Empfang dieser Datenart ist nicht freigegeben." end
+        if category and not ns:Allows(valid.guild,category,"receive") then return nil,L["Receiving this type of data is disabled."] end
     end
     local name=self:Self()
-    if source~="local" and name and valid.owner:lower()==name:lower() then return nil,"Eigene Daten werden nicht aus Fremdmeldungen überschrieben." end
+    if source~="local" and name and valid.owner:lower()==name:lower() then return nil,L["Other players cannot overwrite your own records."] end
     local old=self.store[valid.id]
     if old and (old.owner:lower()~=valid.owner:lower() or old.kind~=valid.kind or old.guild~=valid.guild
-        or old.created~=valid.created or old.revision>=valid.revision or old.updated>valid.updated) then return false,"Bereits bekannt oder widersprüchlich." end
+        or old.created~=valid.created or old.revision>=valid.revision or old.updated>valid.updated) then return false,L["Duplicate or conflicting record."] end
     if not old then
         local count=0;for _,record in pairs(self.store) do if record.kind==valid.kind then count=count+1 end end
-        if count>=self.MAX_PER_KIND then return nil,"Speichergrenze für "..valid.kind.." erreicht. Vorhandene Daten bleiben erhalten." end
+        if count>=self.MAX_PER_KIND then return nil,string.format(L["Storage limit reached for %s. Existing data is intact."],valid.kind) end
     end
     valid.source=source=="local" and "local" or source=="guild" and "guild" or "reported"
     self.store[valid.id]=valid;self.changeSerial=(self.changeSerial or 0)+1;ns:Changed();return true
@@ -210,19 +211,19 @@ function F:Find(id)
     return r and self:Visible(r) and ns.Copy(r) or nil
 end
 function F:Allowed(kind,fields,recordGuild)
-    if not self:CanUse(kind) then return nil,"Für diesen Bereich fehlt die Verbundberechtigung." end
+    if not self:CanUse(kind) then return nil,L["You do not have permission to use this section."] end
     local name,guild=self:Self()
-    if not name or not guild then return nil,"Deine Gilde gehört nicht zum Verbund." end
-    if kind=="OFFICE" and not self:CanManage(recordGuild or guild) then return nil,"Ämter vergibt der native Gildenleiter der betroffenen Gilde." end
-    if kind=="LEDGER" and not self:CanBook(recordGuild or guild) then return nil,"Kassenbuch: Gildenleitung oder nativer Rang 1 der betroffenen Gilde erforderlich." end
+    if not name or not guild then return nil,L["Your guild is not in the alliance."] end
+    if kind=="OFFICE" and not self:CanManage(recordGuild or guild) then return nil,L["Only the guild master can assign offices in that guild."] end
+    if kind=="LEDGER" and not self:CanBook(recordGuild or guild) then return nil,L["Ledger entries require guild master or rank 1 in the relevant guild."] end
     if kind=="APPLICATION" and (ns:CanonicalName(fields[1]) or ""):lower()~=name:lower()
-        and (not self:CanInvite() or ns:GuildName(fields[2])~=guild) then return nil,"Fremde Bewerber erfasst ein einladungsberechtigtes Mitglied ihrer Zielgilde." end
+        and (not self:CanInvite() or ns:GuildName(fields[2])~=guild) then return nil,L["Adding other applicants requires invite permissions in the target guild."] end
     if kind=="DECISION" then
         local a=self:Find(fields[1])
-        if not a or a.kind~="APPLICATION" or a.deleted then return nil,"Bewerbung nicht gefunden." end
+        if not a or a.kind~="APPLICATION" or a.deleted then return nil,L["Application not found."] end
         if fields[2]=="withdrawn" then
-            if a.owner:lower()~=name:lower() then return nil,"Nur die eigene Bewerbung kann zurückgezogen werden." end
-        elseif not self:CanInvite() or ns:GuildName(a.fields[2])~=guild then return nil,"Entscheidungen trifft ein einladungsberechtigtes Mitglied der Zielgilde." end
+            if a.owner:lower()~=name:lower() then return nil,L["You can only withdraw your own application."] end
+        elseif not self:CanInvite() or ns:GuildName(a.fields[2])~=guild then return nil,L["Only members with invite permissions in the target guild can decide on applications."] end
     end
     if ns.Community and ns.Community.Allowed then
         return ns.Community:Allowed(kind,fields,recordGuild)
@@ -239,7 +240,7 @@ local function ownerCode(name)
 end
 function F:Create(kind,fields)
     if not self.started and not self:Start() then return nil,self.problem end
-    if type(fields)~="table" or not kinds[kind] then return nil,"Unbekannter Datentyp." end
+    if type(fields)~="table" or not kinds[kind] then return nil,L["Unknown data type."] end
     local ok,err=self:Allowed(kind,fields);if not ok then return nil,err end
     local name,guild=self:Self();self.sequence=self.sequence+1;local stamp=epoch()
     local id="l"..ownerCode(name)..":"..stamp..":"..self.sequence
@@ -252,10 +253,10 @@ function F:Create(kind,fields)
 end
 function F:Update(id,fields)
     local old=self:Find(id);local name=self:Self()
-    if not old or old.deleted or not name or old.owner:lower()~=name:lower() then return nil,"Nur eigene aktive Einträge lassen sich ändern." end
-    if type(fields)~="table" then return nil,"Ungültige Felder." end
+    if not old or old.deleted or not name or old.owner:lower()~=name:lower() then return nil,L["You can only edit your own active entries."] end
+    if type(fields)~="table" then return nil,L["Invalid fields."] end
     if old.kind=="POLL" then
-        for _,vote in ipairs(self:List("VOTE")) do if vote.fields[1]==old.id then return nil,"Eine Umfrage mit abgegebenen Stimmen wird nicht nachträglich verändert." end end
+        for _,vote in ipairs(self:List("VOTE")) do if vote.fields[1]==old.id then return nil,L["A poll cannot be edited once someone has voted."] end end
     end
     local ok,err=self:Allowed(old.kind,fields,old.guild);if not ok then return nil,err end
     old.fields,old.revision,old.updated=ns.Copy(fields),old.revision+1,math.max(epoch(),old.updated)
@@ -266,7 +267,7 @@ function F:Update(id,fields)
 end
 function F:Delete(id)
     local old=self:Find(id);local name=self:Self()
-    if not old or old.deleted or not name or old.owner:lower()~=name:lower() then return nil,"Nur eigene Einträge lassen sich entfernen." end
+    if not old or old.deleted or not name or old.owner:lower()~=name:lower() then return nil,L["You can only remove your own entries."] end
     local allowed,why=self:Allowed(old.kind,old.fields,old.guild);if not allowed then return nil,why end
     old.deleted,old.fields,old.revision,old.updated=true,{},old.revision+1,math.max(epoch(),old.updated)
     local ok,err=self:Receive(old,"local");if not ok then return nil,err end
@@ -278,18 +279,18 @@ function F:Apply(guild,note,role)
     local name=self:Self();return self:Create("APPLICATION",{name or "",ns:GuildName(guild) or "",ns.Trim(note),ns.Trim(role)})
 end
 function F:AddCandidate(name,guild,note,role)
-    if not self:CanInvite() then return nil,"Keine native Einladungsberechtigung." end
+    if not self:CanInvite() then return nil,L["You do not have permission to invite players in WoW."] end
     return self:Create("APPLICATION",{ns:CanonicalName(name) or "",ns:GuildName(guild) or "",ns.Trim(note),ns.Trim(role)})
 end
 function F:Decide(id,status,note) return self:Create("DECISION",{id,status,ns.Trim(note)}) end
 function F:Invite(name)
     name=ns:CanonicalName(name)
-    if not name or not self:CanInvite() then return nil,"Keine native Einladungsberechtigung oder ungültiger Name." end
-    if InCombatLockdown and InCombatLockdown() then return nil,"Einladung bitte außerhalb des Kampfes auslösen." end
+    if not name or not self:CanInvite() then return nil,L["Check the character name and your WoW invite permissions."] end
+    if InCombatLockdown and InCombatLockdown() then return nil,L["Leave combat before sending an invitation."] end
     local invite=C_GuildInfo and C_GuildInfo.Invite or GuildInvite
-    if not invite then return nil,"Einladungs-API nicht verfügbar." end
+    if not invite then return nil,L["The invitation API is unavailable."] end
     local ok=pcall(invite,name)
-    if not ok then return nil,"WoW hat die Einladungsaktion blockiert." end
+    if not ok then return nil,L["WoW blocked the invitation."] end
     return true
 end
 function F:ParseMoney(value)
@@ -297,7 +298,7 @@ function F:ParseMoney(value)
     local sign=1;if value:sub(1,1)=="-" then sign=-1;value=value:sub(2) elseif value:sub(1,1)=="+" then value=value:sub(2) end
     local gold,decimal=value:match("^(%d+)[.,](%d+)$");local amount
     if gold then
-        if #decimal>4 then return nil,"Goldbeträge erlauben höchstens vier Nachkommastellen." end
+        if #decimal>4 then return nil,L["Gold amounts can have up to four decimal places."] end
         amount=tonumber(gold)*10000+tonumber(decimal..string.rep("0",4-#decimal))
     elseif value:match("^%d+$") then amount=tonumber(value)*10000
     else
@@ -308,10 +309,10 @@ function F:ParseMoney(value)
             amount=amount+a*(unit=="g" and 10000 or unit=="s" and 100 or 1)
             return ""
         end)
-        if not found or seen.bad or remaining:find("%S") then return nil,"Betrag z. B. 12,3456 oder 12g 34s 56c." end
+        if not found or seen.bad or remaining:find("%S") then return nil,L["Enter an amount such as 12.3456 or 12g 34s 56c."] end
     end
     amount=amount*sign
-    if not integer(amount,-9999999999,9999999999) or amount==0 then return nil,"Betrag muss ungleich null und innerhalb der Grenze sein." end
+    if not integer(amount,-9999999999,9999999999) or amount==0 then return nil,L["Enter a nonzero amount within the allowed range."] end
     return amount
 end
 function F:FormatMoney(amount)
@@ -320,7 +321,7 @@ function F:FormatMoney(amount)
 end
 function F:Book(amount,reason,reference)
     amount=tonumber(amount)
-    if not integer(amount,-9999999999,9999999999) or amount==0 then return nil,"Ungültiger Kupferbetrag." end
+    if not integer(amount,-9999999999,9999999999) or amount==0 then return nil,L["Invalid copper amount."] end
     return self:Create("LEDGER",{string.format("%.0f",amount),ns.Trim(reason),ns.Trim(reference)})
 end
 function F:LedgerBalance(guild)
@@ -330,6 +331,19 @@ end
 function F:PostNotice(value) return self:Create("NOTICE",{ns.Trim(value)}) end
 function F:AddEvent(title,whenText,place) return self:Create("EVENT",{ns.Trim(title),ns.Trim(whenText),ns.Trim(place)}) end
 function F:OfferCraft(profession,value) return self:Create("CRAFT",{ns.Trim(profession),ns.Trim(value)}) end
+-- Recognize only the bundled game's generated summaries, including 0.4 data.
+-- Leave player-entered text and unrelated records untouched.
+local gameResults = {Win=L["Win"],Loss=L["Loss"],Draw=L["Draw"],
+    Sieg=L["Win"],Niederlage=L["Loss"],Unentschieden=L["Draw"]}
+local function gameSummary(f)
+    if f[1]=="Tic-tac-toe · Computer" or f[1]=="Drei gewinnt · Computer" then
+        local moves=f[3]:match("^([1-9]) moves · local game$") or f[3]:match("^([1-9]) Züge · lokale Partie$")
+        if moves and gameResults[f[2]] then
+            return L["Tic-tac-toe · Computer"],string.format(L["%s · %d moves · local game"],gameResults[f[2]],tonumber(moves))
+        end
+    end
+    return f[1],f[2].." · "..f[3]
+end
 function F:FormatRecord(r)
     local f=r.fields
     if ns.Community and ns.Community.FormatRecord then
@@ -338,11 +352,14 @@ function F:FormatRecord(r)
     end
     if r.kind=="OFFICE" then return f[1],f[2]
     elseif r.kind=="APPLICATION" then return f[1].." → "..f[2],(f[4]~="" and f[4].." · " or "")..f[3]
-    elseif r.kind=="DECISION" then return ({accepted="Angenommen",rejected="Abgelehnt",withdrawn="Zurückgezogen"})[f[2]] or f[2],f[1].." · "..f[3]
+    elseif r.kind=="DECISION" then return ({accepted=L["Accepted"],rejected=L["Rejected"],withdrawn=L["Withdrawn"]})[f[2]] or f[2],f[1].." · "..f[3]
     elseif r.kind=="LEDGER" then return self:FormatMoney(f[1]),f[2]..(f[3]~="" and " · "..f[3] or "")
     elseif r.kind=="EVENT" then return f[1],f[2].." · "..f[3]
-    elseif r.kind=="CRAFT" then return f[1],f[2]
-    elseif r.kind=="GAME" then return f[1],f[2].." · "..f[3] end
+    elseif r.kind=="CRAFT" then
+        local prefix=ns.RECIPE_PREFIX
+        if f[2]:sub(1,#prefix)==prefix then return f[1],string.format(L["Recipes · %s"],f[2]:sub(#prefix+1)) end
+        return f[1],f[2]
+    elseif r.kind=="GAME" then return gameSummary(f) end
     return f[1] or "",""
 end
 function F:ExportCSV(kind)
@@ -350,7 +367,7 @@ function F:ExportCSV(kind)
         value=tostring(value or "");if value:match("^%s*[=+@%-]") then value="'"..value end
         return '"'..value:gsub('"','""')..'"'
     end
-    local out={'"Typ","ID","Autor","Gilde","Zeit","Quelle","Inhalt"'}
+    local out={L["\"Type\",\"ID\",\"Author\",\"Guild\",\"Time\",\"Source\",\"Content\""]}
     for _,r in ipairs(self:List(kind)) do
         local title,detail=self:FormatRecord(r)
         local row={r.kind,r.id,r.owner,r.guild,r.updated,r.source,title.." "..detail}

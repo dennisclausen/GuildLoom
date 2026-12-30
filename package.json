@@ -1,8 +1,11 @@
 {
   "name": "guildloom-checks",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Offline development checks; not required by the WoW addon",
-  "scripts": { "check": "node scripts/check.mjs", "test": "node scripts/test.mjs" },
+  "scripts": {
+    "check": "node scripts/check.mjs && node scripts/check-locales.mjs",
+    "test": "node scripts/test.mjs && node scripts/test.mjs tests/run-de.lua && node scripts/test-generator.mjs"
+  },
   "devDependencies": { "fengari": "0.1.5", "luaparse": "0.3.1" }
 }

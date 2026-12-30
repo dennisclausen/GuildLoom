@@ -1,51 +1,58 @@
 # Changelog
 
+## 0.5.0 – 2026-12-30
+
+- **GL-UI, GL-SUITE, GL-KEY** – English is the default language for the roster, hover HUD, settings, access wizard, alliance hub, chat messages and key binding. German clients (`deDE`) use German automatically in Classic and Modern. Missing translations fall back to English.
+- **GL-TOOLS** – Added `/loom`, `/loomgroup` and `/loomtrade`. Use `/guildloom access` for membership. The original German aliases work on all clients. The offline helper is now `KeyGenerator.html`. Project documentation and developer guidance are in English.
+- **GL-ACCESS, GL-PRIVACY** – The 0.4 membership, saved settings and messages remain valid across languages. Both languages use the same network identifiers. Shared recipe lists and built-in game results display in the reader's language and preserve player text.
+- Added offline checks for translation coverage, format arguments, mixed-language invitations, access after a language change and both full client suites.
+
 ## 0.4.0 – 2026-12-30
 
-- **GL-ACCESS** – Geschlossener Start, privater Mitgliederschlüssel, persönliche Einmalcodes und Gastzugänge mit Ablauf und optionalen Freigaben. Administratoren und Offiziere können Mitglieder sperren.
-- **GL-AUTO** – Eine Freischaltung pro WoW-Account, Realm und Fraktion. Gildenlose Twinks erscheinen mit Main-Zuordnung, Stufe und Gebiet im HUD.
-- **GL-PRIVACY** – Passwortgeschützte temporäre Räume und gegenseitige Schlüsselprüfung vor dem Datenaustausch. Online-Listen und Einträge gehen ausschließlich direkt an bestätigte Charaktere. Nachlieferungen geteilter Einträge benötigen den jeweiligen Autor online.
-- **GL-UI** – Einrichtungsdialog, Einladungen und Mitgliederverwaltung in Classic und Modern über `/guildloom zugang`.
-- **Wechsel von 0.3** – Der öffentliche Zugang entfällt. Alte Profilcodes, Kanäle und Teilnehmer ohne 0.4 erhalten keinen Zugang zum neuen Verbund. Die Leitung erstellt einmalig eine neue Allianz. Bisherige Daten verbleiben im alten lokalen Speicherbereich.
+- **GL-ACCESS** – Closed access by default, reusable member keys, personal one-time invitations and guest access with expiry and optional permissions. Administrators and officers can block members.
+- **GL-AUTO** – One sign-in per WoW account, realm and faction. Guildless alts appear on the HUD with their main character, level and zone.
+- **GL-PRIVACY** – Temporary password channels and mutual verification before data exchange. Roster and record updates go directly to confirmed characters. Authors must be online to resend records.
+- **GL-UI** – Added setup, invitations and member management to both styles under `/guildloom zugang`.
+- **Upgrading from 0.3** – The public profile was retired. Older codes, channels and clients cannot join the new alliance. The organizer sets up a new alliance. Existing local data stays under the old network.
 
 ## 0.3.0 – 2026-12-30
 
-- **GL-AUTO** – Die Online-Listen nutzen mit aktuellen Partnern kompakte Meldungen und Änderungen. Die Diagnose zeigt Kanal, Verbindungspartner und Alter der letzten Liste getrennt.
-- **GL-PRIVACY** – Senden und Empfangen sind je Gilde und Datenart einstellbar. Bewerbungen, Entscheidungen, Kassenbuchungen und persönliche Notizen bleiben lokal. Frühere Empfänger können alte Kopien besitzen.
-- **GL-UI** – Der scrollbare Hover verteilt Plätze auf alle Gilden. Favoriten, persönliche Notizen, Main-/Twink-Zuordnungen, sortierbare Spalten, Klassen-, Gebiets- und Stufenfilter ergänzen die Online-Liste. Für `/bund` ist ein vorhandenes Chatfenster wählbar.
-- **GL-COMMUNITY** – Gruppengesuche und Anfragen, Raidtermine mit Anmeldungen, Umfragen, Bewerbungsstatus, Aktivitätsübersicht und kopierbare Verbundprofile.
-- **GL-TOOLS** – Lokaler Rezeptscan mit bestätigter Freigabe und zeitlich begrenzte, freiwillige Standortmeldungen und PvP-Hilferufe mit Wegpunkt.
+- **GL-AUTO** – Compact rosters and incremental updates between compatible clients. Diagnostics show the channel, peer connections and age of the last roster separately.
+- **GL-PRIVACY** – Configure sending and receiving per guild and data category. Applications, decisions, ledger entries and personal notes stay local. Previous recipients may still have copies.
+- **GL-UI** – The scrollable hover panel divides space among guilds. Added favorites, private notes, main and alt links, sortable columns and level, class and zone filters. Players can choose a chat window for `/bund`.
+- **GL-COMMUNITY** – Group listings and requests, raids with sign-ups, polls, application status, activity overview and copyable alliance profiles.
+- **GL-TOOLS** – Local recipe scanning with explicit sharing, optional short-lived location reports and PvP assistance with waypoints.
 
 ## 0.2.2 – 2026-12-30
 
-- **GL-UI** – Die voreingestellte Allianz von stories und ZDF Fernsehgarten heißt „G‘schichten aus dem Fernsehgarten“. Beim Update von 0.2.1 erhält der bisherige Standardname das Zeichen „‘“ nach dem G. Abweichende Namen bleiben erhalten.
+- **GL-UI** – Corrected the preset name for stories and ZDF Fernsehgarten to “G‘schichten aus dem Fernsehgarten”. The migration inserts U+2018 after the G only for the previous default. Custom labels are preserved.
 
 ## 0.2.1 – 2026-12-30
 
-- **GL-UI** – Die voreingestellte Gildenallianz von stories und ZDF Fernsehgarten heißt „Gschichten aus dem Fernsehgarten“. Das Update ersetzt den bisherigen Platzhalter „Gildenbund“ einmalig für diesen Verbund. Abweichende Namen und fremde Verbundkonfigurationen bleiben erhalten.
-- **GL-UI** – Das HUD passt seine Breite in Modern und Classic an den Namen an. Eine Änderung unter „Name der Gildenallianz“ aktualisiert die lokale Anzeige bei bestehender Verbindung. Der Chatkanal und die gespeicherten Einträge bleiben unverändert.
-- Der Hinweis zur Roster-Freigabe nennt auch den bestehenden Austausch von Bewerbungen, Entscheidungen und Buchungen.
+- **GL-UI** – The default alliance for stories and ZDF Fernsehgarten became “Gschichten aus dem Fernsehgarten”. The update replaced the placeholder “Gildenbund” once for that preset. Other names and alliances were preserved.
+- **GL-UI** – The HUD adjusts its width to the name in both styles. Editing the alliance name updates the local display without changing the connection, channel or shared records.
+- The sharing notice included applications, decisions and ledger entries exchanged at the time.
 
 ## 0.2.0 – 2026-12-30
 
-Zielclient: Forever 1.60.1, Build 71619, Interface 16001. Die manuelle Mehr-Client-Abnahme ist offen; dies ist eine frühe 0.x-Fassung.
+This early release targeted Forever 1.60.1, build 71619, interface 16001. Live multi-client acceptance was pending.
 
-- **GL-AUTO:** automatischer Channelbeitritt und begrenzte Partnersuche für die Startgilden auf Horde EU PvP; Kontakte als Rückfallebene, Wiederaufnahme nach Unterbrechungen und aufbewahrte Chatentwürfe.
-- **GL-SUITE:** Verbundzentrale mit Ämtern, Räumen, Bewerbungen, manuellem Kassenbuch und CSV, Gebietsübersicht, lokalem Drei gewinnt, Pinnwand, Terminen und Handwerksbrett.
-- **GL-SUITE:** persistierte versionierte Einträge, Herkunftsanzeige, eigener Schreibzugriff, Löschmeldungen und begrenzte Aufholsynchronisation über GUILD/WHISPER. Fremde Amts-/Finanzmeldungen sind keine Berechtigungen oder verifizierten Zahlungen.
-- **GL-UI:** HUD neben der Minimap oder frei positioniert; Classic und Modern auch für die Verbundzentrale. Modern folgt der gewünschten Anthrazit-/Cyan-Anmutung mit schmalen schwarzen Rändern und Klassenfarben.
-- **GL-KEY:** frei belegbares Tastenkürzel für das Online-Hauptfenster unter AddOns → GuildLoom.
-- Dokumentierter einfacher Branch-/PR-/Releaseweg mit SemVer, Conventional Commits und prüfbarer Anforderungszuordnung.
+- **GL-AUTO** – Automatic channel join and bounded peer discovery for the initial Horde guilds on EU PvP. Added fallback contacts, reconnection and retained chat drafts.
+- **GL-SUITE** – Alliance hub for offices, rooms, applications, a manual ledger with CSV export, zone lists, local tic-tac-toe, notices, events and crafting.
+- **GL-SUITE** – Persistent versioned entries, source indicators, author-controlled editing, deletion records and bounded catch-up over GUILD/WHISPER. Reported offices and ledger entries did not prove authority or payment.
+- **GL-UI** – HUD by the minimap or freely positioned. Classic and Modern styles for the alliance hub. Modern uses charcoal and cyan, thin black borders and class colors.
+- **GL-KEY** – Configurable roster shortcut under AddOns → GuildLoom.
+- Documented a single-branch review and release process using SemVer, Conventional Commits and requirement IDs.
 
-Räume bleiben normale Channels; der Offiziersraum ist auf die eigene native Gilde begrenzt. Die Karte hat keine Live-Pins; Drei gewinnt ist lokal gegen den Computer. Diese Fassung beansprucht keine vollständige Olympus-Funktionsgleichheit. Testergebnisse und CI-Status sind für den endgültigen Commit gesondert festzuhalten.
+Rooms used ordinary channels. Officer chat stayed in the player's own guild. The map had no live pins. Tic-tac-toe ran locally against the computer. Full feature parity with Olympus was outside the release scope. Test results and CI status were tracked per release commit.
 
 ## 0.1.0 – 2026-12-30
 
-Erste eigenständige GuildLoom-Fassung für Forever 1.60.1, Build 71619, Interface 16001.
+First standalone GuildLoom release for Forever 1.60.1, build 71619, interface 16001.
 
-- Gemeinsamer nativer Verbundchannel über `/bund`, ohne automatisches Gildenchat-Relay.
-- Konfigurierbare Gildenliste und Verbundkennung, voreingestellt für stories und ZDF Fernsehgarten.
-- Vollständige atomare Online-Roster über GUILD/WHISPER mit Reporterwahl, Discovery und optionalen Kontaktspielern.
-- Online-Fenster mit Suche, Gildenfilter, Scrollen und Spieler-Flüstern.
-- Verschiebbares Hover-HUD und Classic-/Modern-Stil; Einstellungen im Blizzard-Settings-Fenster.
-- Offline-Prüfungen und CI-Konfiguration. Die Live-Abnahme mit zwei Forever-Clients war noch offen.
+- Shared native alliance channel via `/bund`. Guild chat stayed separate.
+- Configurable guild list and alliance ID, preset for stories and ZDF Fernsehgarten.
+- Complete atomic rosters over GUILD/WHISPER with reporter election, discovery and optional contacts.
+- Online roster with search, guild filters, scrolling and whispers.
+- Movable hover HUD, Classic and Modern styles, settings in Blizzard's settings window.
+- Offline tests and CI configuration. Live testing with two Forever clients remained open.
