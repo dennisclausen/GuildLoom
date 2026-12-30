@@ -77,4 +77,53 @@ local function client(locale)
 end
 client("enUS")
 client("deDE")
+do
+    local world,_,login=assert(loadfile("tests/access.lua"))("benchmark")
+    local env={region=3,pvp=true}
+    local sender=login("Mira North","stories",nil,nil,false,"enUS","Horde",nil,env)
+    local reader=login("Mira South","ZDF Fernsehgarten",nil,nil,false,"deDE","Horde",nil,env)
+    local function tab(c)
+        local f=c.e.DEFAULT_CHAT_FRAME
+        f.channelList={"General"}
+        f.adds=0
+        function f:AddChannel(name)
+            self.adds=self.adds+1
+            table.insert(self.channelList,name)
+        end
+        return f
+    end
+    local first,second=tab(sender),tab(reader)
+    local ns=sender.ns
+    assert(ns.Access:Create(ns.db.label,ns.db.guilds,ns.Crypto.SHA256("offline tab fixture")))
+    local roster=reader.e.C_ChatInfo.GetChannelRosterInfo
+    reader.e.C_ChatInfo.GetChannelRosterInfo=function() end
+    assert(reader.ns.Access:Join(assert(ns.Access:Invite("member"))))
+    check(second.adds==0 and not reader.ns.ChatGuard:Ready("all"),"delayed channel metadata does not grant early access")
+    reader.e.C_ChatInfo.GetChannelRosterInfo=roster
+    world:Advance(3)
+    reader:event("CHANNEL_ROSTER_UPDATE")
+    check(reader.ns.ChatGuard:Ready("all") and second.channelList[2]==sender.channel,"late join attaches the receiving tab")
+    reader:event("UPDATE_CHAT_WINDOWS")
+    reader:event("CHANNEL_COUNT_UPDATE")
+    check(first.adds==1 and second.adds==1,"repeated events do not duplicate subscriptions")
+    second.channelList[2]=nil
+    reader:event("UPDATE_CHAT_WINDOWS")
+    check(second.adds==2 and second.channelList[2]==reader.channel and second.channelList[1]=="General","same-tab rebuild restores only the protected room")
+    second.channelList[2]=reader.channel:lower()
+    reader:event("UPDATE_CHAT_WINDOWS")
+    check(second.adds==2,"normalized channel casing does not create duplicates")
+    local deferred
+    sender.e.C_Timer.After=function(delay,fn) if delay==0 then deferred=fn end end
+    sender.e.SlashCmdList.GUILDLOOMCHAT("Hello")
+    check(deferred and not sender.editor,"native editor waits for command cleanup")
+    deferred()
+    check(sender.editor=="/7 Hello" and #reader.ns.Activities:History("all")==0,"draft is private until Enter")
+    -- Simulate WoW accepting the player's Enter and delivering the message.
+    local channel,text=sender.editor:match("^/(%d+) (.+)$")
+    check(sender.pw==reader.pw and reader.channel==sender.channel and tonumber(channel)==sender.e.GetChannelName(sender.channel),
+        "both clients use the same keyed room")
+    reader:event("CHAT_MSG_CHANNEL",text,sender.full,nil,nil,nil,nil,nil,7,reader.channel)
+    local messages=reader.ns.Activities:History("all")
+    check(#messages==1 and messages[1].text=="Hello" and messages[1].name==sender.full,"the other guild sees the confirmed network message once")
+end
 print("Native slash editor: "..checks.." checks passed")

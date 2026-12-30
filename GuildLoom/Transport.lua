@@ -395,7 +395,8 @@ function T:ChannelMembers(request)
             if not plain(members) or not plain(active) then return end
             self.displayIndex = displayIndex
             local refresh = self.missingChannelRows and stamp - (self.requestedAt or -100) >= 10
-            if (request or self.requestedDisplay ~= displayIndex or refresh) and SetSelectedDisplayChannel then
+            if (request or self.requestedDisplay ~= displayIndex or refresh) and SetSelectedDisplayChannel
+                and not (ChannelFrame and ChannelFrame.IsShown and ChannelFrame:IsShown()) then
                 SetSelectedDisplayChannel(displayIndex)
                 self.requestedDisplay, self.requestedAt = displayIndex, stamp
             end
@@ -442,6 +443,7 @@ local function chatFrame()
     return ns.Network and ns.Network:ChatFrame() or DEFAULT_CHAT_FRAME
 end
 local function attachChannel()
+    if ns.Network and ns.Network.AttachChat then return ns.Network:AttachChat() end
     local frame = chatFrame()
     if frame and frame.AddChannel then pcall(frame.AddChannel,frame,ns.db.channel) end
 end
@@ -510,6 +512,7 @@ function T:FlushChat(automatic)
         return false
     end
     local prefix = "/" .. id .. " "
+    attachChannel()
     local initial = prefix .. (ns.Emoji and ns.Emoji:Encode(draft.text, 255 - #prefix) or draft.text)
     local open = ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
     local ok,editor=pcall(open,initial,chatFrame())

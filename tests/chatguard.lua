@@ -217,4 +217,24 @@ do
     local summary,joined=c.ns.Network:Diagnostics()
     check(joined and #summary.guilds==0,"chat-only guest sees real connection status without roster access")
 end
+do
+    local c,g=client()
+    local selected,requests,visible=0,0,true
+    c.env.GetSelectedDisplayChannel=function() return selected end
+    c.env.ChannelFrame={IsShown=function() return visible end}
+    c.env.SetSelectedDisplayChannel=function(i) selected=i;requests=requests+1 end
+    c.env.UnitGUID=function() return "Player-self" end
+    c.env.C_ChatInfo.GetChannelRosterInfo=function() end
+    check(g:Join("all") and not g:Ready("all") and requests==0,"never change channels while the user is browsing")
+    visible=false;c.time=c.time+3
+    check(not g:Ready("all") and selected==1 and requests==1,"request unresolved roster by display index, even with zero selected")
+    c.time=c.time+3
+    check(not g:Ready("all") and requests==1 and #c.passwords==0,"throttle owner lookups and wait for confirmation")
+    c.env.C_ChatInfo.GetChannelRosterInfo=function(_,row)
+        if row==1 then return "Tester Test",false,false,"Player-other" end
+        return "Tester",true,false,"Player-self"
+    end
+    c.time=c.time+3
+    check(g:Ready("all") and #c.passwords==1,"identify the local channel owner by GUID when the display name is shortened")
+end
 print("Chat guard: "..checks.." checks passed")
