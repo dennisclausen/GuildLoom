@@ -2,7 +2,7 @@ local ADDON, ns = ...
 local L = ns.L
 local A, W = ns.Alliance, ns.UI.Widgets
 local unpack = unpack or table.unpack
-local V = { active="privacy", offset=0 }
+local V = { active="privacy", offset=0, controls={} }
 ns.AllianceUI=V
 local tabs={{"privacy",L["Sharing"]},{"diagnose",L["Chat & status"]},{"profile",L["Invitation"]},
     {"craft",L["Recipes"]},{"pvp",L["PvP & map"]},{"stats",L["Activity"]}}
@@ -17,6 +17,7 @@ local function wrap(f,height)
 end
 local function input(parent,x,y,w,max)
     local field=W.surface("EditBox",nil,parent)
+    V.controls[field]="input"
     field:SetSize(w,28)
     field:SetPoint("TOPLEFT",x,-y)
     field:SetFont(W.theme().font,13,"")
@@ -25,17 +26,21 @@ local function input(parent,x,y,w,max)
     field:SetMaxLetters(max)
     field:SetScript("OnEscapePressed",function(b) b:ClearFocus() end)
     field:SetScript("OnEnterPressed",function(b) b:ClearFocus() end)
+    field:SetScript("OnEditFocusGained",function(b) b.focused=true; W.skin(b,"input",true) end)
+    field:SetScript("OnEditFocusLost",function(b) b.focused=nil; W.skin(b,"input",false) end)
     return field
 end
 local function message(ok,value)
     V.status:SetText(ns:SafeText(value or ""))
     V.status:SetTextColor(unpack(ok and W.theme().accent or {1,.42,.3}))
 end
-local function btn(parent,caption,x,y,w,action)
-    return W.button(parent,caption,w,x,-y,action)
+local function btn(parent,caption,x,y,w,action,role)
+    local b=W.button(parent,caption,w,x,-y,action)
+    V.controls[b]=role or "button"
+    return b
 end
 local function panel()
-    local frame=CreateFrame("Frame",nil,V.window)
+    local frame=CreateFrame("Frame",nil,V.content)
     frame:SetPoint("TOPLEFT",0,-100)
     frame:SetSize(770,390)
     return frame
@@ -53,21 +58,26 @@ local function privacy()
     p.prev=btn(p,"‹",22,0,32,function() cycleGuild(-1) end)
     p.guild=note(p,"",66,5,353,15)
     p.next=btn(p,"›",425,0,32,function() cycleGuild(1) end)
-    note(p,L["Send"],510,5,95)
-    note(p,L["Receive"],633,5,110)
-    p.options={}
+    p.sendLabel=note(p,L["Send"],488,5,108)
+    p.receiveLabel=note(p,L["Receive"],623,5,108)
+    p.sendLabel:SetJustifyH("CENTER")
+    p.receiveLabel:SetJustifyH("CENTER")
+    p.options,p.rows={},{}
     for i,item in ipairs(ns.Categories) do
         local y=36+(i-1)*31
-        note(p,item[2],28,y+5,445)
+        local row=CreateFrame("Frame",nil,p)
+        row:SetPoint("TOPLEFT",22,-y); row:SetSize(713,30)
+        note(row,item[2],10,6,440)
+        p.rows[i]=row
         p.options[item[1]]={}
         for _,direction in ipairs({"send","receive"}) do
             local category,dir=item[1],direction
-            local b=btn(p,"",dir=="send" and 488 or 623,y,108,function()
+            local b=btn(row,"",dir=="send" and 466 or 601,2,108,function()
                 local entry=V.draft[ns.db.guilds[V.index]:lower()][dir]
                 entry[category]=entry[category]==false
                 V:Refresh()
                 message(true,L["Change pending. Click Save to apply changes for all guilds."])
-            end)
+            end,"toggle")
             p.options[category][dir]=b
         end
     end
@@ -77,7 +87,7 @@ local function privacy()
         local c=ns.Copy(ns.db); c.sharing=ns.Copy(V.draft)
         local ok,err=ns:ApplyConfig(c)
         message(ok,ok and L["Sharing settings saved."] or err)
-    end)
+    end,"primary")
     btn(p,L["Reset"],168,365,138,function()
         V:LoadRules()
         V:Refresh()
@@ -108,7 +118,7 @@ local function makeChat()
         local ok,err=ns:ApplyConfig(c)
         message(ok,ok and L["Chat tab saved. Click again to select the next tab."] or err)
     end)
-    p.repair=btn(p,L["Check connection"],533,0,198,function() message(A:Repair()); V:Refresh() end)
+    p.repair=btn(p,L["Check connection"],533,0,198,function() message(A:Repair()); V:Refresh() end,"primary")
     p.state=note(p,"",24,32,710,12); wrap(p.state,38)
     return p
 end
@@ -117,7 +127,7 @@ local function profile()
     if ns.Access then
         p.accessText=note(p,L["Manage memberships and private keys under Access. Public GL1 profile codes no longer grant access."],24,6,710,13)
         wrap(p.accessText,65)
-        btn(p,L["Open access"],24,94,260,function() if ns.AccessUI then V.window:Hide();ns.AccessUI:Open() end end)
+        btn(p,L["Open access"],24,94,260,function() if ns.AccessUI then V.window:Hide();ns.AccessUI:Open() end end,"primary")
         return p
     end
     p.code=input(p,22,0,437,2400)
@@ -145,14 +155,15 @@ local function profile()
         local ok,why=ns:ApplyConfig(candidate)
         if ok then V.pending=nil; V:LoadRules(); p.apply.label:SetText(L["Preview"]); V:Refresh() end
         message(ok,ok and L["Profile applied. The code does not verify membership."] or why)
-    end)
+    end,"primary")
     p.details=note(p,"",24,33,710,12); wrap(p.details,38)
     return p
 end
 local function craft()
     local p=panel()
     p.search=input(p,22,0,255,90)
-    p.scan=btn(p,L["Scan"],288,1,105,function() message(A:Scan()); V:Refresh() end)
+    p.searchIcon=W.icon(p.search,"search",15,"LEFT",10,0,W.theme("modern").muted)
+    p.scan=btn(p,L["Scan"],288,1,105,function() message(A:Scan()); V:Refresh() end,"primary")
     p.prof=btn(p,L["Profession"],404,1,161,function()
         local names={}
         for name in pairs(A.recipes) do names[#names+1]=name end
@@ -187,7 +198,7 @@ local function pvp()
         message(A:SendPoint(action=="help"))
         V:Refresh()
     end
-    p.help=btn(p,L["Call for PvP help"],22,0,178,function() confirm("help") end)
+    p.help=btn(p,L["Call for PvP help"],22,0,178,function() confirm("help") end,"danger")
     p.point=btn(p,L["Share location"],214,0,178,function() confirm("point") end)
     btn(p,L["Cancel"],411,0,125,function() V.confirm=nil; message(true,""); V:Refresh() end)
     p.hint=note(p,L["Shares your location once with approved guilds. There is no tracking. Click a row to replace your current waypoint."],24,30,706,12)
@@ -213,16 +224,19 @@ function V:Create()
     frame:EnableMouseWheel(true)
     frame:SetScript("OnMouseWheel",function(_,d) if V.table:IsShown() then move(-d*PAGE) end end)
     frame:SetScript("OnHide",function() V.pending=nil; V.confirm=nil end)
-    self.title=note(frame,"",23,16,683,17)
-    btn(frame,"×",715,10,32,function() frame:Hide() end)
+    local c=CreateFrame("Frame",nil,frame)
+    self.content=c
+    self.title=note(c,"",23,16,683,17)
+    self.caption=note(c,"",22,44,660,12)
+    btn(c,"×",715,10,32,function() frame:Hide() end,"close")
     self.tabs={}
     for i,t in ipairs(tabs) do
         local id=t[1]
-        self.tabs[id]=btn(frame,id=="profile" and ns.Access and L["Access"] or t[2],22+(i-1)*122,53,113,function() V:Open(id) end)
+        self.tabs[id]=btn(c,id=="profile" and ns.Access and L["Access"] or t[2],22+(i-1)*122,53,113,function() V:Open(id) end)
     end
     self.panels={privacy=privacy(),diagnose=makeChat(),profile=profile(),pvp=pvp(),craft=craft(),stats=panel()}
     self.panels.stats.summary=note(self.panels.stats,"",23,0,700,14)
-    note(self.panels.stats,L["Showing the latest complete rosters. A question mark indicates missing data."],23,32,710,12)
+    self.panels.stats.hint=note(self.panels.stats,L["Showing the latest complete rosters. A question mark indicates missing data."],23,32,710,12)
     self.table=panel()
     self.table:EnableMouse(false)
     self.columns={}
@@ -236,8 +250,10 @@ function V:Create()
         row:SetSize(713,29); row:SetPoint("TOPLEFT",22,-98-(i-1)*32)
         row.cells={}
         for j=1,4 do row.cells[j]=note(row,"",x[j]-20,7,widths[j],12) end
+        local index=i
         row:SetScript("OnEnter",function(b)
             b.hovered=true
+            W.stripe(b,index,true,ns.db.style)
             if GameTooltip and b.item then
                 GameTooltip:SetOwner(b,"ANCHOR_RIGHT")
                 GameTooltip:SetText(ns:SafeText(b.item.tip or table.concat(b.item," · ")))
@@ -246,15 +262,16 @@ function V:Create()
         end)
         row:SetScript("OnLeave",function(b)
             b.hovered=nil
+            W.stripe(b,index,false,ns.db.style)
             if GameTooltip then GameTooltip:Hide() end
             if V.deferred then V:Refresh() end
         end)
         row:SetScript("OnClick",function(b) if b.item and b.item.action then b.item.action() end end)
     end
-    btn(self.table,L["Back"],22,365,108,function() move(-PAGE) end)
+    self.previous=btn(self.table,L["Back"],22,365,108,function() move(-PAGE) end)
     self.range=note(self.table,"",147,370,411)
-    btn(self.table,L["Next"],622,365,108,function() move(PAGE) end)
-    self.status=note(frame,"",24,505,715,12); wrap(self.status,46)
+    self.next=btn(self.table,L["Next"],622,365,108,function() move(PAGE) end)
+    self.status=note(c,"",24,505,715,12); wrap(self.status,46)
 end
 local function whisper(owner)
     local f=ChatFrameUtil and ChatFrameUtil.SendTell or ChatFrame_SendTell
@@ -320,6 +337,56 @@ function V:Data(p)
     end
 end
 
+function V:Layout()
+    local theme,modern=W.theme(),ns.db.style=="modern"
+    W.shell(self.window,self.content,770,566,"settings",L["Alliance options"],ns.db.style)
+    local scale=self.window:GetEffectiveScale()
+    local changed=self.theme~=theme or self.scale~=scale or self.hudScale~=ns.db.scale
+    if changed then
+        self.theme,self.scale,self.hudScale=theme,scale,ns.db.scale
+        self.title:ClearAllPoints()
+        self.title:SetPoint("TOPLEFT",modern and 20 or 23,modern and -9 or -16)
+        self.title:SetFont(theme.heading,modern and 25 or 17,"")
+        self.title:SetTextColor(unpack(modern and theme.text or theme.accent))
+        self.caption:SetShown(modern)
+        self.caption:SetTextColor(unpack(theme.muted))
+        self.range:SetJustifyH(modern and "CENTER" or "LEFT")
+        self.range:SetTextColor(unpack(modern and theme.muted or theme.text))
+        for b,role in pairs(self.controls) do
+            W.skin(b,role,b.focused)
+        end
+        local privacy=self.panels.privacy
+        privacy.guild:SetFont(theme.heading,15,"")
+        privacy.sendLabel:SetTextColor(unpack(modern and theme.accent or theme.text))
+        privacy.receiveLabel:SetTextColor(unpack(modern and theme.accent or theme.text))
+        for i,row in ipairs(privacy.rows) do W.stripe(row,i,false,ns.db.style) end
+        local craft=self.panels.craft
+        if craft.searchIcon then craft.searchIcon:SetShown(modern) end
+        if craft.search.SetTextInsets then craft.search:SetTextInsets(modern and 34 or 7,7,0,0) end
+        for _,panel in pairs(self.panels) do
+            if panel.hint then panel.hint:SetTextColor(unpack(modern and theme.muted or theme.text)) end
+        end
+        for _,row in ipairs(self.rows) do W.skin(row,"quiet") end
+    end
+    if changed or self.previousTab~=self.active then
+        for i,tab in ipairs(tabs) do
+            local id=tab[1]
+            local b,selected=self.tabs[id],id==self.active
+            self.panels[id]:SetShown(selected)
+            if modern then
+                W.rail(b,self.window,i,id,selected,ns.db.style)
+            else
+                b:ClearAllPoints(); b:SetPoint("TOPLEFT",22+(i-1)*122,-53)
+                b:SetSize(113,26); b.label:SetWidth(103)
+                b.label:SetTextColor(unpack(selected and theme.accent or theme.text))
+            end
+        end
+        self.previousTab=self.active
+    end
+    self.title:SetText(modern and self.tabs[self.active].label:GetText() or ns:SafeText(ns.db.label.."  ·  "..L["Alliance options"]))
+    self.caption:SetText(ns:SafeText(ns.db.label))
+end
+
 function V:Refresh(timer)
     if not self.window or not self.window:IsShown() then return end
     if timer and self.active~="diagnose" and self.active~="pvp" and self.active~="stats" then return end
@@ -328,12 +395,7 @@ function V:Refresh(timer)
         for _,row in ipairs(self.rows) do row.hovered=nil end
         message(true,"")
     end
-    self.title:SetText(ns:SafeText(ns.db.label.."  ·  "..L["Alliance options"]))
-    self.title:SetTextColor(unpack(W.theme().accent))
-    for k,b in pairs(self.tabs) do
-        self.panels[k]:SetShown(k==self.active)
-        b.label:SetTextColor(unpack(k==self.active and W.theme().accent or W.theme().text))
-    end
+    self:Layout()
     local p=self.panels[self.active]
     self.table:SetShown(self.active~="privacy" and not (self.active=="profile" and ns.Access))
     if self.active=="privacy" then
@@ -344,6 +406,7 @@ function V:Refresh(timer)
                 local rule=self.draft[guild:lower()][dir]
                 local on=rule[category]~=false
                 b.label:SetText(on and L["On"] or L["Off"])
+                W.skin(b,"toggle",on)
                 b.label:SetTextColor(unpack(on and W.theme().accent or W.theme().muted))
             end
         end
@@ -361,9 +424,17 @@ function V:Refresh(timer)
         row.item=items[i+self.offset]
         row:SetShown(row.item~=nil)
         if row.item then
+            W.stripe(row,i,false,ns.db.style)
             for j,f in ipairs(row.cells) do f:SetText(ns:SafeText(row.item[j])) end
+            row.cells[4]:SetTextColor(unpack(ns.db.style=="modern" and row.item.action and W.theme().accent or W.theme().text))
         end
     end
+    if self.previous.SetEnabled then
+        self.previous:SetEnabled(self.offset>0)
+        self.next:SetEnabled(self.offset<self.maxOffset)
+    end
+    W.skin(self.previous,"button")
+    W.skin(self.next,"button")
     self.range:SetText(#items==0 and L["No entries"] or string.format(L["%d–%d of %d"],self.offset+1,math.min(#items,self.offset+PAGE),#items))
 end
 function V:Open(id)

@@ -36,6 +36,8 @@ if (-not $versionLine -or $versionLine -notmatch '^## Version:\s*([A-Za-z0-9._-]
 }
 $addonVersion = $Matches[1]
 $files = @('GuildLoom.toc', 'Bindings.xml', 'KeyGenerator.html', 'LICENSE', 'Media/Achtung.ogg', 'Media/Emoji.tga', 'Media/GuildLoom.tga')
+$files += @('Media/Icons.tga', 'Media/Horizon.tga', 'Media/LICENSE-Lucide.txt',
+            'Media/Outfit.ttf', 'Media/Outfit-SemiBold.ttf', 'Media/OFL-Outfit.txt')
 foreach ($line in $toc) {
     $entry = $line.Trim()
     if ($entry -and -not $entry.StartsWith('#')) {

@@ -1,5 +1,6 @@
 local ADDON, ns = ...
 local L = ns.L
+local W = ns.UI and ns.UI.Widgets
 local unpack = unpack or table.unpack
 local S = { tab="office", offset=0, selected={}, controls={} }
 ns.SuiteUI = S
@@ -19,11 +20,7 @@ end
 function S:AllowedTab(id)
     return not ns.Access or (ns.Access:Active() and ns.Access:Can(self:TabCategory(id)))
 end
-local palettes={
-    modern={bg={.105,.113,.121,.96},border={.02,.025,.03,1},accent={.24,.72,.95,1},text={.93,.94,.96,1},muted={.62,.65,.69,1},font="Fonts\\ARIALN.TTF"},
-    classic={bg={.09,.07,.045,.98},border={.68,.51,.24,1},accent={1,.82,.36,1},text={1,.94,.81,1},muted={.72,.66,.52,1},font="Fonts\\FRIZQT__.TTF"},
-}
-local function palette() return palettes[ns.db.style] or palettes.modern end
+local function palette() return W.theme() end
 local function display(value) return tostring(value or ""):gsub("|","||"):gsub("[%z\1-\9\11-\31\127]"," ") end
 local function single(value) return ns:SafeText(value) end
 local function source(value) return value=="local" and L["local"] or value=="guild" and L["your guild"] or L["reported"] end
@@ -33,17 +30,10 @@ local function own(record)
     local name=ns.Features:Self()
     return record and type(name)=="string" and record.owner:lower()==name:lower()
 end
-local function style(frame)
-    local p=palette(); local classic=ns.db.style=="classic"
-    frame:SetBackdrop({bgFile=classic and "Interface\\Tooltips\\UI-Tooltip-Background" or "Interface\\Buttons\\WHITE8X8",
-        edgeFile=classic and "Interface\\Tooltips\\UI-Tooltip-Border" or "Interface\\Buttons\\WHITE8X8",
-        tile=classic,tileSize=16,edgeSize=classic and 12 or 1/math.max(.1,frame:GetEffectiveScale()),
-        insets={left=classic and 3 or 1,right=classic and 3 or 1,top=classic and 3 or 1,bottom=classic and 3 or 1}})
-    frame:SetBackdropColor(unpack(p.bg)); frame:SetBackdropBorderColor(unpack(p.border))
-end
-local function surface(kind,parent)
-    local f=CreateFrame(kind or "Frame",nil,parent,"BackdropTemplate")
-    S.surfaces=S.surfaces or {}; S.surfaces[#S.surfaces+1]=f; style(f); return f
+local function surface(kind,parent,role)
+    local f=W.surface(kind,nil,parent)
+    S.surfaces[f]=role or "card"; W.skin(f,S.surfaces[f])
+    return f
 end
 local function label(parent,size,x,y,width,wrap)
     local f=parent:CreateFontString(nil,"OVERLAY")
@@ -51,30 +41,23 @@ local function label(parent,size,x,y,width,wrap)
     f:SetWordWrap(wrap or false); f:SetPoint("TOPLEFT",x,y); f:SetWidth(width)
     S.fonts=S.fonts or {}; S.fonts[#S.fonts+1]={object=f,size=size}; return f
 end
-local function button(parent,title,width,x,y,callback)
-    local b=surface("Button",parent); b:SetPoint("TOPLEFT",x,y); b:SetSize(width,26)
-    b.label=label(b,12,5,-6,width-10); b.label:SetJustifyH("CENTER"); b.label:SetText(title)
-    b:SetScript("OnClick",callback)
-    b:SetScript("OnEnter",function(self) self:SetBackdropBorderColor(unpack(palette().accent)) end)
-    b:SetScript("OnLeave",function(self) self:SetBackdropBorderColor(unpack(palette().border)) end)
+local function button(parent,title,width,x,y,callback,role)
+    local b=W.button(parent,title,width,x,y,callback)
+    S.surfaces[b]=role or "button"; W.skin(b,S.surfaces[b])
     return b
+end
+local function focus(edit,bg)
+    edit:SetScript("OnEditFocusGained",function() bg.focused=true; W.skin(bg,"input",true) end)
+    edit:SetScript("OnEditFocusLost",function() bg.focused=nil; W.skin(bg,"input",false) end)
 end
 local function field(parent,index)
     local t=label(parent,11,0,-(index-1)*42,252)
-    local bg=surface("Frame",parent); bg:SetPoint("TOPLEFT",0,-15-(index-1)*42); bg:SetSize(254,24)
+    local bg=surface("Frame",parent,"input"); bg:SetPoint("TOPLEFT",0,-15-(index-1)*42); bg:SetSize(254,24)
     local e=CreateFrame("EditBox",nil,bg); e:SetPoint("TOPLEFT",7,-3); e:SetPoint("BOTTOMRIGHT",-7,3)
-    e:SetFont(palette().font,12,""); e:SetAutoFocus(false); e:SetMaxLetters(256)
+    e:SetFont(palette().font,12,""); e:SetAutoFocus(false); e:SetMaxLetters(256); focus(e,bg)
     e:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
     e:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
     return {title=t,bg=bg,edit=e}
-end
-local function screenFit(frame)
-    frame:SetScale(math.min(1,math.max(.25,(UIParent:GetWidth()-24)/900),math.max(.25,(UIParent:GetHeight()-24)/720)))
-end
-local function makeMovable(frame)
-    frame:SetMovable(true); frame:SetClampedToScreen(true); frame:EnableMouse(true); frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart",function(self) self:StartMoving() end)
-    frame:SetScript("OnDragStop",function(self) self:StopMovingOrSizing() end)
 end
 function S:Message(text,isError)
     self.window.message:SetText(display(text or ""))
@@ -90,7 +73,7 @@ function S:ShowCopy(title,value)
     if not self:AllowedTab() then self:Message(L["You do not have permission to export this data."],true);return end
     if value==nil then self:Message(L["No data to export."],true); return end
     if not self.copy then
-        local f=surface("Frame",self.window); self.copy=f; f:SetSize(650,500); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:EnableMouse(true)
+        local f=surface("Frame",self.window,"window"); self.copy=f; f:SetSize(650,500); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:EnableMouse(true)
         f.title=label(f,18,16,-14,580)
         f.hint=label(f,11,16,-43,600); f.hint:SetText(L["Click the text and press Ctrl+A, then Ctrl+C to copy. Edits here are temporary."])
         local scroll=CreateFrame("ScrollFrame",nil,f,"UIPanelScrollFrameTemplate")
@@ -109,7 +92,7 @@ function S:ShowCopy(title,value)
             edit:ClearFocus();edit:SetText("");f.measure:SetText("");f.title:SetText("")
             S.copyCategory,S.copyRecord=nil,nil
         end)
-        button(f,L["Select all"],160,16,-459,function() edit:SetFocus(); edit:HighlightText() end)
+        button(f,L["Select all"],160,16,-459,function() edit:SetFocus(); edit:HighlightText() end,"primary")
         button(f,L["Close"],130,504,-459,function() f:Hide() end); f:Hide()
     end
     self.copy.title:SetText(display(title)); self.copy.edit:SetFont(palette().font,12,"")
@@ -157,7 +140,7 @@ function S:ShowTab(id)
     if id=="applications" then self.controls[1].edit:SetText(guild or ns.db.guilds[1] or "") end
     if id=="groups" then self.controls[3].edit:SetText("1");self.controls[4].edit:SetText("30") end
     if id=="polls" then self.controls[3].edit:SetText("30") end
-    self.window.formChild:SetHeight(math.max(130,#definition.fields*42));self.window.formScroll:SetVerticalScroll(0)
+    self.window.formChild:SetHeight(math.max(ns.db.style=="modern" and 42 or 130,#definition.fields*42));self.window.formScroll:SetVerticalScroll(0)
     self.window.formScroll:SetShown(#definition.fields>0);self.window.sharing:SetShown(#definition.fields>0)
     self.changingTab=nil
     self.window.hint:SetText(definition.hint); self:Message(""); self:Refresh()
@@ -191,13 +174,24 @@ function S:RecordDetails(record)
     local title,detail
     if record.kind=="POLL" then title,detail=record.fields[1],""
     else title,detail=ns.Features:FormatRecord(record) end
+    if record.kind=="NOTICE" then title,detail=L["Notice"],title end
     self.window.detailTitle:SetText(display(title))
     self.window.detailOwner:SetText(string.format(L["By %s · %s"],single(record.owner),single(record.guild)))
     self.window.detailSource:SetText(string.format(own(record) and L["Source: %s · your entry"] or L["Source: %s · other player"],source(record.source)))
     self.window.detailText:SetText(display(detail)); self.window.detailChild:SetHeight(math.max(68,self.window.detailText:GetStringHeight()+8))
 end
+local destructive={
+    [L["Delete my entry"]]=true,[L["Delete poll"]]=true,
+    [L["Withdraw"]]=true,[L["Close listing"]]=true,
+}
 function S:SetActions(actions)
-    local top=self.tab=="games" and 442 or 336
+    local modern=ns.db.style=="modern"
+    local top=self.tab=="games" and 442 or 333
+    local pitch=modern and 34 or 28
+    if modern and self.tab~="games" then
+        local count=#definitions[self.tab].fields
+        top=count==0 and 160 or 204+math.min(count,3)*42
+    end
     local selected,tab,network=self:Selection(),self.tab,ns.db.network
     for i,b in ipairs(self.window.actions) do
         local item=actions[i]; b:SetShown(item~=nil)
@@ -211,13 +205,19 @@ function S:SetActions(actions)
                 end
                 return callback()
             end; b:SetEnabled(item[3]~=false)
-            b.label:SetTextColor(unpack(item[3]==false and palette().muted or palette().text)); b:ClearAllPoints()
-            b:SetPoint("TOPLEFT",self.window.right,"TOPLEFT",14+((i-1)%2)*140,-top-math.floor((i-1)/2)*29)
+            if W then
+                local role=destructive[item[1]] and "danger" or (i==1 and "primary" or "button")
+                W.skin(b,role)
+                if item[3]==false then b.label:SetTextColor(unpack(palette().muted)) end
+            end
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT",self.window.right,"TOPLEFT",14+((i-1)%2)*(modern and 177 or 140),-top-math.floor((i-1)/2)*pitch)
         end
     end
-    local hintTop=top+math.ceil(#actions/2)*29+5
+    local hintTop=top+math.ceil(#actions/2)*pitch+(modern and 9 or 5)
     self.window.hint:ClearAllPoints(); self.window.hint:SetPoint("TOPLEFT",14,-hintTop)
-    self.window.hint:SetHeight(math.max(1,520-hintTop-7))
+    local available=math.max(1,(modern and 574 or 520)-hintTop-(modern and 7 or 2))
+    self.window.hint:SetHeight(modern and math.min(available,58) or available)
 end
 function S:RefreshDetails()
     local f=self.window; local selected=self:Selection(); local values=function() return self:Values() end
@@ -354,6 +354,13 @@ function S:RefreshDetails()
             S:ShowCopy(title,tostring(detail).."\n\n"..string.format(L["By %s · %s"],selected.owner,selected.guild).."\n"..string.format(L["Source: %s"],source(selected.source)))
         end)
     end
+    -- Preserve the complete title in the scrolling area for long user entries.
+    if selected and f.detailTitle.GetUnboundedStringWidth and
+        f.detailTitle:GetUnboundedStringWidth()>f.detailTitle:GetWidth() then
+        f.detailText:SetText(f.detailTitle:GetText().."\n"..f.detailText:GetText())
+        f.detailTitle:SetText(byID[self.tab].label)
+        f.detailChild:SetHeight(math.max(68,f.detailText:GetStringHeight()+8))
+    end
     self:SetActions(actions); f.hint:SetTextColor(unpack(palette().muted))
 end
 -- A list row needs only the title. Computing discarded poll or group details
@@ -364,6 +371,100 @@ local function rowTitle(item)
         return string.format(item.fields[1]=="looking" and L["Looking for: %s"] or L["We need: %s"],item.fields[2])
     end
     return ns.Features:FormatRecord(item)
+end
+local function place(widget,x,y,width,height)
+    widget:ClearAllPoints()
+    widget:SetPoint("TOPLEFT",x,-y)
+    if width then widget:SetWidth(width) end
+    if height then widget:SetHeight(height) end
+end
+
+-- Keep the same edit boxes, selection, scroll positions and callbacks across
+-- style switches. Only move controls when the theme or display scale changes.
+function S:Layout(theme,modern)
+    local f=self.window
+    for _,font in ipairs(self.fonts) do
+        font.object:SetFont(theme.font,font.size,"")
+        font.object:SetTextColor(unpack(theme.text))
+    end
+    for frame,role in pairs(self.surfaces) do W.skin(frame,role,frame.focused) end
+    f.title:SetFont(modern and theme.heading or theme.font,modern and 25 or 22,"")
+    place(f.title,modern and 20 or 18,modern and 9 or 18,modern and 655 or 805)
+    place(f.status,20,modern and 44 or 49,700)
+    f.status:SetFont(theme.font,modern and 12 or 11,"")
+    if modern then
+        W.rail(f.sharingLink,f,13,"privacy",false,ns.db.style)
+        f.sharingLink:ClearAllPoints()
+        f.sharingLink:SetPoint("BOTTOMLEFT",f,"BOTTOMLEFT",9,53)
+    else
+        place(f.sharingLink,740,42,90,26)
+        f.sharingLink.label:SetWidth(80)
+        for i,tab in ipairs(tabs) do
+            local b=f.tabs[tab.id]
+            place(b,18+((i-1)%6)*143,78+math.floor((i-1)/6)*31,139,26)
+            b.label:SetWidth(129)
+        end
+    end
+    local leftWidth=modern and 475 or 548
+    local rightWidth=modern and 375 or 302
+    local y, height=modern and 87 or 146,modern and 574 or 520
+    place(f.left,18,y,leftWidth,height)
+    place(f.right,32+leftWidth,y,rightWidth,height)
+    f.searchBG:SetWidth(leftWidth-28)
+    if f.searchIcon then f.searchIcon:SetShown(modern) end
+    local inset=modern and f.searchIcon and 34 or 8
+    place(f.search,inset,5)
+    f.search:SetPoint("BOTTOMRIGHT",-8,5)
+    f.search:SetFont(theme.font,12,"")
+    place(f.searchHint,inset,7,leftWidth-40-inset)
+    f.listTitle:SetWidth(leftWidth-38)
+    f.listTitle:SetTextColor(unpack(modern and theme.accent or theme.text))
+    local rowHeight=modern and 40 or 34
+    for i,row in ipairs(f.rows) do
+        place(row,14,81+(i-1)*rowHeight,leftWidth-43,rowHeight)
+        local pad=modern and 12 or 5
+        place(row.title,pad,modern and 4 or 3,leftWidth-50-pad)
+        place(row.meta,pad,modern and 21 or 20,leftWidth-50-pad)
+        row.meta:SetFont(theme.font,modern and 11 or 10,"")
+    end
+    place(f.scroll,leftWidth-22,81,8,11*rowHeight)
+    f.scroll:GetThumbTexture():SetVertexColor(unpack(theme.accent))
+    place(f.count,14,modern and 541 or 502,leftWidth-33)
+    place(f.empty,modern and 28 or 20,modern and 130 or 106,leftWidth-58)
+    f.empty:SetJustifyH(modern and "CENTER" or "LEFT")
+    f.empty:SetTextColor(unpack(modern and theme.muted or theme.text))
+    local width=rightWidth-28
+    f.detailTitle:SetWidth(width)
+    f.detailTitle:SetFont(modern and theme.heading or theme.font,modern and 17 or 15,"")
+    f.detailOwner:SetWidth(width)
+    f.detailSource:SetWidth(width)
+    f.detailOwner:SetFont(theme.font,modern and 11 or 10,"")
+    f.detailSource:SetFont(theme.font,modern and 11 or 10,"")
+    f.detailSource:SetTextColor(unpack(modern and theme.muted or theme.text))
+    f.detailScroll:SetWidth(width)
+    f.detailChild:SetWidth(width-4)
+    f.detailText:SetWidth(width-7)
+    f.detailText:SetFont(theme.font,modern and 12 or 11,"")
+    f.sharing:SetWidth(width)
+    f.sharing:SetTextColor(unpack(modern and theme.accent or theme.text))
+    f.formScroll:SetWidth(width-16)
+    f.formChild:SetWidth(width-20)
+    for _,control in ipairs(self.controls) do
+        control.title:SetWidth(width-22)
+        control.title:SetTextColor(unpack(modern and theme.muted or theme.text))
+        control.bg:SetWidth(width-20)
+        control.edit:SetFont(theme.font,12,"")
+    end
+    for _,b in ipairs(f.actions) do
+        b:SetSize(modern and 169 or 134,modern and 28 or 26)
+        b.label:SetWidth(b:GetWidth()-10)
+    end
+    for i,b in ipairs(f.gameCells) do
+        place(b,(modern and 58 or 22)+((i-1)%3)*88,170+math.floor((i-1)/3)*88)
+        b.label:SetFont(modern and theme.heading or theme.font,28,"")
+    end
+    f.hint:SetWidth(width)
+    f.hint:SetFont(theme.font,modern and 11 or 10,"")
 end
 function S:Refresh()
     if not self.window or not self.window:IsShown() or self.refreshing or self.changingTab then return end
@@ -376,21 +477,37 @@ function S:Refresh()
         end
     end
     self.refreshing=true
-    local theme,scale=palette(),self.window:GetEffectiveScale()
-    if self.appliedTheme~=theme or self.appliedScale~=scale then
-        self.appliedTheme,self.appliedScale=theme,scale
-        for _,font in ipairs(self.fonts or {}) do font.object:SetFont(theme.font,font.size,""); font.object:SetTextColor(unpack(theme.text)) end
-        for _,frame in ipairs(self.surfaces or {}) do style(frame) end
-        self.window.search:SetFont(theme.font,12,"")
-        for _,control in ipairs(self.controls) do control.edit:SetFont(theme.font,12,"") end
-        self.window.scroll:GetThumbTexture():SetVertexColor(unpack(theme.accent))
+    local f,modern=self.window,ns.db.style=="modern"
+    W.shell(f,f.content,900,720,"community",L["Alliance hub"],ns.db.style)
+    local theme,scale=palette(),f:GetEffectiveScale()
+    local reflow=self.appliedTheme~=theme or self.appliedScale~=scale or self.hudScale~=ns.db.scale
+    if reflow then
+        self.appliedTheme,self.appliedScale,self.hudScale=theme,scale,ns.db.scale
+        self:Layout(theme,modern)
     end
-    self.window.title:SetText(single(ns.db.label).." · "..L["Alliance hub"]); self.window.title:SetTextColor(unpack(palette().accent))
+    f.title:SetText(modern and byID[self.tab].label or single(ns.db.label).." · "..L["Alliance hub"])
+    f.title:SetTextColor(unpack(modern and theme.text or theme.accent))
     local status=ns.Services and ns.Services.Status and ns.Services:Status() or L["Starting sync"]
-    self.window.status:SetText(single(status)); self.window.status:SetTextColor(unpack(palette().muted))
-    for id,b in pairs(self.window.tabs) do b.label:SetTextColor(unpack(id==self.tab and palette().accent or palette().text)) end
+    f.status:SetText((modern and single(ns.db.label).." · " or "")..single(status))
+    f.status:SetTextColor(unpack(theme.muted))
+    local fields=#definitions[self.tab].fields
+    if reflow or self.lastTab~=self.tab then
+        f.formScroll:SetHeight(modern and math.max(1,math.min(fields,3))*42 or 136)
+        f.formChild:SetHeight(math.max(modern and 42 or 130,fields*42))
+    end
+    f.empty:SetText((fields==0 or not self:AllowedTab()) and L["No entries"] or L["No matching entries. Use the form on the right to create an entry."])
+    for i,tab in ipairs(tabs) do
+        local b=f.tabs[tab.id]
+        local enabled=self:AllowedTab(tab.id)
+        if reflow or self.lastTab~=self.tab or b.allowed~=enabled then
+            b.allowed=enabled
+            b:SetEnabled(enabled)
+            if modern then W.rail(b,f,i,tab.id,tab.id==self.tab,ns.db.style)
+            else b.label:SetTextColor(unpack(tab.id==self.tab and theme.accent or theme.text)) end
+        end
+    end
+    self.lastTab=self.tab
     if ns.Access then
-        for id,b in pairs(self.window.tabs) do b:SetEnabled(self:AllowedTab(id)) end
         if self.copy and self.copy:IsShown() and (not ns.Access:Active() or not ns.Access:Can(self.copyCategory)
             or (self.copyRecord and self.copyRecord.kind and not ns.Features:Visible(self.copyRecord))) then
             self.copy.edit:SetText("");self.copy:Hide()
@@ -398,7 +515,7 @@ function S:Refresh()
     end
     self.items=self:GetItems() or {}
     if self.selected[self.tab]==nil and self.items[1] then self.selected[self.tab]=self.items[1].id or self.items[1].zone end
-    self.maxOffset=math.max(0,#self.items-11); self.offset=math.max(0,math.min(self.offset,self.maxOffset)); local f=self.window
+    self.maxOffset=math.max(0,#self.items-11); self.offset=math.max(0,math.min(self.offset,self.maxOffset))
     f.scroll:SetMinMaxValues(0,self.maxOffset); f.scroll:SetValue(self.offset); f.scroll:SetShown(self.maxOffset>0)
     f.listTitle:SetText(self.tab=="rooms" and L["CHAT ROOMS"] or self.tab=="map" and L["ZONES · REPORTED PLAYERS"] or self.tab=="games" and L["SELF-REPORTED GAME HISTORY"] or byID[self.tab].label:upper())
     if self.tab=="ledger" then local _,guild=ns.Features:Self(); local balance=ns.Features:LedgerBalance(guild)
@@ -406,7 +523,11 @@ function S:Refresh()
     for i,row in ipairs(f.rows) do
         local item=self.items[i+self.offset]; row.item=item; row:SetShown(item~=nil)
         if item then
-            local key=item.id or item.zone; row.background:SetColorTexture(1,1,1,self.selected[self.tab]==key and .10 or i%2==0 and .035 or 0)
+            local selected=self.selected[self.tab]==(item.id or item.zone)
+            row.background:SetColorTexture(1,1,1,modern and 0 or selected and .10 or i%2==0 and .035 or 0)
+            row.selected=selected
+            W.stripe(row,i,selected or row.hovered,ns.db.style)
+            row.title:SetTextColor(unpack(modern and selected and theme.accent or theme.text))
             if self.tab=="rooms" then row.title:SetText(display(item.label)); row.meta:SetText(display(item.description))
             elseif self.tab=="map" then row.title:SetText(display(item.zone)); row.meta:SetText(string.format(L["Players reported in this zone: %d"],item.count))
             else row.title:SetText(display(rowTitle(item))); row.meta:SetText(single(item.owner).." · "..single(item.guild).." · "..source(item.source)) end
@@ -420,23 +541,30 @@ function S:Refresh()
 end
 function S:Create()
     if self.window or not ns.db or not ns.Features or not ns.Activities then return end
-    local f=CreateFrame("Frame","GuildLoomSuiteWindow",UIParent,"BackdropTemplate")
-    self.window=f; self.surfaces={f}; self.fonts={}; style(f)
-    f:SetSize(900,720); f:SetPoint("CENTER"); f:SetFrameStrata("HIGH"); makeMovable(f); screenFit(f)
+    local f=W.surface("Frame","GuildLoomSuiteWindow",UIParent)
+    self.window=f; self.surfaces={}; self.fonts={}
+    f:SetSize(900,720); f:SetPoint("CENTER"); f:SetFrameStrata("HIGH"); W.movable(f); W.fit(f)
+    local c=CreateFrame("Frame",nil,f); f.content=c
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomSuiteWindow" end
-    f.title=label(f,22,18,-18,805); f.status=label(f,11,20,-49,700)
-    button(f,"×",26,856,-15,function() f:Hide(); if S.copy then S.copy:Hide() end end)
-    f.tabs={}; for i,tab in ipairs(tabs) do local id=tab.id; f.tabs[id]=button(f,tab.label,139,18+((i-1)%6)*143,-78-math.floor((i-1)/6)*31,function() S:ShowTab(id) end) end
-    f.left=surface("Frame",f); f.left:SetPoint("TOPLEFT",18,-146); f.left:SetSize(548,520)
-    f.right=surface("Frame",f); f.right:SetPoint("TOPLEFT",580,-146); f.right:SetSize(302,520)
-    local searchBG=surface("Frame",f.left); searchBG:SetPoint("TOPLEFT",14,-14); searchBG:SetSize(520,28)
+    f.title=label(c,22,18,-18,805); f.status=label(c,11,20,-49,700)
+    button(c,"×",26,856,-15,function() f:Hide(); if S.copy then S.copy:Hide() end end,"close")
+    f.tabs={}; for i,tab in ipairs(tabs) do local id=tab.id; f.tabs[id]=button(c,tab.label,139,18+((i-1)%6)*143,-78-math.floor((i-1)/6)*31,function() S:ShowTab(id) end) end
+    f.left=surface("Frame",c); f.left:SetPoint("TOPLEFT",18,-146); f.left:SetSize(548,520)
+    f.right=surface("Frame",c); f.right:SetPoint("TOPLEFT",580,-146); f.right:SetSize(302,520)
+    local searchBG=surface("Frame",f.left,"input"); f.searchBG=searchBG; searchBG:SetPoint("TOPLEFT",14,-14); searchBG:SetSize(520,28)
     f.search=CreateFrame("EditBox",nil,searchBG); f.search:SetPoint("TOPLEFT",8,-5); f.search:SetPoint("BOTTOMRIGHT",-8,5)
+    f.searchIcon=W.icon(searchBG,"search",15,"LEFT",10,0,W.theme("modern").muted)
+    focus(f.search,searchBG)
     f.search:SetAutoFocus(false); f.search:SetMaxLetters(100); f.search:SetFont(palette().font,12,"")
     f.search:SetScript("OnTextChanged",function() S.offset=0; S:Refresh() end); f.search:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
     f.searchHint=label(searchBG,12,8,-7,490); f.searchHint:SetText(L["Search entries…"]); f.listTitle=label(f.left,11,14,-58,510)
     f.rows={}; for i=1,11 do
         local row=CreateFrame("Button",nil,f.left); row:SetPoint("TOPLEFT",14,-81-(i-1)*34); row:SetSize(505,34)
         row.background=row:CreateTexture(nil,"BACKGROUND"); row.background:SetAllPoints(); row.title=label(row,13,5,-3,493); row.meta=label(row,10,5,-20,493)
+        local index=i
+        row:SetScript("OnEnter",function(self) self.hovered=true; W.stripe(self,index,true,ns.db.style) end)
+        row:SetScript("OnLeave",function(self) self.hovered=nil; W.stripe(self,index,self.selected,ns.db.style) end)
+        row:SetScript("OnHide",function(self) self.hovered=nil end)
         row:SetScript("OnClick",function(self)
             if not self.item then return end; S.selected[S.tab]=self.item.id or self.item.zone
             if self.item.kind then S:LoadFields(self.item) end; S:Message(""); S:Refresh()
@@ -463,18 +591,18 @@ function S:Create()
     f.hint=label(f.right,10,14,-456,274,true); f.hint:SetHeight(25)
     f.gameCells={}; for i=1,9 do local cell=i
         local b=button(f.right,"",82,22+((i-1)%3)*88,-170-math.floor((i-1)/3)*88,function() S:Action(function() return ns.Activities:Play(cell) end,"") end)
-        b:SetHeight(82); b.label:ClearAllPoints(); b.label:SetPoint("CENTER"); self.fonts[#self.fonts].size=28; b.label:SetFont(palette().font,28,""); b:Hide(); f.gameCells[i]=b
+        b:SetHeight(82); b.label:SetFont(palette().font,28,""); b:Hide(); f.gameCells[i]=b
     end
-    f.message=label(f,12,20,-681,860,true); f.message:SetHeight(30)
-    button(f,L["Sharing"],90,740,-42,function() if ns.AllianceUI then ns.AllianceUI:Toggle("privacy") end end)
-    f:RegisterEvent("UI_SCALE_CHANGED"); f:RegisterEvent("DISPLAY_SIZE_CHANGED"); f:SetScript("OnEvent",function() screenFit(f); S:Refresh() end)
+    f.message=label(c,12,20,-681,860,true); f.message:SetHeight(30)
+    f.sharingLink=button(c,L["Sharing"],90,740,-42,function() if ns.AllianceUI then ns.AllianceUI:Toggle("privacy") end end)
+    f:RegisterEvent("UI_SCALE_CHANGED"); f:RegisterEvent("DISPLAY_SIZE_CHANGED"); f:SetScript("OnEvent",function() W.fit(f); S:Refresh() end)
     local elapsed=0
     f:SetScript("OnUpdate",function(_,dt)
         if ns.Access or S.tab=="groups" or S.tab=="requests" or S.tab=="polls" or S.tab=="events" then
             elapsed=elapsed+dt;if elapsed>=1 then elapsed=0;S:Refresh() end
         end
     end)
-    f:SetScript("OnShow",function() screenFit(f); S:Refresh() end)
+    f:SetScript("OnShow",function() W.fit(f); S:Refresh() end)
     f:SetScript("OnHide",function() if S.copy then S.copy:Hide() end end)
     f:Hide(); self:ShowTab(self.tab)
 end

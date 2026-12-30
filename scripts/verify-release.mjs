@@ -23,6 +23,17 @@ if(order.map(s=>s+'.lua').join('|')!==modules.join('|')) throw Error('Complete l
 if(!/^## SavedVariables:.*\bGuildLoomAccess\b/m.test(toc) || !fs.existsSync('GuildLoom/KeyGenerator.html')) throw Error('Account storage or offline key generator missing');
 const cue=fs.readFileSync('GuildLoom/Media/Achtung.ogg');
 const icon=fs.readFileSync('GuildLoom/Media/GuildLoom.tga');
+for (const [file,w,h] of [['Icons',256,256],['Horizon',512,128]]) {
+  const image=fs.readFileSync('GuildLoom/Media/'+file+'.tga');
+  if(image.length!==18+w*h*4 || image[2]!==2 || image.readUInt16LE(12)!==w ||
+      image.readUInt16LE(14)!==h || image[16]!==32 || image[17]!==8) throw Error('Invalid Modern texture '+file);
+}
+for(const name of ['Outfit.ttf','Outfit-SemiBold.ttf']) {
+  if(fs.readFileSync('GuildLoom/Media/'+name).readUInt32BE(0)!==65536) throw Error('Invalid TrueType font '+name);
+}
+for(const name of ['LICENSE-Lucide.txt','OFL-Outfit.txt']) {
+  if(!fs.readFileSync('GuildLoom/Media/'+name,'utf8').includes('Copyright')) throw Error('Missing credit in '+name);
+}
 if(!toc.split(/\r?\n/).includes('## IconTexture: Interface\\AddOns\\GuildLoom\\Media\\GuildLoom.tga')
     || icon.length!==18+128*128*4 || icon[2]!==2 || icon.readUInt16LE(12)!==128
     || icon.readUInt16LE(14)!==128 || icon[16]!==32 || icon[17]!==8)

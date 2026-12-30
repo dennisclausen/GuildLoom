@@ -86,6 +86,8 @@ function Methods:SetThumbTexture() self.thumb=object("Texture",self) end
 function Methods:GetThumbTexture() return self.thumb end
 function Methods:SetColorTexture(...) self.color={...} end
 function Methods:SetVertexColor(...) self.color={...} end
+function Methods:SetTexture(path) self.texture=path end
+function Methods:SetTexCoord(...) self.coords={...} end
 function Methods:SetCheckedTexture() end
 function Methods:SetChecked(value) self.checked=value end
 function Methods:GetChecked() return self.checked end
@@ -162,10 +164,24 @@ Minimap=object("Frame",UIParent)
 ui:Refresh()
 check(ui.hud.point[2]==Minimap and ui.hud.point[1]=="BOTTOMRIGHT","HUD docks next to the native minimap")
 check(ui.hud.backdrop.edgeSize==1/ui.hud:GetEffectiveScale(),"modern border is one physical pixel")
+local window=ui.window
+local art=window.loomArt
+check(art and art.mark.texture:find("Icons.tga",1,true) and #art.mark.coords==4,"modern header uses a cropped icon")
+check(window.content.point[4]==202 and window.content.point[5]==-24,"modern content clears the sidebar and breadcrumb")
+check(window.roster.loomLine:IsShown() and window.hub.loomIcon:IsShown() and not window.hub.loomLine:IsShown(),"sidebar marks the active section")
+check(-window.connect.point[5]+window.connect.height+6<=-window.chat.point[5],"connection and chat controls do not overlap")
+check(ui.hud.symbol:IsShown() and window.rows[1].height==30 and window.rows[1].loomStripe:IsShown(),"modern HUD and roster styling")
+local totalObjects=#objects
+for _=1,5 do ui:Refresh() end
+check(#objects==totalObjects,"no new controls or textures on periodic refresh")
 local initialLabel=ns.db.label
 local allianceName="G‘schichten aus dem Fernsehgarten"
 for _,style in ipairs({"modern","classic"}) do
     ns.db.style=style;ns.db.label=allianceName;ui:Refresh()
+    local wide=style=="modern"
+    check(art==window.loomArt and art.mark:IsShown()==wide and window.hub.loomIcon:IsShown()==wide,style.." switches decorations in place")
+    check(window.width==(wide and 962 or 760) and window.content.point[4]==(wide and 202 or 0),style.." restores the matching layout")
+    check(window.roster:IsShown()==wide and ui.settings.fields.hud.thumb:IsShown()==wide,style.." toggles navigation and switches")
     check(ui.hud.label:GetText()==allianceName and ui.hud.label.width>=ui.hud.label:GetUnboundedStringWidth(),style.." HUD displays full alliance name")
     check(12+ui.hud.label.width<=ui.hud.width-12-ui.hud.count.width-8,style.." name and count have a visible gap")
     check(ui.hud.width>202 and ui.hud.height==36,style.." full name uses compact one-line HUD")
@@ -284,7 +300,7 @@ do
     check(welcomeOpened,"welcome guide remains accessible")
     for _,style in ipairs({"classic","modern"}) do
         ns.db.style=style;ui:Refresh();reopen()
-        check(preview.label.font==(style=="classic" and "Fonts\\FRIZQT__.TTF" or "Fonts\\ARIALN.TTF"),
+        check(preview.label.font==(style=="classic" and "Fonts\\FRIZQT__.TTF" or "Interface\\AddOns\\GuildLoom\\Media\\Outfit.ttf"),
             style.." alert preview uses the active font")
         local saved,priorCalls=ns.db.officerSound,calls
         sound:SetChecked(false);click(preview)

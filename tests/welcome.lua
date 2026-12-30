@@ -47,6 +47,10 @@ do
     local w,v=c.ns.Welcome,c.ns.AccessUI
     check(w.step=="intro" and shown(v.window),"first login opens the introduction")
     check(w.logo.texture=="Interface\\AddOns\\GuildLoom\\Media\\GuildLoom.tga","welcome uses the addon list icon")
+    check(shown(w.steps[1].nav) and not shown(w.steps[1].text) and shown(w.headline) and not shown(w.logo),
+        "Modern shows one heading and the side progress list without duplicate branding")
+    press(c,w.steps[3].nav)
+    check(w.step=="intro" and c.joins==0,"future steps cannot skip setup")
     press(c,w.explore)
     for i=1,5 do
         check(w.topic==i and shown(w.tour) and w.tips[3].body:GetText()~="" and not shown(v.panels.join),
@@ -89,6 +93,9 @@ do
     press(c,w.sharing)
     check(c.ns.db.style=="modern" and c.ns.db.shareRoster and v.window.backdrop.edgeSize==12,
         "style preview does not save unfinished choices")
+    check(not shown(w.steps[2].nav) and shown(w.steps[2].text) and shown(w.logo)
+        and not shown(w.headline) and v.window:GetWidth()==860,
+        "Classic restores the compact guide and horizontal steps")
     press(c,w.back)
     check(w.step=="intro" and not c.channel,"back from preferences lets a player change paths")
     press(c,w.join)
@@ -125,6 +132,12 @@ do
         "going back clears the master key without creating an alliance")
     press(owner,w.classic)
     press(owner,w.modern)
+    form=advance(owner,"create")
+    form.master:SetText(master)
+    press(owner,form.showKey)
+    press(owner,w.steps[2].nav)
+    check(w.step=="options" and form.master:GetText()=="" and form.preview:GetText()=="" and not shown(form.preview),
+        "returning through the Modern sidebar clears the master input and visible copy")
     form=advance(owner,"create")
     form.master:SetText(master:sub(1,63))
     press(owner,form.create)
@@ -343,6 +356,15 @@ for _,locale in ipairs({"enUS","deDE"}) do
     press(c,p.generate)
     local d=c.ns.MasterKeyUI.dialog
     check(shown(d) and not d.scripts.OnUpdate and not d.apply:IsEnabled(),"opening alone never samples the cursor")
+    local edge=0
+    for _,button in ipairs({d.cancel,d.start,d.apply}) do
+        local _,x,y=button:GetPoint()
+        local _,_,padY=d.pad:GetPoint()
+        check(button.parent==d.pad.parent and x>=edge and x+button:GetWidth()<=button.parent:GetWidth()
+            and -y>=-padY+d.pad:GetHeight() and -y+button:GetHeight()<=button.parent:GetHeight(),
+            "generator actions stay below the pad without covering each other or the instructions")
+        edge=x+button:GetWidth()
+    end
     press(c,d.start)
     check(not d.apply:IsEnabled() and not d.scripts.OnUpdate,"missing timing API never falls back to weak values")
     press(c,d.cancel)
