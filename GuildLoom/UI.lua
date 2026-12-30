@@ -310,26 +310,23 @@ local function button(parent, caption, width, x, y, callback)
     return b
 end
 
-local function makeMovable(frame)
+local function enableDragging(frame)
     frame:SetMovable(true)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
     frame:SetClampedToScreen(true)
+end
+
+local function makeMovable(frame)
+    enableDragging(frame)
     frame:SetScript("OnDragStart", function(self)
-        if self ~= UI.hud or not ns.db.locked then
-            self:StartMoving()
-            self.moving = true
-        end
+        self:StartMoving()
+        self.moving = true
     end)
     frame:SetScript("OnDragStop", function(self)
         if not self.moving then return end
         self:StopMovingOrSizing()
         self.moving = nil
-        if self == UI.hud then
-            local point, _, relativePoint, x, y = self:GetPoint(1)
-            ns.db.position = { point = point, relativePoint = relativePoint, x = x, y = y }
-            ns.db.hudAnchor = "free"
-        end
     end)
 end
 
@@ -375,6 +372,7 @@ function UI:HideHoverLater()
 end
 
 function UI:ShowHover(summary)
+    if self.hud.editing or self.hud.moving then return end
     if ns.Access and (not ns.Access:Active() or not ns.Access:Can("roster")) then if self.hover then self.hover:Hide() end;return end
     if not self.hover then
         self.hover = surface("Frame", nil, UIParent)
@@ -502,6 +500,20 @@ function UI:ShowHover(summary)
     self.hover:Show()
 end
 
+local function positionHUD(hud)
+    if hud.moving then return end
+    local pos = ns.db.position or ns.DEFAULTS.position
+    local anchor = ns.db.hudAnchor=="minimap" and Minimap or UIParent
+    if UI.hudAnchor==anchor and UI.hudPosition==pos then return end
+    UI.hudAnchor,UI.hudPosition=anchor,pos
+    hud:ClearAllPoints()
+    if anchor==UIParent then
+        hud:SetPoint(pos.point, UIParent, pos.relativePoint, pos.x, pos.y)
+    else
+        hud:SetPoint("BOTTOMRIGHT",Minimap,"BOTTOMLEFT",-36,0)
+    end
+end
+
 local function updateHUDAlpha(hud)
     local idle = not (hud.hovered or hud.moving or hud.editing)
     local alpha = idle and ns.db.fadeHUD and .60 or 1
@@ -511,13 +523,81 @@ local function updateHUDAlpha(hud)
     end
 end
 
+local function hideMoveHint(hud)
+    if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(hud) then GameTooltip:Hide() end
+end
+
+local function stopHUDDrag(hud, cancel)
+    if not hud.moving then return end
+    hud:StopMovingOrSizing()
+    hud.moving = nil
+    -- StartMoving detaches the minimap anchor. Keep SavedVariables as the
+    -- single source of truth, including after an interrupted drag.
+    if not cancel then
+        local point, _, relativePoint, x, y = hud:GetPoint(1)
+        if point and relativePoint and x and y then
+            ns.db.position = { point=point, relativePoint=relativePoint, x=x, y=y }
+            ns.db.hudAnchor = "free"
+            local dock = UI.settings.fields.hudDock
+            dock:SetChecked(false)
+            dock:Restyle()
+        end
+    end
+    if hud.SetUserPlaced then hud:SetUserPlaced(false) end
+    UI.hudPosition = nil
+    positionHUD(hud)
+    updateHUDAlpha(hud)
+end
+
+local function enableHUDEditing(hud)
+    local blizzard, ellesmere = false, false
+    local function sync()
+        local active = blizzard or ellesmere
+        if hud.editing == active then return end
+        hud.editing = active
+        stopHUDDrag(hud, true)
+        hideMoveHint(hud)
+        if UI.hover then UI.hover:Hide() end
+        hud:SetFrameStrata(active and "DIALOG" or "MEDIUM")
+        hud:SetBackdropBorderColor(unpack(active and theme().accent or theme().border))
+        updateHUDAlpha(hud)
+    end
+    -- These are registry callbacks, not frame events. Edit Mode can hide
+    -- its manager temporarily without ending the editing session.
+    if EventRegistry and EventRegistry.RegisterCallback then
+        EventRegistry:RegisterCallback("EditMode.Enter", function() blizzard=true; sync() end, hud)
+        EventRegistry:RegisterCallback("EditMode.Exit", function() blizzard=false; sync() end, hud)
+        if EditModeManagerFrame and EditModeManagerFrame.IsEditModeActive then
+            blizzard = EditModeManagerFrame:IsEditModeActive() or false
+        end
+    end
+    -- Unlock Mode is separate from Blizzard Edit Mode. GuildLoom saves
+    -- its own position on drop, without modifying an EllesmereUI profile.
+    if type(EllesmereUI)=="table" and type(EllesmereUI.RegisterUnlockModeListener)=="function" then
+        local function unlock(visible) ellesmere=visible; sync() end
+        -- A partial update to the optional addon must not block login.
+        local ok = pcall(EllesmereUI.RegisterUnlockModeListener, EllesmereUI, ADDON, unlock, unlock)
+        if not ok then ellesmere=false end
+    end
+    sync()
+end
+
 local function createHUD()
     local hud = surface("Button", "GuildLoomHUD", UIParent)
     UI.hud = hud
     hud:SetSize(48, 24)
     hud:SetFrameStrata("MEDIUM")
     hud:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    makeMovable(hud)
+    enableDragging(hud)
+    hud:SetScript("OnDragStart", function(self)
+        if self.moving or (ns.db.locked and not self.editing) then return end
+        if UI.hover then UI.hover:Hide() end
+        hideMoveHint(self)
+        self:StartMoving()
+        self.moving = true
+        updateHUDAlpha(self)
+    end)
+    hud:SetScript("OnDragStop", function(self) stopHUDDrag(self, false) end)
     hud.label = text(hud, 12, "LEFT", 12, 0, 124)
     hud.count = text(hud, 14, "RIGHT", -12, 0, 52)
     hud.count:SetJustifyH("RIGHT")
@@ -530,15 +610,30 @@ local function createHUD()
     hud:SetScript("OnEnter", function(self)
         self.hovered = true
         updateHUDAlpha(self)
-        UI:ShowHover()
+        if self.editing and not self.moving and GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+            GameTooltip:SetText("GuildLoom")
+            GameTooltip:AddLine(L["Drag to move. The position is saved on drop."])
+            GameTooltip:Show()
+        else
+            UI:ShowHover()
+        end
     end)
     hud:SetScript("OnLeave", function(self)
         self.hovered = nil
         updateHUDAlpha(self)
+        hideMoveHint(self)
         UI:HideHoverLater()
     end)
-    hud:SetScript("OnHide", function(self) self.hovered = nil end)
-    hud:SetScript("OnClick", function(_, mouseButton)
+    hud:SetScript("OnHide", function(self)
+        self.hovered = nil
+        hideMoveHint(self)
+        stopHUDDrag(self, true)
+        updateHUDAlpha(self)
+        if UI.hover then UI.hover:Hide() end
+    end)
+    hud:SetScript("OnClick", function(self, mouseButton)
+        if self.editing or self.moving then return end
         if UI.hover then UI.hover:Hide() end
         if mouseButton == "RightButton" then UI:OpenSettings() else UI:Toggle() end
     end)
@@ -1153,7 +1248,7 @@ local function createSettings()
     fields.hud = checkbox(c, L["Show HUD"], 18, -420)
     fields.hudDock = checkbox(c, L["Dock HUD by the minimap"], 326, -420)
     fields.compactHUD = checkbox(c, L["Compact HUD"], 18, -446)
-    fields.locked = checkbox(c, L["Lock HUD position"], 326, -446)
+    fields.locked = checkbox(c, L["Only move HUD in Edit Mode"], 326, -446)
     fields.fadeHUD = checkbox(c, L["Dim HUD until hovered"], 18, -472)
     fields.shareRoster = checkbox(c, L["Enable network data sharing"], 326, -472)
     fields.chatEmoji = checkbox(c, L["Show emoji in GuildLoom chat"], 18, -498)
@@ -1322,6 +1417,7 @@ function UI:Create()
     createHUD()
     createMain()
     createSettings()
+    enableHUDEditing(self.hud)
     self:Refresh()
 end
 
@@ -1352,6 +1448,7 @@ function UI:Refresh()
             backdrop(frame)
             if frame.loomRole then paint(frame) end
         end
+        if self.hud.editing then self.hud:SetBackdropBorderColor(unpack(p.accent)) end
         layoutRoster(self.window)
         self.settings:Restyle()
         self.window.search:SetFont(p.font, 13, "")
@@ -1369,16 +1466,7 @@ function UI:Refresh()
         if self.personalEditor then self.personalEditor:Hide() end
         return
     end
-    if not self.hud.moving then
-        local pos = ns.db.position or ns.DEFAULTS.position
-        local anchor=ns.db.hudAnchor=="minimap" and Minimap or UIParent
-        if self.hudAnchor~=anchor or self.hudPosition~=pos then
-            self.hudAnchor,self.hudPosition=anchor,pos
-            self.hud:ClearAllPoints()
-            if anchor==UIParent then self.hud:SetPoint(pos.point or "CENTER", UIParent, pos.relativePoint or "CENTER", pos.x or 0, pos.y or -180)
-            else self.hud:SetPoint("BOTTOMRIGHT",Minimap,"BOTTOMLEFT",-36,0) end
-        end
-    end
+    positionHUD(self.hud)
     self.hud:SetShown(ns.db.hud ~= false)
     if ns.db.hud == false and self.hover then self.hover:Hide() end
     if not self.hud:IsShown() and not self.window:IsShown() then return end

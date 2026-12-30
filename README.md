@@ -140,7 +140,12 @@ Local guild alerts work with roster sharing off. For another guild, you need an 
 
 ## Roster and HUD
 
-The HUD shows the online count. A **?** means some reports are missing or stale. Left-click to open the roster, right-click for settings. You can also assign a shortcut under **Key Bindings → AddOns → GuildLoom**. Search and sort the roster or filter by guild, level range, class, zone and favorites.
+The HUD starts beside the minimap. It shows a small player icon and the online count. A **?** means some reports are missing or stale. The button uses 60% opacity until you hover. Hover to see the network name and players, left-click for the roster or right-click for settings.
+
+- **Move it.** Open **Esc → Edit Mode** and drag the highlighted button with the left mouse button. This also works in **EllesmereUI Unlock Mode** when its listener is available. GuildLoom saves each drop immediately, independently of the editor's Save or Discard buttons. Moving the HUD undocks it. Use `/guildloom reset` to return it to the minimap.
+- **Change its appearance.** In `/guildloom settings`, turn off **Compact HUD** to show the full name or **Dim HUD until hovered** to keep it fully visible. Clear **Only move HUD in Edit Mode** to allow dragging during play. Click **Save**.
+
+You can assign a roster shortcut under **Key Bindings → AddOns → GuildLoom**. Search and sort the roster or filter by guild, level range, class, zone and favorites.
 
 Hover over the HUD for a scrollable preview. It divides 14 rows among active guilds. For example, two guilds with 20 players each get seven rows each. With two and 20 players they get two and twelve rows. Favorites and nearby players take priority within each guild. **Modern** uses charcoal backgrounds, thin borders, cyan headings and abbreviated guild tags. **Classic** uses Blizzard frames and warm accents.
 

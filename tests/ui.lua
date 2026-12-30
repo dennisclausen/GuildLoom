@@ -4,6 +4,7 @@ local checks = 0
 local unpack = unpack or table.unpack
 local function check(value, label) checks=checks+1; assert(value, label) end
 local globals = { "CreateFrame", "UIParent", "Minimap", "UISpecialFrames", "Settings", "C_Timer",
+    "EventRegistry", "EditModeManagerFrame", "EllesmereUI",
     "ChatFrameUtil", "ChatFrame_SendTell", "ChatFrame_OpenChat", "GameTooltip", "RAID_CLASS_COLORS",
     "GuildLoomDB", "GuildLoomPersonal", "GetTime", "GetNormalizedRealmName", "GetRealZoneText", "GetZoneText", "UnitFactionGroup", "LOCALIZED_CLASS_NAMES_MALE", "C_GuildInfo" }
 local original = {}
@@ -50,6 +51,7 @@ function Methods:GetEffectiveScale() return self.scale*(self.parent and self.par
 function Methods:SetScale(value) self.scale=value end
 function Methods:SetAlpha(value) self.alpha=value end
 function Methods:SetMovable(value) self.movable=value end
+function Methods:SetUserPlaced(value) self.userPlaced=value end
 function Methods:EnableMouse() end
 function Methods:EnableMouseWheel() end
 function Methods:RegisterForDrag() end
@@ -158,8 +160,20 @@ assert(loadfile("GuildLoom/Emoji.lua"))("GuildLoom",ns)
 assert(loadfile("GuildLoom/EmojiUI.lua"))("GuildLoom",ns)
 local welcomeOpened = false
 ns.Welcome = { Open=function() welcomeOpened=true end }
+local callbacks, unlock, resume = {}
+EventRegistry={RegisterCallback=function(_,event,fn,owner)
+    assert(not callbacks[event] and owner==ns.UI.hud)
+    callbacks[event]=function() fn(owner) end
+end}
+EditModeManagerFrame={IsEditModeActive=function() return true end}
+EllesmereUI={RegisterUnlockModeListener=function(_,owner,listener,visibility)
+    assert(owner=="GuildLoom")
+    unlock,resume=listener,visibility
+end}
 ns.UI:Create()
 local ui=ns.UI
+check(ui.hud.editing and ui.hud.alpha==1,"creation during an active WoW edit session picks up its state")
+callbacks["EditMode.Exit"]()
 check(ui.hud:IsShown() and not ui.window:IsShown(),"default HUD visible and roster closed")
 Minimap=object("Frame",UIParent)
 ui:Refresh()
@@ -279,6 +293,58 @@ check(#ui.hover.rows==14 and ui.hover.footer:GetText():find(string.format(ns.L["
 check(ui.hover.headers[2].point[4]==199 and ui.hover.rows[1].level.point[4]==185,"hover headers use explicit column anchors")
 ui.hud.scripts.OnDragStart(ui.hud)
 check(not ui.hud.started,"locked HUD does not drag")
+do
+    local hud, events = ui.hud,ui.hud.scripts
+    local previous = ns.db.position
+    settingsOpened=0
+    check(not events.OnUpdate,"HUD editing and dimming use no polling")
+    callbacks["EditMode.Enter"]()
+    check(hud.editing and hud.alpha==1 and not ui.hover:IsShown(),"edit mode clears a prior hover and reveals the HUD")
+    local hint={SetOwner=function(self,owner) self.owner=owner end,SetText=function(self,text) self.title=text end,
+        AddLine=function(self,text) self.line=text end,Show=function(self) self.visible=true end,
+        IsOwned=function(self,owner) return self.owner==owner end,Hide=function(self) self.visible=false end}
+    GameTooltip=hint
+    events.OnEnter(hud)
+    events.OnClick(hud,"LeftButton");events.OnClick(hud,"RightButton")
+    check(hint.visible and hint.line and hint.title=="GuildLoom" and not ui.hover:IsShown() and ui.window:IsShown() and settingsOpened==0,
+        "only the move hint is interactive while editing")
+    events.OnDragStart(hud)
+    hud:SetPoint("TOPLEFT",UIParent,"TOPLEFT",55,-21)
+    events.OnLeave(hud);ui:Refresh()
+    check(hud.started and not hint.visible and hud.alpha==1 and hud.point[4]==55,"refresh while dragging keeps position and hides move hint")
+    callbacks["EditMode.Exit"]()
+    events.OnDragStop(hud)
+    check(not hud.started and hud.point[2]==Minimap and ns.db.position==previous and ns.db.hudAnchor=="minimap",
+        "exit before drop restores the original dock and ignores a late mouse release")
+    GameTooltip=nil
+    callbacks["EditMode.Enter"]()
+    events.OnDragStart(hud);hud:SetPoint("BOTTOM",UIParent,"BOTTOM",101,20)
+    events.OnDragStop(hud);callbacks["EditMode.Exit"]()
+    check(ns.db.locked and ns.db.hudAnchor=="free" and not ui.settings.fields.hudDock:GetChecked()
+        and ns.db.position.x==101 and ns.db.position.y==20 and hud.userPlaced==false,"edit mode saves a locked move without stale docking")
+    assert(ns:Initialize());ui:Refresh()
+    events.OnDragStart(hud)
+    check(hud.point[2]==UIParent and hud.point[4]==101 and hud.point[5]==20 and not hud.started and hud.alpha==.60,
+        "position survives reload, idle dimming and normal lock resume")
+    unlock(true);events.OnDragStart(hud)
+    check(hud.started and hud.alpha==1,"EllesmereUI unlock permits dragging")
+    resume(false)
+    check(not hud.started and not hud.editing and hud.alpha==.60,"EllesmereUI combat pause suspends movement")
+    resume(true);events.OnDragStart(hud)
+    hud:SetPoint("TOP",UIParent,"TOP",-13,-25);events.OnDragStop(hud)
+    callbacks["EditMode.Enter"]();unlock(false,"exit")
+    check(hud.editing and ns.db.position.x==-13 and ns.db.locked,"the two editors have independent lifetimes")
+    callbacks["EditMode.Exit"]()
+    check(not hud.editing and hud.strata=="MEDIUM" and hud.alpha==.60,"last editor restores normal HUD")
+    ns.db.hud=false;ui:Refresh();callbacks["EditMode.Enter"]()
+    check(not hud:IsShown(),"editing never exposes a disabled HUD")
+    callbacks["EditMode.Exit"]()
+    ns.db.hud=true;ui:Refresh()
+    events.OnClick(hud,"RightButton")
+    check(settingsOpened==7,"normal clicks return after editing")
+    events.OnEnter(hud);hud:Hide();hud:Show()
+    check(hud.alpha==.60 and not ui.hover:IsShown(),"hiding the UI while hovered restores idle opacity")
+end
 ns.db.locked=false
 ui.hud.scripts.OnDragStart(ui.hud)
 ui.hud:SetPoint("TOPLEFT",UIParent,"TOPLEFT",23,-44)
@@ -574,9 +640,12 @@ for _,obj in ipairs(objects) do if obj.label and obj.label:GetText()==ns.L["Netw
 click(settingsOptions);check(optionOpens==2,"network options reachable from roster and settings")
 ns.NetworkUI=nil
 Settings=nil
+EventRegistry,EditModeManagerFrame=nil,nil
+EllesmereUI={RegisterUnlockModeListener=function() error("unavailable optional integration") end}
 ns.UI=nil
 assert(loadfile("GuildLoom/UI.lua"))("GuildLoom",ns)
 ns.UI:Create(); ns.UI:OpenSettings()
+check(ns.UI.hud:IsShown() and not ns.UI.hud.editing,"missing editor APIs and an unavailable listener do not break startup")
 check(ns.UI.settingsFallback:IsShown() and ns.UI.settings.fields.label:GetText()==ns.db.label,"standalone settings fallback")
 UIParent:SetSize(720,550);ns.UI.hud.scripts.OnEvent(ns.UI.hud,"DISPLAY_SIZE_CHANGED")
 check(ns.UI.settingsFallback.height*ns.UI.settingsFallback.scale<=526.01,"fallback settings keep Save reachable on small screens")

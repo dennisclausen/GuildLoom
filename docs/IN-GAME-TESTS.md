@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Compact HUD on 1.4.0
+
+- [ ] Update from 1.3.1 with a saved position and custom scale. Check the icon, count and incomplete-report warning in both styles. Hover, scroll over the rows and move away. Check the network name, levels, zones and opacity against bright and dark scenery.
+- [ ] In **Esc → Edit Mode**, drag the locked button away from the minimap. Verify that only a move hint appears, each drop sticks and leaving during a drag restores the previous position. Exit, try to drag again and use both clicks. Check the same position after `/reload`.
+- [ ] Repeat in EllesmereUI Unlock Mode, including a combat pause and resume. Check that closing the editor without saving leaves the last completed GuildLoom drop in place. Test without EllesmereUI as well.
+- [ ] Turn off compact layout and dimming independently. Save, relog and try `/guildloom reset`. Check the HUD remains hidden during editing if disabled or signed in as a chat-only guest.
+
 ## EllesmereUI Chat on 1.3.1
 
 - [ ] With EllesmereUI 10.2.8 and **Shortened Channel Names** enabled, save a personal GuildLoom label such as **GF**. On a new message confirm **[GF]** is visible with and without **Use Letters**. Test both a single-digit and a double-digit channel number.

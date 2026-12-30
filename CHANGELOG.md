@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **GL-UI, GL-WELCOME** – Show a compact icon and online count by default in both styles. Hover for the full network name and roster. Turn off dimming or bring back the full bar independently in Settings.
+- **GL-UI** – Drag the HUD in WoW Edit Mode or EllesmereUI Unlock Mode even when locked during play. GuildLoom saves its position on drop.
 
 ## 1.3.1 – 2026-12-30
 
