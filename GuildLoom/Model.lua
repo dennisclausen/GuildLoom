@@ -13,7 +13,7 @@ function M:PersonalRow(name,home,main,role,level,class,zone,status)
         or not classes[class] or not states[status] or type(zone)~="string" or #zone>160 or zone:find("[|%c]") then return end
     local label=role=="guest" and L["Guest"] or (name==main and L["Guildless"] or string.format(L["Alt · %s"],self:DisplayName(main)))
     self.individuals[name:lower()]={name=name,guild=home,main=main,level=level,class=class,zone=zone,status=status,
-        affiliation=label,source="individual",reporter=name,time=nowValue()}
+        affiliation=label,guest=role=="guest",source="individual",reporter=name,time=nowValue()}
     ns:Changed()
 end
 function M:Replace(guild, rows, reporter, now, source)
@@ -30,16 +30,42 @@ function M:Replace(guild, rows, reporter, now, source)
             return nil, "row"
         end
         if not seen[name:lower()] then
-            seen[name:lower()] = true
             clean[#clean+1] = { name=name,level=level,class=row.class,zone=row.zone,status=row.status,
                 guild=guild,officer=row.officer==true }
+            seen[name:lower()] = clean[#clean]
         end
     end
     local previous=self.snapshots[guild:lower()]
-    local current={guild=guild, rows=clean, reporter=tostring(reporter or ""), time=nowValue(now), source=source}
+    local current={guild=guild, rows=clean, byName=seen, reporter=tostring(reporter or ""), time=nowValue(now), source=source}
     self.snapshots[guild:lower()]=current
     ns:Changed()
     return true, previous, current
+end
+
+-- Reuse each validated snapshot's index. Chat can visit several tabs per
+-- message and must never build a roster, sort it or issue a /who request.
+function M:ChatLevel(name)
+    if type(name)~="string" or not ns.db then return end
+    local key = name:lower()
+    local access = ns.Access
+    if access and access.name and key==access.name:lower() and UnitLevel then
+        local level = UnitLevel("player")
+        if issecretvalue and issecretvalue(level) then return end
+        if type(level)=="number" and level>=1 and level<=255 and level==math.floor(level) then return level end
+        return
+    end
+    if not ns.db.shareRoster or (access and not access:Can("roster")) then return end
+    local now = nowValue()
+    local individual = self.individuals[key]
+    if individual and now-individual.time<110 and ns:Allows(individual.guild,"roster","receive") then
+        return individual.level
+    end
+    for _,snapshot in pairs(self.snapshots) do
+        local row = snapshot.byName and snapshot.byName[key]
+        if row and now-snapshot.time<self.TTL and ns:Allows(snapshot.guild,"roster","receive") then
+            return row.level
+        end
+    end
 end
 function M:Expire(now)
     now = nowValue(now)
@@ -172,6 +198,14 @@ function M:DisplayName(name)
     local ownRealm=ns:RealmKey() or ""
     return realm and realm:lower()==ownRealm:gsub("%s",""):lower() and player or full
 end
+function M:ProfileLabel(name,nickname,displayMain)
+    local label = nickname
+    if not label or label=="" then
+        if not displayMain or displayMain=="" or displayMain:lower()==name:lower() then return end
+        label = self:DisplayName(displayMain)
+    end
+    if label:lower()~=self:DisplayName(name):lower() then return label end
+end
 function M:GuildTag(guild)
     local used={}
     for i,name in ipairs(ns.db.guilds) do
@@ -200,20 +234,31 @@ function M:RosterRows(options,now,unsorted)
     -- per view and only walk a main-character chain when there is a link.
     local personal=self:Personal()
     local keys={}
+    local access=ns.Access
+    local me=access and access.name and access.name:lower()
     for _,row in ipairs(rows) do
         local identity=row.name:lower()
-        keys[row]=identity
         row.favorite=personal.favorites[identity]==true
         local note=personal.notes[identity]
         row.note=type(note)=="string" and note or ""
-        if not row.main then
-            if personal.mains[identity] then row.main=self:Main(row.name) else row.main=row.name end
+        if access and access.Profile and (identity==me or access.online[identity]) then
+            row.nickname,row.displayMain=access:Profile(row.name)
+            row.alias=self:ProfileLabel(row.name,row.nickname,row.displayMain)
         end
+        keys[row]=row.alias and row.alias:lower().." "..identity or identity
+        if row.displayMain and row.source=="individual" and not row.guest then
+            row.affiliation=identity==row.displayMain:lower() and L["Guildless"]
+                or string.format(L["Alt · %s"],self:DisplayName(row.displayMain))
+        end
+        -- A public profile is display data. Only private links or existing
+        -- membership associations can collapse another character's row.
+        row.main=personal.mains[identity] and self:Main(row.name) or row.main or row.name
         row.sameZone=zone~=nil and zone~="" and row.zone==zone
         local matches=true
         if query~="" then
             local localized=LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[row.class] or row.class
-            matches=table.concat({row.name,row.guild,row.zone,row.class,localized,row.note,row.main or ""}," "):lower():find(query,1,true)
+            matches=table.concat({row.name,row.guild,row.zone,row.class,localized,row.note,row.main or "",
+                row.nickname or "",row.displayMain or ""}," "):lower():find(query,1,true)
         end
         if matches and (not o.class or o.class==row.class)
             and (not o.minLevel or row.level>=o.minLevel) and (not o.maxLevel or row.level<=o.maxLevel)

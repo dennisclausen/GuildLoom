@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **GL-TOOLS, GL-UI** – Show a known level below 60 in gray after the sender in network chat. Keep character names, player links and class colors in native WoW and EllesmereUI Chat.
+- **GL-UI, GL-ACCESS, GL-PRIVACY** – Add **My profile** and `/guildloom profile` for an optional display name and main character. Share saved choices with authorized roster peers. Search for either name and inspect the profile in the roster or HUD. Membership and officer rights stay with the original character.
+
 ## 1.4.0 – 2026-12-30
 
 - **GL-UI, GL-WELCOME** – Show a compact icon and online count by default in both styles. Hover for the full network name and roster. Turn off dimming or bring back the full bar independently in Settings.

@@ -89,6 +89,17 @@ local function client(locale)
     end
     local function receive(a) return dispatch("CHAT_MSG_CHANNEL",a) end
     local de=locale=="deDE"
+    check(S:LevelText(1)=="|cff999999(1)|r " and visible(S:LevelText(59))=="(59) ",
+        "level text and spacing match the preview for leveling players")
+    check(S:LevelText(60)=="" and S:LevelText(61)=="" and S:LevelText(nil)=="" and S:LevelText(0)==""
+        and S:LevelText(1.5)=="" and S:LevelText("19")=="","no max, invalid or unknown level in chat")
+    e.GetMaxLevelForPlayerExpansion=function() return 40 end
+    check(S:LevelText(40)=="" and S:LevelText(39)~="","honor a lower client cap")
+    e.GetMaxLevelForPlayerExpansion=function() return 90 end
+    check(S:LevelText(60)=="","a retail expansion cannot raise the Forever cap")
+    e.GetMaxLevelForPlayerExpansion=function() error("unavailable") end
+    check(S:LevelText(5)~="","unavailable expansion API keeps the Forever fallback")
+    e.GetMaxLevelForPlayerExpansion=nil
     check(ns.db.compactChat and ns.db.chatLabel=="" and S:Label("all")=="G‘schichten","automatic preset")
     check(S:Label("all","","Our Network")=="Our Network" and S:Label("all","","A very long network name")==
         (de and "Bund" or "Loom"),"short names and localized fallback")
@@ -130,7 +141,8 @@ local function client(locale)
     check(receive(unrelated)==unrelated,"reused channel number cannot claim another name")
     local secret={}
     e.issecretvalue=function(x) return x==secret end
-    for _,k in ipairs({1,4,8,9}) do
+    check(S:LevelText(secret)=="","a restricted level is never formatted")
+    for _,k in ipairs({1,2,4,8,9}) do
         local a=args("Safe");a[k]=secret
         check(receive(a)==a,"secret stays untouched at "..k)
     end

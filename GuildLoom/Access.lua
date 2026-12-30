@@ -93,6 +93,107 @@ function A:PeerCan(name,category)
     local p=self:Peer(name)
     return p and allowed(p.role,p.flags,category) or false
 end
+
+-- A display name is optional, untrusted text. Count the supported visible
+-- characters in Lua 5.1 without accepting escape codes or direction marks.
+local function profileText(value,limit)
+    if not plain(value) or type(value)~="string" or #value>3*limit or value:find("%c") then return end
+    value=ns.Trim(value):gsub(" +"," ")
+    if value=="" then return "" end
+    local chars=value:gsub("\226\128[\152\153]","'") -- typographic apostrophes
+        :gsub("\195[\128-\150\152-\182\184-\191]","a") -- Latin letters including umlauts
+        :gsub("[\196-\200\206-\209][\128-\191]","a") -- extended Latin, Greek, Cyrillic
+        :gsub("[\228-\233\235\236][\128-\191][\128-\191]","a") -- CJK and Hangul
+        :gsub("\234[\176-\191][\128-\191]","a"):gsub("\237[\128-\158][\128-\191]","a")
+    if #chars<=limit and chars:find("[a-zA-Z0-9]") and not chars:find("[^a-zA-Z0-9 '%-]") then return value end
+end
+function A:Nickname(value)
+    return profileText(value,20)
+end
+local function profileCharacter(name)
+    return validName(name) and profileText(name,96)==name
+end
+
+-- Only logins to this membership populate the character picker. The access
+-- main, credentials, other members and private roster notes stay separate.
+local function restoreProfile(a,current)
+    local saved=type(a.profile)=="table" and a.profile or {}
+    local characters,n={},0
+    local function rememberOwn(name)
+        if n>=128 or not profileCharacter(name) then return end
+        local key=name:lower()
+        if not characters[key] and not a.blocked[key] then characters[key]=name;n=n+1 end
+    end
+    rememberOwn(current)
+    rememberOwn(a.main)
+    if not a.guest and type(saved.characters)=="table" then
+        if type(saved.displayMain)=="string" then rememberOwn(saved.characters[saved.displayMain:lower()]) end
+        for _,name in pairs(saved.characters) do
+            rememberOwn(name)
+            if n>=128 then break end
+        end
+    end
+    local nickname=A:Nickname(saved.nickname)
+    local main=type(saved.displayMain)=="string" and characters[saved.displayMain:lower()]
+    a.profile={characters=characters,nickname=nickname~="" and nickname or nil,displayMain=main or nil}
+end
+function A:ProfileCharacters()
+    local names={}
+    if not self:Active() then return names end
+    for key,name in pairs(self.account.profile.characters) do
+        if not self.account.blocked[key] then names[#names+1]=name end
+    end
+    table.sort(names,function(a,b)
+        if a==self.name or b==self.name then return a~=b and a==self.name end
+        return a:lower()<b:lower()
+    end)
+    return names
+end
+local function allowProfile(p,direction)
+    return p and A:Can("roster") and A:PeerCan(p.name,"roster") and ns:Allows(p.home,"roster",direction)
+end
+function A:Profile(name)
+    if name==nil then name=self.name end
+    if not plain(name) or type(name)~="string" then return nil,nil end
+    local profile
+    if same(name,self.name) then
+        if self:Active() then profile=self.account.profile end
+    else
+        local peer=self.online[name:lower()]
+        if peer and peer.profile and allowProfile(peer,"receive") then profile=peer.profile end
+    end
+    if profile then return profile.nickname,profile.displayMain end
+    return nil,nil
+end
+function A:SetProfile(nickname,displayMain)
+    if not self:Active() then return nil,L["No valid access"] end
+    nickname=self:Nickname(nickname)
+    if not nickname then return nil,L["Use up to 20 letters, numbers, spaces, hyphens or apostrophes for your nickname."] end
+    local profile=self.account.profile
+    if not plain(displayMain) then return nil,L["Choose a character you have logged in with on this network."] end
+    if displayMain=="" then displayMain=nil end
+    if displayMain~=nil then
+        local key=type(displayMain)=="string" and displayMain:lower()
+        if not profile.characters[key] or self.account.blocked[key] then
+            return nil,L["Choose a character you have logged in with on this network."]
+        end
+        displayMain=profile.characters[key]
+    end
+    if nickname=="" then nickname=nil end
+    if nickname==profile.nickname and displayMain==profile.displayMain then return true end
+    profile.nickname,profile.displayMain=nickname,displayMain
+    -- Coalesce repeated saves before the next send, including explicit clears.
+    for i=#self.outbox,1,-1 do
+        if self.outbox[i].packet:sub(1,2)=="N|" then table.remove(self.outbox,i) end
+    end
+    for _,p in pairs(self.online) do
+        p.profilePending=allowProfile(p,"send") or nil
+        p.profileRetry=nil
+    end
+    ns:Changed()
+    return true
+end
+
 function A:Password(room)
     if self:Active() and (room=="all" or room=="group" or room=="trade" and self:Can("craft")) then
         self.passwords=self.passwords or {}
@@ -214,6 +315,7 @@ function A:Activate(a,beforeCommit)
     self.account,self.key,self.chat,self.pending,self.problem=a,key,chat,nil,nil
     self.store.accounts[self.scope]=a
     ns.db,GuildLoomDB=c,c
+    restoreProfile(a,self.name)
     remember(a,self.name,a.main,self:Role(),a.expires)
     if ns.AccessChanged then ns:AccessChanged(true) end
     self:SavePreferences(ns.db)
@@ -474,6 +576,7 @@ function A:Verify(sender,f)
     end
     if previous and previous.ready and previous.home==home and previous.native==p.native and previous.main==p.main then
         p.ready=true
+        p.profile,p.profilePending=previous.profile,previous.profilePending or previous.profileRetry
         if ns.Transport.peers[sender] then ns.Transport.peers[sender].last=p.last end
     end
     self:Queue(sender,{"V",a.id})
@@ -496,6 +599,8 @@ function A:Confirm(sender)
         end
         self:SendRules(sender)
         self:Presence(sender)
+        local profile=self.account.profile
+        if profile.nickname or profile.displayMain then p.profilePending=true end
         ns:Changed()
         if ns.AccessUI then ns.AccessUI:Refresh() end
     end
@@ -594,8 +699,17 @@ local function applyRule(sender,kind,name,value,stamp)
         a.blocked[k]=value or nil
         if value then
             for _,p in pairs(A.online) do
-                if same(p.main,name) or same(p.name,name) then A:Drop(p.name) end
+                if same(p.main,name) or same(p.name,name) then
+                    A:Drop(p.name)
+                elseif p.profile and same(p.profile.displayMain,name) then
+                    p.profile.displayMain=nil
+                    ns:DataChanged()
+                end
             end
+        end
+        if a.profile.characters[k] and A:Active() then
+            if value and same(a.profile.displayMain,name) then A:SetProfile(a.profile.nickname or "",nil) end
+            if ns.UI and ns.UI.profile and ns.UI.profile:IsShown() then ns.UI.profile:RefreshCharacters() end
         end
     end
     if not A:Active() then
@@ -658,7 +772,18 @@ function A:Receive(message,distribution,sender)
     if f[1]=="V" and #f==2 then self:Confirm(sender);return end
     local p=self:Peer(sender)
     if not p then return end
-    if f[1]=="F" and #f==3 and f[3]=="officer" and p.role~="guest" and self:PeerCan(sender,"roster") then
+    if f[1]=="N" and #f==4 and allowProfile(p,"receive") then
+        -- The WoW whisper sender is the only subject. Older clients ignore N.
+        local nickname=self:Nickname(f[3])
+        local main=f[4]~="" and f[4] or nil
+        if not nickname or (main and (not profileCharacter(main) or (p.role=="guest" and not same(main,sender)))) then return end
+        if main and self.account.blocked[main:lower()] then main=nil end
+        if nickname=="" then nickname=nil end
+        local previous=p.profile
+        if (previous and previous.nickname)==nickname and (previous and previous.displayMain)==main then return end
+        p.profile=(nickname or main) and {nickname=nickname,displayMain=main} or nil
+        ns:DataChanged()
+    elseif f[1]=="F" and #f==3 and f[3]=="officer" and p.role~="guest" and self:PeerCan(sender,"roster") then
         local peer=ns.Transport.peers[sender]
         if peer and not peer.officerFlags then
             peer.officerFlags=true
@@ -698,11 +823,21 @@ function A:Tick()
     if self:Active() and not restricted() then
         local b=self.outbox[1]
         if b then
-            if t-b.created>35 or (b.packet:sub(1,1)=="Y" and not self:PeerCan(b.target,"roster"))
+            -- A chat pause may outlive the queue TTL. Regenerate the latest
+            -- preference (including a clear) if the same peer is still online.
+            local kind=b.packet:sub(1,1)
+            local profilePeer=kind=="N" and self.online[b.target:lower()]
+            if profilePeer and t-b.created>35 then profilePeer.profilePending=true end
+            if t-b.created>35 or (kind=="Y" and not self:PeerCan(b.target,"roster"))
+                or (kind=="N" and not allowProfile(profilePeer,"send"))
                 or send(b.packet,b.target) then table.remove(self.outbox,1)
             else
                 b.retries=(b.retries or 0)+1
-                if b.retries>3 then table.remove(self.outbox,1) end
+                if b.retries>3 then
+                    -- Wait for the next peer verification before retrying a failed update.
+                    if profilePeer then profilePeer.profileRetry=true end
+                    table.remove(self.outbox,1)
+                end
             end
         end
     end
@@ -715,7 +850,16 @@ function A:Tick()
         if (ticket.used and epoch()-ticket.used>60) or (ticket.expires>0 and epoch()>=ticket.expires) then self.account.tickets[id]=nil end
     end
     for _,p in pairs(self.online) do
-        if (p.ready and not self:Peer(p.name)) or (not p.ready and t-p.last>40) then self:Drop(p.name) end
+        if (p.ready and not self:Peer(p.name)) or (not p.ready and t-p.last>40) then
+            self:Drop(p.name)
+        elseif p.profilePending and #self.outbox<32 and not restricted() then
+            -- Reserve queue capacity for access proofs and roster traffic.
+            if allowProfile(p,"send") then
+                local profile=self.account.profile
+                self:Queue(p.name,{"N",self.account.id,profile.nickname or "",profile.displayMain or ""})
+            end
+            p.profilePending=nil
+        end
     end
     if not restricted() and t>=(self.nextPresence or 0) then
         self.nextPresence=t+35

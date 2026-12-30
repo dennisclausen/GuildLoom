@@ -360,6 +360,11 @@ local function guildSummary(summary)
     return table.concat(parts, "    ·    ")
 end
 
+local function rosterName(item)
+    local name=ns.db.style=="modern" and ns.Model:DisplayName(item.name) or item.name
+    return safe(item.alias and (item.alias.." · "..name) or name)
+end
+
 function UI:HideHoverLater()
     if not self.hover then return end
     if C_Timer and C_Timer.After then
@@ -474,7 +479,7 @@ function UI:ShowHover(summary)
         if item then
             row.item=item
             row.playerName = item.name
-            row.name:SetText((item.favorite and "* " or "")..safe(modern and ns.Model:DisplayName(item.name) or item.name)
+            row.name:SetText((item.favorite and "* " or "")..rosterName(item)
                 ..(item.obsolete and " [?]" or item.status == "AFK" and " [AFK]" or item.status == "DND" and " [DND]" or ""))
             local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[item.class]
             row.name:SetTextColor(color and color.r or theme().text[1], color and color.g or theme().text[2], color and color.b or theme().text[3])
@@ -640,7 +645,7 @@ local function createHUD()
     hud:RegisterEvent("UI_SCALE_CHANGED")
     hud:RegisterEvent("DISPLAY_SIZE_CHANGED")
     hud:SetScript("OnEvent", function()
-        fit(UI.window);fit(UI.settingsFallback);fit(UI.personalEditor);fit(UI.playerMenu)
+        fit(UI.window);fit(UI.settingsFallback);fit(UI.personalEditor);fit(UI.playerMenu);fit(UI.profile)
         fit(ns.NetworkUI and ns.NetworkUI.window)
         fit(ns.AccessUI and ns.AccessUI.window)
         fit(ns.SuiteUI and ns.SuiteUI.window)
@@ -708,6 +713,8 @@ function UI:PlayerTooltip(owner,item)
     if not item or not GameTooltip then return end
     GameTooltip:SetOwner(owner,"ANCHOR_RIGHT");GameTooltip:SetText(safe(item.name))
     GameTooltip:AddLine(safe(item.guild),1,.82,.36)
+    if item.nickname then GameTooltip:AddLine(string.format(L["Display name · %s"],safe(item.nickname)),.8,.85,.9,true) end
+    if item.displayMain then GameTooltip:AddLine(string.format(L["Chosen main · %s"],safe(item.displayMain)),.8,.85,.9,true) end
     if item.affiliation then GameTooltip:AddLine(string.format(L["Network role · %s"],safe(item.affiliation)),.8,.85,.9,true) end
     if item.obsolete then GameTooltip:AddLine(L["No recent online status."],1,.65,.3) end
     GameTooltip:AddLine(ageLabel(item.age),.7,.7,.7)
@@ -914,7 +921,10 @@ local function createMain()
     f.settings=button(f, L["Settings"], 122, 312, -534, function() UI:OpenSettings() end)
     f.hub=button(f, L["Network hub"], 138, 444, -534, function() if ns.SuiteUI then ns.SuiteUI:Toggle() end end)
     f.options=button(f,L["Network options"],148,592,-534,openNetworkOptions)
-    if ns.Access then f.access=button(f,L["Access"],110,594,-17,function() if ns.AccessUI then ns.AccessUI:Open() end end) end
+    if ns.Access then
+        f.access=button(f,L["Access"],110,594,-17,function() if ns.AccessUI then ns.AccessUI:Open() end end)
+        f.profile=button(f,L["My profile"],110,476,-17,function() UI:OpenProfile() end)
+    end
     f.brand = text(f, 11, "TOPRIGHT", -20, -507, 180)
     f.brand:SetJustifyH("RIGHT")
     f.brand:SetText("GuildLoom " .. tostring(ns.VERSION or ""))
@@ -939,7 +949,8 @@ local function layoutRoster(f)
     action(f.hub,2,"community",444,534,138)
     action(f.options,3,"privacy",592,534,148)
     action(f.access,4,"access",594,17,110)
-    action(f.settings,5,"settings",312,534,122)
+    action(f.profile,5,"profile",476,17,110)
+    action(f.settings,6,"settings",312,534,122)
     action(f.connect,11,"connect",190,534,112)
     f.brand:SetShown(not wide)
     if wide then
@@ -953,8 +964,8 @@ local function layoutRoster(f)
     skin(f.chat,wide and "primary" or "button")
     at(f.close,716,14);skin(f.close,"close")
     at(f.title,20,wide and 12 or 17)
-    f.title:SetFont(p.heading,wide and 22 or 20,"")
-    f.title:SetWidth(wide and 668 or 570)
+    f.title:SetFont(p.heading,wide and 22 or (f.profile and 16 or 20),"")
+    f.title:SetWidth(wide and 668 or (f.profile and 446 or 570))
     at(f.caption,20,wide and 41 or 43)
     local top=wide and 86 or 68
     at(f.searchBG,20,top)
@@ -1061,7 +1072,7 @@ function UI:RefreshRows()
         row:SetShown(item ~= nil)
         if item then
             local suffix = item.status == "AFK" and " [AFK]" or item.status == "DND" and " [DND]" or ""
-            row.name:SetText((item.favorite and "* " or "")..safe(ns.db.style=="modern" and ns.Model:DisplayName(item.name) or item.name)
+            row.name:SetText((item.favorite and "* " or "")..rosterName(item)
                 ..suffix..(item.alts and #item.alts>0 and (" (+"..#item.alts..")") or ""))
             local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[item.class]
             row.name:SetTextColor(color and color.r or theme().text[1], color and color.g or theme().text[2], color and color.b or theme().text[3])
@@ -1149,6 +1160,168 @@ local function input(parent, title, x, y, width, height, multiline)
     return edit
 end
 
+-- Shared profiles are separate from personal notes about other players.
+-- Only the access layer supplies eligible characters for the picker.
+local function createProfile()
+    local f=surface("Frame","GuildLoomProfileWindow",UIParent)
+    f:Hide()
+    f:SetSize(500,486)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
+    makeMovable(f)
+    if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomProfileWindow" end
+    local function caption(label,size,y)
+        local c=text(f,size,"TOPLEFT",22,-y,456)
+        c:SetText(label)
+        return c
+    end
+    local title=caption(L["My profile"],21,16)
+    title:SetWidth(290)
+    local subtitle=caption(L["One profile for all your characters in this network."],12,46)
+    button(f,L["Access"],110,332,-16,function() f:Hide();ns.AccessUI:Open() end)
+    button(f,"×",26,452,-16,function() f:Hide() end)
+    local edit=input(f,L["Display name (optional, up to 20 characters)"],22,-78,456,30)
+    edit:SetMaxLetters(20)
+    f.nickname=edit
+    local main=caption(L["Main character"],14,148)
+    main:SetWidth(255)
+    local page=text(f,12,"TOPLEFT",352,-150,82)
+    page:SetJustifyH("CENTER")
+    local hint=caption(L["Log in with a character in this network to add it to the list."],12,304)
+    hint:SetWordWrap(true);hint:SetHeight(31)
+    local sample=caption(L["Chat preview"],12,343)
+    f.preview=caption("",14,363)
+    f.preview:SetWordWrap(true);f.preview:SetHeight(36)
+    f.message=caption("",12,404)
+    f.message:SetWordWrap(true);f.message:SetHeight(36)
+    local function preview()
+        if not f.network then return end
+        local a=ns.Access
+        local nickname=a:Nickname(edit:GetText())
+        local alias=ns.Model:ProfileLabel(a.name,nickname,f.selected)
+        local player=ns.Model:DisplayName(a.name)
+        local name=alias and (alias.." · "..player) or player
+        local chat=ns.ChatStyle
+        local label=ns.db.compactChat and "["..safe(chat:Label("all")).."] " or ""
+        local level=chat:LevelText(ns.Model:ChatLevel(a.name))
+        local color="|cff"..chat:Color("all")
+        f.preview:SetText(color..label.."["..safe(name).."]: |r"..level..color..L["Hi!"].."|r")
+        local shared=false
+        if a:Can("roster") then
+            for _,guild in ipairs(ns.db.guilds) do
+                if ns:Allows(guild,"roster","send") then shared=true;break end
+            end
+        end
+        f.message:SetText(shared and L["Roster sharing includes your display name and chosen main. Your access and permissions stay the same."]
+            or L["Only you can see your profile while roster sharing is unavailable."])
+        f.message:SetTextColor(unpack(theme().muted))
+    end
+    local perPage=3
+    f.choices={}
+    local function renderChoices()
+        local pages=math.max(1,math.ceil(#f.characters/perPage))
+        f.previous:SetShown(pages>1);f.next:SetShown(pages>1);page:SetShown(pages>1)
+        page:SetText(f.page.." / "..pages)
+        for i,b in ipairs(f.choices) do
+            local character
+            if i>1 then character=f.characters[(f.page-1)*perPage+i-1] end
+            b.character=character
+            b:SetShown(i==1 or character~=nil)
+            if b:IsShown() then
+                local name=character and safe(ns.Model:DisplayName(character)) or L["No main selected"]
+                if character==ns.Access.name then name=name.."  ·  "..L["Current character"] end
+                b.label:SetText(name)
+                local selected=character==f.selected
+                skin(b,"tab",selected)
+                b.check:SetVertexColor(unpack(theme().accent))
+                b.check:SetShown(selected)
+            end
+        end
+        preview()
+    end
+    local function turn(delta)
+        local pages=math.max(1,math.ceil(#f.characters/perPage))
+        f.page=(f.page-1+delta)%pages+1
+        renderChoices()
+    end
+    f.previous=button(f,"<",32,308,-143,function() turn(-1) end)
+    f.next=button(f,">",32,446,-143,function() turn(1) end)
+    f:EnableMouseWheel(true)
+    f:SetScript("OnMouseWheel",function(_,d) turn(d>0 and -1 or 1) end)
+    for i=1,perPage+1 do
+        local b=button(f,"",456,22,-176-(i-1)*30,function(self)
+            f.selected=self.character
+            renderChoices()
+        end)
+        move(b.label,"LEFT",b,12,0);b.label:SetWidth(405);b.label:SetJustifyH("LEFT")
+        b.check=icon(b,"check",16,"RIGHT",-10,0)
+        f.choices[i]=b
+    end
+    f.reset=button(f,L["Reset"],118,22,-442,function()
+        f.selected,f.page=nil,1
+        edit:SetText("");renderChoices()
+    end)
+    f.cancel=button(f,L["Cancel"],118,232,-442,function() f:Hide() end)
+    f.save=button(f,L["Save"],120,358,-442,function()
+        if f.network~=ns.db.network or not ns.Access:Active() then f:Hide();return end
+        local ok,err=ns.Access:SetProfile(edit:GetText(),f.selected)
+        if ok then f:Hide();return end
+        f.message:SetText(safe(err));f.message:SetTextColor(1,.4,.32)
+    end)
+    edit:SetScript("OnTextChanged",preview)
+    edit:SetScript("OnEditFocusGained",function() skin(edit.container,"input",true) end)
+    edit:SetScript("OnEditFocusLost",function() skin(edit.container,"input") end)
+    f:SetScript("OnHide",function()
+        f.network,f.characters,f.selected=nil,nil,nil
+        edit:ClearFocus();edit:SetText("")
+        f.preview:SetText("")
+    end)
+    function f:Restyle()
+        local p=theme()
+        title:SetFont(p.heading,21,"")
+        for _,c in ipairs({subtitle,hint,page}) do c:SetTextColor(unpack(p.muted)) end
+        for _,c in ipairs({main,sample,edit.caption}) do c:SetTextColor(unpack(p.accent)) end
+        edit:SetFont(p.font,13,"")
+        skin(edit.container,"input");skin(f.save,"primary")
+        renderChoices()
+    end
+    function f:RefreshCharacters()
+        f.characters,f.page=ns.Access:ProfileCharacters(),1
+        local selected=f.selected
+        f.selected=nil
+        for i,name in ipairs(f.characters) do
+            if name==selected then f.selected,f.page=name,math.ceil(i/perPage);break end
+        end
+        local space=30*math.max(0,perPage-#f.characters)
+        f:SetHeight(486-space)
+        move(hint,"TOPLEFT",f,22,-304+space)
+        move(sample,"TOPLEFT",f,22,-343+space)
+        move(f.preview,"TOPLEFT",f,22,-363+space)
+        move(f.message,"TOPLEFT",f,22,-404+space)
+        move(f.reset,"TOPLEFT",f,22,-442+space)
+        move(f.cancel,"TOPLEFT",f,232,-442+space)
+        move(f.save,"TOPLEFT",f,358,-442+space)
+        fit(f);f:Restyle()
+    end
+    f:SetScript("OnShow",function()
+        local saved,selected=ns.Access:Profile()
+        f.network,f.selected=ns.db.network,selected
+        edit:SetText(saved or "")
+        f:RefreshCharacters()
+    end)
+    return f
+end
+
+function UI:OpenProfile()
+    if not ns.Access or not ns.Access:Active() then
+        if ns.AccessUI then ns.AccessUI:Open() end
+        return
+    end
+    if not self.profile then self.profile=createProfile() end
+    self.profile:Show()
+    self.profile:Raise()
+end
+
 local function checkbox(parent, title, x, y)
     local check = surface("CheckButton", nil, parent)
     check:SetSize(20, 20)
@@ -1214,7 +1387,8 @@ local function createSettings()
     fields.contacts = input(c, L["Contacts – one full name per line"], 326, -238, 290, 62, true)
     local accessEntry,previewTitle
     if ns.Access then
-        accessEntry=button(c,L["Manage access"],290,326,-116,function() if ns.AccessUI then ns.AccessUI:Open() end end)
+        panel.profile=button(c,L["My profile"],140,326,-116,function() UI:OpenProfile() end)
+        accessEntry=button(c,L["Manage access"],142,474,-116,function() if ns.AccessUI then ns.AccessUI:Open() end end)
         previewTitle=text(c,12,"TOPLEFT",326,-158,290)
         previewTitle:SetText(L["Chat preview"])
         local contactsHint=text(c,11,"TOPLEFT",18,-238,290)
@@ -1423,6 +1597,8 @@ end
 
 function UI:Refresh()
     if not self.hud or not ns.db then return end
+    if self.profile and self.profile:IsShown() and
+        (self.profile.network~=ns.db.network or not ns.Access:Active()) then self.profile:Hide() end
     if self.network and self.network~=ns.db.network then
         if self.hover then self.hover:Hide() end
         if self.playerMenu then self.playerMenu:Hide() end
@@ -1451,6 +1627,7 @@ function UI:Refresh()
         if self.hud.editing then self.hud:SetBackdropBorderColor(unpack(p.accent)) end
         layoutRoster(self.window)
         self.settings:Restyle()
+        if self.profile and self.profile:IsShown() then self.profile:Restyle() end
         self.window.search:SetFont(p.font, 13, "")
         self.window.minLevel:SetFont(p.font,12,"");self.window.maxLevel:SetFont(p.font,12,"")
         if self.personalEditor then self.personalEditor.edit:SetFont(p.font,12,"") end
