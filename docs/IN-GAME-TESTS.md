@@ -2,7 +2,7 @@
 
 **Status: nicht durchgeführt.** Diese Liste ist ein Prüfauftrag, kein Testprotokoll mit bestandenen Ergebnissen. Offline-Tests können die tatsächlich verfügbaren APIs, Chat-Zustellung, Secret Values, Taint, Fraktionsgrenzen und die Darstellung im Forever-Client nicht bestätigen.
 
-Zielstand: Forever 1.60.1, Build 71619, Interface 16001. Vor dem Test die tatsächliche Ausgabe von `GetBuildInfo()` notieren. Realm und Fraktion beider Startgilden sind noch unbestätigt.
+Die Startgilden spielen auf Horde EU PvP. Der Zielclient ist Forever 1.60.1, Build 71619, Interface 16001. Vor dem Test die tatsächliche Ausgabe von `GetBuildInfo()` notieren.
 
 ## Vorbereitung
 
@@ -16,7 +16,9 @@ Zielstand: Forever 1.60.1, Build 71619, Interface 16001. Vor dem Test die tatsä
 
 - [ ] Keine Lua-Fehler bei Login, Logout und `/reload`.
 - [ ] SavedVariables und HUD-Position bleiben nach Reload und vollständigem Neustart erhalten.
-- [ ] Änderungen von Label, Channel, Kennung, Gildenliste, Kontakten und Roster-Freigabe funktionieren.
+- [ ] Bei einer Neuinstallation sowie nach einem Update des unveränderten Startverbunds erscheint „Gschichten aus dem Fernsehgarten“ vollständig in HUD, Hover, Hauptfenster und Verbundzentrale. In Modern und Classic mit unterschiedlich skaliertem HUD bleibt die Online-Zahl separat lesbar.
+- [ ] Unter `/guildloom settings` nur „Name der Gildenallianz“ ändern und speichern. Der Name aktualisiert sich sofort auf diesem Client und bleibt nach `/reload` erhalten. Der zweite Client behält seinen Anzeigenamen. Der gemeinsame Chat, Online-Daten und bestehende Einträge bleiben verfügbar.
+- [ ] Eine Installation mit eigenem Namen behält diesen beim Update. Änderungen von Channel, Kennung, Gildenliste, Kontakten und Roster-Freigabe funktionieren.
 - [ ] Ungültige Eingaben zeigen eine verständliche Meldung; die vorherige gültige Konfiguration bleibt aktiv.
 - [ ] Wechsel zu einer anderen Gilde oder zu einer anderen Verbundkonfiguration entfernt alte fremde Daten und ausstehende Transfers.
 

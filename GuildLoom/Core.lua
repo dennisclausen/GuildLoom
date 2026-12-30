@@ -1,9 +1,10 @@
 local ADDON, ns = ...
-ns.VERSION = "0.2.0"
+ns.VERSION = "0.2.1"
 ns.PREFIX = "GLM1"
 ns.TARGET_BUILD = 71619
 ns.DEFAULTS = {
-    schema = 1, network = "stories-zdf", label = "Gildenbund",
+    schema = 1, network = "stories-zdf",
+    label = "Gschichten aus dem Fernsehgarten", labelVersion = 1,
     channel = "GuildLoomStoriesZDF", guilds = { "stories", "ZDF Fernsehgarten" },
     contacts = {}, style = "modern", locked = true, scale = 1, hud = true,
     shareRoster = true, hudAnchor = "minimap",
@@ -63,7 +64,7 @@ function ns:ValidateConfig(candidate)
     if not c.network:match("^[a-zA-Z0-9_-]+$") or #c.network > 32 then
         return nil, "Verbund-ID: 1–32 Buchstaben, Ziffern, _ oder -."
     end
-    if not clean(c.label, 48) then return nil, "Verbundname: 1–48 Bytes ohne Steuerzeichen oder |." end
+    if not clean(c.label, 48) then return nil, "Name der Gildenallianz: 1–48 Bytes ohne Steuerzeichen oder |." end
     if not c.channel:match("^[a-zA-Z][a-zA-Z0-9]+$") or #c.channel > 31 then
         return nil, "Channel: 2–31 Buchstaben/Ziffern, mit Buchstaben beginnen."
     end
@@ -106,6 +107,7 @@ function ns:ValidateConfig(candidate)
     end
     c.position = { point=p.point, relativePoint=p.relativePoint, x=p.x, y=p.y }
     c.schema = 1
+    c.labelVersion = self.DEFAULTS.labelVersion
     return c
 end
 function ns:Print(text)
@@ -134,8 +136,22 @@ function ns:ApplyConfig(candidate)
         if self.Services then self.Services:Reconfigure() end
     end
     self:Changed()
+    return true, connectionChanged
+end
+
+local function isStartAlliance(config)
+    local preset = ns.DEFAULTS
+    if config.network ~= preset.network or config.channel:lower() ~= preset.channel:lower()
+        or #config.guilds ~= #preset.guilds then return false end
+    -- Validation has already ruled out duplicate names. Guild order is cosmetic.
+    local guilds = {}
+    for _, guild in ipairs(config.guilds) do guilds[guild:lower()] = true end
+    for _, guild in ipairs(preset.guilds) do
+        if not guilds[guild:lower()] then return false end
+    end
     return true
 end
+
 function ns:Initialize()
     local saved = type(GuildLoomDB) == "table" and GuildLoomDB or {}
     if saved.schema~=nil and (type(saved.schema)~="number" or saved.schema~=saved.schema or saved.schema~=math.floor(saved.schema) or saved.schema<1) then
@@ -156,6 +172,9 @@ function ns:Initialize()
         GuildLoomRecovery = copy(saved)
         checked = copy(self.DEFAULTS)
         self:Print("Einstellungen repariert: " .. err .. " Sicherung: GuildLoomRecovery.")
+    elseif saved.labelVersion == nil and (saved.label == nil or checked.label == "Gildenbund") then
+        -- Migrate the former placeholder once. A later explicit "Gildenbund" must stick.
+        checked.label = isStartAlliance(checked) and self.DEFAULTS.label or "Gildenbund"
     end
     self.db, GuildLoomDB = checked, checked
     return true

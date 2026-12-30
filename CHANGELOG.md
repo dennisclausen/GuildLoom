@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 – 2026-12-30
+
+- **GL-UI** – Die voreingestellte Gildenallianz von stories und ZDF Fernsehgarten heißt „Gschichten aus dem Fernsehgarten“. Das Update ersetzt den bisherigen Platzhalter „Gildenbund“ einmalig für diesen Verbund. Abweichende Namen und fremde Verbundkonfigurationen bleiben erhalten.
+- **GL-UI** – Das HUD passt seine Breite in Modern und Classic an den Namen an. Eine Änderung unter „Name der Gildenallianz“ aktualisiert die lokale Anzeige bei bestehender Verbindung. Der Chatkanal und die gespeicherten Einträge bleiben unverändert.
+- Der Hinweis zur Roster-Freigabe nennt auch den bestehenden Austausch von Bewerbungen, Entscheidungen und Buchungen.
+
 ## 0.2.0 – 2026-12-30
 
 Zielclient: Forever 1.60.1, Build 71619, Interface 16001. Die manuelle Mehr-Client-Abnahme ist offen; dies ist eine frühe 0.x-Fassung.

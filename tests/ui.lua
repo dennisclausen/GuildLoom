@@ -24,6 +24,7 @@ function Methods:GetText() return self.valueText or "" end
 function Methods:SetTextColor(...) self.color={...} end
 function Methods:SetJustifyH(value) self.justify=value end
 function Methods:SetWordWrap(value) self.wrap=value end
+function Methods:SetNonSpaceWrap(value) self.nonSpaceWrap=value end
 function Methods:SetWidth(value) self.width=value end
 function Methods:SetHeight(value) self.height=value end
 function Methods:GetWidth() return self.width end
@@ -90,12 +91,32 @@ function Methods:SetVerticalScroll(value) self.vertical=math.max(0,value) end
 function Methods:SetParent(parent) self.parent=parent end
 function Methods:CreateFontString() return object("FontString",self) end
 function Methods:CreateTexture() return object("Texture",self) end
+function Methods:GetUnboundedStringWidth()
+    assert(self.kind=="FontString","GetUnboundedStringWidth is a FontString API")
+    local width=0
+    for line in (self.valueText or ""):gmatch("[^\n]+") do
+        local _,continuations=line:gsub("[\128-\191]","")
+        local factor=self.font=="Fonts\\FRIZQT__.TTF" and .65 or .55
+        width=math.max(width,(#line-continuations)*(self.fontSize or 12)*factor)
+    end
+    return width
+end
+function Methods:GetStringWidth()
+    local width=Methods.GetUnboundedStringWidth(self)
+    return self.width>0 and math.min(width,self.width) or width
+end
 function Methods:GetStringHeight()
     assert(self.kind=="FontString","GetStringHeight is a FontString API")
-    local _,breaks=(self.valueText or ""):gsub("\n","")
-    return math.max(breaks+1,math.ceil(#(self.valueText or "")/40))*16
+    local count=0
+    for line in ((self.valueText or "").."\n"):gmatch("([^\n]*)\n") do
+        local _,continuations=line:gsub("[\128-\191]","")
+        local factor=self.font=="Fonts\\FRIZQT__.TTF" and .65 or .55
+        local width=(#line-continuations)*(self.fontSize or 12)*factor
+        count=count+((self.wrap and self.width>0) and math.max(1,math.ceil(width/self.width)) or 1)
+    end
+    return count*(self.fontSize or 12)*1.25
 end
-UIParent=object("Frame"); UIParent.scale=0.8
+UIParent=object("Frame"); UIParent.scale=0.8; UIParent:SetSize(1920,1080)
 CreateFrame=function(kind,_,parent) return object(kind,parent) end
 UISpecialFrames={}
 GameTooltip=nil
@@ -119,7 +140,7 @@ assert(ns:Initialize())
 ns.Transport={Status=function() return "Verbund bereit" end,
     Connect=function() connects=connects+1 end,
     OpenChat=function() chats=chats+1 end,
-    Reconfigure=function() end,RequestRefresh=function() end}
+    Reconfigure=function(self) self:Connect() end,RequestRefresh=function() end}
 assert(loadfile("GuildLoom/UI.lua"))("GuildLoom",ns)
 ns.UI:Create()
 local ui=ns.UI
@@ -128,6 +149,29 @@ Minimap=object("Frame",UIParent)
 ui:Refresh()
 check(ui.hud.point[2]==Minimap and ui.hud.point[1]=="BOTTOMRIGHT","HUD docks next to the native minimap")
 check(ui.hud.backdrop.edgeSize==1/ui.hud:GetEffectiveScale(),"modern border is one physical pixel")
+local initialLabel=ns.db.label
+local allianceName="Gschichten aus dem Fernsehgarten"
+for _,style in ipairs({"modern","classic"}) do
+    ns.db.style=style;ns.db.label=allianceName;ui:Refresh()
+    check(ui.hud.label:GetText()==allianceName and ui.hud.label.width>=ui.hud.label:GetUnboundedStringWidth(),style.." HUD displays full alliance name")
+    check(12+ui.hud.label.width<=ui.hud.width-12-ui.hud.count.width-8,style.." name and count have a visible gap")
+    check(ui.hud.width>202 and ui.hud.height==36,style.." full name uses compact one-line HUD")
+    ns.db.label="Bund";ui:Refresh()
+    check(ui.hud.width==202 and ui.hud.height==36,style.." short names keep previous compact size")
+    UIParent:SetWidth(280);ns.db.scale=2;ns.db.label=string.rep("W",48);ui:Refresh()
+    check(ui.hud.width*ns.db.scale<=UIParent:GetWidth()-24,style.." long maximum-length name respects viewport")
+    check(ui.hud.label:GetText()==string.rep("W",48) and ui.hud.label.nonSpaceWrap and ui.hud.height>=ui.hud.label.height+16,style.." narrow viewport wraps full name without clipping")
+    check(12+ui.hud.label.width<=ui.hud.width-12-ui.hud.count.width-8,style.." narrow HUD retains counter separation")
+    UIParent:SetWidth(1920);ns.db.scale=1
+end
+ns.db.style="modern";ns.db.label=allianceName
+local realWidthMethod=ui.hud.measure.GetUnboundedStringWidth
+ui.hud.measure.GetUnboundedStringWidth=false
+ui.hud.measure:SetWidth(1)
+ui:Refresh()
+check(ui.hud.label.width>=ui.hud.label:GetUnboundedStringWidth(),"fallback measures text without the preceding wrapped width")
+ui.hud.measure.GetUnboundedStringWidth=realWidthMethod
+ns.db.label=initialLabel;ui:Refresh()
 check(ui.window.guildSummary:GetText():find("?",1,true),"unknown coverage visible")
 ui:OpenSettings()
 check(settingsOpened==7,"native settings opens category id")
@@ -136,6 +180,14 @@ check(ui.settings.fields.network:GetText()=="stories-zdf","settings loads saved 
 local roster={}
 for i=1,31 do roster[i]={name=string.format("Player%02d",i),level=40,class="MAGE",zone="Westfall",status="ONLINE"} end
 assert(ns.Model:Replace("stories",roster,"Reporter-ForeverPvE",currentTime,"local"))
+local realSummary=ns.Model.Summary
+ns.Model.Summary=function(self,...)
+    local summary=realSummary(self,...);summary.online=32000;return summary
+end
+ui:Refresh()
+check(ui.hud.count.width>=ui.hud.count:GetUnboundedStringWidth(),"wide online counter is measured independently")
+check(12+ui.hud.label.width<=ui.hud.width-12-ui.hud.count.width-8,"large count does not overlap alliance name")
+ns.Model.Summary=realSummary;ui:Refresh()
 ui:Toggle()
 check(ui.window:IsShown() and ui.maxOffset==19,"virtual roster bounds")
 ui.window.scripts.OnMouseWheel(ui.window,-100)
@@ -148,6 +200,8 @@ ui.window.search:SetText("no such player")
 check(ui.window.empty:IsShown() and ui.window.empty:GetText():find("Keine",1,true),"empty search state")
 ui.window.search:SetText("")
 ui:ShowHover()
+check(ui.window.title:GetText()==allianceName.."  ·  31 online" and ui.hover.title:GetText()==ui.window.title:GetText(),
+    "hover and roster share the full alliance name and current count")
 check(#ui.hover.rows==14 and ui.hover.footer:GetText():find("17 weitere",1,true),"hover preview is bounded")
 check(ui.hover.headers[2].point[4]==199 and ui.hover.rows[1].level.point[4]==185,"hover headers use explicit column anchors")
 ui.hud.scripts.OnDragStart(ui.hud)
@@ -160,9 +214,29 @@ check(ns.db.position.x==23 and ns.db.position.y==-44,"HUD position persists afte
 check(ns.db.hudAnchor=="free","dragging explicitly leaves minimap docking")
 local save
 for _,obj in ipairs(objects) do
-    if obj.label and obj.label:GetText()=="Speichern & verbinden" then save=obj end
+    if obj.label and obj.label:GetText()=="Speichern" then save=obj end
 end
 check(save~=nil,"settings save action exists")
+ui.settings:Hide();ui.settings:Show()
+local labelCaption,localHint=false,false
+for _,obj in ipairs(objects) do
+    if obj.kind=="FontString" and obj:GetText()=="Name der Gildenallianz" then labelCaption=true end
+    if obj.kind=="FontString" and obj:GetText():find("lokaler Anzeigename",1,true) and obj:GetText():find("unabhängig",1,true) then localHint=true end
+end
+check(labelCaption and localHint,"alliance name field explains independent local display name")
+local priorNetwork,priorChannel,priorGuilds=ns.db.network,ns.db.channel,table.concat(ns.db.guilds,";")
+local priorRows=#ns.Model:Rows(nil,nil,currentTime)
+local beforeRenameConnects=connects
+ns.db.label="Bisheriger Name"
+ui.settings.fields.label:SetText(allianceName)
+save.scripts.OnClick(save)
+check(ns.db.label==allianceName and ui.hud.label:GetText()==allianceName,"alliance rename updates saved name and HUD")
+check(connects==beforeRenameConnects and #ns.Model:Rows(nil,nil,currentTime)==priorRows,"local rename neither connects nor discards roster")
+check(ns.db.network==priorNetwork and ns.db.channel==priorChannel and table.concat(ns.db.guilds,";")==priorGuilds,"local rename preserves network channel and guilds")
+ui.settings.fields.label:SetText(string.rep("W",49))
+save.scripts.OnClick(save)
+check(ns.db.label==allianceName and connects==beforeRenameConnects,"oversized display name rejected without connecting")
+ui.settings.fields.label:SetText(allianceName)
 ui.settings.fields.style.scripts.OnClick(ui.settings.fields.style)
 ui.settings.fields.scale:SetText("1,25")
 ui.settings.fields.hud:SetChecked(false)
