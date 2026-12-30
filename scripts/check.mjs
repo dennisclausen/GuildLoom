@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import luaparse from 'luaparse';
+import './verify-release.mjs';
 const folders = ['GuildLoom', 'tests'];
 let count = 0;
 for (const folder of folders) {

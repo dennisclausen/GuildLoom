@@ -1,0 +1,341 @@
+-- Protocol and multi-client record-sync tests, independent of Features' policy
+-- tests. The stub accepts reports without granting any native permission.
+local checks=0
+local function check(value,message) checks=checks+1; assert(value,message) end
+local function size(t) local n=0; for _ in pairs(t) do n=n+1 end; return n end
+local function loadIn(path,env,ns)
+    local f,err
+    if setfenv then f,err=loadfile(path); if f then setfenv(f,env) end
+    else f,err=loadfile(path,"t",env) end
+    assert(f,err); f("GuildLoom",ns)
+end
+local function worldNew()
+    local world={now=100,clients={},messages={},sent={},links={}}
+    function world:RefreshPeers()
+        for _,link in ipairs(self.links) do
+            local a,b=link[1],link[2]
+            if a.active and b.active then
+                if a.guild==b.guild then
+                    a.ns.Transport.guildPeers[b.full]={last=self.now,gateway=next(b.ns.Transport.peers)~=nil}
+                    b.ns.Transport.guildPeers[a.full]={last=self.now,gateway=next(a.ns.Transport.peers)~=nil}
+                else
+                    a.ns.Transport.peers[b.full]={last=self.now,guild=b.guild,confirmed=link[3]~=false}
+                    b.ns.Transport.peers[a.full]={last=self.now,guild=a.guild,confirmed=link[3]~=false}
+                end
+            end
+        end
+    end
+    function world:Link(a,b,confirmed) self.links[#self.links+1]={a,b,confirmed~=false}; self:RefreshPeers() end
+    function world:Deliver()
+        local messages=self.messages; self.messages={}
+        for _,m in ipairs(messages) do
+            if not self.drop or not self.drop(m) then
+                for _,client in ipairs(self.clients) do
+                    if client.active and ((m.distribution=="GUILD" and client.guild==m.from.guild)
+                        or (m.distribution=="WHISPER" and client.full==m.target)) then
+                        client.ns.Services:OnEvent("CHAT_MSG_ADDON",m.prefix,m.packet,m.distribution,m.from.full)
+                    end
+                end
+            end
+        end
+    end
+    function world:Advance(seconds)
+        for _=1,math.ceil(seconds/0.25) do
+            self.now=self.now+0.25; self:RefreshPeers()
+            for _,client in ipairs(self.clients) do if client.active and client.ticker then client.ticker() end end
+            self:Deliver()
+        end
+    end
+    function world:Add(name,guild)
+        local c={name=name,full=name.."-TestRealm",guild=guild,active=true,records={},received=0,nativePermission=false}
+        local env=setmetatable({}, {__index=_G}); c.env=env; env._G=env
+        env.GetTime=function() return world.now end
+        env.GetServerTime=function() return math.floor(world.now+1000000) end
+        env.GetNormalizedRealmName=function() return "TestRealm" end
+        env.GetRealmName=env.GetNormalizedRealmName
+        env.UnitFullName=function() return name,"TestRealm" end
+        env.GetGuildInfo=function() return c.guild end
+        env.issecretvalue=function(v) return type(v)=="table" and v.secret==true end
+        env.C_Timer={NewTicker=function(_,fn) c.ticker=fn; return {Cancel=function() c.ticker=nil end} end}
+        env.C_ChatInfo={
+            RegisterAddonMessagePrefix=function(prefix) c.registered=prefix; return 0 end,
+            InChatMessagingLockdown=function() return c.blocked==true end,
+            AreOutgoingAddonChatMessagesRestricted=function() return c.restrictedHint==true or c.blocked==true end,
+            SendAddonMessage=function(prefix,packet,distribution,target)
+                assert(prefix=="GLMS1","wrong service prefix")
+                assert(distribution=="GUILD" or distribution=="WHISPER","service used public chat")
+                assert(type(packet)=="string" and #packet<=240,"service packet exceeded 240 bytes")
+                if c.sendResult and c.sendResult~=0 then return c.sendResult end
+                local m={from=c,prefix=prefix,packet=packet,distribution=distribution,target=target}
+                world.sent[#world.sent+1]=m; world.messages[#world.messages+1]=m
+                return 0
+            end,
+        }
+        local ns={}; c.ns=ns
+        loadIn("GuildLoom/Core.lua",env,ns)
+        ns.db=ns.Copy(ns.DEFAULTS)
+        ns.Transport={peers={},guildPeers={}}
+        ns.Features={}
+        function ns.Features:Self() return c.full,c.guild end
+        function ns.Features:AllRecords()
+            local result={}; for _,record in pairs(c.records) do result[#result+1]=ns.Copy(record) end
+            return result
+        end
+        function ns.Features:OwnRecords()
+            local result={}; for _,record in pairs(c.records) do if record.owner==c.full then result[#result+1]=ns.Copy(record) end end
+            return result
+        end
+        function ns.Features:Find(id) return c.records[id] and ns.Copy(c.records[id]) end
+        function ns.Features:Receive(record,source)
+            if record.owner==c.full then return nil,"local owner" end
+            if not ns:IsMemberGuild(record.guild) then return nil,"guild" end
+            local previous=c.records[record.id]
+            if previous and previous.revision>=record.revision then return nil,"stale" end
+            local saved=ns.Copy(record); saved.source=source
+            c.records[record.id]=saved; c.received=c.received+1
+            return true
+        end
+        loadIn("GuildLoom/Services.lua",env,ns)
+        function c:Record(id,fields,kind,deleted,publish)
+            local old=self.records[id]
+            local record={kind=kind or "NOTICE",id=id,owner=self.full,guild=self.guild,created=1000000,
+                updated=self.env.GetServerTime(),revision=old and old.revision+1 or 1,fields=fields or {"note"},deleted=deleted==true}
+            self.records[id]=record
+            if publish then assert(self.ns.Services:Publish(record)) end
+            return record
+        end
+        self.clients[#self.clients+1]=c
+        return c
+    end
+    function world:Start()
+        self:RefreshPeers()
+        for _,c in ipairs(self.clients) do c.ns.Services:Start() end
+    end
+    return world
+end
+local function rawPacket(client,record,query)
+    local service=client.ns.Services
+    local raw=assert(service.Codec.Encode(record))
+    local before=#service.queue
+    check(service:QueueRecord(raw,{distribution="GUILD"},query or "0"),"fixture record should enqueue")
+    local packets=service.queue[before+1].packets
+    service.frames=service.frames-#packets; table.remove(service.queue,before+1)
+    return packets
+end
+
+do
+    local w=worldNew(); local a=w:Add("Alice Story","stories"); w:Start()
+    local codec=a.ns.Services.Codec
+    local r=a:Record("codec-1",{"pipes|colon:%\n\0","ÄÖÜ stories",""})
+    local raw=assert(codec.Encode(r)); local decoded=assert(codec.Decode(raw))
+    check(decoded.kind==r.kind and decoded.owner==r.owner and #decoded.fields==3,"metadata and empty fields round-trip")
+    for i=1,#r.fields do check(decoded.fields[i]==r.fields[i],"arbitrary field bytes must round-trip without code evaluation") end
+    r.fields={string.rep("x",256)}; check(codec.Encode(r)~=nil,"256-byte field allowed")
+    r.fields={string.rep("x",257)}; check(codec.Encode(r)==nil,"oversized field rejected")
+    r.fields={}; for i=1,13 do r.fields[i]="x" end
+    check(codec.Encode(r)==nil,"field count bounded")
+    r.fields={"x"}; r.id=string.rep("x",65); check(codec.Encode(r)==nil,"ID length bounded")
+    check(codec.Decode("99999:x")==nil,"impossible length prefix rejected")
+    check(codec.Decode(raw.."garbage")==nil,"trailing garbage rejected")
+    check(codec.Decode(string.rep("x",4097))==nil,"incoming record bytes bounded")
+    check(a.registered=="GLMS1","separate addon prefix registered")
+end
+
+-- Chunks may be reordered/duplicated; spoofed owners and unknown peers fail.
+do
+    local w=worldNew(); local a=w:Add("Alice Story","stories"); local b=w:Add("Birgit Garden","ZDF Fernsehgarten")
+    w:Link(a,b); w:Start()
+    local record=b:Record("incoming-1",{string.rep("x",256),"source"})
+    local packets=rawPacket(b,record)
+    a.ns.Services:Receive(packets[#packets],"WHISPER",b.full)
+    a.ns.Services:Receive(packets[#packets],"WHISPER",b.full)
+    check(a.records[record.id]==nil,"partial chunks must not publish half a record")
+    for i=#packets-1,1,-1 do a.ns.Services:Receive(packets[i],"WHISPER",b.full) end
+    check(a.records[record.id] and a.records[record.id].source=="reported","complete foreign record is attributed as reported")
+    check(a.received==1,"duplicate chunk must not multiply a record")
+    for _,packet in ipairs(packets) do a.ns.Services:Receive(packet,"WHISPER",b.full) end
+    check(a.received==1,"duplicate complete transfer must not merge or forward again")
+    local forged=b.ns.Copy(record); forged.id="local-spoof"; forged.owner=a.full
+    for _,packet in ipairs(rawPacket(b,forged)) do a.ns.Services:Receive(packet,"WHISPER",b.full) end
+    check(a.records[forged.id]==nil,"remote packet must not overwrite the local owner's records")
+    local fakeOffice=b:Record("office-claim",{"Alice Story-TestRealm","Administrator"},"OFFICE")
+    for _,packet in ipairs(rawPacket(b,fakeOffice)) do a.ns.Services:Receive(packet,"WHISPER",b.full) end
+    check(a.records[fakeOffice.id] and not a.nativePermission,"reported office never grants native authority")
+    local unknown=b:Record("unknown-peer",{"x"})
+    for _,packet in ipairs(rawPacket(b,unknown)) do a.ns.Services:Receive(packet,"WHISPER","Unknown-TestRealm") end
+    check(a.records[unknown.id]==nil,"unknown whisper peer rejected")
+    local oldNetwork=b.ns.Services:Packet("R",{"0","unrelated",1,1,"00"})
+    a.ns.Services:Receive(oldNetwork,"CHANNEL",b.full)
+    check(size(a.ns.Services.incomplete)==0,"CHANNEL input is not a service transport")
+end
+
+-- Half-open presence handshakes must never become feature-data endpoints.
+do
+    local w=worldNew(); local a=w:Add("Alice Story","stories"); local b=w:Add("Birgit Garden","ZDF Fernsehgarten")
+    w:Link(a,b,false); w:Start()
+    local record=b:Record("half-open-incoming",{"unconfirmed"})
+    for _,packet in ipairs(rawPacket(b,record)) do a.ns.Services:Receive(packet,"WHISPER",b.full) end
+    check(a.records[record.id]==nil,"half-open transport peer cannot ingest feature records")
+    local query=b.ns.Services:Packet("Q",{"halfopen",1,"A","*"})
+    a.ns.Services:Receive(query,"WHISPER",b.full)
+    check(next(a.ns.Services.replies)==nil,"half-open peer cannot request a cached record page")
+    a:Record("half-open-outgoing",{"local private until confirmation"},"NOTICE",false,true)
+    w:Advance(10)
+    local whispers=0
+    for _,message in ipairs(w.sent) do if message.distribution=="WHISPER" then whispers=whispers+1 end end
+    check(whispers==0 and b.records["half-open-outgoing"]==nil,"half-open endpoints are not publication or discovery destinations")
+    local raw=assert(a.ns.Services.Codec.Encode(a.records["half-open-outgoing"]))
+    assert(a.ns.Services:QueueRecord(raw,{distribution="WHISPER",target=b.full},"0"))
+    local before=#w.sent
+    for _=1,10 do a.ns.Services:Pump() end
+    check(#w.sent==before,"an endpoint losing confirmation cannot drain an already queued feature batch")
+end
+
+-- Pagination supplies persisted records even when live publication was absent.
+do
+    local w=worldNew(); local a=w:Add("Alice Story","stories"); local b=w:Add("Birgit Garden","ZDF Fernsehgarten")
+    for i=1,27 do a:Record(string.format("page-%03d",i),{"saved "..i}) end
+    w:Link(a,b); w:Start()
+    a.ns.Services.replayDirty=false -- require request/response, not initial live replay
+    a.sendResult=3
+    w:Advance(10)
+    check(size(b.records)==0,"throttled sender must not pretend to have delivered a page")
+    check(next(a.ns.Services.replies)~=nil or a.ns.Services.frames>0,"throttle retains resumable reply state")
+    a.sendResult=0
+    w:Advance(120)
+    check(size(b.records)==27,"all three pages must eventually arrive after backpressure clears")
+    local page2,page3=false,false
+    for _,m in ipairs(w.sent) do
+        local p=b.ns.Services:DecodePacket(m.packet)
+        if m.from==b and p and p[3]=="Q" then
+            if p[5]=="11" then page2=true elseif p[5]=="21" then page3=true end
+        end
+    end
+    check(page2 and page3,"requester must advance its bounded page cursor")
+    local before=b.received
+    w:Advance(30)
+    check(b.received==before,"periodic maintenance must not loop duplicate records")
+end
+
+-- An ordinary guild author reaches a foreign guild through its own endpoint.
+-- A late guild member also receives cached third-party records while author is offline.
+do
+    local w=worldNew()
+    local author=w:Add("Author Story","stories")
+    local gateway=w:Add("Gateway Story","stories")
+    local partner=w:Add("Partner Garden","ZDF Fernsehgarten")
+    w:Link(author,gateway); w:Link(gateway,partner)
+    for i=1,12 do author:Record(string.format("relay-%02d",i),{"shared "..i}) end
+    w:Start(); w:Advance(90)
+    check(size(partner.records)==12,"non-endpoint author's records must cross its guild endpoint")
+    check(partner.records["relay-01"].owner==author.full,"relay preserves original record ownership")
+    author.active=false
+    local late=w:Add("Late Garden","ZDF Fernsehgarten")
+    w:Link(partner,late); late.ns.Services:Start()
+    w:Advance(90)
+    check(size(late.records)==12,"late non-endpoint member receives cached reports while author is offline")
+    check(late.records["relay-01"].source=="reported","cached foreign claim remains reported after local relay")
+    check(next(late.ns.Transport.peers)==nil,"late-member fixture must not have a direct foreign link")
+    author.active=true; author:Record("relay-01",{},"NOTICE",true,true)
+    w:Advance(90)
+    check(partner.records["relay-01"].deleted and late.records["relay-01"].deleted,"tombstone must propagate through all hops")
+    local sentBefore=#w.sent; w:Advance(20)
+    check(#w.sent-sentBefore<200,"report forwarding must not create an unbounded relay loop")
+end
+
+-- Lost page completion is retried at the same cursor; seen records still count
+-- toward page completion and do not produce duplicate feature mutations.
+do
+    local w=worldNew(); local a=w:Add("Alice Story","stories"); local b=w:Add("Birgit Garden","ZDF Fernsehgarten")
+    for i=1,14 do a:Record(string.format("retry-%02d",i),{"retry "..i}) end
+    w:Link(a,b); w:Start(); a.ns.Services.replayDirty=false
+    local dropped=false
+    w.drop=function(m)
+        local p=b.ns.Services:DecodePacket(m.packet)
+        if not dropped and m.from==a and p and p[3]=="P" then dropped=true; return true end
+        return false
+    end
+    w:Advance(430)
+    check(dropped and size(b.records)==14,"lost page completion must recover through a query retry")
+    check(b.received==14,"retried page records must not create duplicate mutations")
+end
+
+-- Reconnecting endpoints free stale query slots and catch up from durable data.
+do
+    local w=worldNew(); local a=w:Add("Alice Story","stories"); local b=w:Add("Birgit Garden","ZDF Fernsehgarten")
+    a:Record("reconnect-1",{"persistent"}); w:Link(a,b); w:Start(); w:Advance(20)
+    b.active=false; w:Advance(160)
+    check(size(a.ns.Services.requests)==0,"disappeared peers must not reserve query slots forever")
+    b.records={}; b.ns.Services:Reconfigure(); b.active=true
+    w:Advance(60)
+    check(b.records["reconnect-1"]~=nil,"a reconnected peer catches up from the existing record store")
+end
+
+-- A full queue retains publication intent in bounded tasks and durable replay.
+do
+    local w=worldNew(); local a=w:Add("Alice Story","stories"); local b=w:Add("Birgit Garden","ZDF Fernsehgarten")
+    w:Link(a,b); w:Start()
+    a.ns.Services.nextDiscovery=math.huge; b.ns.Services.nextDiscovery=math.huge
+    a.ns.Services.replayDirty=false; b.ns.Services.replayDirty=false
+    a.blocked=true
+    for i=1,140 do a:Record(string.format("busy-%03d",i),{"queued "..i},"NOTICE",false,true) end
+    check(size(a.ns.Services.tasks)<=128 and a.ns.Services.replayDirty,"overflow must retain a replay intent, not grow without bound")
+    w:Advance(2)
+    check(size(b.records)==0,"lockdown pauses record exchange")
+    a.blocked=false
+    for _=1,40 do
+        w:Advance(10)
+        check(a.ns.Services.frames<=512 and #a.ns.Services.queue<=64,"send queue remains bounded while draining")
+        if size(b.records)==140 then break end
+    end
+    check(size(b.records)==140,"overflowed publication must eventually resume from the durable record store")
+end
+
+-- Real Features integration: validated local creates, updates and tombstones
+-- survive the codec and cannot be replaced from a foreign owner claim.
+do
+    local w=worldNew(); local a=w:Add("Alice Story","stories"); local b=w:Add("Birgit Garden","ZDF Fernsehgarten")
+    for _,client in ipairs({a,b}) do
+        client.env.GuildLoomData={schema=1,networks={}}
+        loadIn("GuildLoom/Features.lua",client.env,client.ns)
+        assert(client.ns.Features:Start())
+    end
+    w:Link(a,b); w:Start()
+    a.restrictedHint=true; b.restrictedHint=true
+    local created=assert(a.ns.Features:Create("NOTICE",{"Integration"}))
+    w:Advance(20)
+    local received=b.ns.Features:Find(created.id)
+    check(received and received.fields[1]=="Integration" and received.source=="reported","real validated record round-trips despite outgoing-restriction hint")
+    assert(a.ns.Features:Update(created.id,{"Updated integration"})); w:Advance(20)
+    check(b.ns.Features:Find(created.id).fields[1]=="Updated integration","real revision replaces its previous value")
+    assert(a.ns.Features:Delete(created.id)); w:Advance(20)
+    check(b.ns.Features:Find(created.id).deleted and #b.ns.Features:List("NOTICE")==0,"real tombstone remains synced while hidden from active listings")
+end
+
+-- Bounds, chunk expiry, namespace reset and disabled sharing.
+do
+    local w=worldNew(); local a=w:Add("Alice Story","stories"); local b=w:Add("Birgit Garden","ZDF Fernsehgarten")
+    w:Link(a,b); w:Start()
+    for i=1,20 do
+        local p=b.ns.Services:Packet("R",{"0","partial-"..i,1,2,"4142"})
+        a.ns.Services:Receive(p,"WHISPER",b.full)
+    end
+    check(size(a.ns.Services.incomplete)<=2,"one sender cannot exhaust the incomplete-record pool")
+    a.ns.Services:Receive(string.rep("x",241),"WHISPER",b.full)
+    a.ns.Services:Receive({secret=true},"WHISPER",{secret=true})
+    w.now=w.now+31; a.ns.Services:Tick()
+    check(size(a.ns.Services.incomplete)==0,"incomplete chunks expire after 30 seconds")
+    local record=b:Record("old-network",{"old"})
+    local old=rawPacket(b,record)
+    a.ns.db.network="another-network"; a.records={}; a.ns.Services:Reconfigure()
+    check(a.ns.Services.frames==0 and size(a.ns.Services.incomplete)==0 and size(a.ns.Services.requests)==0,"namespace reset clears old buffers")
+    for _,p in ipairs(old) do a.ns.Services:Receive(p,"WHISPER",b.full) end
+    check(a.records[record.id]==nil,"old network packet cannot cross a reconfiguration")
+    a.ns.db.shareRoster=false; a.ns.Services:Reconfigure()
+    a:Record("private-local",{"local only"},"NOTICE",false,true)
+    local before=#w.sent; w:Advance(5)
+    local fromA=0; for i=before+1,#w.sent do if w.sent[i].from==a then fromA=fromA+1 end end
+    check(fromA==0 and a.records["private-local"]~=nil,"disabled exchange preserves local work without sending it")
+end
+
+print("Services sync: "..checks.." assertions passed")

@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="GUILDLOOM_TOGGLE" header="GUILDLOOM" category="ADDONS">
+        GuildLoom_ToggleMain();
+    </Binding>
+</Bindings>

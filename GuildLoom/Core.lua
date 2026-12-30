@@ -1,12 +1,12 @@
 local ADDON, ns = ...
-ns.VERSION = "0.1.0"
+ns.VERSION = "0.2.0"
 ns.PREFIX = "GLM1"
 ns.TARGET_BUILD = 71619
 ns.DEFAULTS = {
     schema = 1, network = "stories-zdf", label = "Gildenbund",
     channel = "GuildLoomStoriesZDF", guilds = { "stories", "ZDF Fernsehgarten" },
     contacts = {}, style = "modern", locked = true, scale = 1, hud = true,
-    shareRoster = true,
+    shareRoster = true, hudAnchor = "minimap",
     position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 },
 }
 
@@ -89,6 +89,8 @@ function ns:ValidateConfig(candidate)
     end
     c.contacts = contacts
     if c.style ~= "modern" and c.style ~= "classic" then return nil, "Stil muss modern oder classic sein." end
+    c.hudAnchor=c.hudAnchor or "minimap"
+    if c.hudAnchor~="minimap" and c.hudAnchor~="free" then return nil,"Ungültiger HUD-Anker." end
     c.scale = tonumber(c.scale)
     if not c.scale or c.scale ~= c.scale or c.scale < 0.6 or c.scale > 2 then
         return nil, "HUD-Skalierung: 0.6 bis 2.0."
@@ -111,6 +113,7 @@ function ns:Print(text)
 end
 function ns:Changed()
     if self.UI and self.UI.Refresh then self.UI:Refresh() end
+    if self.SuiteUI and self.SuiteUI.window then self.SuiteUI:Refresh() end
 end
 function ns:Status()
     return self.Transport and self.Transport:Status() or "Wird gestartet"
@@ -121,19 +124,32 @@ function ns:ApplyConfig(candidate)
     local old = self.db
     self.db = checked
     GuildLoomDB = checked
-    if self.Model then self.Model:Reset() end
-    if self.Transport then self.Transport:Reconfigure(old) end
+    local connectionChanged=not old or old.network~=checked.network or old.channel~=checked.channel or old.shareRoster~=checked.shareRoster
+        or table.concat(old.guilds,"\031")~=table.concat(checked.guilds,"\031") or table.concat(old.contacts,"\031")~=table.concat(checked.contacts,"\031")
+    if connectionChanged then
+        if self.Model then self.Model:Reset() end
+        if self.Transport then self.Transport:Reconfigure(old) end
+        if self.Features then self.Features:Reconfigure() end
+        if self.Activities then self.Activities:Reconfigure(old) end
+        if self.Services then self.Services:Reconfigure() end
+    end
     self:Changed()
     return true
 end
 function ns:Initialize()
     local saved = type(GuildLoomDB) == "table" and GuildLoomDB or {}
+    if saved.schema~=nil and (type(saved.schema)~="number" or saved.schema~=saved.schema or saved.schema~=math.floor(saved.schema) or saved.schema<1) then
+        GuildLoomRecovery=copy(saved)
+        self:Print("Ungültige Einstellungs-Version gesichert; Standardwerte werden geladen.")
+        saved={}
+    end
     if saved.schema and saved.schema > self.DEFAULTS.schema then
         self:Print("Neuere Einstellungs-Version erkannt. Bitte GuildLoom aktualisieren; gespeicherte Daten bleiben erhalten.")
         return false
     end
     local merged = copy(self.DEFAULTS)
     for k in pairs(self.DEFAULTS) do if saved[k] ~= nil then merged[k] = copy(saved[k]) end end
+    if saved.position and not saved.hudAnchor then merged.hudAnchor="free" end
     local checked, err = self:ValidateConfig(merged)
     if not checked then
         -- Preserve the original table for recovery instead of silently destroying it.

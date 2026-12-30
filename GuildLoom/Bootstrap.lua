@@ -2,14 +2,16 @@ local ADDON, ns = ...
 local frame = CreateFrame("Frame")
 local initialized, started = false, false
 local events = { "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "GUILD_ROSTER_UPDATE",
-    "PLAYER_GUILD_UPDATE", "CHAT_MSG_ADDON", "CHAT_MSG_CHANNEL", "CHAT_MSG_CHANNEL_NOTICE",
+    "PLAYER_GUILD_UPDATE", "CHAT_MSG_ADDON", "CHAT_MSG_CHANNEL", "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_OFFICER", "CHAT_MSG_CHANNEL_JOIN", "CHANNEL_UI_UPDATE",
     "CHANNEL_ROSTER_UPDATE", "CHANNEL_COUNT_UPDATE", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED",
     "PLAYER_LEVEL_UP", "PLAYER_FLAGS_CHANGED", "PLAYER_REGEN_ENABLED" }
 local function start()
     if started or not initialized then return end
     started = true
+    if ns.Features and not ns.Features:Start() then ns:Print(ns.Features.problem or "Suite-Daten konnten nicht geladen werden.") end
     ns.UI:Create()
     ns.Transport:Start()
+    if ns.Services and ns.Features and ns.Features.started then ns.Services:Start() end
     local _, build, _, interface = GetBuildInfo()
     if tonumber(interface) ~= 16001 then
         ns:Print("Entwickelt für Forever Interface 16001; dieser Client meldet " .. tostring(interface) .. ".")
@@ -27,12 +29,26 @@ frame:SetScript("OnEvent",function(_,event,...)
         if IsLoggedIn and IsLoggedIn() then start() end
     elseif initialized then
         if event == "PLAYER_LOGIN" then start() end
-        if started then ns.Transport:OnEvent(event,...) end
+        if started then
+            ns.Transport:OnEvent(event,...)
+            if event=="PLAYER_GUILD_UPDATE" and ((...)==nil or (...)=="player") then
+                if ns.Features then ns.Features:Reconfigure() end
+                if ns.Activities then ns.Activities:Reconfigure(ns.db) end
+                if ns.Services then ns.Services:Reconfigure() end
+            end
+            if ns.Services then ns.Services:OnEvent(event,...) end
+            if ns.Activities then ns.Activities:OnEvent(event,...) end
+        end
     end
 end)
 local function ready()
     if not started then ns:Print("Wird gestartet. Bitte nach dem Login erneut versuchen."); return false end
     return true
+end
+BINDING_HEADER_GUILDLOOM = "GuildLoom"
+BINDING_NAME_GUILDLOOM_TOGGLE = "GuildLoom-Hauptfenster öffnen / schließen"
+function GuildLoom_ToggleMain()
+    if ready() then ns.UI:Toggle() end
 end
 SLASH_GUILDLOOMCHAT1 = "/bund"
 SlashCmdList.GUILDLOOMCHAT = function(text)
@@ -46,11 +62,19 @@ SlashCmdList.GUILDLOOM = function(text)
     elseif command == "settings" or command == "config" then ns.UI:OpenSettings()
     elseif command == "connect" then ns.Transport:Connect(); ns:Print(ns:Status())
     elseif command == "refresh" then ns.Transport:RequestRefresh(); ns:Print(ns:Status())
+    elseif command == "suite" then if ns.SuiteUI then ns.SuiteUI:Toggle() end
+    elseif command == "rooms" then if ns.SuiteUI then ns.SuiteUI:Toggle("rooms") end
+    elseif command == "games" then if ns.SuiteUI then ns.SuiteUI:Toggle("games") end
+    elseif command == "map" then if ns.SuiteUI then ns.SuiteUI:Toggle("map") end
     elseif command == "reset" then
-        ns.db.position = ns.Copy(ns.DEFAULTS.position); ns.db.hud=true; ns.db.scale=1; ns:Changed()
+        ns.db.position = ns.Copy(ns.DEFAULTS.position); ns.db.hud=true; ns.db.scale=1; ns.db.hudAnchor="minimap"; ns:Changed()
         ns:Print("HUD-Position und Größe zurückgesetzt.")
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print("/bund [Text] – Verbundchat öffnen (Enter sendet). /guildloom [show|settings|connect|refresh|status|reset]")
+        ns:Print("/bund [Text] – Verbundchat (Enter sendet). /guildloom [show|suite|rooms|games|map|settings|connect|refresh|status|reset]")
     end
 end
+SLASH_GUILDLOOMGROUP1="/bundgruppe"
+SlashCmdList.GUILDLOOMGROUP=function(text) if ready() and ns.Activities then local ok,err=ns.Activities:OpenRoom("group",text);if not ok and err then ns:Print(err) end end end
+SLASH_GUILDLOOMTRADE1="/bundhandel"
+SlashCmdList.GUILDLOOMTRADE=function(text) if ready() and ns.Activities then local ok,err=ns.Activities:OpenRoom("trade",text);if not ok and err then ns:Print(err) end end end

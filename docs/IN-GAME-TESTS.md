@@ -69,4 +69,19 @@ Zielstand: Forever 1.60.1, Build 71619, Interface 16001. Vor dem Test die tatsä
 
 ## Ergebnisprotokoll
 
+### Zusätzliche Abnahme 0.2
+
+- [ ] Automatischer Login ohne Kontaktkonfiguration auf Horde EU PvP mit zwei Gilden und später beitretendem dritten Client.
+- [ ] Tastenbelegung unter AddOns → GuildLoom setzen, Hauptfenster umschalten und Belegung nach Neustart prüfen.
+- [ ] Modern neben vorhandenen anthrazitfarbenen Fenstern prüfen; Minimap-Dock, freie Position nach Drag, Skalierung und Reset.
+- [ ] Alle neun Bereiche der Verbundzentrale in Classic und Modern bedienen; Eingaben bleiben bei Hintergrundaktualisierung erhalten.
+- [ ] Rollen und Buchungen nach Rangverlust oder Gildenwechsel nicht für die frühere Gilde ändern/löschen können.
+- [ ] Bewerbung, bewusste Entscheidung und separate native Einladung prüfen; keine automatische Einladung durch Statusänderung.
+- [ ] Bekannte Buchungen kupfergenau erfassen, CSV kopieren und Quellenanzeige prüfen; kein echter Goldtransfer.
+- [ ] Themenräume und nativen Offizierschat prüfen. Bei Änderung der Verbundkennung alte Themenräume verlassen.
+- [ ] Eindeutig auflösbare Gebietskarte öffnen; unbekannte/mehrdeutige Gebiete zeigen eine Fehlermeldung statt einer falschen Karte.
+- [ ] Lokale Partie beenden/neustarten und selbst gemeldeten Verlauf prüfen; kein Mehrspielerspiel oder Einsatz vorausgesetzt.
+- [ ] Eintrag ändern/löschen, Ersteller offline nehmen und späteren Client über einen verbleibenden Gateway vollständig aufholen lassen.
+- [ ] Private Repository-Sichtbarkeit, Release-Tag, ZIP-Version und tatsächlich zugehörigen CI-Lauf prüfen.
+
 Pro Lauf festhalten: Datum, Addon-Commit/Version, Client-Build, Realm/Fraktion beider Clients, aktivierte andere Addons, beobachtete Verzögerungen, bestandene Punkte und genaue Fehlermeldungen. Fehlerfälle bleiben offen, bis sie erneut mit beiden realen Clients geprüft wurden. Keine privaten Charakterlisten oder Zugangsdaten ohne Zustimmung in öffentliche Issues übernehmen.

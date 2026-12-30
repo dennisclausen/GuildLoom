@@ -1,0 +1,136 @@
+-- Callback tests with real domain modules; native rendering is not simulated.
+local checks=0
+local unpack=unpack or table.unpack
+local function check(v,label) checks=checks+1;assert(v,label) end
+local keys={"CreateFrame","UIParent","UISpecialFrames","GuildLoomDB","GuildLoomData","GetTime","GetServerTime","GetNormalizedRealmName","UnitFullName","UnitName","UnitFactionGroup","GetGuildInfo","CanGuildInvite","C_GuildInfo","InCombatLockdown","issecretvalue","C_Map","WorldMapFrame","ChatFrameUtil","C_ChatInfo","GetChannelName","JoinPermanentChannel","DEFAULT_CHAT_FRAME","GetRealZoneText","GetZoneText"}
+local saved={};for _,k in ipairs(keys) do saved[k]=_G[k] end
+local objects,M={},{}
+local function object(kind,parent)
+    local o=setmetatable({kind=kind,parent=parent,scripts={},shown=true,enabled=true,scale=1,width=0,height=0,value=0},{__index=M});objects[#objects+1]=o;return o
+end
+for _,name in ipairs({"SetJustifyH","SetWordWrap","SetFrameStrata","SetMovable","SetClampedToScreen","EnableMouse","RegisterForDrag","StartMoving","StopMovingOrSizing","SetAllPoints","EnableMouseWheel","SetOrientation","SetValueStep","SetObeyStepOnDrag","SetAutoFocus","SetMaxLetters","SetMultiLine","Raise"}) do M[name]=function() end end
+function M:SetFont(path,size) assert(type(path)=="string" and size>0);self.font,self.fontSize=path,size end
+function M:SetText(v) self.text=tostring(v or "");if self.kind=="EditBox" and self.scripts.OnTextChanged then self.scripts.OnTextChanged(self,false) end end
+function M:GetText() return self.text or "" end
+function M:SetTextColor(...) self.color={...} end
+function M:SetWidth(v) self.width=v end
+function M:SetHeight(v) self.height=v end
+function M:SetSize(w,h) self.width,self.height=w,h end
+function M:GetWidth() return self.width end
+function M:GetHeight() return self.height end
+function M:SetPoint(p,a,b,c,d) self.point=type(a)=="number" and {p,self.parent,p,a,b} or {p,a,b,c,d} end
+function M:ClearAllPoints() self.point=nil end
+function M:SetBackdrop(v) self.backdrop=v end
+function M:SetBackdropColor(...) self.bg={...} end
+function M:SetBackdropBorderColor(...) self.border={...} end
+function M:GetEffectiveScale() return self.scale*(self.parent and self.parent:GetEffectiveScale() or 1) end
+function M:SetScale(v) self.scale=v end
+function M:SetScript(k,v) self.scripts[k]=v end
+function M:RegisterEvent(k) self.events=self.events or {};self.events[k]=true end
+function M:SetShown(v) if v then self:Show() else self:Hide() end end
+function M:Show() local changed=not self.shown;self.shown=true;if changed and self.scripts.OnShow then self.scripts.OnShow(self) end end
+function M:Hide() self.shown=false end
+function M:IsShown() return self.shown end
+function M:SetEnabled(v) self.enabled=v==true end
+function M:IsEnabled() return self.enabled end
+function M:SetMinMaxValues(a,b) self.minimum,self.maximum=a,b end
+function M:SetValue(v) local changed=self.value~=v;self.value=v;if changed and self.scripts.OnValueChanged then self.scripts.OnValueChanged(self,v) end end
+function M:SetThumbTexture() self.thumb=object("Texture",self) end
+function M:GetThumbTexture() return self.thumb end
+function M:SetColorTexture(...) self.color={...} end
+function M:SetVertexColor(...) self.color={...} end
+function M:SetScrollChild(child) self.scrollChild=child end
+function M:GetVerticalScrollRange() return math.max(0,(self.scrollChild and self.scrollChild.height or 0)-self.height) end
+function M:SetVerticalScroll(v) self.vertical=math.max(0,v) end
+function M:GetVerticalScroll() return self.vertical or 0 end
+function M:SetFocus() self.focused=true end
+function M:ClearFocus() self.focused=false end
+function M:HighlightText() self.highlighted=true end
+function M:CreateFontString() return object("FontString",self) end
+function M:CreateTexture() return object("Texture",self) end
+function M:GetStringHeight() assert(self.kind=="FontString");local _,n=(self.text or ""):gsub("\n","");return math.max(n+1,math.ceil(#(self.text or "")/42))*14 end
+UIParent=object("Frame");UIParent:SetSize(800,600)
+CreateFrame=function(kind,_,parent) return object(kind,parent) end
+UISpecialFrames={};GuildLoomDB=nil;GuildLoomData=nil
+local clock,rank,inviteAllowed=1760000000,0,true
+GetTime=function() return clock end;GetServerTime=GetTime
+GetNormalizedRealmName=function() return "ForeverPvP" end
+UnitFullName=function() return "Test Captain","ForeverPvP" end;UnitName=UnitFullName
+UnitFactionGroup=function() return "Horde" end
+GetGuildInfo=function() return "stories","Guild Master",rank end
+CanGuildInvite=function() return inviteAllowed end
+InCombatLockdown=function() return false end;issecretvalue=function() return false end
+local invited,chatOpened,mapOpened=nil,nil,nil
+C_GuildInfo={Invite=function(name) invited=name end}
+C_Map={GetBestMapForUnit=function() return 12 end,GetMapInfo=function(id) return {name="Orgrimmar",mapID=id,parentMapID=0} end,
+    GetMapChildrenInfo=function() return {{name="Orgrimmar",mapID=12}} end}
+WorldMapFrame={SetMapID=function(_,id) mapOpened=id end,Show=function() end,IsShown=function() return false end}
+GetRealZoneText=function() return "Orgrimmar" end;GetZoneText=GetRealZoneText
+GetChannelName=function(name) return 7,name end;JoinPermanentChannel=function() return true end
+DEFAULT_CHAT_FRAME={GetID=function() return 1 end,AddChannel=function() end,SetChannelEnabled=function() end,AddMessage=function() end}
+ChatFrameUtil={OpenChat=function(text) chatOpened=text end}
+C_ChatInfo={InChatMessagingLockdown=function() return false end}
+local ns={};local function load(name) assert(loadfile("GuildLoom/"..name..".lua"))("GuildLoom",ns) end
+load("Core");load("Model");assert(ns:Initialize());load("Features");assert(ns.Features:Start())
+ns.Transport={OpenChat=function(_,text) chatOpened=text;return true end,Status=function() return "Verbunden" end}
+load("Activities");load("SuiteUI")
+ns.Services={Status=function() return "2 Gilden · Datenaustausch aktiv" end,Publish=function() end}
+local F,A,S=ns.Features,ns.Activities,ns.SuiteUI
+S:Create()
+check(not S.window:IsShown() and S.window:GetWidth()==900,"suite is lazy hidden workspace")
+check(S.window.scale<1 and S.window:GetWidth()*S.window.scale<=UIParent:GetWidth()-24,"workspace fits small display")
+check(S.window.bg[1]==.105 and S.window.border[1]==.02,"modern screenshot palette")
+local tabCount=0;for _ in pairs(S.window.tabs) do tabCount=tabCount+1 end;check(tabCount==9,"all nine modules reachable")
+local function action(caption,allowDisabled)
+    for _,b in ipairs(S.window.actions) do if b:IsShown() and b.label:GetText()==caption then
+        if not allowDisabled then check(b:IsEnabled(),caption.." enabled");b.scripts.OnClick(b) end;return b
+    end end;error("Missing action: "..caption)
+end
+local function value(i,text) S.controls[i].edit:SetText(text) end
+S:Toggle("office");value(1,"Guild Friend");value(2,"Organisator");action("Amt vergeben")
+check(#F:List("OFFICE")==1,"office form creates real record")
+S.window.rows[1].scripts.OnClick(S.window.rows[1]);value(2,"Raidleitung");action("Änderungen sichern")
+check(F:List("OFFICE")[1].fields[2]=="Raidleitung","owned office update reaches domain API")
+rank=5;S:Refresh();check(not action("Amt vergeben",true):IsEnabled(),"ordinary native rank cannot assign offices");rank=0
+S:ShowTab("applications");value(1,"stories");value(2,"Ich möchte dabei sein");value(3,"Heiler");action("Selbst bewerben")
+check(#F:List("APPLICATION")==1 and invited==nil,"application never auto-invites")
+S.window.rows[1].scripts.OnClick(S.window.rows[1]);action("Annehmen")
+check(F:List("DECISION")[1].fields[2]=="accepted" and invited==nil,"decision is separate from invitation")
+action("Spieler einladen");check(invited=="Test Captain-ForeverPvP","explicit invitation click reaches native API")
+inviteAllowed=false;S:Refresh();check(not action("Spieler einladen",true):IsEnabled(),"native invitation permission respected");inviteAllowed=true
+S:ShowTab("ledger");value(1,"12,3456");value(2,"Verbundevent");value(3,"Beleg 1");action("Buchung erfassen")
+check(F:LedgerBalance("stories")==123456,"ledger form parses exact copper")
+value(1,"nonsense");action("Buchung erfassen");check(#F:List("LEDGER")==1 and S.window.message:GetText()~="","invalid ledger input leaves data unchanged")
+action("CSV kopieren");check(S.copy:IsShown() and S.copy.edit:GetText():find("LEDGER",1,true),"ledger CSV is actually copyable")
+for _,tab in ipairs({"notice","events","craft"}) do
+    S:ShowTab(tab);value(1,tab=="notice" and "Willkommen im Verbund" or tab=="events" and "Dungeonabend" or "Alchemie")
+    value(2,tab=="events" and "Freitag 20:00 CET" or "Tränke auf Anfrage");value(3,"Orgrimmar")
+    action(tab=="notice" and "Mitteilung posten" or tab=="events" and "Termin erstellen" or "Angebot posten")
+    check(#F:List(tab=="notice" and "NOTICE" or tab=="events" and "EVENT" or "CRAFT")==1,tab.." form persists")
+end
+S:ShowTab("notice");S.window.rows[1].scripts.OnClick(S.window.rows[1]);action("Eigenen löschen")
+check(#F:List("NOTICE")==0,"owned notice deletion is a real tombstone")
+for i=1,28 do assert(F:PostNotice(string.format("Mitteilung %02d",i))) end
+S:Refresh();S.window.left.scripts.OnMouseWheel(S.window.left,-100)
+check(S.offset==17 and S.window.rows[11].item~=nil,"long list virtual scrolling clamps")
+S.window.search:SetText("Mitteilung 04");check(#S.items==1 and S.offset==0,"list search narrows real records")
+assert(F:Receive({kind="NOTICE",id="remote:1",owner="Foreign Captain-OtherRealm",guild="ZDF Fernsehgarten",created=clock,updated=clock,revision=1,fields={"NurFremd"}},"reported"))
+S.window.search:SetText("NurFremd");S.window.rows[1].scripts.OnClick(S.window.rows[1])
+check(not action("Änderungen sichern",true):IsEnabled() and not action("Eigenen löschen",true):IsEnabled(),"reported foreign ownership never enables editing")
+check(S.window.detailSource:GetText():find("gemeldet",1,true),"reported record provenance is visible")
+S:ShowTab("rooms");S.window.rows[1].scripts.OnClick(S.window.rows[1]);value(1,"Hallo Verbund");action("Raum öffnen")
+check(chatOpened=="Hallo Verbund","room action opens native input with message")
+local rows={{name="Test Captain",level=60,class="WARRIOR",zone="Orgrimmar",status="ONLINE"}}
+assert(ns.Model:Replace("stories",rows,"Test Captain",clock,"local"))
+S:ShowTab("map");S.window.rows[1].scripts.OnClick(S.window.rows[1]);action("Spielerliste")
+check(S.copy.edit:GetText():find("Test Captain-ForeverPvP",1,true),"map player listing uses actual fresh roster")
+action("Native Karte");check(mapOpened==12,"map action uses native catalog identifier")
+S:ShowTab("games");action("Neues Spiel");check(S.window.gameCells[1]:IsShown() and S.window.gameCells[1]:IsEnabled(),"local game board is playable")
+S.window.gameCells[1].scripts.OnClick(S.window.gameCells[1]);check(A:GameState().board[1]=="X" and not S.window.gameCells[1]:IsEnabled(),"game click mutates real game and disables occupied square")
+check(S.window.detailOwner:GetText():find("lokal",1,true),"game locality is explicit")
+ns.db.style="classic";S:Refresh();check(S.window.backdrop.edgeFile=="Interface\\Tooltips\\UI-Tooltip-Border","classic theme applied to suite")
+S:ShowCopy("Test","one\ntwo");local marked=false
+for _,o in ipairs(objects) do if o.label and o.label:GetText()=="Alles markieren" then o.scripts.OnClick(o);marked=S.copy.edit.highlighted end end
+check(marked and S.copy.edit.focused,"copy dialog supports select all")
+for _,key in ipairs(keys) do _G[key]=saved[key] end
+print("Suite UI: "..checks.." checks passed (mock; real-client rendering required)")

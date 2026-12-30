@@ -2,7 +2,9 @@ name: Check and package
 
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -17,6 +19,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y lua5.1
       - name: Check Lua syntax
         run: find GuildLoom tests -name '*.lua' -print0 | xargs -0 -n1 luac5.1 -p
+      - name: Check versions and keybinding packaging
+        run: node scripts/verify-release.mjs
       - name: Run offline tests
         run: lua5.1 tests/run.lua
       - name: Build addon ZIP
