@@ -1,8 +1,8 @@
 # GuildLoom
 
-Ein gemeinsamer Treffpunkt für mehrere Gilden in **World of Warcraft: Forever**: nativer Verbundchat, gemeinsame Online-Übersicht, Hover-HUD und eine Verbundzentrale für gemeinsame Aktivitäten. Die Startkonfiguration verbindet **stories** und **ZDF Fernsehgarten** auf **Horde, EU PvP**. Gilden, Verbundkennung und Channel bleiben frei konfigurierbar.
+Die Gildenallianz **Gschichten aus dem Fernsehgarten** verbindet **stories** und **ZDF Fernsehgarten** auf **Horde, EU PvP** in **World of Warcraft: Forever**. GuildLoom bietet einen gemeinsamen Chat, eine Online-Übersicht, ein Hover-HUD und eine Verbundzentrale für gemeinsame Aktivitäten. Andere Gilden können Name, Gildenliste, Verbundkennung und Channel frei wählen.
 
-**Version 0.2.0**, Zielclient Forever **1.60.1, Build 71619, Interface 16001**. Die manuelle Abnahme mit realen Forever-Clients ist offen. Implementierte Abläufe und Offline-Prüfungen sind keine Bestätigung der Live-Zustellung oder Darstellung.
+**Version 0.2.1**, Zielclient Forever **1.60.1, Build 71619, Interface 16001**. Die manuelle Abnahme mit realen Forever-Clients ist offen. Implementierte Abläufe und Offline-Prüfungen sind keine Bestätigung der Live-Zustellung oder Darstellung.
 
 Das Repository ist zur gemeinsamen Abstimmung der Gilden öffentlich. Das installierbare Addon-ZIP liegt unter [Releases](https://github.com/dennisclausen/guildloom/releases); der Quellcode-Download enthält zusätzlich Entwicklungsdateien.
 
@@ -15,6 +15,12 @@ Das Repository ist zur gemeinsamen Abstimmung der Gilden öffentlich. Das instal
 5. `/bund Hallo zusammen!` öffnet die native Chateingabe mit dem Text. **Enter sendet die Nachricht**. `/bund` öffnet die Eingabe leer.
 
 Bei ausbleibender Partnersuche zuerst den Verbindungsstatus und den gemeinsamen Channel prüfen. Unter `/guildloom settings` können beide Seiten als Rückfallebene gegenseitig einen erreichbaren Partnercharakter als `Name-Realm` hinterlegen. Vollständige Forever-Nachnamen mit Leerzeichen erhalten. Das Addon hebt keine Server-, Fraktions-, Realm- oder Instanzgrenzen auf.
+
+## Name der Gildenallianz
+
+Unter `/guildloom settings` im Feld **Name der Gildenallianz** den gewünschten Namen eintragen und speichern. Der Name erscheint im HUD, beim Überfahren mit der Maus, im Online-Fenster und in der Verbundzentrale. Er gilt für die eigene Installation. Wer die Voreinstellungen verwendet, sieht nach dem Update automatisch **Gschichten aus dem Fernsehgarten**. Für einen anderen gemeinsamen Namen tragen alle denselben Text ein.
+
+Beim ersten Update ersetzt GuildLoom den bisherigen Platzhalter „Gildenbund“ nur bei der voreingestellten Verbundkennung, dem zugehörigen Channel und den beiden Startgilden. Abweichende Namen bleiben bestehen. Die Umbenennung lässt die Verbindung, `/bund` und gespeicherte Einträge unverändert.
 
 ## Funktionen und Grenzen
 
@@ -49,9 +55,11 @@ Die Verbundzentrale besitzt neun Bereiche und kopierbare Exporte. Sie ist eine e
 | Aktualisieren | `/guildloom refresh` |
 | HUD neben die Minimap zurücksetzen | `/guildloom reset` |
 
-Die Einstellungen enthalten unter anderem die Minimap-Anbindung, freie Position, Sperre, Stil, Größe, Gildenliste und Roster-Freigabe. Bereits gespeicherte Einstellungen bleiben beim Update erhalten.
+Die Einstellungen enthalten unter anderem die Minimap-Anbindung, freie Position, Sperre, Stil, Größe, Gildenliste und Roster-Freigabe.
 
 ## Datenqualität und Berechtigungen
+
+**Sichtbarkeit im Verbund** – Der Schalter „Online-Roster meiner Gilde teilen“ steuert auch den Austausch der Einträge aus der Verbundzentrale. Bewerbungen, Entscheidungen und Kassenbuchungen können auch bei normalen Mitgliedern der Partnergilde ankommen, einschließlich später beitretender Clients. Nur Angaben eintragen, die der ganze Verbund sehen darf.
 
 WoW liefert den Roster der eigenen Gilde. Ein teilnehmender Client kann ihn weitergeben, sodass auch Gildenmitglieder ohne Addon in der gemeinsamen Liste erscheinen. Für jede Partnergilde braucht es eine frische Meldung eines erreichbaren Clients. Online-Daten laufen nach 180 Sekunden ab; **`?` bedeutet unbekannt oder veraltet**, nicht null Spieler. Die HUD-Farbe und das Fenster kennzeichnen unvollständige Abdeckung.
 
@@ -69,7 +77,7 @@ lua5.1 tests/run.lua
 
 Alternativ: `npm ci`, `npm run check`, `npm test`. Dabei prüft luaparse Lua-5.1-Syntax; Fengari führt die Logik- und UI-Mocktests aus. Der Workflow in `.github/workflows/check.yml` ist für native Lua-5.1-Prüfung, Offline-Tests und Paketbau konfiguriert. Ob ein bestimmter CI-Lauf erfolgreich war, ist am zugehörigen GitHub-Check zu prüfen.
 
-Unter Windows erstellt `./scripts/package.ps1` ein ZIP mit dem Addon-Hauptordner. Der einfache Releaseweg lautet: **ein Featurebranch → ein geprüfter PR → main → ein Versions-Tag `v0.2.0` und ein Release-ZIP**. SemVer, Conventional Commits und die Zuordnung von Anforderungen zu Tests und Commits stehen in [GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md). Alte Commits und Tags werden nicht umgeschrieben.
+Unter Windows erstellt `./scripts/package.ps1` ein ZIP mit dem Addon-Hauptordner. Pro Version gibt es **einen Featurebranch → einen geprüften PR → main → einen Versions-Tag und ein Release-ZIP**. SemVer, Conventional Commits und die Zuordnung von Anforderungen zu Tests und Commits stehen in [GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md). Alte Commits und Tags werden nicht umgeschrieben.
 
 Die reale [Client-Abnahme](docs/IN-GAME-TESTS.md) bleibt gesondert offen. Historische Testergebnisse sind nach ihrer angegebenen Version zu lesen; sie bestätigen keine ungeprüfte 0.2-Fassung. Architektur: [IMPLEMENTATION.md](docs/IMPLEMENTATION.md), [SUITE-CONTRACT.md](docs/SUITE-CONTRACT.md). Anforderungen und aktueller Umfang: [ANFORDERUNGEN.md](docs/ANFORDERUNGEN.md), [FEATURE-MATRIX.md](docs/FEATURE-MATRIX.md).
 

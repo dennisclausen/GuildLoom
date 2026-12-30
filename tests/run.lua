@@ -11,6 +11,35 @@ local function check(value, label)
 end
 check(ns:Initialize(),"initialize defaults")
 check(ns.db.guilds[1] == "stories" and ns.db.guilds[2] == "ZDF Fernsehgarten","start guilds")
+do
+    local name = "Gschichten aus dem Fernsehgarten"
+    check(ns.db.label == name and GuildLoomDB.label == name,"fresh install has the alliance name")
+    local function upgrade(old)
+        GuildLoomDB = old
+        assert(ns:Initialize())
+        return ns.db.label
+    end
+    local old = ns.Copy(ns.DEFAULTS)
+    old.label, old.labelVersion, old.scale = "Gildenbund", nil, 1.4
+    old.guilds = {"ZDF Fernsehgarten","STORIES"}
+    check(upgrade(old)==name and ns.db.scale==1.4,"migrate the old preset regardless of order and case")
+    check(ns.db.network=="stories-zdf" and ns.db.channel=="GuildLoomStoriesZDF" and ns.db.guilds[1]=="ZDF Fernsehgarten",
+        "display name leaves the connection and guild order intact")
+    check(ns:Initialize() and ns.db.label==name,"upgraded name survives reload")
+    local edited=ns.Copy(ns.db); edited.label="Gildenbund"
+    local ok,changed=ns:ApplyConfig(edited)
+    check(ok and changed==false and ns:Initialize() and ns.db.label=="Gildenbund","explicit choice of the old label survives reload")
+    check(upgrade({schema=1,label="Eigener Name"})=="Eigener Name","retain a custom name on the original preset")
+    check(upgrade({schema=1,label="Gildenbund",channel="OtherChannel"})=="Gildenbund","preserve other channels")
+    check(upgrade({schema=1,label="Gildenbund",network="other"})=="Gildenbund","preserve other networks")
+    check(upgrade({schema=1,label="Gildenbund",guilds={"stories","Third"}})=="Gildenbund","preserve unrelated guilds")
+    check(upgrade({schema=1,guilds={"stories","ZDF Fernsehgarten","Third"}})=="Gildenbund","unnamed custom groups keep a generic label")
+    check(upgrade({schema=1})==name,"missing label on the original preset")
+    for _,bad in ipairs({"   ","Bad|text",string.rep("x",49)}) do
+        local invalid=ns.Copy(ns.db);invalid.label=bad
+        check(not ns:ApplyConfig(invalid) and ns.db.label==name,"invalid names leave prior settings intact")
+    end
+end
 check(ns:CanonicalName("First Surname") == "First Surname-ForeverPvE","Forever surname preserved")
 check(ns:CanonicalName("First Surname-Other Realm") == "First Surname-OtherRealm","normalize realm only")
 check(ns:CanonicalName("bad|name") == nil,"reject markup in identity")
@@ -77,8 +106,11 @@ ns.Model={Reset=function() resets=resets+1 end}
 ns.Transport={Reconfigure=function() reconnects=reconnects+1 end}
 local appearance=ns.Copy(ns.db);appearance.style="classic"
 check(ns:ApplyConfig(appearance) and resets==0 and reconnects==0,"appearance changes preserve data and active connections")
+local rename=ns.Copy(ns.db); rename.label="  Zwei Gilden  "
+check(ns:ApplyConfig(rename) and ns.db.label=="Zwei Gilden" and resets==0 and reconnects==0,"renaming preserves the live connection")
 local connection=ns.Copy(ns.db);connection.channel="GuildLoomChanged"
-check(ns:ApplyConfig(connection) and resets==1 and reconnects==1,"network changes reconfigure transport and data once")
+local applied,changed=ns:ApplyConfig(connection)
+check(applied and changed and resets==1 and reconnects==1,"network changes reconfigure transport and data once")
 ns.Model=savedModel;ns.Transport=nil
 print("Core/protocol/model: "..checks.." checks passed")
 dofile("tests/transport.lua")

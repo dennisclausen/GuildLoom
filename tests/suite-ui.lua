@@ -89,6 +89,11 @@ end
 local function value(i,text) S.controls[i].edit:SetText(text) end
 S:Toggle("office");value(1,"Guild Friend");value(2,"Organisator");action("Amt vergeben")
 check(#F:List("OFFICE")==1,"office form creates real record")
+check(S.window.title:GetText()=="Gschichten aus dem Fernsehgarten · Verbundzentrale","alliance name in suite title")
+local renamed=ns.Copy(ns.db); renamed.label="Andere Allianz"
+local previousStore=F.store
+check(ns:ApplyConfig(renamed) and S.window.title:GetText()=="Andere Allianz · Verbundzentrale"
+    and F.store==previousStore and #F:List("OFFICE")==1,"live title change leaves shared data intact")
 S.window.rows[1].scripts.OnClick(S.window.rows[1]);value(2,"Raidleitung");action("Änderungen sichern")
 check(F:List("OFFICE")[1].fields[2]=="Raidleitung","owned office update reaches domain API")
 rank=5;S:Refresh();check(not action("Amt vergeben",true):IsEnabled(),"ordinary native rank cannot assign offices");rank=0

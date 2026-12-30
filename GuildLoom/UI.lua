@@ -211,6 +211,10 @@ local function createHUD()
     hud.label = text(hud, 12, "LEFT", 12, 0, 124)
     hud.count = text(hud, 14, "RIGHT", -12, 0, 52)
     hud.count:SetJustifyH("RIGHT")
+    hud.measure = hud:CreateFontString(nil, "BACKGROUND")
+    hud.measure:Hide()
+    hud.label:SetWordWrap(true)
+    if hud.label.SetNonSpaceWrap then hud.label:SetNonSpaceWrap(true) end
     hud:SetScript("OnEnter", function() UI:ShowHover() end)
     hud:SetScript("OnLeave", function() UI:HideHoverLater() end)
     hud:SetScript("OnClick", function(_, mouseButton)
@@ -219,6 +223,37 @@ local function createHUD()
     hud:RegisterEvent("UI_SCALE_CHANGED")
     hud:RegisterEvent("DISPLAY_SIZE_CHANGED")
     hud:SetScript("OnEvent", function() UI:Refresh() end)
+end
+
+local function sizeHUD(hud)
+    -- Measure independently of the visible columns, so their previous widths
+    -- cannot truncate the measurement after a rename or a theme/scale change.
+    local measure = hud.measure
+    local function width()
+        if measure.GetUnboundedStringWidth then return measure:GetUnboundedStringWidth() end
+        return measure:GetStringWidth()
+    end
+    measure:SetWidth(0)
+    measure:SetWordWrap(false)
+    measure:SetFont(theme().font, 14)
+    measure:SetText(hud.count:GetText())
+    local countWidth = math.max(52, math.ceil(width()) + 2)
+    measure:SetFont(theme().font, 12)
+    measure:SetText(hud.label:GetText())
+    local desired = math.max(202, math.ceil(width()) + countWidth + 34)
+    local parentWidth = UIParent:GetWidth()
+    local maximum = parentWidth and parentWidth > 24 and (parentWidth - 24) / (ns.db.scale or 1) or desired
+    local hudWidth = math.min(desired, math.floor(maximum))
+    countWidth = math.min(countWidth, math.max(1, hudWidth - 58))
+    local labelWidth = math.max(1, hudWidth - countWidth - 34)
+    measure:SetWidth(labelWidth)
+    measure:SetWordWrap(true)
+    if measure.SetNonSpaceWrap then measure:SetNonSpaceWrap(true) end
+    local labelHeight = math.ceil(measure:GetStringHeight()) + 2
+    hud.label:SetWidth(labelWidth)
+    hud.label:SetHeight(labelHeight)
+    hud.count:SetWidth(countWidth)
+    hud:SetSize(hudWidth, math.max(36, labelHeight + 16))
 end
 
 local function createMain()
@@ -456,11 +491,12 @@ local function createSettings()
     title:SetText("GuildLoom")
     local intro = text(c, 12, "TOPLEFT", 18, -48, 590)
     intro:SetWordWrap(true)
-    intro:SetText("Ein Verbund, mehrere Gilden. Verwende auf allen Clients dieselbe Kennung, denselben Channel und dieselbe Gildenliste.")
+    intro:SetText("Dein lokaler Anzeigename (max. 48 Bytes) ist unabhängig von der Verbindung. Verbundkennung, Channel und Gildenliste müssen in allen Gilden übereinstimmen.")
     intro:SetHeight(36)
     panel.fields = {}
     local fields = panel.fields
-    fields.label = input(c, "Verbundname", 18, -96, 290, 28)
+    fields.label = input(c, "Name der Gildenallianz", 18, -96, 290, 28)
+    fields.label:SetMaxLetters(48)
     fields.network = input(c, "Verbundkennung (z. B. stories-zdf)", 326, -96, 290, 28)
     fields.channel = input(c, "Gemeinsamer WoW-Channel", 18, -158, 598, 28)
     fields.guilds = input(c, "Gilden – ein Name pro Zeile", 18, -220, 290, 78, true)
@@ -480,12 +516,12 @@ local function createSettings()
     fields.hudDock = checkbox(c, "HUD neben der Minimap", 326, -475)
     local explanation = text(c, 11, "TOPLEFT", 18, -510, 598)
     explanation:SetWordWrap(true)
-    explanation:SetText("Teilen meldet Namen, Stufe, Klasse, Gebiet und Status der online sichtbaren Gildenmitglieder an euren Verbund. Ohne diese Option ist der Rosteraustausch deaktiviert; die eigene Gildenliste bleibt lokal sichtbar. /g wird nie weitergeleitet.")
+    explanation:SetText("Teilen meldet Namen, Stufe, Klasse, Gebiet und Status an die Allianz. Auch Einträge der Verbundzentrale wie Bewerbungen, Entscheidungen und Buchungen sind für andere Mitglieder sichtbar. /g bleibt in deiner Gilde.")
     explanation:SetHeight(48)
     panel.error = text(c, 12, "TOPLEFT", 18, -570, 598)
     panel.error:SetWordWrap(true)
     panel.error:SetHeight(40)
-    button(c, "Speichern & verbinden", 194, 18, -620, function()
+    button(c, "Speichern", 194, 18, -620, function()
         local candidate = copyConfig(ns.db)
         candidate.label = fields.label:GetText()
         candidate.network = fields.network:GetText()
@@ -499,15 +535,14 @@ local function createSettings()
         candidate.locked = fields.locked:GetChecked() and true or false
         candidate.shareRoster = fields.shareRoster:GetChecked() and true or false
         candidate.hudAnchor = fields.hudDock:GetChecked() and "minimap" or "free"
-        local valid, err = ns:ValidateConfig(candidate)
-        if not valid then
-            panel.error:SetText(safe(err or "Bitte Eingaben prüfen."))
+        local applied, connectionChanged = ns:ApplyConfig(candidate)
+        if not applied then
+            panel.error:SetText(safe(connectionChanged or "Einstellungen konnten nicht gespeichert werden."))
             panel.error:SetTextColor(1, 0.35, 0.3)
             return
         end
-        ns:ApplyConfig(valid)
-        ns.Transport:Connect()
-        panel.error:SetText("Gespeichert. Verbundverbindung wird aktualisiert.")
+        panel.error:SetText(connectionChanged and "Gespeichert. Verbundverbindung wird aktualisiert."
+            or "Gespeichert. Lokale Anzeige aktualisiert.")
         panel.error:SetTextColor(unpack(theme().accent))
     end)
     button(c, "HUD zurücksetzen", 166, 224, -620, function()
@@ -588,6 +623,7 @@ function UI:Refresh()
     local summary = ns.Model:Summary(now())
     self.hud.label:SetText(safe(ns.db.label))
     self.hud.count:SetText(tostring(summary.online) .. " ●")
+    sizeHUD(self.hud)
     self.hud.count:SetTextColor(unpack(summary.fresh == summary.total and p.accent or p.muted))
     self.window.title:SetText(safe(ns.db.label) .. "  ·  " .. tostring(summary.online) .. " online")
     self.window.title:SetTextColor(unpack(p.accent))
