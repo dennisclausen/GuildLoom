@@ -4,6 +4,7 @@ local _, ns = ...
 local translations = {}
 if GetLocale and GetLocale() == "deDE" then
     translations = {
+        ["Another chat is open. Close it and retry the room command."] = "Eine andere Chateingabe ist offen. Schließe sie und wiederhole den Kanalbefehl.",
         ["Optional fallback if discovery fails. Add an online network member from each missing guild. Both players should add each other."] = "Falls die automatische Suche scheitert, füge aus jeder fehlenden Gilde ein Mitglied des Verbunds hinzu, das gerade online ist. Tragt euch gegenseitig ein.",
         -- Officer login alerts
         ["Play “Achtung!” on officer login"] = "„Achtung!“ bei Offiziers-Login",
