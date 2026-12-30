@@ -4,6 +4,8 @@ Ein gemeinsamer Treffpunkt für mehrere Gilden in **World of Warcraft: Forever**
 
 **Version 0.2.0**, Zielclient Forever **1.60.1, Build 71619, Interface 16001**. Die manuelle Abnahme mit realen Forever-Clients ist offen. Implementierte Abläufe und Offline-Prüfungen sind keine Bestätigung der Live-Zustellung oder Darstellung.
 
+Das Repository ist zur gemeinsamen Abstimmung der Gilden öffentlich. Das installierbare Addon-ZIP liegt unter [Releases](https://github.com/dennisclausen/guildloom/releases); der Quellcode-Download enthält zusätzlich Entwicklungsdateien.
+
 ## Installation und Start
 
 1. Das Release-ZIP entpacken und den enthaltenen Ordner `GuildLoom` nach `World of Warcraft/_forever_/Interface/AddOns/` kopieren. Danach muss `Interface/AddOns/GuildLoom/GuildLoom.toc` existieren.
