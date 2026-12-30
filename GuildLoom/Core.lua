@@ -12,7 +12,7 @@ ns.DEFAULTS = {
     channel = "GuildLoomStoriesZDF", guilds = { "stories", "ZDF Fernsehgarten" },
     contacts = {}, style = "modern", locked = true, scale = 1, hud = true,
     shareRoster = true, hudAnchor = "minimap", sharing = {}, chatTab = 0, chatEmoji = true, officerSound = true,
-    compactChat = true, chatLabel = "", compactHUD = true, fadeHUD = true,
+    compactChat = true, chatLabel = "", displayNameOnly = false, compactHUD = true, fadeHUD = true,
     position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 },
 }
 
@@ -215,6 +215,7 @@ function ns:ValidateConfig(candidate)
         return nil, L["Invalid chat window."]
     end
     if c.compactChat==nil then c.compactChat=true end
+    if c.displayNameOnly==nil then c.displayNameOnly=false end
     if c.chatLabel==nil then c.chatLabel="" end
     c.chatLabel=self:ChatLabel(c.chatLabel)
     if not c.chatLabel then return nil,L["Use up to 16 characters for the chat label. Avoid brackets, colons, percent signs and vertical bars."] end
@@ -237,7 +238,7 @@ function ns:ValidateConfig(candidate)
     end
     if c.compactHUD==nil then c.compactHUD=self.DEFAULTS.compactHUD end
     if c.fadeHUD==nil then c.fadeHUD=self.DEFAULTS.fadeHUD end
-    for _, k in ipairs({ "locked", "hud", "compactHUD", "fadeHUD", "shareRoster", "chatEmoji", "compactChat", "officerSound" }) do
+    for _, k in ipairs({ "locked", "hud", "compactHUD", "fadeHUD", "shareRoster", "chatEmoji", "compactChat", "displayNameOnly", "officerSound" }) do
         if type(c[k]) ~= "boolean" then return nil, string.format(L["Invalid option: %s"],k) end
     end
     local p = c.position

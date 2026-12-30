@@ -1271,6 +1271,11 @@ local function input(parent, title, x, y, width, height, multiline)
     return edit
 end
 
+local function previewLine(channel,sender,level,rgb)
+    local color="|cff"..rgb
+    return channel..color.."["..sender..color.."]|r"..color..": |r"..level..color..L["Hi!"].."|r"
+end
+
 -- Shared profiles are separate from personal notes about other players.
 -- Only the access layer supplies eligible characters for the picker.
 local function createProfile()
@@ -1309,14 +1314,13 @@ local function createProfile()
         if not f.network then return end
         local a=ns.Access
         local nickname=a:Nickname(edit:GetText())
-        local alias=ns.Model:ProfileLabel(a.name,nickname,f.selected)
-        local player=ns.Model:DisplayName(a.name)
-        local name=alias and (alias.." · "..player) or player
         local chat=ns.ChatStyle
-        local label=ns.db.compactChat and "["..safe(chat:Label("all")).."] " or ""
-        local level=chat:LevelText(ns.Model:ChatLevel(a.name))
-        local color="|cff"..chat:Color("all")
-        f.preview:SetText(color..label.."["..safe(name).."]: |r"..level..color..L["Hi!"].."|r")
+        local currentLevel,class=ns.Model:ChatLevel(a.name)
+        local player=safe(ns.Model:DisplayName(a.name))
+        local name=chat:SenderLabel(a.name,nickname,f.selected,player,ns.db.displayNameOnly,class)
+        local color=chat:Color("all")
+        local label=ns.db.compactChat and "|cff"..color.."["..safe(chat:Label("all")).."]|r " or ""
+        f.preview:SetText(previewLine(label,name,chat:LevelText(currentLevel),color))
         local shared=false
         if a:Can("roster") then
             for _,guild in ipairs(ns.db.guilds) do
@@ -1490,7 +1494,7 @@ local function createSettings()
     fields.channel = input(c, L["Shared WoW channel"], 326, -158, 290, 28)
     fields.chatLabel = input(c, L["Chat label (up to 16 characters)"], 18, -158, 290, 28)
     fields.chatLabel:SetMaxLetters(16)
-    local chatHint = text(c, 11, "TOPLEFT", 18, -209, ns.Access and 598 or 290)
+    local chatHint = text(c, 11, "TOPLEFT", 18, -209, 290)
     chatHint:SetText(L["Leave blank for an automatic label. Only you see this change."])
     chatHint:SetWordWrap(true)
     chatHint:SetHeight(26)
@@ -1502,14 +1506,25 @@ local function createSettings()
         accessEntry=button(c,L["Manage access"],142,474,-116,function() if ns.AccessUI then ns.AccessUI:Open() end end)
         previewTitle=text(c,12,"TOPLEFT",326,-158,290)
         previewTitle:SetText(L["Chat preview"])
-        local contactsHint=text(c,11,"TOPLEFT",18,-238,290)
-        contactsHint:SetWordWrap(true);contactsHint:SetHeight(82)
+        fields.displayNameOnly=checkbox(c,L["Show only display names in chat"],18,-237)
+        fields.displayNameOnly:SetScript("OnEnter",function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+            GameTooltip:SetText(L["Show only display names in chat"])
+            GameTooltip:AddLine(L["When available, the display name takes the current character's class color. Their level and whisper link stay the same. Only your view changes."],.8,.85,.9,true)
+            GameTooltip:Show()
+        end)
+        fields.displayNameOnly:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end end)
+        local contactsHint=text(c,11,"TOPLEFT",18,-261,290)
+        contactsHint:SetWordWrap(true);contactsHint:SetHeight(59)
         contactsHint:SetText(L["Missing a guild? Check Chat & status. You can also add an online member from that guild here. Both players should add each other."])
     end
     panel.chatPreview=text(c,12,"TOPLEFT",326,ns.Access and -178 or -209,290)
-    panel.chatPreview:SetHeight(ns.Access and 28 or 26)
+    panel.chatPreview:SetHeight(ns.Access and 52 or 26)
+    panel.chatPreview:SetWordWrap(ns.Access~=nil)
     local function previewChat()
-        if not fields.compactChat:GetChecked() then
+        local compact=fields.compactChat:GetChecked()
+        if not compact and not fields.displayNameOnly then
             panel.chatPreview:SetText(L["Using WoW channel names"])
             return
         end
@@ -1517,7 +1532,13 @@ local function createSettings()
         local label=chat and chat:Label("all",fields.chatLabel:GetText(),fields.label:GetText()) or "GuildLoom"
         local color=chat and chat:Color("all",panel.pendingStyle) or "40ff40"
         local prefix=chat and chat:ShortPreview() and "" or "1. "
-        panel.chatPreview:SetText("|cff"..color.."["..prefix..safe(label).."]|r |cff3FC7EB[Mira]|r|cff"..color..": "..L["Hi!"].."|r")
+        local channel=compact and ("|cff"..color.."["..prefix..safe(label).."]|r ") or (L["Using WoW channel names"].."\n")
+        local sender,level="|cff3FC7EBMira|r",""
+        if chat and fields.displayNameOnly then
+            sender=chat:SenderLabel("Mira","Hansi",nil,sender,fields.displayNameOnly:GetChecked(),"MAGE")
+            level=chat:LevelText(19)
+        end
+        panel.chatPreview:SetText(previewLine(channel,sender,level,color))
     end
     local hint = text(c, 11, "TOPLEFT", 18, -326, 598)
     hint:SetWordWrap(true)
@@ -1539,6 +1560,9 @@ local function createSettings()
     fields.chatEmoji = checkbox(c, L["Show emoji in GuildLoom chat"], 18, -498)
     fields.compactChat = checkbox(c, L["Short channel names"], 326, -498)
     fields.compactChat:SetScript("OnClick",function(self) self:Restyle();previewChat() end)
+    if fields.displayNameOnly then
+        fields.displayNameOnly:SetScript("OnClick",function(self) self:Restyle();previewChat() end)
+    end
     fields.chatLabel:SetScript("OnTextChanged",previewChat)
     fields.label:SetScript("OnTextChanged",previewChat)
     fields.officerSound = checkbox(c, L["Play “Achtung!” on officer login"], 18, -524)
@@ -1581,6 +1605,7 @@ local function createSettings()
         candidate.shareRoster = fields.shareRoster:GetChecked() and true or false
         candidate.chatEmoji = fields.chatEmoji:GetChecked() and true or false
         candidate.compactChat = fields.compactChat:GetChecked() and true or false
+        if fields.displayNameOnly then candidate.displayNameOnly=fields.displayNameOnly:GetChecked() and true or false end
         candidate.chatLabel = fields.chatLabel:GetText()
         candidate.officerSound = fields.officerSound:GetChecked() and true or false
         candidate.hudAnchor = fields.hudDock:GetChecked() and "minimap" or "free"
@@ -1594,6 +1619,7 @@ local function createSettings()
             or L["Saved. Local display updated."])
         panel.error:SetTextColor(unpack(theme().accent))
     end)
+    panel.save=save
     button(c, L["Reset HUD"], 166, 224, -663, function()
         ns.db.position = ns.Copy(ns.DEFAULTS.position)
         ns.db.hudAnchor,ns.db.scale,ns.db.hud = "minimap",1,true
@@ -1663,6 +1689,7 @@ local function createSettings()
         fields.shareRoster:SetChecked(ns.db.shareRoster)
         fields.chatEmoji:SetChecked(ns.db.chatEmoji)
         fields.compactChat:SetChecked(ns.db.compactChat ~= false)
+        if fields.displayNameOnly then fields.displayNameOnly:SetChecked(ns.db.displayNameOnly==true) end
         fields.chatLabel:SetText(ns.db.chatLabel or "")
         fields.officerSound:SetChecked(ns.db.officerSound ~= false)
         fields.hudDock:SetChecked(ns.db.hudAnchor=="minimap")

@@ -142,6 +142,34 @@ local function client(locale)
     local secret={}
     e.issecretvalue=function(x) return x==secret end
     check(S:LevelText(secret)=="","a restricted level is never formatted")
+    do
+        local name,main="Mira North","Mira South"
+        local colored="|cff3fc7ebMira North|r"
+        check(not ns.db.displayNameOnly and S:SenderLabel(name,"Hansi",main,colored,false,"MAGE")=="Hansi · "..colored,
+            "default preserves the clickable name and its color")
+        check(S:SenderLabel(name,nil,main,colored,true)=="Mira South · "..colored
+            and S:SenderLabel(name,"",name,colored,true)==colored,"only an explicit nickname can replace a character")
+        check(S:SenderLabel(name,"Hansi",main,colored,true)=="|cff3fc7ebHansi|r"
+            and S:SenderLabel(name,"Hansi",main,"|cnMAGE_BLUE:Mira North|r",true)=="|cnMAGE_BLUE:Hansi|r",
+            "native hex and named colors survive a missing roster entry")
+        check(S:SenderLabel(name,"Hansi",main,name,true)=="|cffffffffHansi|r","readable fallback with no class or color")
+        check(S:SenderLabel(name,"bad|r",main,name,true)==name and S:SenderLabel(name,secret,main,name,true)==name,
+            "unsafe or restricted names never replace a player")
+        e.RAID_CLASS_COLORS={MAGE={r=.25,g=.5,b=1},WARRIOR={r=secret,g=.5,b=1}}
+        check(S:SenderLabel(name,"Hansi",main,name,true,"MAGE")=="|cff4080ffHansi|r",
+            "plain preview gets the speaker's class color")
+        check(S:SenderLabel(name,"Hansi",main,colored,true,secret)=="|cff3fc7ebHansi|r"
+            and S:SenderLabel(name,"Hansi",main,colored,true,"WARRIOR")=="|cff3fc7ebHansi|r",
+            "restricted class and color components never reach formatting")
+        local who=ns.Access.name
+        local lvl,class=ns.Model:ChatLevel(who)
+        check(lvl==42 and class=="MAGE","local level and class come from the speaking character")
+        local unitClass=e.UnitClass
+        e.UnitClass=function() return "Restricted",secret end
+        lvl,class=ns.Model:ChatLevel(who)
+        check(lvl==42 and class==nil and ns.Model:ChatLevel(secret)==nil,"restricted player data is ignored independently")
+        e.UnitClass=unitClass
+    end
     for _,k in ipairs({1,2,4,8,9}) do
         local a=args("Safe");a[k]=secret
         check(receive(a)==a,"secret stays untouched at "..k)

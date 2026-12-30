@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **GL-TOOLS, GL-UI** – Enable **Show only display names in chat** to replace the visible character name when a player has a display name. Keep the active character's class color, level and clickable player link. This local option starts off.
+
 ## 1.5.1 – 2026-12-30
 
 - **GL-UI, GL-SUITE, GL-TOOLS** – Switch between full windows without mixing their titles, buttons and forms. Use **Back** to return with your search, hub form or sharing draft intact. Closing a window leaves it closed.

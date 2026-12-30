@@ -44,26 +44,31 @@ end
 
 -- Reuse each validated snapshot's index. Chat can visit several tabs per
 -- message and must never build a roster, sort it or issue a /who request.
+local function chatStats(level,class)
+    if (issecretvalue and issecretvalue(level)) or type(level)~="number"
+        or level<1 or level>255 or level~=math.floor(level) then level=nil end
+    if (issecretvalue and issecretvalue(class)) or type(class)~="string" or not classes[class] or class=="UNKNOWN" then class=nil end
+    return level,class
+end
 function M:ChatLevel(name)
-    if type(name)~="string" or not ns.db then return end
+    if (issecretvalue and issecretvalue(name)) or type(name)~="string" or not ns.db then return end
     local key = name:lower()
     local access = ns.Access
-    if access and access.name and key==access.name:lower() and UnitLevel then
-        local level = UnitLevel("player")
-        if issecretvalue and issecretvalue(level) then return end
-        if type(level)=="number" and level>=1 and level<=255 and level==math.floor(level) then return level end
-        return
+    if access and access.name and key==access.name:lower() then
+        local class
+        if UnitClass then class=select(2,UnitClass("player")) end
+        return chatStats(UnitLevel and UnitLevel("player"),class)
     end
     if not ns.db.shareRoster or (access and not access:Can("roster")) then return end
     local now = nowValue()
     local individual = self.individuals[key]
     if individual and now-individual.time<110 and ns:Allows(individual.guild,"roster","receive") then
-        return individual.level
+        return chatStats(individual.level,individual.class)
     end
     for _,snapshot in pairs(self.snapshots) do
         local row = snapshot.byName and snapshot.byName[key]
         if row and now-snapshot.time<self.TTL and ns:Allows(snapshot.guild,"roster","receive") then
-            return row.level
+            return chatStats(row.level,row.class)
         end
     end
 end
