@@ -4,13 +4,13 @@ GuildLoom connects guilds on the same realm and faction through a shared WoW cha
 
 [Download the latest release](https://github.com/dennisclausen/guildloom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 0.7.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Testing on live clients is still pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and alliance names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
+**Version 0.8.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Testing on live clients is still pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and alliance names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
 ## Install or update
 
-1. Download **GuildLoom-0.7.0.zip** from the release. With WoW closed, replace the `GuildLoom` folder under `World of Warcraft/_forever_/Interface/AddOns/`. Check that `GuildLoom/GuildLoom.toc` is directly inside `AddOns`.
+1. Download **GuildLoom-0.8.0.zip** from the release. With WoW closed, replace the `GuildLoom` folder under `World of Warcraft/_forever_/Interface/AddOns/`. Check that `GuildLoom/GuildLoom.toc` is directly inside `AddOns`.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
-3. **Updating from 0.4, 0.5 or 0.6** keeps your membership, settings and data. If you already have access, your main and eligible alts skip the welcome guide. Since 0.5, the offline key generator is named `KeyGenerator.html`.
+3. **Updating from 0.4 through 0.7** keeps your membership, settings and data. If you already have access, your main and eligible alts skip the welcome guide. Since 0.5, the offline key generator is named `KeyGenerator.html`.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up a closed alliance. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
 
 ## First login

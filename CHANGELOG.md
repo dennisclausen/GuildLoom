@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 – 2026-12-30
 
 - **GL-OFFI, GL-UI** – Added a 0.94-second German “Achtung!” call for newly online guild leaders and officers, with an account-wide toggle and independent preview in Settings. Login, reload and promotions remain silent.
 - **GL-AUTO, GL-ACCESS, GL-PRIVACY** – Carry an optional officer indicator in the existing authenticated roster exchange. Older clients receive ordinary rows. Guest access excludes the indicator. Native rank names, numbers and permissions stay local.
