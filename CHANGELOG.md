@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 – 2026-12-30
 
 - **GL-UI, GL-TOOLS** – Show a short, color-coded name and a small GuildLoom crest in the native editor. Keep the clickable channel number on incoming lines. The default network uses **G‘schichten**.
 - **GL-UI, GL-PRIVACY** – Preview a personal label of up to 16 characters in settings, or switch back to native names. Label changes stay local and require no reconnect.

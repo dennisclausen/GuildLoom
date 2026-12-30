@@ -40,7 +40,7 @@ Tests: tests/ui.lua, tests/locale.lua
 | GL-AUTO | Discovery, reconnection, bounded transport, roster exchange, chat drafts | `tests/transport.lua`, `scripts/benchmark.lua`, `scripts/closed-benchmark.lua` |
 | GL-PRIVACY | Per-guild sharing and local data boundaries | `tests/services.lua`, `tests/features.lua`, `tests/network.lua` |
 | GL-COMMUNITY | Groups, events, sign-ups, polls and applications | `tests/features.lua`, `tests/services.lua`, `tests/suite-ui.lua` |
-| GL-TOOLS | Commands, diagnostics, chat tabs, recipes, map and invitations | `tests/network.lua`, `tests/network-ui.lua`, `tests/bootstrap.lua` |
+| GL-TOOLS | Commands, diagnostics, chat tabs, short labels, recipes, map and invitations | `tests/network.lua`, `tests/network-ui.lua`, `tests/bootstrap.lua`, `tests/chat-input.lua`, `tests/chat-style.lua` |
 | GL-SUITE | Hub actions, ownership and permissions | `tests/suite-ui.lua`, `tests/services.lua` |
 | GL-UI | English defaults, German clients, Classic and Modern styles, HUD and roster | `tests/ui.lua`, `tests/locale.lua`, `scripts/check-locales.mjs` |
 | GL-KEY | Key binding registration and main window toggle | `tests/bootstrap.lua`, `scripts/verify-release.mjs` and an in-game key binding check |

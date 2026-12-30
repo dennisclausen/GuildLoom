@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Compact chat on 1.3.0
+
+- [ ] With two players on EU PvP Horde, log into the default network. Check that the owner sees no automatic password confirmation. Verify a change made by another player and a rejected password remain visible in a test room.
+- [ ] Try `/bund`, `/loomgroup`, `/loomtrade` and a numeric channel command. Check the crest and label in the editor. Verify the caret clears the prefix on narrow chat tabs and after switching to a whisper. Test with the default UI and the guild's usual chat addons.
+- [ ] Send a message containing emoji and an item link. On both clients, verify the channel link, player link, item link, timestamp and selected tab. Check guild and officer chat remain unchanged.
+- [ ] Try a one-letter label, a longer accented label and automatic mode in Classic and Modern. Save, reload and switch characters. Confirm another member still sees their own label. Disable **Short channel names** and check the original header and messages.
+
 ## Native chat and tooltips on 1.2.1
 
 - [ ] With **Chat connected** and zero peers, type `/bund Test` and press Enter. Check the native editor stays open with the network channel and **Test**. Escape cancels. Repeat with `/loom` and both WoW chat styles.
