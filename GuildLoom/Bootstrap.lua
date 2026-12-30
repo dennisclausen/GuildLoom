@@ -22,6 +22,8 @@ function ns:AccessChanged(active)
         ns.AccessUI:Open()
         return
     end
+    -- Apply the first-run sharing choice before any transport or HUD starts.
+    if ns.Welcome then ns.Welcome:OnActivation() end
     if live then
         if ns.Features then ns.Features:Reconfigure() end
         ns.Transport:Reconfigure()
@@ -47,7 +49,9 @@ local function start()
         return
     end
     started = true
-    if not ns.Access:Start() then ns.AccessUI:Open() end
+    if not ns.Access:Start() then
+        if ns.Welcome then ns.Welcome:OnLogin() else ns.AccessUI:Open() end
+    end
     local _, build, _, interface = GetBuildInfo()
     if tonumber(interface) ~= 16001 then
         ns:Print(string.format(L["Designed for Forever interface 16001. This client reports %s."],tostring(interface)))
@@ -91,7 +95,10 @@ frame:SetScript("OnEvent",function(_,event,...)
 end)
 local function ready()
     if not started then ns:Print(L["GuildLoom is starting. Try again after login."]); return false end
-    if not ns.Access:Active() then ns.AccessUI:Open();return false end
+    if not ns.Access:Active() then
+        if ns.Welcome and ns.Welcome.step then ns.AccessUI.window:Raise() else ns.AccessUI:Open() end
+        return false
+    end
     return true
 end
 BINDING_HEADER_GUILDLOOM = "GuildLoom"
@@ -106,10 +113,13 @@ SlashCmdList.GUILDLOOMCHAT = function(text)
 end
 SLASH_GUILDLOOM1 = "/guildloom"
 SlashCmdList.GUILDLOOM = function(text)
-    if not ready() then return end
     local command = ns.Trim(text):lower()
+    if started and ns.Welcome and (command=="welcome" or command=="setup" or command=="hilfe") then
+        ns.Welcome:Open();return
+    end
+    if started and (command=="access" or command=="zugang" or command=="profile") then ns.AccessUI:Open();return end
+    if not ready() then return end
     if command == "" or command == "show" then ns.UI:Toggle()
-    elseif command=="access" or command=="zugang" or command=="profile" then ns.AccessUI:Open()
     elseif command == "settings" or command == "config" then ns.UI:OpenSettings()
     elseif ns.AllianceUI and (command=="options" or command=="privacy"
         or command=="craft" or command=="stats" or command=="pvp" or command=="diagnose") then
@@ -125,7 +135,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print(L["HUD position and size reset."])
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [show|access|suite|rooms|games|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
+        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|access|suite|rooms|games|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
     end
 end
 SLASH_GUILDLOOMGROUP1="/loomgroup"

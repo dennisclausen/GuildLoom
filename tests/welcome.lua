@@ -1,0 +1,293 @@
+-- Exercise the guided setup through real buttons, slash commands and account
+-- reloads. Only WoW itself is mocked by the shared multi-client fixture.
+local world,setup,login=assert(loadfile("tests/access.lua"))("benchmark")
+local checks=0
+local function check(value,label)
+    checks=checks+1
+    assert(value,label)
+end
+local function shown(frame) return frame and frame:IsShown() end
+local function closed(c)
+    return c.ns.Welcome.step==nil and not shown(c.ns.AccessUI.window)
+end
+local function command(c,name) c.e.SlashCmdList.GUILDLOOM(name) end
+local function press(c,button)
+    assert(shown(button),"wizard control is not visible at step "..tostring(c.ns.Welcome.step))
+    c.click(button)
+end
+local function choose(c,path)
+    local w,v=c.ns.Welcome,c.ns.AccessUI
+    check(w.step=="intro" and shown(v.window),path.." starts in the shared access window")
+    check(not c.ns.Access:Active() and not c.channel and c.joins==0,path.." starts disconnected")
+    press(c,w[path])
+    check(w.step=="options" and shown(v.window),path.." opens appearance and sharing choices")
+    return w,v
+end
+local function advance(c,path)
+    local w,v=c.ns.Welcome,c.ns.AccessUI
+    press(c,w.next)
+    check(w.step==path and shown(v.panels[path]),path.." uses the existing access form")
+    return v.panels[path]
+end
+-- SavedVariables may hold derived credentials. Check for the complete raw input.
+local function contains(value,needle,seen)
+    if type(value)=="string" then return value:find(needle,1,true)~=nil end
+    if type(value)~="table" then return false end
+    seen=seen or {}
+    if seen[value] then return false end
+    seen[value]=true
+    for k,v in pairs(value) do
+        if contains(k,needle,seen) or contains(v,needle,seen) then return true end
+    end
+    return false
+end
+
+do
+    local c=login("Postpone","stories",nil,nil,true,"enUS")
+    local w,v=c.ns.Welcome,c.ns.AccessUI
+    check(w.step=="intro" and shown(v.window),"first login opens the introduction")
+    press(c,w.explore)
+    for i=1,5 do
+        check(w.topic==i and shown(w.tour) and w.tips[3].body:GetText()~="" and not shown(v.panels.join),
+            "tour topic "..i.." explains features without requesting credentials")
+        press(c,w.next)
+    end
+    check(not w.topic and shown(w.pages.intro) and c.joins==0,"tour returns to the original screen without activating access")
+    press(c,w.later)
+    world:Advance(2)
+    check(closed(c) and not c.ns.Access:Active() and c.joins==0 and #world.sent==0,
+        "postponing setup leaves the client disconnected and silent")
+    local account=c:logout()
+    local separate={GuildLoomAccess={welcome={["otherrealm:Horde"]=true}}}
+    local fresh=login("Separate Realm",nil,separate,nil,true,"enGB")
+    check(fresh.ns.Welcome.step=="intro","dismissing on a different realm never suppresses first login")
+    fresh:logout()
+    c=login("Postpone Alt",nil,account,nil,true,"deDE")
+    w,v=c.ns.Welcome,c.ns.AccessUI
+    check(closed(c) and not c.ns.Access:Active(),"postponing survives a character and language change")
+    local parent=c.e.UIParent
+    parent:SetSize(640,420)
+    for _,alias in ipairs({"welcome","setup","hilfe"}) do
+        command(c,alias)
+        check(w.step=="intro" and shown(v.window),alias.." reopens a postponed setup")
+        local window=v.window
+        command(c,alias)
+        check(v.window==window and shown(window),"repeating "..alias.." reuses the same access window")
+        local scale=v.window:GetEffectiveScale()
+        check(scale>0 and v.window:GetWidth()*scale<=parent:GetWidth()+.01
+            and v.window:GetHeight()*scale<=parent:GetHeight()+.01,"wizard fits a narrow UI")
+        press(c,w.later)
+        check(closed(c),alias.." closes cleanly")
+    end
+    command(c,"access")
+    check(w.step==nil and shown(v.window) and shown(v.panels.join),"access still opens the ordinary join form")
+    press(c,v.guideButton)
+    check(w.step=="intro" and not shown(v.guideButton),"access provides a direct route back to the guide")
+    choose(c,"join")
+    press(c,w.classic)
+    press(c,w.sharing)
+    check(c.ns.db.style=="modern" and c.ns.db.shareRoster and v.window.backdrop.edgeSize==12,
+        "style preview does not save unfinished choices")
+    press(c,w.back)
+    check(w.step=="intro" and not c.channel,"back from preferences lets a player change paths")
+    press(c,w.join)
+    local panel=advance(c,"join")
+    local draft="UNSUBMITTED-PRIVATE-INVITATION"
+    panel.code:SetText(draft)
+    local saved=c:logout()
+    check(not contains(saved,draft),"logging out never saves a pending invitation field")
+end
+
+local owner=login("Welcome Leader","stories",nil,nil,true,"enUS")
+local master=owner.ns.Crypto.SHA256("offline welcome wizard test")
+local invitation
+do
+    local w,v=choose(owner,"create")
+    local form=advance(owner,"create")
+    check(form.master.password and form.name:GetText()==owner.ns.db.label
+        and form.guilds:GetText()==table.concat(owner.ns.db.guilds,"\n"),"creator sees the preset and a masked key field")
+    form.master:SetText(master)
+    press(owner,w.back)
+    check(w.step=="options" and form.master:GetText()=="" and not owner.ns.Access:Active(),
+        "going back clears the master key without creating an alliance")
+    press(owner,w.classic)
+    press(owner,w.modern)
+    form=advance(owner,"create")
+    form.master:SetText(master:sub(1,63))
+    press(owner,form.create)
+    check(w.step=="create" and owner.joins==0 and not owner.ns.Access:Active(),
+        "invalid master key leaves the creator disconnected and able to retry")
+    form.master:SetText(master)
+    press(owner,form.create)
+    check(owner.ns.Access:Role()=="admin" and w.step=="invite" and shown(v.panels.invite),
+        "creating an alliance advances to the real invitation form")
+    check(form.master:GetText()=="" and owner.ns.db.style=="modern","creation clears the key and keeps the selected style")
+    local invite=v.panels.invite
+    check(not shown(invite.input) and not shown(invite.days),"reusable keys have no character or duration fields")
+    press(owner,w.kinds.guest)
+    check(shown(invite.input) and shown(invite.days) and shown(invite.roster) and shown(invite.events),"guest invitation shows all guest options")
+    press(owner,w.kinds.personal)
+    check(shown(invite.input) and not shown(invite.days) and not shown(invite.roster),"personal invitation only requests a name")
+    press(owner,w.kinds.member)
+    press(owner,v.panels.invite.issue)
+    check(v.pendingCode and not shown(v.copy),"the member invitation stays private until requested")
+    press(owner,v.panels.invite.reveal)
+    invitation=v.copy.edit:GetText()
+    check(shown(v.copy) and invitation:sub(1,4)=="GL4.","the creator can copy a real invitation")
+    v.copy:Hide()
+    press(owner,w.next)
+    check(w.step=="finish" and not shown(v.copy) and v.copy.edit:GetText()=="","finishing hides and clears the invitation")
+    press(owner,w.roster)
+    check(closed(owner) and shown(owner.ns.UI.window),"the final roster action opens the alliance roster")
+    owner.ns.UI.window:Hide()
+    command(owner,"setup")
+    press(owner,w.chat)
+    check(closed(owner) and owner.editor=="/7 ","chat shortcut opens a native draft")
+    command(owner,"setup")
+    press(owner,w.hub)
+    check(closed(owner) and shown(owner.ns.SuiteUI.window) and owner.ns.SuiteUI.tab=="groups","hub shortcut opens the group finder")
+    owner.ns.SuiteUI.window:Hide()
+    command(owner,"setup")
+    press(owner,w.settings)
+    check(closed(owner) and shown(owner.ns.UI.settingsFallback),"settings shortcut opens the configuration window")
+    owner.ns.UI.settingsFallback:Hide()
+    command(owner,"setup")
+    press(owner,w.more)
+    check(w.step=="invite" and owner.ns.Access:Can("invite"),"an organizer can return to invitations")
+    press(owner,w.next)
+    press(owner,w.done)
+end
+
+do
+    local c=login("Welcome Member","ZDF Fernsehgarten",nil,nil,true,"deDE")
+    local w,v=choose(c,"join")
+    local form=advance(c,"join")
+    check(form.code.password and form.join.label:GetText()=="Beitreten","the German join form masks invitations")
+    form.code:SetText(invitation)
+    press(c,w.back)
+    check(w.step=="options" and form.code:GetText()=="" and not c.ns.Access:Active(),
+        "going back clears the invitation without redeeming it")
+    press(c,w.classic)
+    press(c,w.hud)
+    press(c,w.sharing)
+    form=advance(c,"join")
+    form.code:SetText(invitation.."0")
+    press(c,form.join)
+    check(not c.ns.Access:Active() and w.step=="join" and not c.channel and v.status:GetText()~="",
+        "invalid invitation shows an error without advancing or connecting")
+    check(form.code:GetText()=="" and not contains(v.status:GetText(),invitation),"failed redemption clears the private input")
+    form.code:SetText(invitation)
+    press(c,form.join)
+    check(c.ns.Access:Role()=="member" and w.step=="finish" and form.code:GetText()=="",
+        "member joins directly into the final step with a cleared input")
+    check(c.ns.db.style=="classic" and c.ns.db.hud==false and c.ns.db.shareRoster==false
+        and not shown(c.ns.UI.hud),"the confirmed member choices apply to the live UI")
+    world:Advance(5)
+    check(not c.ns.Access:Peer(owner.full) and not owner.ns.Access:Peer(c.full),
+        "disabled sharing prevents peer discovery on the first connection")
+    press(c,w.done)
+    check(closed(c) and c.ns.Access:Active(),"Done closes the wizard without disconnecting")
+    local channel=c.channel
+    command(c,"welcome")
+    check(w.step=="finish" and shown(v.window) and c.channel==channel and c.ns.Access:Role()=="member",
+        "replaying setup opens the final step without changing the existing connection")
+    press(c,w.explore)
+    press(c,w.tabs[5])
+    check(w.topic==5 and not shown(w.pages.finish) and c.channel==channel,"member can jump to a topic without reconnecting")
+    press(c,w.back)
+    check(not w.topic and shown(w.pages.finish) and not shown(w.more),"tour returns to the same member shortcuts")
+    press(c,w.done)
+    command(c,"access")
+    check(w.step==nil and shown(v.panels.members),"ordinary member management stays available after setup")
+    local account=c:logout()
+    check(not contains(account,invitation),"the original invitation text is not saved with account settings")
+    local alt=login("Welcome Alt",nil,account,nil,true,"enUS")
+    check(closed(alt) and alt.ns.Access:Role()=="twink","an authorized guildless alt bypasses setup")
+    check(alt.ns.db.style=="classic" and alt.ns.db.hud==false and alt.ns.db.shareRoster==false,
+        "style, HUD visibility and sharing persist across characters and languages")
+    alt:logout()
+end
+
+do
+    local c=login("Delayed Reply",nil,nil,nil,true,"deDE")
+    local code=assert(owner.ns.Access:Invite("personal",c.full))
+    owner.playing=false
+    local w,v=choose(c,"join")
+    local form=advance(c,"join")
+    form.code:SetText(code)
+    press(c,form.join)
+    check(not w.back:IsEnabled() and not form.join:IsEnabled() and w.step=="join","waiting prevents duplicate submissions")
+    world:Advance(62)
+    check(w.step=="join" and not c.channel and form.join:IsEnabled() and w.back:IsEnabled()
+        and v.status:GetText()==c.ns.Access:Status(),"timeout leaves the player on the same form with a retry")
+    owner.playing=true
+    form.code:SetText(code)
+    press(c,form.join)
+    world:Advance(4)
+    check(w.step=="finish" and c.ns.Access:Active(),"retry after issuer reconnects completes setup")
+    c:logout()
+end
+
+do
+    local c=login("Cancel Request",nil,nil,nil,true,"enUS")
+    local code=assert(owner.ns.Access:Invite("personal",c.full))
+    local w,v=choose(c,"join")
+    local form=advance(c,"join")
+    form.code:SetText(code)
+    press(c,form.join)
+    check(w.step~="finish" and not c.ns.Access:Active(),"a named request waits for the issuer")
+    v.window:Hide()
+    world:Advance(3)
+    check(closed(c) and not c.ns.Access:Active() and c.joins==0,
+        "closing setup invalidates a request before the issuer's delayed reply arrives")
+    check(not contains(c:logout(),code),"canceling a named request leaves no saved input")
+end
+
+do
+    local guest=login("Welcome Guest",nil,nil,nil,true,"enUS")
+    local code=assert(owner.ns.Access:Invite("guest",guest.full,1,false,false))
+    local w=choose(guest,"join")
+    local form=advance(guest,"join")
+    form.code:SetText(code)
+    press(guest,form.join)
+    check(w.step~="finish" and not guest.ns.Access:Active(),"a pending named invitation cannot complete setup")
+    world:Advance(4)
+    check(guest.ns.Access:Role()=="guest" and w.step=="finish","issuer confirmation advances the guest asynchronously")
+    check(not shown(w.roster) or not w.roster:IsEnabled(),"a guest without roster permission cannot open the roster")
+    press(guest,w.done)
+    command(guest,"setup")
+    check(w.step=="finish" and (not shown(w.roster) or not w.roster:IsEnabled()),
+        "replaying setup preserves guest restrictions")
+    press(guest,w.done)
+    check(closed(guest) and not shown(guest.ns.UI.window),"guest completion does not expose a roster")
+    guest:logout()
+    local saved=owner:logout()
+    check(not contains(saved,master) and not contains(saved,invitation),
+        "the creator's saved data excludes raw master and invitation inputs")
+end
+
+do
+    local c=login("Skip Invitations","stories",nil,nil,true,"enUS")
+    local w,v=choose(c,"create")
+    local form=advance(c,"create")
+    form.master:SetText(c.ns.Crypto.SHA256("offline skip test"))
+    press(c,form.create)
+    check(w.step=="invite" and not v.pendingCode,"creating an alliance does not issue a key automatically")
+    press(c,w.next)
+    check(w.step=="finish" and not v.pendingCode and c.ns.Access:Role()=="admin",
+        "skipping invitations leaves the alliance active")
+    press(c,w.done)
+    c:logout()
+end
+
+do
+    -- Simulate a pre-wizard account with valid credentials and no wizard history.
+    local leader,member=setup(1,"upgrade")
+    local returning=login(member.name,member.guild,member:logout(),nil,true,"enUS")
+    check(returning.ns.Access:Active() and closed(returning),"an existing account needs no setup after upgrading")
+    local alt=login("Upgrade Alt",nil,leader:logout(),nil,true,"deDE")
+    check(alt.ns.Access:Role()=="twink" and closed(alt),"a guildless alt can be the first login after upgrading")
+    alt:logout()
+    returning:logout()
+end
+print("Welcome wizard: "..checks.." checks passed (mock clients)")

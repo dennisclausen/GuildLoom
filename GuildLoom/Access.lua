@@ -257,6 +257,10 @@ function A:Claim()
     if not send(table.concat({"J",t.id,t.nonce,proof},"|"),t.issuer) then self.problem=L["Waiting for a connection to redeem the invitation."] end
     t.nextTry=now()+8
 end
+-- Once a player cancels, a delayed confirmation must no longer grant access.
+function A:CancelClaim()
+    if self.pending then self.pending,self.problem=nil,nil end
+end
 function A:Join(code)
     if self:Active() then return nil,L["Already connected. Leave this alliance before switching."] end
     if not self.name or not self.scope or not self.session or epoch()==0 then return nil,L["The game world is still loading."] end
@@ -315,7 +319,10 @@ function A:Accept(sender,f)
     if not equal(f[5],mac(t.key,"accept/"..t.id.."/"..t.nonce.."/"..f[4])) then return end
     t.account.second=f[4]
     local ok,msg=self:Activate(t.account)
-    if not ok then self.problem,self.pending=msg,nil end
+    if not ok then
+        self.problem,self.pending=msg,nil
+        if ns.AccessUI then ns.AccessUI:Refresh() end
+    end
 end
 
 -- Mutual fresh challenges, keyed proofs bound to both WoW sender names.

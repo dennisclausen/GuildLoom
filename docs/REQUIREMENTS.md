@@ -1,5 +1,17 @@
 # GuildLoom requirements
 
+## Version 0.6.0
+
+**GL-WELCOME** introduces guided setup for new players and a replayable introduction for existing members.
+
+- **First login.** Open the guide automatically on the first unconfigured login for each local WoW account, realm and faction. Respect existing credentials, including those used by guildless alts. Choosing to continue later suppresses the automatic guide across character changes, `/reload` and restarts within that scope.
+- **Manual entry.** Open the guide with `/guildloom welcome`, `/guildloom setup` or `/guildloom hilfe`. Offer a welcome button in Settings. Keep `/guildloom access` available for direct access management. Replaying the guide must preserve active credentials, membership and permissions.
+- **Guided choices.** Introduce alliance chat, the online roster and hover HUD. Offer separate paths for joining an existing alliance and creating one. Let players select Classic or Modern and review data sharing before connecting. Apply the same English default and automatic German localization as the rest of the addon.
+- **Access and privacy.** Use the existing masked access forms and GL-ACCESS checks. Do not copy secrets into guide text, logs or guide preferences. A pending personal or guest invitation must wait for the issuer's confirmation. A failed or canceled request must never unlock alliance features. Offer the creator an optional first invitation step.
+- **After setup.** Provide shortcuts to the roster, chat, alliance hub and configuration. Honor role and guest restrictions. Opening chat leaves sending to the player. Keep controls reachable on small screens in both styles.
+
+The [first-login guide](../README.md#first-login) explains the player workflow. The [in-game checklist](IN-GAME-TESTS.md) covers setup, upgrades, role restrictions, language and replay.
+
 ## Version 0.5.0
 
 GuildLoom uses English in its code, documentation and default interface. German WoW clients (`deDE`) automatically use the German interface. All other clients use English, including when a translation is missing. Both Classic and Modern follow the client language.

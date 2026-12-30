@@ -1,3 +1,9 @@
+# 0.6.0 test results
+
+On 2026-12-30 the two local Lua 5.1 suites passed 2,093 checks each, including 104 [welcome guide checks](../tests/welcome.lua) per run. Coverage includes unconfigured and returning players, deferred setup, language and character changes, both styles, a narrow viewport, the optional tour, joining, creation, invitations, cancellation, timeout, retry, guest restrictions, masked fields and shortcuts. The locale check matched 828 English phrases to German translations.
+
+The offline layout review covered 13 screens in each combination of two languages and two styles. It approximated text metrics using substitute fonts. The [live checklist](IN-GAME-TESTS.md) still covers actual WoW fonts, mouse interaction, passwords and cross-client behavior.
+
 # 0.5.0 test results
 
 On 2026-12-30 both Lua 5.1 suites passed locally with 1,989 checks each. The same flows ran in English and German. The Node-based tests and offline key generator also passed. The localization check found 731 English phrases, each with a German translation and matching format arguments.
