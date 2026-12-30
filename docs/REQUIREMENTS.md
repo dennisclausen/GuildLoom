@@ -1,5 +1,10 @@
 # GuildLoom requirements
 
+## Version 1.5.0
+
+- **GL-TOOLS, GL-UI** – Show a known level below the cap in gray after the sender in network chat. Preserve the character link, class color, body, channel label and native guild chat in WoW and EllesmereUI.
+- **GL-UI, GL-ACCESS, GL-PRIVACY** – Let each player preview, save and clear a display name and choose a main from their own characters. Respect roster permissions, preserve access and action targets, and make both fields searchable in English and German in either style.
+
 ## Version 1.1.0
 
 - **GL-ACCESS, GL-WELCOME, GL-PRIVACY, GL-UI** – Offer optional in-game master key generation during creation and rotation. Explain the limits, require deliberate input and preserve the recommended offline option. Only collect inside the pad while active. Keep previous input until the user accepts. Never submit the form automatically or persist the raw key. Preserve existing invitations and the separate rotation confirmation.

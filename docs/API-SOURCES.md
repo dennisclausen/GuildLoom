@@ -4,6 +4,8 @@ The player's `GetBuildInfo()` output identifies the target as **WoW Forever 1.60
 
 ## UI source snapshot
 
+GuildLoom uses the [Forever level cap of 60](https://worldofwarcraft.blizzard.com/en-us/news/24315821/wow-forever-was-ist-neu-was-ist-vertraut) and respects a lower cap reported by [GetMaxLevelForPlayerExpansion](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_APIDocumentationGenerated/ExpansionDocumentation.lua#L124-L140). Chat reads the current player's level locally and uses recent roster reports for others.
+
 The implementation draws on these files from the [December 22, 2026 snapshot of the Forever UI](https://github.com/Gethe/wow-ui-source/tree/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac).
 
 | Source | Relevant behavior |
