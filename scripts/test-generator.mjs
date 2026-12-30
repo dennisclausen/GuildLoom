@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-const page = readFileSync('GuildLoom/Schluessel.html','utf8');
+const page = readFileSync('GuildLoom/KeyGenerator.html','utf8');
 assert.match(page,/connect-src 'none'/);
 assert.doesNotMatch(page,/\b(?:fetch|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|Math\.random)\b/);
 const elements = {}, events = {};

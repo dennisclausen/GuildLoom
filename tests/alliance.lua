@@ -46,7 +46,7 @@ local function client()
     env.UiMapPoint={CreateFromCoordinates=function(map,x,y) return {map=map,x=x,y=y} end}
     for _,key in ipairs({"GetNumCrafts","GetCraftInfo","GetCraftDisplaySkillLine","GetNumTradeSkills","GetTradeSkillInfo","GetTradeSkillLine","IsTradeSkillLinked","C_TradeSkillUI"}) do env[key]=false end
     local ns={};c.ns=ns
-    for _,name in ipairs({"Core","Protocol","Model","RosterSync","Transport","Features","Community","Alliance"}) do loadIn(name,env,ns) end
+    for _,name in ipairs({"Locale","Core","Protocol","Model","RosterSync","Transport","Features","Community","Alliance"}) do loadIn(name,env,ns) end
     assert(ns:Initialize());assert(ns.Features:Start())
     ns.Services={started=true,Publish=function(_,record) c.published[#c.published+1]=ns.Copy(record);return true end,Reconfigure=function() end}
     return c
@@ -105,7 +105,7 @@ do
     check(A:ChatFrame()==c.env.DEFAULT_CHAT_FRAME and c.env.ChatFrame1.channels[channel],"vanished tab falls back to native default")
     T.peers.Partner={guild="ZDF Fernsehgarten",confirmed=true,last=c.time,version="0.2.2"}
     local diagnostic,joined=A:Diagnostics()
-    check(joined and diagnostic.guilds[1].link=="Eigene Gilde" and diagnostic.guilds[2].link=="Partner · ältere Version","diagnostics distinguish joined channel local guild and legacy partner")
+    check(joined and diagnostic.guilds[1].link==ns.L["Your guild"] and diagnostic.guilds[2].link==ns.L["Peer · older version"],"diagnostics distinguish joined channel local guild and legacy partner")
     check(A:Statistics()[2].count==nil,"unknown guild is not reported as zero online")
     local rows={{name="Anna",level=20,class="MAGE",zone="Westfall",status="ONLINE"},
         {name="Bert",level=40,class="WARRIOR",zone="Westfall",status="AFK"},
@@ -167,7 +167,7 @@ do
     local limited=client();limited.ns.Features.MAX_PER_KIND=2
     limited.ns.Alliance.recipes.Grenze={string.rep("a",200),string.rep("b",200),string.rep("c",200)}
     local ok,message=limited.ns.Alliance:PublishRecipes("Grenze")
-    check(not ok and message:find("Speichergrenze",1,true) and #limited.ns.Features:List("CRAFT")==0,"reject oversized lists before publishing fragments")
+    check(not ok and message==limited.ns.L["Profession storage is full. Your previous list is intact."] and #limited.ns.Features:List("CRAFT")==0,"reject oversized lists before publishing fragments")
     A.recipes.Test={}
     for i=1,14 do A.recipes.Test[i]=string.rep("x",180)..i end
     assert(A:PublishRecipes("Test"));published=#c.published;assert(A:PublishRecipes("Test"))

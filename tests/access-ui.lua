@@ -73,26 +73,26 @@ local function fixture(style)
     env.GetNormalizedRealmName=function() return "TestRealm" end
     env.Settings=false;env.Minimap=false;env.GuildLoomDB=false;env.GuildLoomPersonal=false
     if style=="frames" then return env end
-    local ns={};loadIn("Core",env,ns);ns.db=ns.Copy(ns.DEFAULTS);ns.db.style=style
+    local ns={};loadIn("Locale",env,ns); loadIn("Core",env,ns);ns.db=ns.Copy(ns.DEFAULTS);ns.db.style=style
     loadIn("Model",env,ns)
     ns.ApplyConfig=function(self,candidate) self.applied=ns.Copy(candidate);self.db=ns.Copy(candidate);return true,false end
     local state={active=false,role=nil,calls={},pending=false,members={{name="Captain-TestRealm",main="Captain-TestRealm",role="admin",expires=0,blocked=false},{name="Friend-TestRealm",main="Captain-TestRealm",role="twink",expires=1001000,blocked=false}}}
     state.chat=0;env.DEFAULT_CHAT_FRAME={AddMessage=function() state.chat=state.chat+1 end}
     env.ChatFrameUtil={OpenChat=function() state.chat=state.chat+1 end}
     ns.Access={Active=function() return state.active end,Role=function() return state.role end,
-        Status=function() return state.active and "Zugang aktiv" or "Zugang gesperrt" end,
+        Status=function() return state.active and "Active" or "Access blocked" end,
         Can=function(_,cap) return state.active and ((cap=="invite" or cap=="manage") and (state.role=="admin" or state.role=="officer") or (cap=="roster" or cap=="events") and state.role~="guest") end,
         Members=function() return ns.Copy(state.members) end}
     local function count(name,...) state.calls[name]=state.calls[name] or {};state.calls[name][#state.calls[name]+1]={...} end
-    function ns.Access:Create(...) count("Create",...);state.active=true;state.role="admin";return true,"Allianz erstellt." end
-    function ns.Access:Join(code) count("Join",code);if code=="invalid" then return nil,"Schlüssel ungültig." end;if not state.pending then state.active=true;state.role="member" end;return true,state.pending and "Warte auf den Aussteller." or "Beigetreten." end
-    function ns.Access:Rotate(key) count("Rotate",key);return true,"Gewechselt." end
-    function ns.Access:Leave() count("Leave");state.active=false;state.role=nil;return true,"Verlassen." end
+    function ns.Access:Create(...) count("Create",...);state.active=true;state.role="admin";return true,"Alliance created." end
+    function ns.Access:Join(code) count("Join",code);if code=="invalid" then return nil,"Invalid key." end;if not state.pending then state.active=true;state.role="member" end;return true,state.pending and "Waiting for the issuer." or "Joined." end
+    function ns.Access:Rotate(key) count("Rotate",key);return true,"Rotated." end
+    function ns.Access:Leave() count("Leave");state.active=false;state.role=nil;return true,"Left." end
     function ns.Access:Block(name,yes) count("Block",name,yes);for _,m in ipairs(state.members) do if m.name==name then m.blocked=yes end end;return true end
     function ns.Access:Officer(name,yes) count("Officer",name,yes);for _,m in ipairs(state.members) do if m.name==name then m.role=yes and "officer" or "member" end end;return true end
     function ns.Access:Invite(...) count("Invite",...);return "TEST-PRIVATE-INVITE-"..string.rep("x",4096) end
     loadIn("UI",env,ns);loadIn("AccessUI",env,ns)
-    ns.Transport={Status=function() return "Bereit" end,Connect=function() state.connects=(state.connects or 0)+1 end}
+    ns.Transport={Status=function() return "Ready" end,Connect=function() state.connects=(state.connects or 0)+1 end}
     return ns,env,state,objects
 end
 local function click(b) assert(b and b.scripts.OnClick);if b.IsEnabled then assert(b:IsEnabled(),"button disabled") end;b.scripts.OnClick(b,"LeftButton") end
@@ -106,13 +106,13 @@ for _,style in ipairs({"modern","classic"}) do
     check(V.window.backdrop.edgeFile==(style=="classic" and "Interface\\Tooltips\\UI-Tooltip-Border" or "Interface\\Buttons\\WHITE8X8"),style.." access window follows native theme")
     click(V.panels.join.join);check(not state.calls.Join and V.status:GetText()~="",style.." empty join shows a real validation error")
     V.panels.join.code:SetText("GL1/4/1:x/1:y/1:z/1:q");click(V.panels.join.join)
-    check(not state.calls.Join and V.status:GetText():find("Profilcode",1,true),style.." public legacy profile never reaches join API")
+    check(not state.calls.Join and V.status:GetText():find(ns.L["This old public profile code cannot grant access."],1,true),style.." public legacy profile never reaches join API")
     V.panels.join.code:SetText("invalid");click(V.panels.join.join)
-    check(V.status:GetText()=="Schlüssel ungültig." and V.panels.join.code:GetText()=="",style.." rejected join clears key and shows API error")
+    check(V.status:GetText()=="Invalid key." and V.panels.join.code:GetText()=="",style.." rejected join clears key and shows API error")
     state.pending=true;local longKey="TEST-PERSONAL-"..string.rep("x",7000)
     V.panels.join.code:SetText(longKey);click(V.panels.join.join)
     check(state.calls.Join[2][1]==longKey and V.panels.join.code.maxLetters>#longKey,style.." long personal key reaches API in full")
-    check(V.page=="join" and V.status:GetText():find("Aussteller",1,true),style.." asynchronous join keeps visible waiting state")
+    check(V.page=="join" and V.status:GetText():find("issuer",1,true),style.." asynchronous join keeps visible waiting state")
     state.active=true;state.role="twink";V:Refresh()
     check(V.page=="members" and not V.nav.invite:IsShown() and V.panels.members.rows[2].cells[2]:GetText()=="Captain-TestRealm",style.." confirmed twink sees member and main without officer controls")
     V:Close();state.active=false;state.role=nil;state.pending=false;V:Open();click(V.nav.create)
@@ -123,7 +123,7 @@ for _,style in ipairs({"modern","classic"}) do
     V.panels.create.guilds:SetText("stories\nZDF Fernsehgarten");click(V.panels.create.create)
     check(state.calls.Create[1][3]==string.rep("a",64) and V.page=="members" and V.panels.create.master:GetText()=="",style.." create submits complete master and clears it on activation")
     click(V.panels.members.rows[2]);click(V.panels.members.block)
-    check(state.members[2].blocked and V.panels.members.block.label:GetText()=="Entsperren",style.." selected member can be blocked")
+    check(state.members[2].blocked and V.panels.members.block.label:GetText()==ns.L["Unblock"],style.." selected member can be blocked")
     click(V.panels.members.block);check(not state.members[2].blocked,style.." selected member can be unblocked")
     click(V.panels.members.officer);check(state.members[2].role=="officer",style.." administrator can appoint officer")
     click(V.panels.members.officer);check(state.members[2].role=="member",style.." administrator can remove officer role")
@@ -166,7 +166,7 @@ do
     local network,channel=ns.db.network,ns.db.channel
     settings.fields.network:SetText("tampered");settings.fields.channel:SetText("TamperedChannel");settings.fields.guilds:SetText("Unwanted Guild")
     local save
-    for _,o in ipairs(objects) do if o.label and o.label:GetText()=="Speichern" then save=o end end
+    for _,o in ipairs(objects) do if o.label and o.label:GetText()==ns.L["Save"] then save=o end end
     click(save)
     check(ns.applied.network==network and ns.applied.channel==channel and ns.applied.guilds[1]=="stories","saving local display cannot change derived connection profile")
     state.role="admin";V:Open()
@@ -175,12 +175,12 @@ do
     check(V.offset==7 and V.panels.members.rows[10].item.name=="Player17-TestRealm","member pagination reaches last member")
     V.panels.members.search:SetText("Player04")
     check(V.offset==0 and V.panels.members.rows[1].item.name=="Player04-TestRealm" and not V.panels.members.rows[2]:IsShown(),"member search resets paging and narrows actual records")
-    check(V.panels.members.rows[1].cells[5]:GetText()=="Gesperrt" and V.panels.members.rows[1].cells[4]:GetText()=="Unbefristet","member list displays blocked state and permanent lifetime")
+    check(V.panels.members.rows[1].cells[5]:GetText()==ns.L["Blocked"] and V.panels.members.rows[1].cells[4]:GetText()==ns.L["Never"],"member list displays blocked state and permanent lifetime")
     ns.db.style="classic";V:Refresh()
     check(V.window.backdrop.edgeFile=="Interface\\Tooltips\\UI-Tooltip-Border" and V.title.font=="Fonts\\FRIZQT__.TTF","open access window updates both border and typography after style change")
     ns.Alliance={recipes={}};loadIn("AllianceUI",env,ns)
     ns.AllianceUI:Open("privacy")
-    check(ns.AllianceUI.tabs.profile.label:GetText()=="Zugang" and not ns.AllianceUI.panels.profile.code,"production profile tab exposes access instead of public profile editor")
+    check(ns.AllianceUI.tabs.profile.label:GetText()==ns.L["Access"] and not ns.AllianceUI.panels.profile.code,"production profile tab exposes access instead of public profile editor")
     ns.AllianceUI:Open("profile")
     check(V.window:IsShown() and not ns.AllianceUI.window:IsShown(),"profile navigation redirects directly to access management")
     V.panels.members.search:SetText("")

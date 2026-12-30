@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>GuildLoom · Privater Schlüssel</title>
+<title>GuildLoom · Private key</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:#e5e9ef;background:#101215;font:16px/1.5 system-ui,sans-serif;min-height:100vh;display:grid;place-items:center}
@@ -22,27 +22,27 @@ footer{font-size:14px;border-top:1px solid #363b41;padding-top:20px;margin-top:8
 .actions{display:flex;flex-wrap:wrap;gap:8px}
 </style>
 <main>
-<header><svg width="26" height="28" viewBox="0 0 26 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h22v13L13 25 2 16Z"/><path d="M8 3v10l10 8M18 3v10L8 21"/></svg> GuildLoom · Allianzleitung</header>
-<h1>Privaten Schlüssel erzeugen</h1>
-<p>Öffne in WoW <strong>/guildloom zugang</strong> und wähle „Allianz erstellen“ oder „Schlüsselwechsel“. Füge dort den hier erzeugten Wert als Masterschlüssel ein.</p>
-<label for="key">Masterschlüssel · 64 Hex-Zeichen</label>
-<input id="key" type="password" readonly autocomplete="off" spellcheck="false" placeholder="Noch kein Schlüssel erzeugt">
+<header><svg width="26" height="28" viewBox="0 0 26 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h22v13L13 25 2 16Z"/><path d="M8 3v10l10 8M18 3v10L8 21"/></svg> GuildLoom · Alliance management</header>
+<h1>Generate a private master key</h1>
+<p>In WoW, type <strong>/guildloom access</strong> and choose <strong>Create alliance</strong> or <strong>Rotate key</strong>. Paste the master key you generate here into that window.</p>
+<label for="key">Master key · 64 hex digits</label>
+<input id="key" type="password" readonly autocomplete="off" spellcheck="false" placeholder="Generate a key to get started">
 <div class="actions">
-<button id="generate">Erzeugen</button><button id="copy" disabled>Kopieren</button>
-<button id="show" disabled>Anzeigen</button><button id="clear" disabled>Leeren</button>
+<button id="generate">Generate</button><button id="copy" disabled>Copy</button>
+<button id="show" disabled>Show</button><button id="clear" disabled>Clear</button>
 </div>
-<p role="status" id="status">Die Datei arbeitet lokal und speichert keinen Schlüssel.</p>
-<footer>Bewahre den Masterschlüssel privat auf. Gib Mitgliedern nur die im Spiel erstellten Einladungen. Eine Kopie kann in deinem Zwischenablageverlauf verbleiben.</footer>
+<p role="status" id="status">This page runs offline and does not store your key.</p>
+<footer>Keep your master key private. Share only the invitations you issue in the game. Your clipboard history may keep a copy of the key.</footer>
 </main>
 <script>
 "use strict";
 const get=id=>document.getElementById(id);
 const key=get('key'), statusLine=get('status');
 function reset(){
-  key.value='';key.type='password';get('show').textContent='Anzeigen';
+  key.value='';key.type='password';get('show').textContent='Show';
   for(const name of ['copy','show','clear'])get(name).disabled=true;
   get('generate').disabled=false;
-  statusLine.textContent='Das Feld wurde geleert.';
+  statusLine.textContent='Key cleared.';
 }
 get('generate').onclick=()=>{
   try{
@@ -51,16 +51,16 @@ get('generate').onclick=()=>{
     bytes.fill(0);
     for(const name of ['copy','show','clear'])get(name).disabled=false;
     get('generate').disabled=true;
-    statusLine.textContent='Schlüssel erstellt. Sichere ihn vor dem Schließen im Passwortmanager.';
-  }catch{statusLine.textContent='Der Zufallsgenerator fehlt. Bitte einen aktuellen Browser oder Passwortmanager verwenden.'}
+    statusLine.textContent='Key generated. Save it in your password manager before closing this page.';
+  }catch{statusLine.textContent='Secure random generation is unavailable. Use a current browser or password manager.'}
 };
 get('copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText(key.value);statusLine.textContent='Kopiert. Jetzt im Spiel mit Strg+V einfügen.'}
-  catch{key.type='text';get('show').textContent='Verbergen';key.select();statusLine.textContent='Der Browser blockiert das Kopieren. Mit Strg+C manuell kopieren.'}
+  try{await navigator.clipboard.writeText(key.value);statusLine.textContent='Copied. Paste the key in WoW with Ctrl+V.'}
+  catch{key.type='text';get('show').textContent='Hide';key.select();statusLine.textContent='Your browser blocked clipboard access. Press Ctrl+C to copy.'}
 };
 get('show').onclick=()=>{
   key.type=key.type==='password'?'text':'password';
-  get('show').textContent=key.type==='password'?'Anzeigen':'Verbergen';
+  get('show').textContent=key.type==='password'?'Show':'Hide';
 };
 get('clear').onclick=reset;
 window.addEventListener('pagehide',reset);

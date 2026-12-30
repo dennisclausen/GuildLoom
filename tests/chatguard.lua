@@ -54,7 +54,7 @@ local function client()
     end
     env.ChatFrameUtil={OpenChat=function(text)c.drafts[#c.drafts+1]=text end}
     local ns={}
-    module("Core",env,ns)
+    module("Locale",env,ns); module("Core",env,ns)
     ns.db=ns.Copy(ns.DEFAULTS)
     ns.db.channel="AlliancePrivateC"
     ns.Access={
@@ -118,7 +118,7 @@ do
     check(g:Status() and not g:Ready("all"),"delayed joins have a diagnosis")
     notice(g,"WRONG_PASSWORD",c.ns.db.channel)
     c.time=c.time+100
-    check(not g:Join("all") and #c.joins==1 and g:Status():find("abgelehnt",1,true),"wrong password never retries without a reset")
+    check(not g:Join("all") and #c.joins==1 and g:Status():find(c.ns.L["rejected"],1,true),"wrong password never retries without a reset")
     g:Leave()
     c.channels[c.ns.db.channel]=5
     notice(g,"YOU_CHANGED",c.ns.db.channel)

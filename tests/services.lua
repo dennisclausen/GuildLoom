@@ -72,7 +72,7 @@ local function worldNew()
             end,
         }
         local ns={}; c.ns=ns
-        loadIn("GuildLoom/Core.lua",env,ns)
+        loadIn("GuildLoom/Locale.lua",env,ns); loadIn("GuildLoom/Core.lua",env,ns)
         ns.db=ns.Copy(ns.DEFAULTS)
         ns.Transport={peers={},guildPeers={}}
         ns.Features={}

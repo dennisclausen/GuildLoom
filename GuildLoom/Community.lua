@@ -1,4 +1,5 @@
 local ADDON,ns=...
+local L = ns.L
 local C={};ns.Community=C
 local F=ns.Features
 local function now() return GetServerTime and GetServerTime() or math.floor(GetTime and GetTime() or 0) end
@@ -7,7 +8,7 @@ local function txt(s,n,empty) return type(s)=="string" and #s<=(n or 256) and (e
 local function num(s,lo,hi) local n=type(s)=="string" and s:match("^%d+$") and tonumber(s);return n and n>=lo and n<=hi and n==math.floor(n) and n or nil end
 local function whole(n) return string.format("%.0f",n) end
 local function id(s,empty) return txt(s,64,empty) and (s=="" and empty or s:match("^[%w_:-]+$")~=nil) end
-local labels={pending="offen",accepted="bestätigt",declined="abgelehnt",withdrawn="zurückgezogen",expired="abgelaufen",yes="Zusage",no="Absage",maybe="Vielleicht"}
+local labels={pending=L["open"],accepted=L["confirmed"],declined=L["declined"],withdrawn=L["withdrawn"],expired=L["expired"],yes=L["Going"],no=L["Not going"],maybe=L["Maybe"]}
 function C.Validate(r)
     local f=r.fields
     if r.kind=="EVENT" then return #f==5 and txt(f[1],256) and txt(f[2],256) and txt(f[3],256,true) and num(f[4],1,4102444800) and num(f[5],1,1440) end
@@ -30,30 +31,30 @@ end
 function C:Allowed(kind,fields)
     local me=F:Self()
     if kind=="GROUP" then
-        if fields[1]=="need" and not F:CanLeadGroup() then return nil,"Ein Gruppenangebot erstellt die aktuelle Gruppenleitung oder Assistenz." end
+        if fields[1]=="need" and not F:CanLeadGroup() then return nil,L["Only the group leader or an assistant can list a group."] end
     elseif kind=="REQUEST" then
         local g=F:Find(fields[1]);local state=fields[2]
-        if not g or g.kind~="GROUP" or g.deleted then return nil,"Gruppeneintrag nicht mehr verfügbar." end
+        if not g or g.kind~="GROUP" or g.deleted then return nil,L["This group listing is no longer available."] end
         if state=="pending" then
-            if same(g.owner,me) or tonumber(g.fields[5])<=now() then return nil,"Dieser Eintrag ist dein eigener oder bereits abgelaufen." end
-            if F:GroupState(g.id).free<1 then return nil,"Für diesen Eintrag sind keine Plätze mehr offen." end
+            if same(g.owner,me) or tonumber(g.fields[5])<=now() then return nil,L["This listing is yours or has expired."] end
+            if F:GroupState(g.id).free<1 then return nil,L["This listing has no open spots."] end
         else
             local request=F:Find(fields[5])
-            if not request or request.kind~="REQUEST" or request.deleted or request.fields[1]~=g.id or request.fields[2]~="pending" then return nil,"Ursprüngliche Anfrage fehlt." end
+            if not request or request.kind~="REQUEST" or request.deleted or request.fields[1]~=g.id or request.fields[2]~="pending" then return nil,L["Missing original request."] end
             if state=="withdrawn" then
-                if not same(request.owner,me) then return nil,"Nur die eigene Anfrage zurückziehen." end
-            elseif not same(g.owner,me) then return nil,"Nur der Verfasser des Gruppeneintrags bestätigt oder lehnt ab."
-            elseif F:RequestState(request.id)=="withdrawn" then return nil,"Diese Anfrage wurde zurückgezogen."
-            elseif state=="accepted" and (tonumber(g.fields[5])<=now() or (F:GroupState(g.id).free<1 and F:RequestState(request.id)~="accepted")) then return nil,"Der Eintrag ist voll oder abgelaufen." end
+                if not same(request.owner,me) then return nil,L["You can only withdraw your own request."] end
+            elseif not same(g.owner,me) then return nil,L["Only the listing author can accept or decline requests."]
+            elseif F:RequestState(request.id)=="withdrawn" then return nil,L["This request has been withdrawn."]
+            elseif state=="accepted" and (tonumber(g.fields[5])<=now() or (F:GroupState(g.id).free<1 and F:RequestState(request.id)~="accepted")) then return nil,L["The group is full or the listing has expired."] end
         end
     elseif kind=="RSVP" then
-        local event=F:Find(fields[1]);if not event or event.kind~="EVENT" or event.deleted then return nil,"Termin nicht mehr verfügbar." end
-        if event.fields[4] and tonumber(event.fields[4])+tonumber(event.fields[5])*60<=now() then return nil,"Dieser Termin ist bereits beendet." end
+        local event=F:Find(fields[1]);if not event or event.kind~="EVENT" or event.deleted then return nil,L["This event is no longer available."] end
+        if event.fields[4] and tonumber(event.fields[4])+tonumber(event.fields[5])*60<=now() then return nil,L["This event has already ended."] end
     elseif kind=="POLL" then
-        if not num(fields[2],now()+1,now()+2592000) then return nil,"Die Umfrage braucht eine zukünftige Schlusszeit." end
+        if not num(fields[2],now()+1,now()+2592000) then return nil,L["Choose a future closing time for the poll."] end
     elseif kind=="VOTE" then
         local poll=F:Find(fields[1]);local option=tonumber(fields[2])
-        if not poll or poll.kind~="POLL" or poll.deleted or tonumber(poll.fields[2])<=now() or not option or option<1 or option>#poll.fields-2 then return nil,"Umfrage geschlossen oder Antwort ungültig." end
+        if not poll or poll.kind~="POLL" or poll.deleted or tonumber(poll.fields[2])<=now() or not option or option<1 or option>#poll.fields-2 then return nil,L["The poll is closed or the option is invalid."] end
     end
     return true
 end
@@ -71,7 +72,7 @@ local function upsert(kind,fields,predicate)
 end
 function F:PostGroup(mode,activity,role,slots,minutes,note)
     local count,ttl=tonumber(slots),tonumber(minutes)
-    if not count or count~=math.floor(count) or count<1 or count>40 or not ttl or ttl~=math.floor(ttl) or ttl<1 or ttl>1440 then return nil,"Bitte 1–40 Plätze und eine Laufzeit von 1–1440 Minuten angeben." end
+    if not count or count~=math.floor(count) or count<1 or count>40 or not ttl or ttl~=math.floor(ttl) or ttl<1 or ttl>1440 then return nil,L["Enter 1–40 spots and a duration of 1–1440 minutes."] end
     return self:Create("GROUP",{mode,ns.Trim(activity),ns.Trim(role),whole(count),whole(now()+ttl*60),ns.Trim(note)})
 end
 function F:Groups(search,includeExpired)
@@ -81,17 +82,17 @@ function F:RequestGroup(groupID,role,note)
     local old=owned("REQUEST",function(r) return r.fields[1]==groupID and r.fields[2]=="pending" end)
     local fields={groupID,"pending",ns.Trim(role),ns.Trim(note),""}
     if old and self:RequestState(old.id)=="pending" then return self:Update(old.id,fields) end
-    if old and self:RequestState(old.id)=="accepted" then return nil,"Deine Anfrage ist bereits bestätigt." end
+    if old and self:RequestState(old.id)=="accepted" then return nil,L["Your request has already been accepted."] end
     return self:Create("REQUEST",fields)
 end
 function F:RespondGroup(requestID,accept,note)
     local r=self:Find(requestID)
-    if not r or r.kind~="REQUEST" or r.fields[2]~="pending" then return nil,"Bitte eine ursprüngliche Anfrage auswählen." end
+    if not r or r.kind~="REQUEST" or r.fields[2]~="pending" then return nil,L["Select an original request."] end
     return upsert("REQUEST",{r.fields[1],accept and "accepted" or "declined",r.fields[3],ns.Trim(note),r.id},function(item) return item.fields[5]==r.id and item.fields[2]~="pending" end)
 end
 function F:WithdrawGroup(requestID)
     local r=self:Find(requestID)
-    if not r or r.kind~="REQUEST" or r.fields[2]~="pending" then return nil,"Ursprüngliche Anfrage nicht gefunden." end
+    if not r or r.kind~="REQUEST" or r.fields[2]~="pending" then return nil,L["Original request not found."] end
     return upsert("REQUEST",{r.fields[1],"withdrawn",r.fields[3],"",r.id},function(item) return item.fields[5]==r.id and item.fields[2]~="pending" end)
 end
 local function later(a,b)
@@ -153,22 +154,22 @@ end
 function F:InviteParty(name,category)
     name=ns:CanonicalName(name)
     if ns.Access and (not ns.Access:Active() or not ns.Access:Can(category or "groups")
-        or not ns.Access:Peer(name) or not ns.Access:PeerCan(name,category or "groups")) then return nil,"Keine aktuelle Verbundberechtigung für diese Gruppeneinladung." end
-    local me=self:Self();if same(name,me) then return nil,"Du kannst dich nicht selbst einladen." end
-    if not name or not self:CanLeadGroup() or (InCombatLockdown and InCombatLockdown()) then return nil,"Gruppeneinladung benötigt native Gruppenrechte und einen gültigen Namen außerhalb des Kampfes." end
+        or not ns.Access:Peer(name) or not ns.Access:PeerCan(name,category or "groups")) then return nil,L["You do not have permission to send this group invitation."] end
+    local me=self:Self();if same(name,me) then return nil,L["You cannot invite yourself."] end
+    if not name or not self:CanLeadGroup() or (InCombatLockdown and InCombatLockdown()) then return nil,L["To invite someone, leave combat and check your group permissions and the character name."] end
     local invite=C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
-    if not invite then return nil,"Die native Gruppeneinladung ist nicht verfügbar." end
+    if not invite then return nil,L["WoW group invitations are unavailable."] end
     local ok,result=pcall(invite,name)
-    if not ok or result==false then return nil,"WoW hat die Gruppeneinladung abgewiesen." end
+    if not ok or result==false then return nil,L["WoW rejected the group invitation."] end
     return true
 end
 function F:InviteGroup(requestID)
     local request=self:Find(requestID);local me=self:Self()
     local group=request and self:Find(request.fields[1])
-    if not request or request.kind~="REQUEST" or not group or group.kind~="GROUP" or self:RequestState(request.id)~="accepted" then return nil,"Zuerst muss die Anfrage bestätigt werden." end
+    if not request or request.kind~="REQUEST" or not group or group.kind~="GROUP" or self:RequestState(request.id)~="accepted" then return nil,L["Accept the request before inviting this player."] end
     if group.fields[1]=="need" and same(group.owner,me) then return self:InviteParty(request.owner) end
     if group.fields[1]=="looking" and same(request.owner,me) then return self:InviteParty(group.owner) end
-    return nil,"Nur die einladende Seite kann diese Gruppenanfrage einladen."
+    return nil,L["Only the group organizer can send this invitation."]
 end
 function F:RespondEvent(eventID,status,role,note)
     return upsert("RSVP",{eventID,status,ns.Trim(role),ns.Trim(note)},function(r) return r.fields[1]==eventID end)
@@ -187,7 +188,7 @@ function C.ParseUTC(value)
 end
 function F:AddRaidEvent(title,utcText,place,minutes)
     local stamp,duration=C.ParseUTC(utcText),tonumber(minutes or 180)
-    if not stamp or stamp<=now() or not duration or duration~=math.floor(duration) or duration<1 or duration>1440 then return nil,"Raidtermin: zukünftiges Datum YYYY-MM-DD HH:MM UTC und 1–1440 Minuten Dauer angeben." end
+    if not stamp or stamp<=now() or not duration or duration~=math.floor(duration) or duration<1 or duration>1440 then return nil,L["Enter a future raid time in YYYY-MM-DD HH:MM UTC format and a duration of 1–1440 minutes."] end
     local shown=ns.Trim(utcText):gsub("%s*UTC$","").." UTC"
     return self:Create("EVENT",{ns.Trim(title),shown,ns.Trim(place),whole(stamp),whole(duration)})
 end
@@ -205,14 +206,14 @@ function F:Events(search,includePast)
 end
 function F:UpdateEvent(eventID,title,whenText,place)
     local event=self:Find(eventID)
-    if not event or event.kind~="EVENT" or event.deleted then return nil,"Termin nicht gefunden." end
+    if not event or event.kind~="EVENT" or event.deleted then return nil,L["Event not found."] end
     local stamp=C.ParseUTC(whenText)
     if stamp then
-        if stamp<=now() and whole(stamp)~=event.fields[4] then return nil,"Neue Terminzeiten müssen in der Zukunft liegen." end
+        if stamp<=now() and whole(stamp)~=event.fields[4] then return nil,L["New event times must be in the future."] end
         local shown=ns.Trim(whenText):gsub("%s*UTC$","").." UTC"
         return self:Update(eventID,{ns.Trim(title),shown,ns.Trim(place),whole(stamp),event.fields[5] or "180"})
     end
-    if event.fields[4] then return nil,"UTC-Termin bitte als YYYY-MM-DD HH:MM UTC bearbeiten." end
+    if event.fields[4] then return nil,L["Use YYYY-MM-DD HH:MM UTC to edit this event."] end
     return self:Update(eventID,{ns.Trim(title),ns.Trim(whenText),ns.Trim(place)})
 end
 function F:EventRoster(eventID)
@@ -222,26 +223,26 @@ function F:EventRoster(eventID)
     for _,r in ipairs(self:List("RSVP")) do if r.fields[1]==eventID and later(r,byOwner[r.owner:lower()]) then byOwner[r.owner:lower()]=r end end
     for _,r in pairs(byOwner) do
         result[r.fields[2]]=result[r.fields[2]]+1;result.players[#result.players+1]=r
-        if r.fields[2]=="yes" then local role=r.fields[3]~="" and r.fields[3] or "Offen";result.roles[role]=(result.roles[role] or 0)+1 end
+        if r.fields[2]=="yes" then local role=r.fields[3]~="" and r.fields[3] or L["Open"];result.roles[role]=(result.roles[role] or 0)+1 end
     end
     table.sort(result.players,function(a,b) return a.owner:lower()<b.owner:lower() end)
     return result
 end
 function F:InviteEvent(eventID,name)
     local event=self:Find(eventID);local me=self:Self()
-    if not event or event.kind~="EVENT" or event.deleted or not same(event.owner,me) then return nil,"Nur der Terminverfasser kann angemeldete Spieler einladen." end
+    if not event or event.kind~="EVENT" or event.deleted or not same(event.owner,me) then return nil,L["Only the event organizer can invite players who signed up."] end
     for _,r in ipairs(self:EventRoster(eventID).players) do if same(r.owner,ns:CanonicalName(name)) and r.fields[2]=="yes" then return self:InviteParty(r.owner,"events") end end
-    return nil,"Für diesen Charakter liegt keine aktuelle Zusage vor."
+    return nil,L["This character has no confirmed sign-up."]
 end
 function F:CreatePoll(question,options,minutes)
     local ttl=tonumber(minutes)
-    if not ttl or ttl~=math.floor(ttl) or ttl<1 or ttl>43200 or type(options)~="table" then return nil,"Umfrage: 1–43200 Minuten und 2–8 Antworten angeben." end
+    if not ttl or ttl~=math.floor(ttl) or ttl<1 or ttl>43200 or type(options)~="table" then return nil,L["Enter a poll duration of 1–43200 minutes and 2–8 options."] end
     local fields={ns.Trim(question),whole(now()+ttl*60)}
     for _,option in ipairs(options) do fields[#fields+1]=ns.Trim(option) end
     return self:Create("POLL",fields)
 end
 function F:CastVote(pollID,option)
-    local n=tonumber(option);if not n or n~=math.floor(n) then return nil,"Antwortnummer muss ganzzahlig sein." end
+    local n=tonumber(option);if not n or n~=math.floor(n) then return nil,L["Enter a whole number for the option."] end
     return upsert("VOTE",{pollID,whole(n)},function(r) return r.fields[1]==pollID end)
 end
 function F:PollResults(pollID)
@@ -266,9 +267,14 @@ function F:Applications(search,state)
 end
 function C:FormatRecord(r)
     local f=r.fields
-    if r.kind=="GROUP" then local state=F:GroupState(r.id);return (f[1]=="looking" and "Ich suche: " or "Wir brauchen: ")..f[2],f[3].." · "..state.free.." Plätze · "..(state.expired and "abgelaufen" or math.max(1,math.ceil((tonumber(f[5])-now())/60)).." Min. verbleibend")..(f[6]~="" and " · "..f[6] or "") end
-    if r.kind=="REQUEST" then local group=F:Find(f[1]);return r.owner.." · "..(labels[F:RequestState(r.id)] or f[2]),(group and group.fields[2] or "Unbekannter Gruppeneintrag").." · "..f[3].." · "..f[4] end
+    if r.kind=="GROUP" then
+        local state=F:GroupState(r.id)
+        local title=string.format(f[1]=="looking" and L["Looking for: %s"] or L["We need: %s"],f[2])
+        local remaining=state.expired and L["expired"] or string.format(L["%d min left"],math.max(1,math.ceil((tonumber(f[5])-now())/60)))
+        return title,(f[3]~="" and f[3].." · " or "")..string.format(L["Open spots: %d · %s"],state.free,remaining)..(f[6]~="" and " · "..f[6] or "")
+    end
+    if r.kind=="REQUEST" then local group=F:Find(f[1]);return r.owner.." · "..(labels[F:RequestState(r.id)] or f[2]),(group and group.fields[2] or L["Unknown group listing"]).." · "..f[3].." · "..f[4] end
     if r.kind=="RSVP" then return r.owner.." · "..(labels[f[2]] or f[2]),f[3]..(f[4]~="" and " · "..f[4] or "") end
-    if r.kind=="POLL" then local result=F:PollResults(r.id);return f[1],result.total.." bekannte Stimmen · "..(result.closed and "beendet" or "offen") end
-    if r.kind=="VOTE" then local poll=F:Find(f[1]);return r.owner.." · Stimme",poll and poll.fields[tonumber(f[2])+2] or f[2] end
+    if r.kind=="POLL" then local result=F:PollResults(r.id);return f[1],string.format(L["Votes reported: %d · %s"],result.total,result.closed and L["closed"] or L["open"]) end
+    if r.kind=="VOTE" then local poll=F:Find(f[1]);return string.format(L["%s · Vote"],r.owner),poll and poll.fields[tonumber(f[2])+2] or f[2] end
 end

@@ -1,9 +1,10 @@
 -- Pure logic tests run under Lua 5.1 in CI, and Fengari for the local Windows check.
+dofile("tests/locale.lua")
 local ns = {}
 GetNormalizedRealmName = function() return "ForeverPvE" end
 GetTime = function() return 100 end
 local function load(name) assert(loadfile("GuildLoom/"..name..".lua"))("GuildLoom",ns) end
-load("Core"); load("Protocol"); load("Model")
+load("Locale"); load("Core"); load("Protocol"); load("Model")
 local checks = 0
 local function check(value, label)
     checks = checks+1
@@ -47,7 +48,7 @@ do
     check(upgrade({schema=1,label="Gildenbund",channel="OtherChannel"})=="Gildenbund","preserve other channels")
     check(upgrade({schema=1,label="Gildenbund",network="other"})=="Gildenbund","preserve other networks")
     check(upgrade({schema=1,label="Gildenbund",guilds={"stories","Third"}})=="Gildenbund","preserve unrelated guilds")
-    check(upgrade({schema=1,guilds={"stories","ZDF Fernsehgarten","Third"}})=="Gildenbund","unnamed custom groups keep a generic label")
+    check(upgrade({schema=1,guilds={"stories","ZDF Fernsehgarten","Third"}})==ns.L["Guild alliance"],"unnamed custom groups keep a generic label")
     check(upgrade({schema=1})==name,"missing label on the original preset")
     for _,bad in ipairs({"   ","Bad|text",string.rep("x",49)}) do
         local invalid=ns.Copy(ns.db);invalid.label=bad

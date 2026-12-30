@@ -1,4 +1,5 @@
 local ADDON,ns=...
+local L = ns.L
 -- Native chat is a separate, server-managed permission boundary. Channel
 -- membership never grants access to the addon's private WHISPER protocol.
 local G={rooms={},leaving={}}
@@ -140,19 +141,19 @@ function G:Ready(room)
         if ok and owner then
             local key=password(room)
             if not key or not SetChannelPassword then
-                reject(state,"WoW kann das Passwort des eigenen Kanals nicht setzen.")
+                reject(state,L["WoW could not set the password for your channel."])
                 return false
             end
             state.secured=true
             local applied,result=pcall(SetChannelPassword,state.name,key)
             if not applied or result==false or state.failed then
-                reject(state,"WoW hat den Passwortschutz abgelehnt. Bitte den Zugang prüfen.")
+                reject(state,L["WoW rejected password protection. Check your access."])
                 return false
             end
         end
     end
     if not state.secured and not state.knownOwner then
-        state.error="Warte auf die Kanalinformationen von WoW."
+        state.error=L["Waiting for channel information from WoW."]
         return false
     end
     state.error=nil
@@ -162,12 +163,12 @@ function G:Join(room,frame)
     if not can(room) then
         local state=self.rooms[room]
         if state then self.rooms[room]=nil;retire(state) end
-        return nil,"Kein Zugang zu diesem Raum."
+        return nil,L["You do not have access to this room."]
     end
-    if locked() then return nil,"WoW pausiert den Chat." end
+    if locked() then return nil,L["WoW has paused chat."] end
     local name,key=self:Channel(room),password(room)
     if not name or not key or self.legacy and self.legacy[name:lower()] then
-        return nil,"Kein gültiger geschützter Kanal eingerichtet."
+        return nil,L["No valid password-protected channel is configured."]
     end
     local state=self.rooms[room]
     if state and state.name~=name then
@@ -177,14 +178,14 @@ function G:Join(room,frame)
     end
     if self:Ready(room) then return true end
     if state and state.failed then return nil,state.error end
-    if state and now()-state.at<30 then return false,"Warte auf den Kanalbeitritt." end
+    if state and now()-state.at<30 then return false,L["Waiting to join the channel."] end
     if not JoinTemporaryChannel or not GetChannelName or not LeaveChannelByName then
-        return nil,"Die WoW-Schnittstelle für temporäre Kanäle fehlt."
+        return nil,L["The WoW API for temporary channels is unavailable."]
     end
     if channelID(name) then
         -- A pre-existing subscription is not proof of a keyed join.
         leave(name)
-        if channelID(name) then return nil,"Vorherige Kanalverbindung wird getrennt." end
+        if channelID(name) then return nil,L["Disconnecting from the previous channel."] end
     end
     local frameID=frame and frame.GetID and frame:GetID() or 1
     state={name=name,at=now()}
@@ -192,7 +193,7 @@ function G:Join(room,frame)
     self.leaving[name:lower()]=nil
     local ok,result=pcall(JoinTemporaryChannel,name,key,frameID,false)
     if not ok or result==false then
-        return reject(state,"WoW hat den Kanalbeitritt abgelehnt.")
+        return reject(state,L["WoW rejected the request to join the channel."])
     end
     self:Ready(room)
     if state.failed then return nil,state.error end
@@ -200,13 +201,13 @@ function G:Join(room,frame)
 end
 
 local refused={
-    WRONG_PASSWORD="WoW hat das Kanalpasswort abgelehnt. Bitte den Zugang prüfen.",
-    BANNED="WoW verweigert dir den Kanalbeitritt.",
-    YOU_ARE_BANNED="Du bist für diesen Kanal gesperrt.",
-    INVALID_NAME="WoW akzeptiert diesen Kanal nicht. Bitte die Verbindung prüfen.",
-    NOT_ALLOWED="WoW hat den Kanalzugriff abgelehnt.",
-    NOT_MODERATOR="WoW hat die Änderung des Kanalpassworts abgelehnt.",
-    NOT_OWNER="WoW hat die Änderung des Kanalpassworts abgelehnt.",
+    WRONG_PASSWORD=L["WoW rejected the channel password. Check your access."],
+    BANNED=L["WoW will not let you join this channel."],
+    YOU_ARE_BANNED=L["You are banned from this channel."],
+    INVALID_NAME=L["WoW rejected this channel name. Check your connection."],
+    NOT_ALLOWED=L["WoW denied access to the channel."],
+    NOT_MODERATOR=L["WoW rejected the channel password change."],
+    NOT_OWNER=L["WoW rejected the channel password change."],
 }
 function G:OnEvent(event,...)
     if locked() then return end
@@ -240,11 +241,11 @@ function G:OnEvent(event,...)
                 if refused[notice] then reject(state,refused[notice]);return end
                 if notice=="YOU_LEFT" then self.rooms[room]=nil;return end
                 if notice=="OWNER_CHANGED" then state.secured,state.checkAt,state.knownOwner=nil,nil,nil end
-                if notice=="THROTTLED" then state.error="WoW drosselt den Chat.";return end
+                if notice=="THROTTLED" then state.error=L["WoW is throttling chat."];return end
                 if notice=="KICKED" and plain(who) and type(who)=="string" then
                     local me=ownName()
                     if me and me:lower()==(ns:CanonicalName(who) or ""):lower() then
-                        reject(state,"Du wurdest aus dem Kanal entfernt.");return
+                        reject(state,L["You were removed from the channel."]);return
                     end
                 end
                 self:Ready(room)
@@ -257,16 +258,16 @@ function G:OnEvent(event,...)
     end
 end
 function G:Status()
-    if not ns.Access or not ns.Access:Active() then return "Kein aktiver Verbundzugang." end
-    if locked() then return "WoW pausiert den Chat." end
+    if not ns.Access or not ns.Access:Active() then return L["No active alliance access."] end
+    if locked() then return L["WoW has paused chat."] end
     if not JoinTemporaryChannel or not GetChannelName or not LeaveChannelByName then
-        return "Die WoW-Schnittstelle für temporäre Kanäle fehlt."
+        return L["The WoW API for temporary channels is unavailable."]
     end
     for _,room in ipairs({"all","group","trade"}) do
         local state=self.rooms[room]
         if state and state.error then return state.error end
         if state and now()-state.at>=15 and not channelID(state.name) then
-            return "Kein Kanalbeitritt bestätigt. Bitte Zugang und freie Chatplätze prüfen."
+            return L["Channel membership is unconfirmed. Check your access and available chat slots."]
         end
     end
 end

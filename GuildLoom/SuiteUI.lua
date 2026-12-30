@@ -1,13 +1,14 @@
 local ADDON, ns = ...
+local L = ns.L
 local unpack = unpack or table.unpack
 local S = { tab="office", offset=0, selected={}, controls={} }
 ns.SuiteUI = S
 local tabs={
-    {id="office",label="Ämter",kind="OFFICE"},{id="rooms",label="Räume"},
-    {id="applications",label="Bewerbungen",kind="APPLICATION"},{id="ledger",label="Kasse",kind="LEDGER"},
-    {id="map",label="Karte"},{id="games",label="Spiele",kind="GAME"},
-    {id="notice",label="Pinnwand",kind="NOTICE"},{id="events",label="Termine",kind="EVENT"},{id="craft",label="Handwerk",kind="CRAFT"},
-    {id="groups",label="Gruppensuche",kind="GROUP"},{id="requests",label="Anfragen",kind="REQUEST"},{id="polls",label="Umfragen",kind="POLL"},
+    {id="office",label=L["Offices"],kind="OFFICE"},{id="rooms",label=L["Chat rooms"]},
+    {id="applications",label=L["Applications"],kind="APPLICATION"},{id="ledger",label=L["Ledger"],kind="LEDGER"},
+    {id="map",label=L["Map"]},{id="games",label=L["Games"],kind="GAME"},
+    {id="notice",label=L["Notice board"],kind="NOTICE"},{id="events",label=L["Events"],kind="EVENT"},{id="craft",label=L["Crafting"],kind="CRAFT"},
+    {id="groups",label=L["Group finder"],kind="GROUP"},{id="requests",label=L["Requests"],kind="REQUEST"},{id="polls",label=L["Polls"],kind="POLL"},
 }
 local byID={}; for _,t in ipairs(tabs) do byID[t.id]=t end
 function S:TabCategory(id)
@@ -25,7 +26,9 @@ local palettes={
 local function palette() return palettes[ns.db.style] or palettes.modern end
 local function display(value) return tostring(value or ""):gsub("|","||"):gsub("[%z\1-\9\11-\31\127]"," ") end
 local function single(value) return ns:SafeText(value) end
-local function source(value) return value=="local" and "lokal" or value=="guild" and "eigene Gilde" or "gemeldet" end
+local function source(value) return value=="local" and L["local"] or value=="guild" and L["your guild"] or L["reported"] end
+local applicationStates = {all=L["all"], pending=L["pending"], accepted=L["accepted"], rejected=L["rejected"], withdrawn=L["withdrawn"]}
+local attendanceStates = {yes=L["Going"], no=L["Not going"], maybe=L["Maybe"]}
 local function own(record)
     local name=ns.Features:Self()
     return record and type(name)=="string" and record.owner:lower()==name:lower()
@@ -78,18 +81,18 @@ function S:Message(text,isError)
     self.window.message:SetTextColor(unpack(isError and {1,.4,.32,1} or palette().accent))
 end
 function S:Action(callback,message)
-    if not self:AllowedTab() then self:Refresh();self:Message("Für diesen Bereich fehlt die Verbundberechtigung.",true);return end
+    if not self:AllowedTab() then self:Refresh();self:Message(L["You do not have permission to use this section."],true);return end
     self:Message(""); local result,err=callback()
-    if result==nil or result==false then self:Message(err or "Aktion nicht verfügbar.",true); return end
-    self:Refresh(); self:Message(message or "Gespeichert."); return result
+    if result==nil or result==false then self:Message(err or L["Action unavailable."],true); return end
+    self:Refresh(); self:Message(message or L["Saved."]); return result
 end
 function S:ShowCopy(title,value)
-    if not self:AllowedTab() then self:Message("Keine Verbundberechtigung für diesen Export.",true);return end
-    if value==nil then self:Message("Keine Daten für den Export vorhanden.",true); return end
+    if not self:AllowedTab() then self:Message(L["You do not have permission to export this data."],true);return end
+    if value==nil then self:Message(L["No data to export."],true); return end
     if not self.copy then
         local f=surface("Frame",self.window); self.copy=f; f:SetSize(650,500); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:EnableMouse(true)
         f.title=label(f,18,16,-14,580)
-        f.hint=label(f,11,16,-43,600); f.hint:SetText("Text anklicken · Strg+A und Strg+C zum Kopieren. Änderungen hier werden nicht gespeichert.")
+        f.hint=label(f,11,16,-43,600); f.hint:SetText(L["Click the text and press Ctrl+A, then Ctrl+C to copy. Edits here are temporary."])
         local scroll=CreateFrame("ScrollFrame",nil,f,"UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT",16,-74); scroll:SetPoint("BOTTOMRIGHT",-38,55)
         local edit=CreateFrame("EditBox",nil,scroll); edit:SetWidth(578); edit:SetHeight(350); edit:SetMultiLine(true)
@@ -102,8 +105,8 @@ function S:ShowCopy(title,value)
         end)
         f.edit=edit; f.scroll=scroll
         f.measure=f:CreateFontString(nil,"BACKGROUND"); f.measure:SetFont(palette().font,12); f.measure:SetWidth(578); f.measure:SetWordWrap(true); f.measure:Hide()
-        button(f,"Alles markieren",160,16,-459,function() edit:SetFocus(); edit:HighlightText() end)
-        button(f,"Schließen",130,504,-459,function() f:Hide() end); f:Hide()
+        button(f,L["Select all"],160,16,-459,function() edit:SetFocus(); edit:HighlightText() end)
+        button(f,L["Close"],130,504,-459,function() f:Hide() end); f:Hide()
     end
     self.copy.title:SetText(display(title)); self.copy.edit:SetFont(palette().font,12)
     self.copy.measure:SetFont(palette().font,12); self.copy.measure:SetText(tostring(value))
@@ -112,17 +115,17 @@ function S:ShowCopy(title,value)
     self.copyCategory=self:TabCategory();self.copyRecord=self:Selection()
 end
 local definitions={
-    office={fields={"Spieler (Name-Realm)","Amt / Titel"},hint="Ämter sind Verbundangaben. Vergeben darf sie nur der native Gildenmeister der eigenen Gilde."},
-    rooms={fields={"Nachricht (optional)"},hint="Offizierschat bleibt auf die eigene Gilde begrenzt. Gruppen- und Handelsraum sind normale WoW-Channels."},
-    applications={fields={"Zielgilde","Interne Notiz","Wunschrolle","Kandidat (für Erfassung)"},hint="Nur lokal: Bewerbungen und Entscheidungen werden nicht geteilt. Native Einladungsrechte bleiben erforderlich."},
-    ledger={fields={"Betrag (+/- Gold oder g/s/c)","Grund","Referenz (optional)"},hint="Nur lokales Kassenbuch. Kein Bankkontostand oder Goldtransfer. Native Ränge 0/1 buchen; Korrekturen als Gegenbuchung."},
-    map={fields={},hint="Gebiete aus aktuellen Online-Meldungen. Native Karte nur für verfügbare Karten; keine erfundenen Positionen oder Layer."},
-    games={fields={},hint=""},notice={fields={"Mitteilung"},hint="Öffentliche Verbund-Pinnwand. Eigene Einträge lassen sich bearbeiten und löschen."},
-    events={fields={"Titel","UTC: YYYY-MM-DD HH:MM","Treffpunkt","Meine Rolle (Tank/Heiler/DD/Flex)","Öffentliche Anmeldenotiz","Einzuladender Charakter"},hint="UTC-Termine werden chronologisch angezeigt. Rollen und Zusagen werden nach Freigabe geteilt. Einladung nur per Klick."},
-    craft={fields={"Beruf","Angebot / Gesuch"},hint="Öffentliche Angebote und Gesuche im Verbund. Kontaktaufnahme im normalen WoW-Chat."},
-    groups={fields={"Aktivität / Dungeon / Raid","Rolle (Tank/Heiler/DD/Flex)","Freie Plätze (1–40)","Ablauf in Minuten (1–1440)","Öffentliche Notiz"},hint="Gesuche und Angebote laufen automatisch ab. Anfrage und Bestätigung sind getrennt von der Gruppeneinladung."},
-    requests={fields={"Öffentliche Antwortnotiz"},hint="Der Eintragsverfasser bestätigt. Danach lädt die einladende Seite bewusst per Klick ein. Kein automatischer Beitritt."},
-    polls={fields={"Frage","2–8 Antworten, getrennt mit ;","Laufzeit in Minuten","Meine Antwortnummer"},hint="Eine veränderbare Stimme je Charakter. Keine anonyme Abstimmung. Ergebnisse zählen bekannte Meldungen, keine eindeutigen Personen."},
+    office={fields={L["Player (Name-Realm)"],L["Office / title"]},hint=L["Only your guild master can assign alliance offices to members of your guild."]},
+    rooms={fields={L["Message (optional)"]},hint=L["Officer chat stays within your guild. Group and trade chat use WoW channels."]},
+    applications={fields={L["Target guild"],L["Private note"],L["Preferred role"],L["Candidate to add"]},hint=L["Applications and decisions stay on this device. You need guild permissions to invite players."]},
+    ledger={fields={L["Amount (+/- gold or g/s/c)"],L["Reason"],L["Reference (optional)"]},hint=L["Local ledger only. No bank balance or gold transfers. Guild ranks 0 and 1 can post entries. To correct an entry, post a reversal."]},
+    map={fields={},hint=L["Zones come from recent reports. Only available maps can open. Exact positions and layers are unknown."]},
+    games={fields={},hint=""},notice={fields={L["Notice"]},hint=L["Share notices with the alliance. You can edit and delete your own posts."]},
+    events={fields={L["Title"],"UTC: YYYY-MM-DD HH:MM",L["Meeting point"],L["My role (Tank/Healer/DPS/Flex)"],L["Public RSVP note"],L["Character to invite"]},hint=L["UTC events appear in date order. Sharing settings apply to roles and RSVPs. Click to invite."]},
+    craft={fields={L["Profession"],L["Offer / request"]},hint=L["Offers and requests are visible to the alliance. Use WoW chat to contact players."]},
+    groups={fields={L["Activity / dungeon / raid"],L["Role (Tank/Healer/DPS/Flex)"],L["Open spots (1–40)"],L["Expires in minutes (1–1440)"],L["Public note"]},hint=L["Listings expire automatically. Sending or accepting a request does not send a group invite."]},
+    requests={fields={L["Public reply"]},hint=L["The listing owner confirms requests. Once confirmed, click to send an invite. No one joins automatically."]},
+    polls={fields={L["Question"],L["2–8 options separated by semicolons"],L["Duration in minutes"],L["My choice (number)"]},hint=L["One public vote per character. You can change your vote. Multiple characters can belong to one person."]},
 }
 function S:Values()
     local values={}; for i,control in ipairs(self.controls) do values[i]=control.edit:GetText() or "" end; return values
@@ -179,8 +182,8 @@ end
 function S:RecordDetails(record)
     local title,detail=ns.Features:FormatRecord(record)
     self.window.detailTitle:SetText(display(title))
-    self.window.detailOwner:SetText("Von "..single(record.owner).." · "..single(record.guild))
-    self.window.detailSource:SetText("Quelle: "..source(record.source)..(own(record) and " · eigener Eintrag" or " · fremder Eintrag"))
+    self.window.detailOwner:SetText(string.format(L["By %s · %s"],single(record.owner),single(record.guild)))
+    self.window.detailSource:SetText(string.format(own(record) and L["Source: %s · your entry"] or L["Source: %s · other player"],source(record.source)))
     self.window.detailText:SetText(display(detail)); self.window.detailChild:SetHeight(math.max(68,self.window.detailText:GetStringHeight()+8))
 end
 function S:SetActions(actions)
@@ -191,7 +194,7 @@ function S:SetActions(actions)
             local callback=item[2];local selected=self:Selection();local tab=self.tab
             b.label:SetText(item[1]); b.callback=function()
                 if ns.Access and (tab~=S.tab or not S:AllowedTab(tab) or (selected and selected.kind and not ns.Features:Visible(selected))) then
-                    S:Refresh();S:Message("Berechtigung oder Datenquelle ist nicht mehr gültig.",true);return
+                    S:Refresh();S:Message(L["Your permissions or the data source have changed."],true);return
                 end
                 return callback()
             end; b:SetEnabled(item[3]~=false)
@@ -207,134 +210,134 @@ function S:RefreshDetails()
     local f=self.window; local selected=self:Selection(); local values=function() return self:Values() end
     local actions={}; local _,guild=ns.Features:Self()
     local function add(caption,callback,allowed) actions[#actions+1]={caption,callback,allowed} end
-    f.detailTitle:SetText("Noch kein Eintrag ausgewählt"); f.detailOwner:SetText(""); f.detailSource:SetText("")
-    f.detailText:SetText("Wähle links einen Eintrag oder nutze das Formular."); f.detailChild:SetHeight(68)
+    f.detailTitle:SetText(L["No entry selected"]); f.detailOwner:SetText(""); f.detailSource:SetText("")
+    f.detailText:SetText(L["Select an entry on the left or use the form."]); f.detailChild:SetHeight(68)
     local recordKind=byID[self.tab].kind
-    f.sharing:SetText(ns.SharingLabel and ns:SharingLabel(recordKind) or ((recordKind=="APPLICATION" or recordKind=="LEDGER") and "Nur lokal" or "Freigabe nach deinen Verbundoptionen"))
+    f.sharing:SetText(ns.SharingLabel and ns:SharingLabel(recordKind) or ((recordKind=="APPLICATION" or recordKind=="LEDGER") and L["Local only"] or L["Shared according to your alliance settings"]))
     local detailKey=self.tab..":"..tostring(selected and (selected.id or selected.zone) or "")
     if detailKey~=self.detailKey then f.detailScroll:SetVerticalScroll(0); self.detailKey=detailKey end
     for _,b in ipairs(f.gameCells) do b:Hide() end
     if not self:AllowedTab() then
-        f.detailTitle:SetText("Bereich gesperrt");f.detailText:SetText("Aktive Verbundzulassung und eine passende Berechtigung sind erforderlich.")
-        f.sharing:SetText("Keine Freigabe ohne Berechtigung");f.formScroll:Hide()
+        f.detailTitle:SetText(L["Access restricted"]);f.detailText:SetText(L["You need active alliance access and permission to use this section."])
+        f.sharing:SetText(L["Permission required to share"]);f.formScroll:Hide()
         for _,control in ipairs(self.controls) do control.edit:SetText("") end
         self:SetActions({});return
     end
     f.formScroll:SetShown(#definitions[self.tab].fields>0)
     if selected and selected.kind then self:RecordDetails(selected) end
     if self.tab=="office" then
-        add("Amt vergeben",function() local v=values(); S:Action(function() return ns.Features:AssignOffice(v[1],v[2]) end,"Amt vergeben.") end,ns.Features:CanManage(guild))
+        add(L["Assign office"],function() local v=values(); S:Action(function() return ns.Features:AssignOffice(v[1],v[2]) end,L["Office assigned."]) end,ns.Features:CanManage(guild))
     elseif self.tab=="rooms" then
         local room=selected
-        f.sharing:SetText(room and room.id=="officer" and "Nativer Offizierschat deiner eigenen Gilde" or (ns.Access and "WoW-Channel mit Verbundpasswort · WoW verwaltet Teilnehmer" or "Öffentlicher WoW-Channel · keine Teilnehmerbeschränkung"))
-        f.detailTitle:SetText(room and display(room.label) or "Chatraum auswählen"); f.detailOwner:SetText("Normale WoW-Chatbedienung")
-        f.detailSource:SetText(room and room.id=="officer" and "Offizierschat: eigene Gilde" or (ns.Access and "Verbundpasswort erforderlich · nativer WoW-Chat" or "Sichtbarer Channel, keine Vertraulichkeitsgarantie"))
-        f.detailText:SetText(room and display(room.description) or "Wähle einen Raum links.")
-        add("Raum öffnen",function() if not room then return end local v=values(); S:Action(function() return ns.Activities:OpenRoom(room.id,v[1]) end,"Chat geöffnet. Nachricht selbst mit Enter senden.") end,room~=nil)
-        add("Verlauf kopieren",function()
+        f.sharing:SetText(room and room.id=="officer" and L["Your guild's officer chat"] or (ns.Access and L["WoW channel with alliance password · WoW manages access"] or L["Public WoW channel · anyone can join"]))
+        f.detailTitle:SetText(room and display(room.label) or L["Select a chat room"]); f.detailOwner:SetText(L["Use the standard WoW chat controls"])
+        f.detailSource:SetText(room and room.id=="officer" and L["Officer chat · your guild only"] or (ns.Access and L["WoW chat · alliance password required"] or L["Visible channel · privacy is not guaranteed"]))
+        f.detailText:SetText(room and display(room.description) or L["Select a room on the left."])
+        add(L["Open room"],function() if not room then return end local v=values(); S:Action(function() return ns.Activities:OpenRoom(room.id,v[1]) end,L["Chat opened. Press Enter to send your message."]) end,room~=nil)
+        add(L["Copy history"],function()
             if not room then return end
             local out={}; for _,entry in ipairs(ns.Activities:History(room.id,"")) do out[#out+1]=tostring(entry.name)..": "..tostring(entry.text) end
-            S:ShowCopy(room.label.." – lokaler Verlauf",table.concat(out,"\n"))
+            S:ShowCopy(string.format(L["%s – local history"],room.label),table.concat(out,"\n"))
         end,room~=nil)
     elseif self.tab=="applications" then
-        add("Selbst bewerben",function() local v=values(); S:Action(function() return ns.Features:Apply(v[1],v[2],v[3]) end,"Bewerbung lokal gespeichert. Sie wird nicht übertragen.") end)
-        add("Kandidat erfassen",function() local v=values(); S:Action(function() return ns.Features:AddCandidate(v[4],v[1],v[2],v[3]) end,"Kandidat lokal gespeichert.") end,ns.Features:CanInvite(guild))
+        add(L["Apply to guild"],function() local v=values(); S:Action(function() return ns.Features:Apply(v[1],v[2],v[3]) end,L["Application saved locally. No data was sent."]) end)
+        add(L["Add candidate"],function() local v=values(); S:Action(function() return ns.Features:AddCandidate(v[4],v[1],v[2],v[3]) end,L["Candidate saved locally."]) end,ns.Features:CanInvite(guild))
         local target=selected and selected.fields[2]; local mayDecide=selected~=nil and ns.Features:CanInvite(target)
-        add("Annehmen",function() if selected then S:Action(function() return ns.Features:Decide(selected.id,"accepted",values()[2]) end,"Bewerbung angenommen. Einladung bleibt eine eigene Aktion.") end end,mayDecide)
-        add("Ablehnen",function() if selected then S:Action(function() return ns.Features:Decide(selected.id,"rejected",values()[2]) end,"Bewerbung abgelehnt.") end end,mayDecide)
-        add("Zurückziehen",function() if selected then S:Action(function() return ns.Features:Decide(selected.id,"withdrawn",values()[2]) end,"Bewerbung zurückgezogen.") end end,own(selected) or false)
-        add("Spieler einladen",function() if selected then S:Action(function() return ns.Features:Invite(selected.fields[1]) end,"Gildeneinladung angefordert.") end end,mayDecide)
-        add("Status: "..({all="alle",pending="offen",accepted="angenommen",rejected="abgelehnt",withdrawn="zurückgezogen"})[self.applicationFilter or "all"],function()
+        add(L["Accept"],function() if selected then S:Action(function() return ns.Features:Decide(selected.id,"accepted",values()[2]) end,L["Application accepted. Send the invite separately."]) end end,mayDecide)
+        add(L["Decline"],function() if selected then S:Action(function() return ns.Features:Decide(selected.id,"rejected",values()[2]) end,L["Application declined."]) end end,mayDecide)
+        add(L["Withdraw"],function() if selected then S:Action(function() return ns.Features:Decide(selected.id,"withdrawn",values()[2]) end,L["Application withdrawn."]) end end,own(selected) or false)
+        add(L["Invite player"],function() if selected then S:Action(function() return ns.Features:Invite(selected.fields[1]) end,L["Guild invite requested."]) end end,mayDecide)
+        add(string.format(L["Status: %s"],applicationStates[self.applicationFilter or "all"]),function()
             local states={"all","pending","accepted","rejected","withdrawn"};local index=1;for i,state in ipairs(states) do if state==S.applicationFilter then index=i end end
             S.applicationFilter=states[index%#states+1];S.offset=0;S:Refresh()
         end)
         if selected then for _,decision in ipairs(ns.Features:List("DECISION","")) do if decision.fields[1]==selected.id then
-            local state=({accepted="angenommen",rejected="abgelehnt",withdrawn="zurückgezogen"})[decision.fields[2]] or decision.fields[2]
-            f.detailSource:SetText("Entscheidung: "..single(state).." · "..source(decision.source)); break
+            local state=applicationStates[decision.fields[2]] or decision.fields[2]
+            f.detailSource:SetText(string.format(L["Decision: %s · %s"],single(state),source(decision.source))); break
         end end end
     elseif self.tab=="ledger" then
-        if not selected then f.detailTitle:SetText("Verbundbuch") end
-        add("Buchung erfassen",function()
-            local v=values(); local copper,err=ns.Features:ParseMoney(v[1]); if not copper then S:Message(err or "Betrag ungültig.",true); return end
-            S:Action(function() return ns.Features:Book(copper,v[2],v[3]) end,"Buchung erfasst; es wurde kein Gold übertragen.")
+        if not selected then f.detailTitle:SetText(L["Alliance ledger"]) end
+        add(L["Add entry"],function()
+            local v=values(); local copper,err=ns.Features:ParseMoney(v[1]); if not copper then S:Message(err or L["Invalid amount."],true); return end
+            S:Action(function() return ns.Features:Book(copper,v[2],v[3]) end,L["Entry recorded. No gold changed hands."])
         end,ns.Features:CanBook(guild))
-        add("CSV kopieren",function() S:ShowCopy("Verbundbuch – CSV",ns.Features:ExportCSV("LEDGER")) end)
+        add(L["Copy CSV"],function() S:ShowCopy(L["Alliance ledger – CSV"],ns.Features:ExportCSV("LEDGER")) end)
     elseif self.tab=="map" then
         if selected then
-            f.detailTitle:SetText(display(selected.zone).." · "..selected.count.." online"); f.detailOwner:SetText("Aktuelle gemeldete Aufenthaltsgebiete")
-            f.detailSource:SetText("Keine Positions- oder Layer-Erkennung")
+            f.detailTitle:SetText(string.format(L["%s · %d online"],display(selected.zone),selected.count)); f.detailOwner:SetText(L["Recently reported zones"])
+            f.detailSource:SetText(L["Exact positions and layers are unknown"])
             local names={}; for _,player in ipairs(selected.players) do names[#names+1]=single(player.name).." · "..single(player.guild) end
             f.detailText:SetText(table.concat(names,"\n")); f.detailChild:SetHeight(math.max(68,f.detailText:GetStringHeight()+8))
         end
-        add("Native Karte",function() if selected then S:Action(function() return ns.Activities:OpenMap(selected.zone) end,"Native Karte geöffnet.") end end,selected~=nil)
-        add("Spielerliste",function() if selected then local out={}; for _,p in ipairs(selected.players) do out[#out+1]=p.name.." · "..p.guild.." · Stufe "..p.level end S:ShowCopy(selected.zone,table.concat(out,"\n")) end end,selected~=nil)
+        add(L["Open map"],function() if selected then S:Action(function() return ns.Activities:OpenMap(selected.zone) end,L["World map opened."]) end end,selected~=nil)
+        add(L["Player list"],function() if selected then local out={}; for _,p in ipairs(selected.players) do out[#out+1]=string.format(L["%s · %s · Level %d"],p.name,p.guild,p.level) end S:ShowCopy(selected.zone,table.concat(out,"\n")) end end,selected~=nil)
     elseif self.tab=="games" then
-        local state=ns.Activities:GameState(); local states={playing="Du bist am Zug (X)",won="Gewonnen",lost="Der Computer gewinnt",draw="Unentschieden"}
-        f.detailTitle:SetText("Drei gewinnt"); f.detailOwner:SetText("Gegen Computer · lokal · ohne Einsatz")
-        f.detailSource:SetText(state and (states[state.status] or "Neues Spiel starten") or "Neues Spiel starten")
-        f.detailText:SetText(state and string.format("Bilanz: %d Siege · %d Niederlagen · %d Remis",state.wins or 0,state.losses or 0,state.draws or 0) or "Starte ein neues Spiel. Du spielst X, der Computer O.")
+        local state=ns.Activities:GameState(); local states={playing=L["Your turn (X)"],won=L["You win"],lost=L["Computer wins"],draw=L["Draw"]}
+        f.detailTitle:SetText(L["Tic-tac-toe"]); f.detailOwner:SetText(L["Play against the computer · local · no stakes"])
+        f.detailSource:SetText(state and states[state.status] or L["Start a new game"])
+        f.detailText:SetText(state and string.format(L["Wins %d · Losses %d · Draws %d"],state.wins or 0,state.losses or 0,state.draws or 0) or L["Start a new game. You play X and the computer plays O."])
         for i,b in ipairs(f.gameCells) do
             b:Show(); b.label:SetText(state and state.board[i] or ""); b:SetEnabled(state~=nil and state.status=="playing" and state.board[i]=="")
             b.label:SetTextColor(unpack(state and state.board[i]=="O" and palette().muted or palette().accent))
         end
-        add("Neues Spiel",function() S:Action(function() return ns.Activities:NewGame() end,"Neues lokales Spiel gestartet.") end)
-        add("Bilanz kopieren",function() S:ShowCopy("Drei gewinnt – selbst gemeldeter Verlauf",ns.Features:ExportCSV("GAME")) end)
-    elseif self.tab=="notice" then add("Mitteilung posten",function() S:Action(function() return ns.Features:PostNotice(values()[1]) end,"Mitteilung gespeichert; Weitergabe gemäß Formularfreigabe.") end)
-    elseif self.tab=="events" then add("Termin erstellen",function() local v=values(); S:Action(function() return ns.Features:AddEvent(v[1],v[2],v[3]) end,"Termin gespeichert; Weitergabe gemäß Formularfreigabe.") end)
-        add("Raid in UTC planen",function() local v=values();S:Action(function() return ns.Features:AddRaidEvent(v[1],v[2],v[3],180) end,"Raidtermin chronologisch eingeplant (UTC, 180 Minuten).") end)
+        add(L["New game"],function() S:Action(function() return ns.Activities:NewGame() end,L["Started a new local game."]) end)
+        add(L["Copy game results"],function() S:ShowCopy(L["Tic-tac-toe – self-reported results"],ns.Features:ExportCSV("GAME")) end)
+    elseif self.tab=="notice" then add(L["Post notice"],function() S:Action(function() return ns.Features:PostNotice(values()[1]) end,L["Notice saved. Sharing follows the settings shown."]) end)
+    elseif self.tab=="events" then add(L["Create event"],function() local v=values(); S:Action(function() return ns.Features:AddEvent(v[1],v[2],v[3]) end,L["Event saved. Sharing follows the settings shown."]) end)
+        add(L["Schedule raid (UTC)"],function() local v=values();S:Action(function() return ns.Features:AddRaidEvent(v[1],v[2],v[3],180) end,L["Raid scheduled in UTC for 180 minutes."]) end)
         if selected then
             local attendance=ns.Features:EventRoster(selected.id);local lines={}
-            for _,r in ipairs(attendance.players) do lines[#lines+1]=r.owner.." · "..r.fields[2].." · "..r.fields[3]..(r.fields[4]~="" and " · "..r.fields[4] or "") end
-            f.detailSource:SetText(string.format("Bekannt: %d Zusagen · %d Absagen · %d vielleicht",attendance.yes,attendance.no,attendance.maybe))
+            for _,r in ipairs(attendance.players) do lines[#lines+1]=r.owner.." · "..(attendanceStates[r.fields[2]] or r.fields[2]).." · "..r.fields[3]..(r.fields[4]~="" and " · "..r.fields[4] or "") end
+            f.detailSource:SetText(string.format(L["RSVPs · %d going · %d declined · %d maybe"],attendance.yes,attendance.no,attendance.maybe))
             local _,base=ns.Features:FormatRecord(selected);f.detailText:SetText(display(base.."\n"..table.concat(lines,"\n")));f.detailChild:SetHeight(math.max(68,f.detailText:GetStringHeight()+8))
         end
-        for _,entry in ipairs({{"Zusagen","yes"},{"Absagen","no"},{"Vielleicht","maybe"}}) do local status=entry[2]
-            add(entry[1],function() if selected then local v=values();S:Action(function() return ns.Features:RespondEvent(selected.id,status,v[4],v[5]) end,"Anmeldung gespeichert.") end end,selected~=nil)
+        for _,entry in ipairs({{L["Attend"],"yes"},{L["Decline event"],"no"},{L["Maybe"],"maybe"}}) do local status=entry[2]
+            add(entry[1],function() if selected then local v=values();S:Action(function() return ns.Features:RespondEvent(selected.id,status,v[4],v[5]) end,L["RSVP saved."]) end end,selected~=nil)
         end
-        add("Teilnehmer einladen",function() if selected then S:Action(function() return ns.Features:InviteEvent(selected.id,values()[6]) end,"Gruppeneinladung angefordert.") end end,own(selected) and ns.Features:CanLeadGroup())
-        add("Anmeldungen kopieren",function() if selected then local out={};for _,r in ipairs(ns.Features:EventRoster(selected.id).players) do out[#out+1]=r.owner..";"..r.fields[2]..";"..r.fields[3]..";"..r.fields[4] end;S:ShowCopy("Termin – bekannte Anmeldungen",table.concat(out,"\n")) end end,selected~=nil)
+        add(L["Invite attendee"],function() if selected then S:Action(function() return ns.Features:InviteEvent(selected.id,values()[6]) end,L["Group invite requested."]) end end,own(selected) and ns.Features:CanLeadGroup())
+        add(L["Copy RSVPs"],function() if selected then local out={};for _,r in ipairs(ns.Features:EventRoster(selected.id).players) do out[#out+1]=r.owner..";"..r.fields[2]..";"..r.fields[3]..";"..r.fields[4] end;S:ShowCopy(L["Event – reported RSVPs"],table.concat(out,"\n")) end end,selected~=nil)
     elseif self.tab=="groups" then
-        for _,entry in ipairs({{"Ich suche","looking"},{"Wir brauchen","need"}}) do local mode=entry[2]
-            add(entry[1],function() local v=values();S:Action(function() return ns.Features:PostGroup(mode,v[1],v[2],v[3],v[4],v[5]) end,"Gruppeneintrag gespeichert.") end)
+        for _,entry in ipairs({{L["Looking for group"],"looking"},{L["Looking for more"],"need"}}) do local mode=entry[2]
+            add(entry[1],function() local v=values();S:Action(function() return ns.Features:PostGroup(mode,v[1],v[2],v[3],v[4],v[5]) end,L["Group listing saved."]) end)
         end
-        add("Anfrage senden",function() if selected then local v=values();S:Action(function() return ns.Features:RequestGroup(selected.id,v[2],v[5]) end,"Anfrage gespeichert; Freigabe wie angezeigt. Niemand wurde eingeladen.") end end,selected~=nil and not own(selected))
-        add("Meine Anfragen",function() S:ShowTab("requests") end)
-        add("Eintrag schließen",function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,"Gruppeneintrag geschlossen.") end end,own(selected) or false)
+        add(L["Send request"],function() if selected then local v=values();S:Action(function() return ns.Features:RequestGroup(selected.id,v[2],v[5]) end,L["Request saved with the sharing settings shown. No one was invited."]) end end,selected~=nil and not own(selected))
+        add(L["My requests"],function() S:ShowTab("requests") end)
+        add(L["Close listing"],function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,L["Group listing closed."]) end end,own(selected) or false)
     elseif self.tab=="requests" then
         local group=selected and ns.Features:Find(selected.fields[1]);local mayRespond=selected~=nil and own(group)
-        add("Bestätigen",function() if selected then S:Action(function() return ns.Features:RespondGroup(selected.id,true,values()[1]) end,"Anfrage bestätigt. Einladung bleibt eine eigene Aktion.") end end,mayRespond)
-        add("Ablehnen",function() if selected then S:Action(function() return ns.Features:RespondGroup(selected.id,false,values()[1]) end,"Anfrage abgelehnt.") end end,mayRespond)
-        add("Zurückziehen",function() if selected then S:Action(function() return ns.Features:WithdrawGroup(selected.id) end,"Eigene Anfrage zurückgezogen.") end end,own(selected) or false)
+        add(L["Confirm"],function() if selected then S:Action(function() return ns.Features:RespondGroup(selected.id,true,values()[1]) end,L["Request confirmed. Send the invite separately."]) end end,mayRespond)
+        add(L["Decline"],function() if selected then S:Action(function() return ns.Features:RespondGroup(selected.id,false,values()[1]) end,L["Request declined."]) end end,mayRespond)
+        add(L["Withdraw"],function() if selected then S:Action(function() return ns.Features:WithdrawGroup(selected.id) end,L["Request withdrawn."]) end end,own(selected) or false)
         local me=ns.Features:Self();local mayInvite=selected and group and ns.Features:RequestState(selected.id)=="accepted" and ((group.fields[1]=="need" and own(group)) or (group.fields[1]=="looking" and selected.owner==me))
-        add("Gruppe einladen",function() if selected then S:Action(function() return ns.Features:InviteGroup(selected.id) end,"Native Gruppeneinladung angefordert.") end end,mayInvite and ns.Features:CanLeadGroup())
+        add(L["Invite to group"],function() if selected then S:Action(function() return ns.Features:InviteGroup(selected.id) end,L["WoW group invite requested."]) end end,mayInvite and ns.Features:CanLeadGroup())
     elseif self.tab=="polls" then
         if selected then
             local result=ns.Features:PollResults(selected.id);local lines={}
-            for i,option in ipairs(result.options) do lines[#lines+1]=string.format("%d. %s · %d Stimmen",i,option.label,option.count) end
-            f.detailSource:SetText(result.total.." bekannte Charakterstimmen · "..(result.closed and "beendet" or "offen"));f.detailText:SetText(display(table.concat(lines,"\n")));f.detailChild:SetHeight(math.max(68,f.detailText:GetStringHeight()+8))
+            for i,option in ipairs(result.options) do lines[#lines+1]=string.format(L["%d. %s · Votes %d"],i,option.label,option.count) end
+            f.detailSource:SetText(string.format(L["Character votes reported: %d · %s"],result.total,result.closed and L["closed"] or L["open"]));f.detailText:SetText(display(table.concat(lines,"\n")));f.detailChild:SetHeight(math.max(68,f.detailText:GetStringHeight()+8))
         end
-        add("Umfrage erstellen",function() local v=values();local options={};for option in (v[2]..";"):gmatch("(.-);") do options[#options+1]=ns.Trim(option) end;S:Action(function() return ns.Features:CreatePoll(v[1],options,v[3]) end,"Umfrage erstellt.") end)
-        add("Abstimmen",function() if selected then S:Action(function() return ns.Features:CastVote(selected.id,values()[4]) end,"Stimme gespeichert.") end end,selected~=nil and not ns.Features:PollResults(selected.id).closed)
-        add("Ergebnis kopieren",function() if selected then local result=ns.Features:PollResults(selected.id);local out={selected.fields[1],result.total.." bekannte Stimmen"};for _,option in ipairs(result.options) do out[#out+1]=option.label..": "..option.count end;S:ShowCopy("Umfrage",table.concat(out,"\n")) end end,selected~=nil)
-        add("Umfrage entfernen",function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,"Eigene Umfrage entfernt.") end end,own(selected) or false)
-    elseif self.tab=="craft" then add("Angebot posten",function() local v=values(); S:Action(function() return ns.Features:OfferCraft(v[1],v[2]) end,"Handwerkseintrag gespeichert; Weitergabe gemäß Formularfreigabe.") end)
-        add("Rezepte & Scan",function() if ns.AllianceUI then ns.AllianceUI:Toggle("craft") end end)
+        add(L["Create poll"],function() local v=values();local options={};for option in (v[2]..";"):gmatch("(.-);") do options[#options+1]=ns.Trim(option) end;S:Action(function() return ns.Features:CreatePoll(v[1],options,v[3]) end,L["Poll created."]) end)
+        add(L["Vote"],function() if selected then S:Action(function() return ns.Features:CastVote(selected.id,values()[4]) end,L["Vote saved."]) end end,selected~=nil and not ns.Features:PollResults(selected.id).closed)
+        add(L["Copy results"],function() if selected then local result=ns.Features:PollResults(selected.id);local out={selected.fields[1],string.format(L["Votes reported: %d"],result.total)};for _,option in ipairs(result.options) do out[#out+1]=option.label..": "..option.count end;S:ShowCopy(L["Poll"],table.concat(out,"\n")) end end,selected~=nil)
+        add(L["Delete poll"],function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,L["Poll deleted."]) end end,own(selected) or false)
+    elseif self.tab=="craft" then add(L["Post offer"],function() local v=values(); S:Action(function() return ns.Features:OfferCraft(v[1],v[2]) end,L["Crafting listing saved. Sharing follows the settings shown."]) end)
+        add(L["Recipes & scan"],function() if ns.AllianceUI then ns.AllianceUI:Toggle("craft") end end)
     end
     local editable=self.tab=="office" or self.tab=="notice" or self.tab=="events" or self.tab=="craft"
     if editable then
-        add("Änderungen sichern",function()
+        add(L["Save changes"],function()
             if not selected then return end local fields={}; local v=values(); for i=1,#definitions[S.tab].fields do fields[i]=v[i] end
             S:Action(function()
                 if S.tab=="events" then return ns.Features:UpdateEvent(selected.id,v[1],v[2],v[3]) end
                 return ns.Features:Update(selected.id,fields)
-            end,"Eintrag aktualisiert.")
+            end,L["Entry updated."])
         end,own(selected) or false)
-        add("Eigenen löschen",function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,"Eigener Eintrag gelöscht.") end end,own(selected) or false)
+        add(L["Delete my entry"],function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,L["Your entry was deleted."]) end end,own(selected) or false)
     end
     if selected and selected.kind and #actions<6 and self.tab~="games" then
-        add("Details kopieren",function()
+        add(L["Copy details"],function()
             local title,detail=ns.Features:FormatRecord(selected)
-            S:ShowCopy(title,tostring(detail).."\n\nVon "..selected.owner.." · "..selected.guild.."\nQuelle: "..source(selected.source))
+            S:ShowCopy(title,tostring(detail).."\n\n"..string.format(L["By %s · %s"],selected.owner,selected.guild).."\n"..string.format(L["Source: %s"],source(selected.source)))
         end)
     end
     self:SetActions(actions); f.hint:SetTextColor(unpack(palette().muted))
@@ -344,8 +347,8 @@ function S:Refresh()
     for _,font in ipairs(self.fonts or {}) do font.object:SetFont(palette().font,font.size); font.object:SetTextColor(unpack(palette().text)) end
     for _,frame in ipairs(self.surfaces or {}) do style(frame) end
     self.window.search:SetFont(palette().font,12); for _,control in ipairs(self.controls) do control.edit:SetFont(palette().font,12) end
-    self.window.title:SetText(single(ns.db.label).." · Verbundzentrale"); self.window.title:SetTextColor(unpack(palette().accent))
-    local status=ns.Services and ns.Services.Status and ns.Services:Status() or "Datenaustausch wird gestartet"
+    self.window.title:SetText(single(ns.db.label).." · "..L["Alliance hub"]); self.window.title:SetTextColor(unpack(palette().accent))
+    local status=ns.Services and ns.Services.Status and ns.Services:Status() or L["Starting sync"]
     self.window.status:SetText(single(status)); self.window.status:SetTextColor(unpack(palette().muted))
     for id,b in pairs(self.window.tabs) do b.label:SetTextColor(unpack(id==self.tab and palette().accent or palette().text)) end
     if ns.Access then
@@ -360,21 +363,21 @@ function S:Refresh()
     self.maxOffset=math.max(0,#self.items-11); self.offset=math.max(0,math.min(self.offset,self.maxOffset)); local f=self.window
     f.scroll:SetMinMaxValues(0,self.maxOffset); f.scroll:SetValue(self.offset); f.scroll:SetShown(self.maxOffset>0)
     f.scroll:GetThumbTexture():SetVertexColor(unpack(palette().accent))
-    f.listTitle:SetText(self.tab=="rooms" and "CHATRÄUME" or self.tab=="map" and "GEBIETE · GEMELDETE SPIELER" or self.tab=="games" and "SELBST GEMELDETER SPIELVERLAUF" or byID[self.tab].label:upper())
+    f.listTitle:SetText(self.tab=="rooms" and L["CHAT ROOMS"] or self.tab=="map" and L["ZONES · REPORTED PLAYERS"] or self.tab=="games" and L["SELF-REPORTED GAME HISTORY"] or byID[self.tab].label:upper())
     if self.tab=="ledger" then local _,guild=ns.Features:Self(); local balance=ns.Features:LedgerBalance(guild)
-        f.listTitle:SetText("BEKANNTE BUCHUNGEN · "..single(guild or "keine Gilde")..": "..single(ns.Features:FormatMoney(balance or 0))) end
+        f.listTitle:SetText(string.format(L["RECORDED ENTRIES · %s: %s"],single(guild or L["no guild"]),single(ns.Features:FormatMoney(balance or 0)))) end
     for i,row in ipairs(f.rows) do
         local item=self.items[i+self.offset]; row.item=item; row:SetShown(item~=nil)
         if item then
             local key=item.id or item.zone; row.background:SetColorTexture(1,1,1,self.selected[self.tab]==key and .10 or i%2==0 and .035 or 0)
             if self.tab=="rooms" then row.title:SetText(display(item.label)); row.meta:SetText(display(item.description))
-            elseif self.tab=="map" then row.title:SetText(display(item.zone)); row.meta:SetText(tostring(item.count).." Spieler · aktuelle Aufenthaltsmeldungen")
+            elseif self.tab=="map" then row.title:SetText(display(item.zone)); row.meta:SetText(string.format(L["Players reported in this zone: %d"],item.count))
             else local title=ns.Features:FormatRecord(item); row.title:SetText(display(title)); row.meta:SetText(single(item.owner).." · "..single(item.guild).." · "..source(item.source)) end
             row.meta:SetTextColor(unpack(palette().muted))
         end
     end
     f.empty:SetShown(#self.items==0)
-    f.count:SetText(#self.items==0 and "Keine Einträge" or string.format("%d–%d von %d · Mausrad zum Scrollen",self.offset+1,math.min(#self.items,self.offset+11),#self.items))
+    f.count:SetText(#self.items==0 and L["No entries"] or string.format(L["%d–%d of %d · Scroll with the mouse wheel"],self.offset+1,math.min(#self.items,self.offset+11),#self.items))
     f.count:SetTextColor(unpack(palette().muted)); f.searchHint:SetShown((f.search:GetText() or "")==""); f.searchHint:SetTextColor(unpack(palette().muted))
     self:RefreshDetails(); self.refreshing=false
 end
@@ -393,7 +396,7 @@ function S:Create()
     f.search=CreateFrame("EditBox",nil,searchBG); f.search:SetPoint("TOPLEFT",8,-5); f.search:SetPoint("BOTTOMRIGHT",-8,5)
     f.search:SetAutoFocus(false); f.search:SetMaxLetters(100); f.search:SetFont(palette().font,12)
     f.search:SetScript("OnTextChanged",function() S.offset=0; S:Refresh() end); f.search:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
-    f.searchHint=label(searchBG,12,8,-7,490); f.searchHint:SetText("Einträge durchsuchen …"); f.listTitle=label(f.left,11,14,-58,510)
+    f.searchHint=label(searchBG,12,8,-7,490); f.searchHint:SetText(L["Search entries…"]); f.listTitle=label(f.left,11,14,-58,510)
     f.rows={}; for i=1,11 do
         local row=CreateFrame("Button",nil,f.left); row:SetPoint("TOPLEFT",14,-81-(i-1)*34); row:SetSize(505,34)
         row.background=row:CreateTexture(nil,"BACKGROUND"); row.background:SetAllPoints(); row.title=label(row,13,5,-3,493); row.meta=label(row,10,5,-20,493)
@@ -408,7 +411,7 @@ function S:Create()
     f.scroll:SetThumbTexture("Interface\\Buttons\\WHITE8X8"); f.scroll:GetThumbTexture():SetSize(7,28)
     f.scroll:SetScript("OnValueChanged",function(_,value) if not S.refreshing then S.offset=math.floor(value+.5); S:Refresh() end end)
     f.left:EnableMouseWheel(true); f.left:SetScript("OnMouseWheel",function(_,delta) S.offset=math.max(0,math.min(S.maxOffset or 0,S.offset-delta*3)); S:Refresh() end)
-    f.empty=label(f.left,12,20,-106,490,true); f.empty:SetText("Noch keine passenden Einträge. Neue Daten können mit dem Formular rechts erstellt werden.")
+    f.empty=label(f.left,12,20,-106,490,true); f.empty:SetText(L["No matching entries. Use the form on the right to create an entry."])
     f.count=label(f.left,11,14,-502,515); f.detailTitle=label(f.right,15,14,-15,274)
     f.detailOwner=label(f.right,10,14,-38,274); f.detailSource=label(f.right,10,14,-54,274)
     f.detailScroll=CreateFrame("ScrollFrame",nil,f.right); f.detailScroll:SetPoint("TOPLEFT",14,-75); f.detailScroll:SetSize(274,68)
@@ -426,7 +429,7 @@ function S:Create()
         b:SetHeight(82); b.label:ClearAllPoints(); b.label:SetPoint("CENTER"); self.fonts[#self.fonts].size=28; b.label:SetFont(palette().font,28); b:Hide(); f.gameCells[i]=b
     end
     f.message=label(f,12,20,-681,860,true); f.message:SetHeight(30)
-    button(f,"Freigaben",90,740,-42,function() if ns.AllianceUI then ns.AllianceUI:Toggle("privacy") end end)
+    button(f,L["Sharing"],90,740,-42,function() if ns.AllianceUI then ns.AllianceUI:Toggle("privacy") end end)
     f:RegisterEvent("UI_SCALE_CHANGED"); f:RegisterEvent("DISPLAY_SIZE_CHANGED"); f:SetScript("OnEvent",function() screenFit(f); S:Refresh() end)
     local elapsed=0
     f:SetScript("OnUpdate",function(_,dt)

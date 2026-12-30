@@ -138,10 +138,10 @@ Settings={
 }
 ChatFrameUtil={SendTell=function(name) whispered=name end}
 local ns={}
-assert(loadfile("GuildLoom/Core.lua"))("GuildLoom",ns)
+assert(loadfile("GuildLoom/Locale.lua"))("GuildLoom",ns); assert(loadfile("GuildLoom/Core.lua"))("GuildLoom",ns)
 assert(loadfile("GuildLoom/Model.lua"))("GuildLoom",ns)
 assert(ns:Initialize())
-ns.Transport={Status=function() return "Verbund bereit" end,
+ns.Transport={Status=function() return "Alliance ready" end,
     Connect=function() connects=connects+1 end,
     OpenChat=function() chats=chats+1 end,
     Reconfigure=function(self) self:Connect() end,RequestRefresh=function() end}
@@ -201,12 +201,12 @@ check(ui.offset==0 and ui.window.rows[1].item.name=="Player01-ForeverPvE" and no
 ui.window.rows[1].scripts.OnClick(ui.window.rows[1])
 check(whispered=="Player01-ForeverPvE","roster click uses native whisper")
 ui.window.search:SetText("no such player")
-check(ui.window.empty:IsShown() and ui.window.empty:GetText():find("Keine",1,true),"empty search state")
+check(ui.window.empty:IsShown() and ui.window.empty:GetText():find(ns.L["No players match. Check your filters and alliance connection."],1,true),"empty search state")
 ui.window.search:SetText("")
 ui:ShowHover()
 check(ui.window.title:GetText()==allianceName.."  ·  31 online" and ui.hover.title:GetText()==ui.window.title:GetText(),
     "hover and roster share the full alliance name and current count")
-check(#ui.hover.rows==14 and ui.hover.footer:GetText():find("17 weitere",1,true),"hover preview is bounded")
+check(#ui.hover.rows==14 and ui.hover.footer:GetText():find(string.format(ns.L["%d more · Scroll for more players · Right-click for actions"],17),1,true),"hover preview is bounded")
 check(ui.hover.headers[2].point[4]==199 and ui.hover.rows[1].level.point[4]==185,"hover headers use explicit column anchors")
 ui.hud.scripts.OnDragStart(ui.hud)
 check(not ui.hud.started,"locked HUD does not drag")
@@ -218,14 +218,14 @@ check(ns.db.position.x==23 and ns.db.position.y==-44,"HUD position persists afte
 check(ns.db.hudAnchor=="free","dragging explicitly leaves minimap docking")
 local save
 for _,obj in ipairs(objects) do
-    if obj.label and obj.label:GetText()=="Speichern" then save=obj end
+    if obj.label and obj.label:GetText()==ns.L["Save"] then save=obj end
 end
 check(save~=nil,"settings save action exists")
 ui.settings:Hide();ui.settings:Show()
 local labelCaption,localHint=false,false
 for _,obj in ipairs(objects) do
-    if obj.kind=="FontString" and obj:GetText()=="Name der Gildenallianz" then labelCaption=true end
-    if obj.kind=="FontString" and obj:GetText():find("lokaler Anzeigename",1,true) and obj:GetText():find("unabhängig",1,true) then localHint=true end
+    if obj.kind=="FontString" and obj:GetText()==ns.L["Alliance name"] then labelCaption=true end
+    if obj.kind=="FontString" and obj:GetText()==ns.L["Your local display name (up to 48 bytes) is independent of the connection. All guilds must use the same alliance ID, channel and guild list."] then localHint=true end
 end
 check(labelCaption and localHint,"alliance name field explains independent local display name")
 local priorNetwork,priorChannel,priorGuilds=ns.db.network,ns.db.channel,table.concat(ns.db.guilds,";")
@@ -256,7 +256,7 @@ save.scripts.OnClick(save)
 check(connects==1 and ns.db.network=="stories-zdf" and ui.settings.error:GetText()~="","invalid settings stay unapplied")
 currentTime=281
 ns.Model:Expire(currentTime)
-check(ui.window.guildSummary:GetText():find("unvollständig",1,true) and not ui.window.rows[1]:IsShown(),"stale roster excluded with visible coverage warning")
+check(ui.window.guildSummary:GetText():find(ns.L["? = no recent update. The roster is incomplete."],1,true) and not ui.window.rows[1]:IsShown(),"stale roster excluded with visible coverage warning")
 -- The standalone fallback must also create and populate its settings panel.
 local model=ns.Model
 local savedGuilds=ns.Copy(ns.db.guilds)
@@ -310,9 +310,9 @@ check(invitationDraft=="/invite "..target and guildInvites==0,"party invitation 
 ui:OpenPlayerMenu(target,ui.hud);local previousFavorite=model:IsFavorite(target);click(ui.playerMenu.actions[3])
 check(model:IsFavorite(target)~=previousFavorite,"favorite menu action persists local preference")
 ui:OpenPlayerMenu(target,ui.hud);click(ui.playerMenu.actions[4]);ui.personalEditor.edit:SetText("Privat: kann tanken")
-click(findButton(ui.personalEditor,"Speichern"));check(model:Note(target)=="Privat: kann tanken","note editor stores actual local annotation")
+click(findButton(ui.personalEditor,ns.L["Save"]));check(model:Note(target)=="Privat: kann tanken","note editor stores actual local annotation")
 ui:OpenPlayerMenu(target,ui.hud);click(ui.playerMenu.actions[5]);ui.personalEditor.edit:SetText("Lokaler Main-OtherRealm")
-click(findButton(ui.personalEditor,"Speichern"));check(model:Main(target)=="Lokaler Main-OtherRealm","main editor preserves full cross-realm identity")
+click(findButton(ui.personalEditor,ns.L["Save"]));check(model:Main(target)=="Lokaler Main-OtherRealm","main editor preserves full cross-realm identity")
 check(not model:SetMain("Lokaler Main-OtherRealm",target),"cyclic main mapping is rejected")
 local network=ns.db.network;ns.db.network="another-network"
 check(model:Note(target)=="" and not model:IsFavorite(target),"private annotations are isolated by alliance network")
@@ -333,19 +333,19 @@ check(model.snapshots.stories.rows[1].note==nil and model.snapshots.stories.rows
 assert(model:SetNote("S Player 04","Privater Suchbegriff"));assert(model:SetMain("S Player 02","S Player 01"))
 ui.window.search:SetText("Suchbegriff")
 check(ui.window.rows[1].item.name=="S Player 04-ForeverPvE" and not ui.window.rows[2]:IsShown(),"roster search includes private notes")
-click(findButton(ui.window,"Filter zurück"))
+click(findButton(ui.window,ns.L["Reset filters"]))
 for _=1,14 do if ui.classToken=="MAGE" then break end;click(ui.window.classFilter) end
 click(ui.window.zoneFilter);ui.window.minLevel:SetText("15");ui.window.maxLevel:SetText("18")
 local filtered=0
 for _,row in ipairs(ui.window.rows) do if row:IsShown() then filtered=filtered+1;check(row.item.class=="MAGE" and row.item.zone=="Westfall" and row.item.level>=15 and row.item.level<=18,"class level zone filters combine") end end
 check(filtered>0,"combined roster filters leave expected matching players")
-ui.window.minLevel:SetText("40");check(ui.window.empty:IsShown() and ui.window.empty:GetText():find("Stufenbereich",1,true),"inverted level range gives clear feedback")
-click(findButton(ui.window,"Filter zurück"));click(ui.window.favoriteFilter)
+ui.window.minLevel:SetText("40");check(ui.window.empty:IsShown() and ui.window.empty:GetText():find(ns.L["Check the level range. Use 1–255 and keep the minimum at or below the maximum."],1,true),"inverted level range gives clear feedback")
+click(findButton(ui.window,ns.L["Reset filters"]));click(ui.window.favoriteFilter)
 for _,row in ipairs(ui.window.rows) do if row:IsShown() then check(model:IsFavorite(row.item.name),"favorites filter includes only personal favorites") end end
-click(findButton(ui.window,"Filter zurück"));click(ui.window.headers.level);check(ui.window.rows[1].item.level==11,"level column sorts ascending")
+click(findButton(ui.window,ns.L["Reset filters"]));click(ui.window.headers.level);check(ui.window.rows[1].item.level==11,"level column sorts ascending")
 click(ui.window.headers.level);check(ui.window.rows[1].item.level==30,"repeated column click reverses sorting")
 click(ui.window.altFilter);check(#model:RosterRows({collapseAlts=true},currentTime)==39,"local main/twink mapping collapses only requested display")
-click(findButton(ui.window,"Filter zurück"))
+click(findButton(ui.window,ns.L["Reset filters"]))
 local hovered=ui.window.rows[1];hovered.mouseOver=true;local fixedName=hovered.item.name
 assert(model:Replace("stories",fixture("AAA",1),"Reporter",currentTime,"local"))
 check(hovered.item.name==fixedName and ui.pendingRosterRefresh,"roster row under pointer remains stable during refresh")
@@ -360,9 +360,9 @@ check(total==17,"more than fourteen active guilds are all reachable by hover scr
 local tags={};for _,guild in ipairs(ns.db.guilds) do local tag=model:GuildTag(guild);check(not tags[tag],"generic guild tags stay distinct");tags[tag]=true end
 ui.hover:Hide();ns.db.guilds=savedGuilds;model:Reset()
 local optionOpens=0;ns.AllianceUI={Toggle=function() optionOpens=optionOpens+1 end}
-click(findButton(ui.window,"Verbundoptionen"))
+click(findButton(ui.window,ns.L["Alliance options"]))
 local settingsOptions
-for _,obj in ipairs(objects) do if obj.label and obj.label:GetText()=="Verbundoptionen" and obj.parent~=ui.window then settingsOptions=obj end end
+for _,obj in ipairs(objects) do if obj.label and obj.label:GetText()==ns.L["Alliance options"] and obj.parent~=ui.window then settingsOptions=obj end end
 click(settingsOptions);check(optionOpens==2,"alliance options reachable from roster and settings")
 ns.AllianceUI=nil
 Settings=nil

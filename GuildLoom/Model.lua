@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 local M = { TTL=180, snapshots={}, individuals={} }
 ns.Model = M
 local classes = { WARRIOR=true, PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=true,
@@ -10,7 +11,7 @@ function M:Reset() self.snapshots,self.individuals = {},{} end
 function M:PersonalRow(name,home,main,role,level,class,zone,status)
     if not name or not ns:GuildName(home) or not main or not level or level<1 or level>255 or level~=math.floor(level)
         or not classes[class] or not states[status] or type(zone)~="string" or #zone>160 or zone:find("[|%c]") then return end
-    local label=role=="guest" and "Gast" or (name==main and "Ohne Gilde" or "Twink · "..self:DisplayName(main))
+    local label=role=="guest" and L["Guest"] or (name==main and L["Guildless"] or string.format(L["Alt · %s"],self:DisplayName(main)))
     self.individuals[name:lower()]={name=name,guild=home,main=main,level=level,class=class,zone=zone,status=status,
         affiliation=label,source="individual",reporter=name,time=nowValue()}
     ns:Changed()
@@ -121,17 +122,17 @@ function M:Personal()
 end
 function M:IsFavorite(name) local full=ns:CanonicalName(name);return full and self:Personal().favorites[full:lower()]==true or false end
 function M:SetFavorite(name,value)
-    local full=ns:CanonicalName(name);if not full then return nil,"Ungültiger Charaktername." end
+    local full=ns:CanonicalName(name);if not full then return nil,L["Invalid character name."] end
     local favorites=self:Personal().favorites
-    if value and not favorites[full:lower()] then local n=0;for _ in pairs(favorites) do n=n+1 end;if n>=1000 then return nil,"Maximal 1000 Favoriten je Verbund." end end
+    if value and not favorites[full:lower()] then local n=0;for _ in pairs(favorites) do n=n+1 end;if n>=1000 then return nil,L["Up to 1,000 favorites per alliance."] end end
     self:Personal().favorites[full:lower()]=value and true or nil;ns:Changed();return true
 end
 function M:Note(name) local full=ns:CanonicalName(name);local value=full and self:Personal().notes[full:lower()];return type(value)=="string" and value or "" end
 function M:SetNote(name,value)
     local full=ns:CanonicalName(name)
-    if not full or type(value)~="string" or #value>256 or value:find("[%c]") then return nil,"Notiz: maximal 256 Bytes ohne Steuerzeichen." end
+    if not full or type(value)~="string" or #value>256 or value:find("[%c]") then return nil,L["Notes can contain up to 256 bytes without control characters."] end
     local notes=self:Personal().notes
-    if value~="" and not notes[full:lower()] then local n=0;for _ in pairs(notes) do n=n+1 end;if n>=1000 then return nil,"Maximal 1000 private Notizen je Verbund." end end
+    if value~="" and not notes[full:lower()] then local n=0;for _ in pairs(notes) do n=n+1 end;if n>=1000 then return nil,L["Up to 1,000 private notes per alliance."] end end
     notes[full:lower()]=value~="" and value or nil;ns:Changed();return true
 end
 function M:Main(name)
@@ -145,20 +146,20 @@ function M:Main(name)
     end
 end
 function M:SetMain(name,value)
-    local full=ns:CanonicalName(name);if not full or type(value)~="string" then return nil,"Ungültiger Charaktername." end
+    local full=ns:CanonicalName(name);if not full or type(value)~="string" then return nil,L["Invalid character name."] end
     local mains=self:Personal().mains;local target=value~="" and ns:CanonicalName(value) or nil
-    if value~="" and not target then return nil,"Main als Name-Realm angeben." end
+    if value~="" and not target then return nil,L["Enter your main as Name-Realm."] end
     if target then
         local cursor=target;local seen={}
         for depth=1,32 do
-            if cursor:lower()==full:lower() or seen[cursor:lower()] then return nil,"Die Zuordnung würde einen Kreis erzeugen." end
+            if cursor:lower()==full:lower() or seen[cursor:lower()] then return nil,L["This link would create a loop."] end
             seen[cursor:lower()]=true
             local nextName=mains[cursor:lower()];if not nextName then break end
-            if depth==32 then return nil,"Die Main-Zuordnung ist zu lang." end
-            cursor=ns:CanonicalName(nextName);if not cursor then return nil,"Ungültige vorhandene Zuordnung." end
+            if depth==32 then return nil,L["This chain of main characters is too long."] end
+            cursor=ns:CanonicalName(nextName);if not cursor then return nil,L["Invalid existing link."] end
         end
     end
-    if target and not mains[full:lower()] then local n=0;for _ in pairs(mains) do n=n+1 end;if n>=1000 then return nil,"Maximal 1000 Main-Zuordnungen je Verbund." end end
+    if target and not mains[full:lower()] then local n=0;for _ in pairs(mains) do n=n+1 end;if n>=1000 then return nil,L["Up to 1,000 main character links per alliance."] end end
     mains[full:lower()]=target;ns:Changed();return true
 end
 function M:DisplayName(name)

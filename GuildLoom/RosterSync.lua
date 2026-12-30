@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 -- D = guild, revision, base ("0" for full), observation time, part, total, data.
 -- Q = guild, intended responder. No delta is applied to an unknown baseline.
 local S = {}
@@ -159,7 +160,7 @@ function S:Send(guild,rows,generated,target,batchKey,legacy,reporter)
         if last and data=="" and stamp-last.sent<10 then return true end
         state={id=id,rows=current,full=last and last.full or stamp,sent=stamp}
     end
-    if not frames then t.problem="Roster zu groß für Übertragung"; return false end
+    if not frames then t.problem=L["Roster too large to send"]; return false end
     if not t:QueuePackets(frames,target and "WHISPER" or "GUILD",target,batchKey) then return false end
     self.sent[key]=state
     return true

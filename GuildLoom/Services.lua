@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 
 -- Independent, report-only record transport. No received record grants a role
 -- or permission. Payloads are length-prefixed data, never executable Lua.
@@ -199,7 +200,7 @@ function S:Queue(packets, distribution, target, key, done)
     if ns.Access and (blocked() or distribution~="WHISPER" or not confirmed(distribution,target)) then return false end
     if key then for _,b in ipairs(self.queue) do if b.key==key then return true end end end
     if #self.queue>=MAX_QUEUE_BATCHES or self.frames+#packets>MAX_QUEUE_FRAMES then
-        self.problem="Abgleich wartet auf freie Sendekapazitaet"
+        self.problem=L["Waiting for available bandwidth to sync"]
         return false
     end
     self.queue[#self.queue+1]={packets=packets,index=1,distribution=distribution,target=target,key=key,done=done}
@@ -271,7 +272,7 @@ function S:Schedule(record, raw, distribution)
         -- The durable feature store is the backlog. A bounded replay cursor
         -- recovers accepted records rather than silently dropping a full queue.
         self.replayDirty=true
-        self.problem="Aenderungen warten auf Hintergrundabgleich"
+        self.problem=L["Changes queued for background sync"]
         return false
     end
     self.tasks[key]={record=record,raw=raw,routes=self:Routes(distribution,record.guild),nextRoute=1}
@@ -297,7 +298,7 @@ function S:Pump()
     if blocked() or not self.queue[1] or not C_ChatInfo or not C_ChatInfo.SendAddonMessage then return end
     local b=self.queue[1]
     if (ns.Access and b.distribution~="WHISPER") or (b.record and not deliverable(b.record,b)) or (b.distribution=="WHISPER" and not confirmed("WHISPER",b.target)) then
-        self.problem="Partner nicht erreichbar; gespeicherte Daten werden erneut abgeglichen"
+        self.problem=L["Peer unavailable. Saved data will sync again"]
         self.frames=self.frames-(#b.packets-b.index+1)
         table.remove(self.queue,1)
         if b.done then b.done(false) end
@@ -310,12 +311,12 @@ function S:Pump()
         if b.index>#b.packets then table.remove(self.queue,1); if b.done then b.done(true) end end
     elseif ok and (result==3 or result==8 or result==11) then
         self.nextSend=now()+(result==11 and 3 or 1.5)
-        self.problem="WoW drosselt den Datenabgleich; Fortsetzung folgt"
+        self.problem=L["WoW is throttling sync. It will resume automatically"]
     else
         -- Keep the batch and cursor for transient refusal. Reconnect/page
         -- retries supply durable data if the endpoint disappears altogether.
         self.nextSend=now()+5
-        self.problem="Datenversand pausiert ("..tostring(ok and result or "API")..")"
+        self.problem=string.format(L["Sending paused (%s)"],tostring(ok and result or "API"))
     end
 end
 local function recordsFor(mode,route)
@@ -546,7 +547,7 @@ function S:Start()
     self:Reconfigure()
     if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
         local ok,result=pcall(C_ChatInfo.RegisterAddonMessagePrefix,self.PREFIX)
-        if not ok or (result~=0 and result~=true) then self.problem="Suite-Praefix konnte nicht registriert werden" end
+        if not ok or (result~=0 and result~=true) then self.problem=L["Could not register the alliance hub message prefix"] end
     end
     if C_Timer and C_Timer.NewTicker then self.ticker=C_Timer.NewTicker(0.25,function() S:Tick() end) end
 end
@@ -558,11 +559,11 @@ function S:OnEvent(event,...)
     elseif event=="PLAYER_GUILD_UPDATE" then self:Reconfigure() end
 end
 function S:Status()
-    if not self.started then return "Datenabgleich nicht gestartet" end
-    if blocked() then return "Datenabgleich pausiert" end
+    if not self.started then return L["Sync has not started"] end
+    if blocked() then return L["Sync paused"] end
     if self.problem then return self.problem end
     if self.frames>0 or next(self.tasks) or next(self.requests) or next(self.replies) or self.replay then
-        return "Datenabgleich laeuft ("..self.frames.." Pakete)"
+        return string.format(L["Sync in progress · Packets: %d"],self.frames)
     end
-    return "Datenabgleich bereit"
+    return L["Ready to sync"]
 end
