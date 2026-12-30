@@ -12,6 +12,7 @@ ns.DEFAULTS = {
     channel = "GuildLoomStoriesZDF", guilds = { "stories", "ZDF Fernsehgarten" },
     contacts = {}, style = "modern", locked = true, scale = 1, hud = true,
     shareRoster = true, hudAnchor = "minimap", sharing = {}, chatTab = 0, chatEmoji = true, officerSound = true,
+    compactChat = true, chatLabel = "",
     position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 },
 }
 
@@ -162,6 +163,14 @@ local function sharingKey(c)
     end
     return table.concat(denied, "\030")
 end
+-- The label is local display text, never an address or a format string.
+function ns:ChatLabel(value)
+    -- WoW interprets a colon between numbers as a community link.
+    if type(value)~="string" or #value>64 or value:find("[%c|%%:%[%]]") then return end
+    value=trim(value)
+    local _,length=value:gsub("[^\128-\191]","")
+    if length<=16 then return value end
+end
 function ns:ValidateConfig(candidate)
     if type(candidate) ~= "table" then return nil, L["Invalid settings."] end
     local c = copy(candidate)
@@ -205,6 +214,10 @@ function ns:ValidateConfig(candidate)
     if type(c.chatTab) ~= "number" or c.chatTab ~= math.floor(c.chatTab) or c.chatTab < 0 or c.chatTab > 50 then
         return nil, L["Invalid chat window."]
     end
+    if c.compactChat==nil then c.compactChat=true end
+    if c.chatLabel==nil then c.chatLabel="" end
+    c.chatLabel=self:ChatLabel(c.chatLabel)
+    if not c.chatLabel then return nil,L["Use up to 16 characters for the chat label. Avoid brackets, colons, percent signs and vertical bars."] end
     seen = {}
     local contacts = {}
     for _, contact in ipairs(c.contacts) do
@@ -222,7 +235,7 @@ function ns:ValidateConfig(candidate)
     if not c.scale or c.scale ~= c.scale or c.scale < 0.6 or c.scale > 2 then
         return nil, L["Set the HUD scale between 0.6 and 2.0."]
     end
-    for _, k in ipairs({ "locked", "hud", "shareRoster", "chatEmoji", "officerSound" }) do
+    for _, k in ipairs({ "locked", "hud", "shareRoster", "chatEmoji", "compactChat", "officerSound" }) do
         if type(c[k]) ~= "boolean" then return nil, string.format(L["Invalid option: %s"],k) end
     end
     local p = c.position
@@ -268,6 +281,8 @@ function ns:ApplyConfig(candidate)
     local old = self.db
     self.db = checked
     GuildLoomDB = checked
+    if self.ChatStyle and old and (old.compactChat~=checked.compactChat or old.chatLabel~=checked.chatLabel
+        or old.style~=checked.style or old.label~=checked.label) then self.ChatStyle:RefreshEditor() end
     local connectionChanged=not old or old.network~=checked.network or old.channel~=checked.channel or old.shareRoster~=checked.shareRoster
         or sharingKey(old)~=sharingKey(checked)
         or table.concat(old.guilds,"\031")~=table.concat(checked.guilds,"\031") or table.concat(old.contacts,"\031")~=table.concat(checked.contacts,"\031")

@@ -178,8 +178,12 @@ function G:Ready(room)
                 return false
             end
             state.secured=true
+            -- Only our own immediate acknowledgement is routine. A later
+            -- password change by a player should still appear in chat.
+            state.passwordNoticeUntil=now()+5
             local applied,result=pcall(SetChannelPassword,state.name,key)
             if not applied or result==false or state.failed then
+                state.passwordNoticeUntil=nil
                 reject(state,L["WoW rejected password protection. Check your access."])
                 return false
             end

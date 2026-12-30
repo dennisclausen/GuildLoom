@@ -10,6 +10,7 @@ local live=false
 local pendingSlash
 function ns:AccessChanged(active)
     pendingSlash=nil
+    if ns.ChatStyle then ns.ChatStyle:RefreshEditor() end
     if ns.Emoji then ns.Emoji:Close() end
     if ns.Model then ns.Model:Reset() end
     if not active then
@@ -53,6 +54,7 @@ local function start()
     end
     started = true
     if ns.Emoji then ns.Emoji:Start() end
+    if ns.ChatStyle then ns.ChatStyle:Start() end
     if not ns.Access:Start() then
         if ns.Welcome then ns.Welcome:OnLogin() else ns.AccessUI:Open() end
     end
@@ -84,6 +86,7 @@ frame:SetScript("OnEvent",function(_,event,...)
     elseif initialized then
         if event == "PLAYER_LOGIN" then start() end
         if started then
+            if event=="UPDATE_CHAT_WINDOWS" and ns.ChatStyle then ns.ChatStyle:WatchFrames() end
             if event=="PLAYER_LOGOUT" then
                 pendingSlash=nil
                 if ns.AccessUI.ClearSecrets then ns.AccessUI:ClearSecrets() end

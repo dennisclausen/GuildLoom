@@ -16,6 +16,7 @@ Crypto.lua
 Access.lua
 ChatGuard.lua
 Emoji.lua
+ChatStyle.lua
 Protocol.lua
 Model.lua
 RosterSync.lua

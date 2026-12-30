@@ -128,18 +128,20 @@ end
 -- with the membership too, so another faction cannot discard these opt-outs.
 function A:SavePreferences(c)
     if self.account and c.network==self.account.id then
-        self.account.preferences={contacts=ns.Copy(c.contacts),sharing=ns.Copy(c.sharing),shareRoster=c.shareRoster}
+        self.account.preferences={contacts=ns.Copy(c.contacts),sharing=ns.Copy(c.sharing),shareRoster=c.shareRoster,
+            chatLabel=c.chatLabel}
     end
 end
 local function config(a)
     local c=ns.Copy(ns.db)
     c.label,c.guilds,c.network,c.channel=a.label,ns.Copy(a.guilds),a.id,a.channel
     if ns.db.network~=a.id then
-        c.contacts={}
+        c.contacts,c.chatLabel={},""
         if a.preferences~=nil then
             local p=a.preferences
             if type(p)~="table" then return end
             c.contacts,c.sharing,c.shareRoster=p.contacts,p.sharing,p.shareRoster
+            c.chatLabel=ns:ChatLabel(p.chatLabel) or ""
         end
         if ns.recoveredSettings then c.shareRoster=false end
     end
