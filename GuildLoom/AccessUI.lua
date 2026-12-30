@@ -44,7 +44,7 @@ local function field(parent,title,x,y,width,secret,multiline)
     else edit:SetPoint("TOPLEFT",8,-5);edit:SetPoint("BOTTOMRIGHT",-8,5) end
     edit:SetFont(widgets().theme().font,13,"");edit:SetAutoFocus(false);edit:SetMultiLine(multiline or false)
     edit:SetMaxLetters(secret and 65535 or (multiline and 2400 or 120))
-    if edit.SetPassword then edit:SetPassword(secret or false) end
+    if secret and edit.SetPassword then edit:SetPassword(true) end
     edit:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
     if not multiline then edit:SetScript("OnEnterPressed",function(self) self:ClearFocus() end) end
     V.inputs=V.inputs or {};V.inputs[#V.inputs+1]=edit
@@ -55,17 +55,37 @@ local function guilds(value)
     local result={};for part in (value or ""):gmatch("[^\r\n;,]+") do local name=ns.Trim(part);if name~="" then result[#result+1]=name end end;return result
 end
 local function master(value) return type(value)=="string" and #value==64 and value:match("^[a-fA-F0-9]+$")~=nil end
+local function keyText(edit)
+    local value=edit:GetText()
+    if issecretvalue and issecretvalue(value) then return "" end
+    return ns.Trim(value)
+end
 local function masterField(panel,title,y)
-    local edit,caption=field(panel,title,20,y,476,true)
+    local edit,caption,bg=field(panel,title,20,y,476,true)
     panel.master=edit
+    -- Forever can keep displaying asterisks after changing the password flag.
+    -- Never unmask the original input. Use a temporary, plain copy instead.
+    local preview=CreateFrame("EditBox",nil,bg)
+    preview:SetAutoFocus(false);preview:Hide()
+    preview:SetPoint("TOPLEFT",8,-5);preview:SetPoint("BOTTOMRIGHT",-8,5)
+    preview:SetFont(widgets().theme().font,13,"");preview:SetMaxLetters(64)
+    V.inputs[#V.inputs+1]=preview
+    panel.preview=preview
     local function mask()
         if not panel.revealed then return end
-        if edit.SetPassword then edit:SetPassword(true) end
+        -- Both ClearFocus and Hide may call this handler again.
         panel.revealed=nil
+        preview:SetText("");preview:ClearFocus();preview:Hide()
+        bg:SetWidth(476);edit:Show();panel.generate:Show()
         panel.showKey.label:SetText(L["Show key"])
         V:Message(true,"")
     end
     panel.mask=mask
+    preview:SetScript("OnEditFocusLost",mask)
+    preview:SetScript("OnEscapePressed",mask)
+    preview:SetScript("OnEnterPressed",mask)
+    preview:SetScript("OnHide",mask)
+    preview:SetScript("OnTextChanged",function(_,userInput) if userInput then mask() end end)
     panel.generate=button(panel,L["Generate in WoW"],508,y+23,177,function()
         mask()
         if panel.apply then V.rotateKey=nil;panel.apply.label:SetText(L["Prepare key rotation"]) end
@@ -73,16 +93,18 @@ local function masterField(panel,title,y)
     end)
     panel.generate:SetEnabled(type(edit.SetPassword)=="function")
     panel.showKey=button(panel,L["Show key"],697,y+23,133,function()
-        if panel.revealed then mask();edit:ClearFocus();return end
-        if not edit.SetPassword or not master(ns.Trim(edit:GetText())) then return end
+        if panel.revealed then mask();return end
+        local value=keyText(edit)
+        if not edit.SetPassword or not master(value) then return end
+        edit:ClearFocus();edit:Hide();panel.generate:Hide();bg:SetWidth(665)
         panel.revealed=true
-        edit:SetPassword(false);edit:SetFocus();edit:HighlightText()
+        preview:SetText(value);preview:Show();preview:SetFocus();preview:HighlightText()
         panel.showKey.label:SetText(L["Hide"])
         V:Message(true,L["Press Ctrl+C to copy. Save the key privately, then hide it. Clipboard history may retain a copy."])
     end)
     local function changed()
         mask()
-        local value=ns.Trim(edit:GetText())
+        local value=keyText(edit)
         caption:SetText(string.format(L["%s · %d/64"],title,#value))
         panel.showKey:SetEnabled(type(edit.SetPassword)=="function" and master(value))
         if panel==V.panels.rotate then
@@ -91,8 +113,6 @@ local function masterField(panel,title,y)
         end
     end
     edit:SetScript("OnTextChanged",changed)
-    edit:SetScript("OnEditFocusLost",mask)
-    edit:SetScript("OnEscapePressed",function() mask();edit:ClearFocus() end)
     changed()
 end
 local function namedTarget(value)
@@ -104,12 +124,14 @@ function V:Message(ok,value)
 end
 function V:ClearSecrets()
     ns.MasterKeyUI:Cancel()
-    self.pendingCode=nil;self.rotateKey=nil;self.leaveConfirmed=nil
+    self:InvalidateCode()
+    self.rotateKey=nil;self.leaveConfirmed=nil
+    for _,panel in pairs(self.panels or {}) do if panel.preview then panel.mask() end end
     for _,edit in ipairs(self.secrets or {}) do edit:SetText("");edit:ClearFocus() end
 end
 function V:InvalidateCode()
     self.pendingCode=nil
-    if self.copy then self.copy.edit:SetText("");self.copy:Hide() end
+    if self.copy then self.copy:Hide();self.copy.edit:SetText("") end
 end
 function V:SelectKind(kind)
     if kind==self.kind then return end
@@ -127,7 +149,6 @@ function V:Close()
     self:ClearSecrets()
     for _,edit in ipairs(self.inputs or {}) do edit:SetText("");edit:ClearFocus() end
     for _,panel in pairs(self.panels or {}) do panel:Hide() end
-    if self.copy then self.copy:Hide();self.copy.edit:SetText("") end
     self.members=nil
     local members=self.panels and self.panels.members
     for _,row in ipairs(members and members.rows or {}) do row.item=nil;row:Hide() end
@@ -144,24 +165,27 @@ function V:Call(method,...)
     return ok,message
 end
 function V:ShowCode()
-    if not self.pendingCode then self:Message(false,L["Issue an invitation key first."]);return end
+    if (issecretvalue and issecretvalue(self.pendingCode)) or not self.pendingCode then self:Message(false,L["Issue an invitation key first."]);return end
     if not self.copy then
         local f=surface("Frame","GuildLoomAccessCopy",self.window);self.copy=f
         f:SetSize(710,230);f:SetPoint("CENTER");f:SetFrameStrata("FULLSCREEN_DIALOG");f:EnableMouse(true)
         label(f,L["Private invitation key"],18,16,670,18)
         label(f,L["Share this key privately with the intended recipient. Keep it out of WoW chat, screenshots, public profiles and bug reports."],18,48,670,12,42)
-        f.edit=field(f,L["Full key · Ctrl+A / Ctrl+C"],18,102,670,true)
+        f.edit=field(f,L["Full key · Ctrl+A / Ctrl+C"],18,102,670,false)
+        f.edit:SetMaxLetters(65535)
+        f.edit:SetScript("OnEscapePressed",function() f:Hide() end)
+        f.edit:SetScript("OnEditFocusLost",function() if f:IsShown() then f:Hide() end end)
+        f.edit:SetScript("OnTextChanged",function(_,userInput) if userInput then f:Hide() end end)
         button(f,L["Select all"],18,187,190,function() f.edit:SetFocus();f.edit:HighlightText() end)
-        button(f,L["Hide"],502,187,186,function() f.edit:SetText("");f:Hide() end)
-        f:SetScript("OnHide",function() f.edit:SetText("") end);f:Hide()
+        button(f,L["Hide"],502,187,186,function() f:Hide() end)
+        f:SetScript("OnHide",function() f.edit:SetText("");f.edit:ClearFocus() end);f:Hide()
     end
-    if self.copy.edit.SetPassword then self.copy.edit:SetPassword(false) end
     self.copy.edit:SetText(self.pendingCode);self.copy:Show();self.copy:Raise()
+    self.copy.edit:SetFocus();self.copy.edit:HighlightText()
 end
 function V:Go(page)
     if api() and api().pending then return end
     self:ClearSecrets();self.selected=nil;self.offset=0;self.page=page
-    if self.copy then self.copy:Hide() end
     self:Message(true,"");self:Refresh()
 end
 function V:Create()
@@ -197,7 +221,7 @@ function V:Create()
     p.code=field(p,L["Invitation key"],20,106,810,true)
     local joinPanel=p
     p.join=button(p,L["Join"],20,176,190,function()
-        local code=ns.Trim(joinPanel.code:GetText())
+        local code=keyText(joinPanel.code)
         joinPanel.code:SetText("");joinPanel.code:ClearFocus()
         if code=="" then V:Message(false,L["Paste the entire invitation key."]);return end
         if code:sub(1,4)=="GL1/" then V:Message(false,L["This old public profile code cannot grant access."]);return end
@@ -213,7 +237,7 @@ function V:Create()
     local createPanel=p
     p.create=button(p,L["Create alliance"],20,352,206,function()
         createPanel.mask();createPanel.master:ClearFocus()
-        local name=ns.Trim(createPanel.name:GetText());local list=guilds(createPanel.guilds:GetText());local key=ns.Trim(createPanel.master:GetText())
+        local name=ns.Trim(createPanel.name:GetText());local list=guilds(createPanel.guilds:GetText());local key=keyText(createPanel.master)
         if name=="" or #name>48 or name:find("[%c|]") then V:Message(false,L["Use 1–48 bytes for the alliance name. Control characters and | are not allowed."]);return end
         if #list<1 or #list>32 then V:Message(false,L["Enter 1–32 guilds."]);return end
         local seen={};for _,g in ipairs(list) do if #g>64 or g:find("[%c|]") or seen[g:lower()] then V:Message(false,L["Use unique guild names of up to 64 bytes each."]);return end;seen[g:lower()]=true end
@@ -276,7 +300,7 @@ function V:Create()
     p.apply=button(p,L["Prepare key rotation"],20,204,330,function()
         rotatePanel.mask();rotatePanel.master:ClearFocus()
         if role()~="admin" then V:Message(false,L["Only administrators can rotate the master key."]);return end
-        local key=ns.Trim(rotatePanel.master:GetText())
+        local key=keyText(rotatePanel.master)
         if not master(key) then V:Message(false,L["The new master key must contain exactly 64 hex digits."]);return end
         if V.rotateKey~=key then V.rotateKey=key;rotatePanel.apply.label:SetText(L["Confirm key rotation"]);V:Message(true,L["Click again to replace the current credentials with the new master key."]);return end
         if V:Call("Rotate",key) then rotatePanel.master:SetText("") end
@@ -308,7 +332,7 @@ function V:Refresh(localNavigation)
     local enabled=active()
     local roleChanged=self.lastRole~=role()
     if roleChanged then
-        self:ClearSecrets();self:InvalidateCode();self.lastRole=role()
+        self:ClearSecrets();self.lastRole=role()
         self.selected,localNavigation=nil,false
     end
     local guide=ns.Welcome and ns.Welcome.step and ns.Welcome
@@ -323,7 +347,7 @@ function V:Refresh(localNavigation)
     end
     for _,font in ipairs(self.fonts or {}) do font.object:SetFont(colors.font,font.size,"");font.object:SetTextColor(unpack(colors.text)) end
     for _,edit in ipairs(self.inputs or {}) do edit:SetFont(colors.font,13,"") end
-    if self.lastActive~=enabled then self:ClearSecrets();self:InvalidateCode();self.page=enabled and "members" or "join";self.lastActive=enabled end
+    if self.lastActive~=enabled then self:ClearSecrets();self.page=enabled and "members" or "join";self.lastActive=enabled end
     if enabled and (self.page=="join" or self.page=="create") then self.page="members" end
     if not enabled and self.page~="join" and self.page~="create" then self.page="join" end
     if self.page=="rotate" and role()~="admin" then self.page="members" end
