@@ -14,6 +14,7 @@ local function fixture(style)
         local f=setmetatable({kind=kind,parent=parent,scripts={},shown=true,enabled=true,width=0,height=0,scale=1,value=0},{__index=M});objects[#objects+1]=f;return f
     end
     for _,key in ipairs({"SetAutoFocus","SetJustifyH","SetClampedToScreen","SetMovable","EnableMouse","EnableMouseWheel","RegisterForDrag","RegisterForClicks","StartMoving","StopMovingOrSizing","SetAllPoints","SetFrameStrata","Raise","SetOrientation","SetValueStep","SetObeyStepOnDrag","SetNumeric","SetTextInsets","RegisterEvent"}) do M[key]=function() end end
+    function M:SetAlpha(value) self.alpha=value end
     function M:SetFont(font,size,flags)
         assert(type(font)=="string" and size>0,"invalid font")
         if self.kind=="EditBox" then assert(type(flags)=="string","bad argument #3 to 'SetFont' (flags expected)") end

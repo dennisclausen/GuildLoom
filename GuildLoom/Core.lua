@@ -12,7 +12,7 @@ ns.DEFAULTS = {
     channel = "GuildLoomStoriesZDF", guilds = { "stories", "ZDF Fernsehgarten" },
     contacts = {}, style = "modern", locked = true, scale = 1, hud = true,
     shareRoster = true, hudAnchor = "minimap", sharing = {}, chatTab = 0, chatEmoji = true, officerSound = true,
-    compactChat = true, chatLabel = "",
+    compactChat = true, chatLabel = "", compactHUD = true, fadeHUD = true,
     position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 },
 }
 
@@ -235,7 +235,9 @@ function ns:ValidateConfig(candidate)
     if not c.scale or c.scale ~= c.scale or c.scale < 0.6 or c.scale > 2 then
         return nil, L["Set the HUD scale between 0.6 and 2.0."]
     end
-    for _, k in ipairs({ "locked", "hud", "shareRoster", "chatEmoji", "compactChat", "officerSound" }) do
+    if c.compactHUD==nil then c.compactHUD=self.DEFAULTS.compactHUD end
+    if c.fadeHUD==nil then c.fadeHUD=self.DEFAULTS.fadeHUD end
+    for _, k in ipairs({ "locked", "hud", "compactHUD", "fadeHUD", "shareRoster", "chatEmoji", "compactChat", "officerSound" }) do
         if type(c[k]) ~= "boolean" then return nil, string.format(L["Invalid option: %s"],k) end
     end
     local p = c.position

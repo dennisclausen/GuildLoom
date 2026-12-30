@@ -510,6 +510,8 @@ if GetLocale and GetLocale() == "deDE" then
         ["Current profile"] = "Aktuelles Profil",
         ["Default chat tab (fallback)"] = "Standardfenster (Ersatz)",
         ["Dock HUD by the minimap"] = "HUD neben der Minimap",
+        ["Compact HUD"] = "Kompaktes HUD",
+        ["Dim HUD until hovered"] = "HUD ohne Mauszeiger abdunkeln",
         ["Favorites"] = "Favoriten",
         ["General settings"] = "Grundeinstellungen",
         ["Group alts"] = "Twinks bündeln",

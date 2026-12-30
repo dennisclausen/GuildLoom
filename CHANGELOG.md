@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **GL-UI, GL-WELCOME** – Show a compact icon and online count by default in both styles. Hover for the full network name and roster. Turn off dimming or bring back the full bar independently in Settings.
+
 ## 1.3.1 – 2026-12-30
 
 - **GL-TOOLS, GL-UI** – Restore personal chat labels on new lines shortened to a number by EllesmereUI Chat 10.2.8. Keep WoW's channel targets and EllesmereUI's visible text aligned. Leave other chats and settings alone.

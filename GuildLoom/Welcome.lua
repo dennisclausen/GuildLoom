@@ -236,8 +236,8 @@ function W:Build(v,surface,label,button)
     local sample=section(options,442,90,394,131)
     caption(sample,L["HUD preview · sample data"],17,14,360,12,nil,"muted")
     self.example=caption(sample,"",17,40,287,15,38,"accent")
-    self.sampleCount=caption(sample,"2",319,40,60,15,nil,"accent")
-    self.sampleDot=ns.UI.Widgets.icon(sample,"thumb",10,"TOPLEFT",337,-45,ns.UI.Widgets.theme("modern").accent)
+    self.sampleIcon=ns.UI.Widgets.icon(sample,"roster",15,"TOPLEFT",319,-42)
+    caption(sample,"2",340,40,36,15,nil,"text")
     for i,player in ipairs({{"60","Mira",L["Thunder Bluff"]},{"42","Toran","Orgrimmar"}}) do
         local y=57+i*22
         caption(sample,player[1],17,y,35,13,nil,"muted")
@@ -454,8 +454,7 @@ function W:Refresh(colors)
         else
             highlight(self.classic,colors)
         end
-        if self.sampleDot then self.sampleDot:SetShown(self.style=="modern") end
-        self.sampleCount:SetText(self.style=="modern" and "2" or "2 ●")
+        if self.sampleIcon then self.sampleIcon:SetVertexColor(unpack(colors.accent)) end
         self.hud.label:SetText(self.showHUD and L["HUD visible"] or L["HUD hidden"])
         self.sharing.label:SetText(self.share and L["Data sharing on"] or L["Data sharing off · chat only"])
         self.disclosure:SetText(self.share and L["Authorized players can see your guild roster, including names, levels, classes, zones, online status and officer flags. Guildless alts share their main character. Published activities can also be shared."]

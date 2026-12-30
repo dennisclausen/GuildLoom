@@ -48,6 +48,7 @@ function Methods:SetBackdropBorderColor(...) self.border={...} end
 function Methods:SetFrameStrata(value) self.strata=value end
 function Methods:GetEffectiveScale() return self.scale*(self.parent and self.parent:GetEffectiveScale() or 1) end
 function Methods:SetScale(value) self.scale=value end
+function Methods:SetAlpha(value) self.alpha=value end
 function Methods:SetMovable(value) self.movable=value end
 function Methods:EnableMouse() end
 function Methods:EnableMouseWheel() end
@@ -176,17 +177,32 @@ for _=1,5 do ui:Refresh() end
 check(#objects==totalObjects,"no new controls or textures on periodic refresh")
 local initialLabel=ns.db.label
 local networkName="G‘schichten aus dem Fernsehgarten"
+check(ns.db.compactHUD and ns.db.fadeHUD,"new profiles default to a minimal, translucent HUD")
 for _,style in ipairs({"modern","classic"}) do
-    ns.db.style=style;ns.db.label=networkName;ui:Refresh()
+    ns.db.style=style;ns.db.label=networkName;ns.db.compactHUD=true;ui:Refresh()
     local wide=style=="modern"
     check(art==window.loomArt and art.mark:IsShown()==wide and window.hub.loomIcon:IsShown()==wide,style.." switches decorations in place")
     check(window.width==(wide and 962 or 760) and window.content.point[4]==(wide and 202 or 0),style.." restores the matching layout")
     check(window.roster:IsShown()==wide and ui.settings.fields.hud.thumb:IsShown()==wide,style.." toggles navigation and switches")
+    local hud=ui.hud
+    local width=hud.width
+    check(hud.symbol:IsShown() and not hud.label:IsShown() and not hud.rule:IsShown() and hud.count:GetText():find("?",1,true),
+        style.." minimal HUD keeps the icon and missing report warning without the title or divider")
+    check(hud.height==24 and width<=64 and hud.alpha==.60,style.." minimal HUD is small and translucent at rest")
+    hud.mouseOver=true;hud.scripts.OnEnter(hud);ui:Refresh()
+    check(hud.alpha==1 and hud.width==width and hud.height==24 and ui.hover:IsShown()
+        and ui.hover.title:GetText():find(networkName,1,true),style.." hover reveals the name at full opacity without resizing the button")
+    hud.mouseOver=false;hud.scripts.OnLeave(hud)
+    check(hud.alpha==.60 and not ui.hover:IsShown(),style.." leaving the HUD returns it to idle")
+    ns.db.label=string.rep("W",48);ui:Refresh()
+    check(hud.width==width and hud.height==24,style.." long network names do not change the minimal HUD footprint")
+    ns.db.label=networkName;ns.db.compactHUD=false;ui:Refresh()
+    check(hud.label:IsShown() and hud.rule:IsShown()==wide and hud.symbol:IsShown()==wide,style.." restores the full HUD in place")
     check(ui.hud.label:GetText()==networkName and ui.hud.label.width>=ui.hud.label:GetUnboundedStringWidth(),style.." HUD displays full network name")
     check(12+ui.hud.label.width<=ui.hud.width-12-ui.hud.count.width-8,style.." name and count have a visible gap")
-    check(ui.hud.width>202 and ui.hud.height==36,style.." full name uses compact one-line HUD")
+    check(ui.hud.width>202 and ui.hud.height==36,style.." full name uses a single line")
     ns.db.label="Bund";ui:Refresh()
-    check(ui.hud.width==202 and ui.hud.height==36,style.." short names keep previous compact size")
+    check(ui.hud.width==202 and ui.hud.height==36,style.." short names keep previous full HUD size")
     UIParent:SetWidth(280);ns.db.scale=2;ns.db.label=string.rep("W",48);ui:Refresh()
     check(ui.hud.width*ns.db.scale<=UIParent:GetWidth()-24,style.." long maximum-length name respects viewport")
     check(ui.hud.label:GetText()==string.rep("W",48) and ui.hud.label.nonSpaceWrap and ui.hud.height>=ui.hud.label.height+16,style.." narrow viewport wraps full name without clipping")
@@ -234,6 +250,10 @@ end
 ui:Refresh()
 check(ui.hud.count.width>=ui.hud.count:GetUnboundedStringWidth(),"wide online counter is measured independently")
 check(12+ui.hud.label.width<=ui.hud.width-12-ui.hud.count.width-8,"large count does not overlap network name")
+ns.db.compactHUD=true;ui:Refresh()
+check(ui.hud.count:GetText():find("32000",1,true) and ui.hud.count.width>=ui.hud.count:GetUnboundedStringWidth()
+    and ui.hud.symbol.point[4]+ui.hud.symbol.width<ui.hud.width+ui.hud.count.point[4]-ui.hud.count.width,
+    "minimal HUD fits a five-digit count and warning without overlapping the icon")
 ns.Model.Summary=realSummary;ui:Refresh()
 ui:Toggle()
 check(ui.window:IsShown() and ui.maxOffset==19,"virtual roster bounds")
@@ -277,6 +297,21 @@ do
     local calls,before=0,connects
     local function click(button) button.scripts.OnClick(button) end
     local function reopen() panel:Hide();panel:Show() end
+    local minimal,fade=fields.compactHUD,fields.fadeHUD
+    check(minimal:GetChecked() and fade:GetChecked(),"settings reflect both HUD defaults")
+    fade:SetChecked(false);click(fade)
+    check(ns.db.fadeHUD and ui.hud.alpha==.60,"unsaved opacity does not change the HUD")
+    click(save);reopen()
+    check(minimal:GetChecked() and not fade:GetChecked() and ui.hud.alpha==1 and not ui.hud.label:IsShown(),
+        "minimal HUD can stay fully visible")
+    minimal:SetChecked(false);click(save)
+    assert(ns:Initialize());ui:Refresh();reopen()
+    check(not minimal:GetChecked() and not fade:GetChecked() and ui.hud.label:IsShown() and ui.hud.alpha==1,
+        "full HUD and disabled fading survive a saved profile reload")
+    fade:SetChecked(true);click(save);reopen()
+    check(ui.hud.label:IsShown() and ui.hud.alpha==.60 and connects==before and ns.db.hudAnchor=="free",
+        "fading also works on the full HUD without reconnecting or moving it")
+    minimal:SetChecked(true);click(save);reopen()
     local compact,label=fields.compactChat,fields.chatLabel
     check(compact:GetChecked() and label:GetText()=="" and panel.chatPreview:GetText()~="",
         "compact labels default to automatic in clients without a chat renderer")
