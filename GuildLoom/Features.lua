@@ -1,7 +1,10 @@
 local ADDON, ns = ...
 local F = { MAX_PER_KIND=1000, sequence=0 }
 ns.Features = F
-local kinds = { OFFICE=2, APPLICATION=4, DECISION=3, LEDGER=3, NOTICE=1, EVENT=3, CRAFT=2, GAME=3 }
+local kinds = { OFFICE=2, APPLICATION=4, DECISION=3, LEDGER=3, NOTICE=1, EVENT=-1, CRAFT=2, GAME=3,
+    GROUP=6, REQUEST=5, RSVP=4, POLL=-1, VOTE=2 }
+local localKinds={APPLICATION=true,DECISION=true,LEDGER=true}
+function F:IsLocalKind(kind) return localKinds[kind]==true end
 local function epoch() return GetServerTime and GetServerTime() or math.floor(GetTime and GetTime() or 0) end
 local function plain(v) return not (issecretvalue and issecretvalue(v)) end
 local function text(v,max,empty)
@@ -36,8 +39,15 @@ end
 local function validFields(r,stored)
     local f=r.fields
     if r.deleted then return #f==0 end
-    if #f~=kinds[r.kind] then return false end
+    if kinds[r.kind]~=-1 and #f~=kinds[r.kind] then return false end
     for _,v in ipairs(f) do if not text(v,256,true) then return false end end
+    if r.kind=="EVENT" then
+        if #f==3 then return text(f[1],256) end
+        return ns.Community and ns.Community.Validate(r,stored) or false
+    end
+    if r.kind=="GROUP" or r.kind=="REQUEST" or r.kind=="RSVP" or r.kind=="POLL" or r.kind=="VOTE" then
+        return ns.Community and ns.Community.Validate(r,stored) or false
+    end
     if r.kind=="OFFICE" then return ns:CanonicalName(f[1])~=nil and text(f[2],80) end
     if r.kind=="APPLICATION" then return ns:CanonicalName(f[1])~=nil and (ns:GuildName(f[2])~=nil or (stored and text(f[2],64))) and text(f[4],80,true) end
     if r.kind=="DECISION" then return text(f[1],64) and (f[2]=="accepted" or f[2]=="rejected" or f[2]=="withdrawn") end
@@ -59,7 +69,8 @@ function F:Validate(r,stored)
     end
     if bytes>4096 then return nil,"Datensatz zu groß." end
     return {kind=r.kind,id=r.id,owner=r.owner,guild=ns:GuildName(r.guild) or r.guild,created=r.created,
-        updated=r.updated,revision=r.revision,fields=ns.Copy(r.fields),deleted=r.deleted==true}
+        updated=r.updated,revision=r.revision,fields=ns.Copy(r.fields),deleted=r.deleted==true,
+        audience=type(r.audience)=="string" and #r.audience<=2200 and r.audience or nil}
 end
 function F:Start()
     if self.started then return true end
@@ -76,20 +87,31 @@ function F:Reconfigure()
     self.scope=tostring(realm)..":"..tostring(faction)..":"..ns.db.network
     local saved=GuildLoomData.networks[self.scope]
     if type(saved)~="table" then saved={records={}};GuildLoomData.networks[self.scope]=saved end
-    self.store={};local counts={}
+    self.store={};self.isolated=type(saved.isolated)=="table" and saved.isolated or {};local counts={}
+    local name=self:Self()
     for _,r in pairs(type(saved.records)=="table" and saved.records or {}) do
         local valid=self:Validate(r,true)
         if valid and (counts[valid.kind] or 0)<self.MAX_PER_KIND then
             valid.source=r.source=="local" and "local" or r.source=="guild" and "guild" or "reported"
-            self.store[valid.id]=valid;counts[valid.kind]=(counts[valid.kind] or 0)+1
+            if localKinds[valid.kind] and valid.source~="local" and (not name or valid.owner:lower()~=name:lower()) then
+                self.isolated[valid.id]=valid
+            else
+                self.store[valid.id]=valid;counts[valid.kind]=(counts[valid.kind] or 0)+1
+            end
         end
     end
-    saved.records=self.store;self.saved=saved
+    saved.records=self.store;saved.isolated=self.isolated;self.saved=saved
+    self.changeSerial=(self.changeSerial or 0)+1
     return true
 end
 function F:Receive(r,source)
     if not self.started and not self:Start() then return nil,self.problem end
     local valid,err=self:Validate(r);if not valid then return nil,err end
+    if source~="local" and localKinds[valid.kind] then return nil,"Bewerbungen, Entscheidungen und Kasse bleiben ausschließlich lokal." end
+    if source~="local" and ns.RecordCategory and ns.Allows then
+        local category=ns:RecordCategory(valid.kind)
+        if category and not ns:Allows(valid.guild,category,"receive") then return nil,"Empfang dieser Datenart ist nicht freigegeben." end
+    end
     local name=self:Self()
     if source~="local" and name and valid.owner:lower()==name:lower() then return nil,"Eigene Daten werden nicht aus Fremdmeldungen überschrieben." end
     local old=self.store[valid.id]
@@ -100,11 +122,18 @@ function F:Receive(r,source)
         if count>=self.MAX_PER_KIND then return nil,"Speichergrenze für "..valid.kind.." erreicht. Vorhandene Daten bleiben erhalten." end
     end
     valid.source=source=="local" and "local" or source=="guild" and "guild" or "reported"
-    self.store[valid.id]=valid;ns:Changed();return true
+    self.store[valid.id]=valid;self.changeSerial=(self.changeSerial or 0)+1;ns:Changed();return true
 end
 function F:AllRecords()
     local result={}
-    for _,r in pairs(self.store or {}) do if ns:IsMemberGuild(r.guild) then result[#result+1]=ns.Copy(r) end end
+    local name=self:Self()
+    for _,r in pairs(self.store or {}) do
+        local mine=r.source=="local" or (name and r.owner:lower()==name:lower())
+        local visible=not localKinds[r.kind] or mine
+        local category=ns.RecordCategory and ns:RecordCategory(r.kind)
+        if visible and not mine and category and ns.Allows and not ns:Allows(r.guild,category,"receive") then visible=false end
+        if visible and ns:IsMemberGuild(r.guild) then result[#result+1]=ns.Copy(r) end
+    end
     table.sort(result,function(a,b) if a.updated~=b.updated then return a.updated>b.updated end return a.id<b.id end)
     return result
 end
@@ -138,7 +167,14 @@ function F:Allowed(kind,fields,recordGuild)
             if a.owner:lower()~=name:lower() then return nil,"Nur die eigene Bewerbung kann zurückgezogen werden." end
         elseif not self:CanInvite() or ns:GuildName(a.fields[2])~=guild then return nil,"Entscheidungen trifft ein einladungsberechtigtes Mitglied der Zielgilde." end
     end
+    if ns.Community and ns.Community.Allowed then
+        return ns.Community:Allowed(kind,fields,recordGuild)
+    end
     return true
+end
+function F:Publish(record)
+    -- Services also records an empty audience while sharing is disabled.
+    if not localKinds[record.kind] and ns.Services and ns.Services.Publish then ns.Services:Publish(record) end
 end
 local function ownerCode(name)
     local n=5381;for i=1,#name do n=(n*33+name:byte(i))%2147483647 end
@@ -154,18 +190,21 @@ function F:Create(kind,fields)
     local r={kind=kind,id=id,owner=name,guild=guild,created=stamp,updated=stamp,revision=1,fields=ns.Copy(fields)}
     local valid,why=self:Validate(r);if not valid then return nil,why end
     local received,message=self:Receive(valid,"local");if not received then return nil,message end
-    if ns.Services then ns.Services:Publish(valid) end
+    self:Publish(valid)
     return self:Find(id)
 end
 function F:Update(id,fields)
     local old=self:Find(id);local name=self:Self()
     if not old or old.deleted or not name or old.owner:lower()~=name:lower() then return nil,"Nur eigene aktive Einträge lassen sich ändern." end
     if type(fields)~="table" then return nil,"Ungültige Felder." end
+    if old.kind=="POLL" then
+        for _,vote in ipairs(self:List("VOTE")) do if vote.fields[1]==old.id then return nil,"Eine Umfrage mit abgegebenen Stimmen wird nicht nachträglich verändert." end end
+    end
     local ok,err=self:Allowed(old.kind,fields,old.guild);if not ok then return nil,err end
     old.fields,old.revision,old.updated=ns.Copy(fields),old.revision+1,math.max(epoch(),old.updated)
     local valid,why=self:Validate(old);if not valid then return nil,why end
     local received,message=self:Receive(valid,"local");if not received then return nil,message end
-    if ns.Services then ns.Services:Publish(valid) end
+    self:Publish(valid)
     return self:Find(id)
 end
 function F:Delete(id)
@@ -174,7 +213,7 @@ function F:Delete(id)
     local allowed,why=self:Allowed(old.kind,old.fields,old.guild);if not allowed then return nil,why end
     old.deleted,old.fields,old.revision,old.updated=true,{},old.revision+1,math.max(epoch(),old.updated)
     local ok,err=self:Receive(old,"local");if not ok then return nil,err end
-    if ns.Services then ns.Services:Publish(old) end
+    self:Publish(old)
     return true
 end
 function F:AssignOffice(name,title) return self:Create("OFFICE",{ns:CanonicalName(name) or "",ns.Trim(title)}) end
@@ -236,6 +275,10 @@ function F:AddEvent(title,whenText,place) return self:Create("EVENT",{ns.Trim(ti
 function F:OfferCraft(profession,value) return self:Create("CRAFT",{ns.Trim(profession),ns.Trim(value)}) end
 function F:FormatRecord(r)
     local f=r.fields
+    if ns.Community and ns.Community.FormatRecord then
+        local title,detail=ns.Community:FormatRecord(r)
+        if title then return title,detail end
+    end
     if r.kind=="OFFICE" then return f[1],f[2]
     elseif r.kind=="APPLICATION" then return f[1].." → "..f[2],(f[4]~="" and f[4].." · " or "")..f[3]
     elseif r.kind=="DECISION" then return ({accepted="Angenommen",rejected="Abgelehnt",withdrawn="Zurückgezogen"})[f[2]] or f[2],f[1].." · "..f[3]

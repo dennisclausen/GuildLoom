@@ -1,0 +1,270 @@
+local ADDON,ns=...
+local C={};ns.Community=C
+local F=ns.Features
+local function now() return GetServerTime and GetServerTime() or math.floor(GetTime and GetTime() or 0) end
+local function same(a,b) return type(a)=="string" and type(b)=="string" and a:lower()==b:lower() end
+local function txt(s,n,empty) return type(s)=="string" and #s<=(n or 256) and (empty or #ns.Trim(s)>0) and not s:find("[%c|]") end
+local function num(s,lo,hi) local n=type(s)=="string" and s:match("^%d+$") and tonumber(s);return n and n>=lo and n<=hi and n==math.floor(n) and n or nil end
+local function whole(n) return string.format("%.0f",n) end
+local function id(s,empty) return txt(s,64,empty) and (s=="" and empty or s:match("^[%w_:-]+$")~=nil) end
+local labels={pending="offen",accepted="bestätigt",declined="abgelehnt",withdrawn="zurückgezogen",expired="abgelaufen",yes="Zusage",no="Absage",maybe="Vielleicht"}
+function C.Validate(r)
+    local f=r.fields
+    if r.kind=="EVENT" then return #f==5 and txt(f[1],256) and txt(f[2],256) and txt(f[3],256,true) and num(f[4],1,4102444800) and num(f[5],1,1440) end
+    if r.kind=="GROUP" then return (f[1]=="looking" or f[1]=="need") and txt(f[2],128) and txt(f[3],64,true) and num(f[4],1,40) and num(f[5],r.created+1,r.created+86400) and txt(f[6],256,true) end
+    if r.kind=="REQUEST" then return id(f[1]) and (f[2]=="pending" or f[2]=="accepted" or f[2]=="declined" or f[2]=="withdrawn") and txt(f[3],64,true) and txt(f[4],256,true) and id(f[5],f[2]=="pending") and (f[2]~="pending" or f[5]=="") end
+    if r.kind=="RSVP" then return id(f[1]) and (f[2]=="yes" or f[2]=="no" or f[2]=="maybe") and txt(f[3],64,true) and txt(f[4],256,true) end
+    if r.kind=="POLL" then
+        if #f<4 or #f>10 or not txt(f[1],200) or not num(f[2],r.created+1,r.created+2592000) then return false end
+        local seen={};for i=3,#f do local key=ns.Trim(f[i]):lower();if not txt(f[i],128) or seen[key] then return false end;seen[key]=true end
+        return true
+    end
+    if r.kind=="VOTE" then return id(f[1]) and num(f[2],1,8)~=nil end
+    return false
+end
+function F:CanLeadGroup()
+    if not IsInGroup or not IsInGroup() then return true end
+    return (UnitIsGroupLeader and UnitIsGroupLeader("player")==true) or (UnitIsGroupAssistant and UnitIsGroupAssistant("player")==true) or false
+end
+function C:Allowed(kind,fields)
+    local me=F:Self()
+    if kind=="GROUP" then
+        if fields[1]=="need" and not F:CanLeadGroup() then return nil,"Ein Gruppenangebot erstellt die aktuelle Gruppenleitung oder Assistenz." end
+    elseif kind=="REQUEST" then
+        local g=F:Find(fields[1]);local state=fields[2]
+        if not g or g.kind~="GROUP" or g.deleted then return nil,"Gruppeneintrag nicht mehr verfügbar." end
+        if state=="pending" then
+            if same(g.owner,me) or tonumber(g.fields[5])<=now() then return nil,"Dieser Eintrag ist dein eigener oder bereits abgelaufen." end
+            if F:GroupState(g.id).free<1 then return nil,"Für diesen Eintrag sind keine Plätze mehr offen." end
+        else
+            local request=F:Find(fields[5])
+            if not request or request.kind~="REQUEST" or request.deleted or request.fields[1]~=g.id or request.fields[2]~="pending" then return nil,"Ursprüngliche Anfrage fehlt." end
+            if state=="withdrawn" then
+                if not same(request.owner,me) then return nil,"Nur die eigene Anfrage zurückziehen." end
+            elseif not same(g.owner,me) then return nil,"Nur der Verfasser des Gruppeneintrags bestätigt oder lehnt ab."
+            elseif F:RequestState(request.id)=="withdrawn" then return nil,"Diese Anfrage wurde zurückgezogen."
+            elseif state=="accepted" and (tonumber(g.fields[5])<=now() or (F:GroupState(g.id).free<1 and F:RequestState(request.id)~="accepted")) then return nil,"Der Eintrag ist voll oder abgelaufen." end
+        end
+    elseif kind=="RSVP" then
+        local event=F:Find(fields[1]);if not event or event.kind~="EVENT" or event.deleted then return nil,"Termin nicht mehr verfügbar." end
+        if event.fields[4] and tonumber(event.fields[4])+tonumber(event.fields[5])*60<=now() then return nil,"Dieser Termin ist bereits beendet." end
+    elseif kind=="POLL" then
+        if not num(fields[2],now()+1,now()+2592000) then return nil,"Die Umfrage braucht eine zukünftige Schlusszeit." end
+    elseif kind=="VOTE" then
+        local poll=F:Find(fields[1]);local option=tonumber(fields[2])
+        if not poll or poll.kind~="POLL" or poll.deleted or tonumber(poll.fields[2])<=now() or not option or option<1 or option>#poll.fields-2 then return nil,"Umfrage geschlossen oder Antwort ungültig." end
+    end
+    return true
+end
+local function owned(kind,predicate)
+    local me,best=F:Self(),nil
+    for _,r in ipairs(F:List(kind)) do if same(r.owner,me) and predicate(r) then
+        local seq,old=tonumber(r.id:match(":(%d+)$")) or 0,best and (tonumber(best.id:match(":(%d+)$")) or 0) or 0
+        if not best or r.updated>best.updated or (r.updated==best.updated and seq>old) then best=r end
+    end end
+    return best
+end
+local function upsert(kind,fields,predicate)
+    local previous=owned(kind,predicate)
+    return previous and F:Update(previous.id,fields) or F:Create(kind,fields)
+end
+function F:PostGroup(mode,activity,role,slots,minutes,note)
+    local count,ttl=tonumber(slots),tonumber(minutes)
+    if not count or count~=math.floor(count) or count<1 or count>40 or not ttl or ttl~=math.floor(ttl) or ttl<1 or ttl>1440 then return nil,"Bitte 1–40 Plätze und eine Laufzeit von 1–1440 Minuten angeben." end
+    return self:Create("GROUP",{mode,ns.Trim(activity),ns.Trim(role),whole(count),whole(now()+ttl*60),ns.Trim(note)})
+end
+function F:Groups(search,includeExpired)
+    local rows={};for _,r in ipairs(self:List("GROUP",search)) do if includeExpired or tonumber(r.fields[5])>now() then rows[#rows+1]=r end end;return rows
+end
+function F:RequestGroup(groupID,role,note)
+    local old=owned("REQUEST",function(r) return r.fields[1]==groupID and r.fields[2]=="pending" end)
+    local fields={groupID,"pending",ns.Trim(role),ns.Trim(note),""}
+    if old and self:RequestState(old.id)=="pending" then return self:Update(old.id,fields) end
+    if old and self:RequestState(old.id)=="accepted" then return nil,"Deine Anfrage ist bereits bestätigt." end
+    return self:Create("REQUEST",fields)
+end
+function F:RespondGroup(requestID,accept,note)
+    local r=self:Find(requestID)
+    if not r or r.kind~="REQUEST" or r.fields[2]~="pending" then return nil,"Bitte eine ursprüngliche Anfrage auswählen." end
+    return upsert("REQUEST",{r.fields[1],accept and "accepted" or "declined",r.fields[3],ns.Trim(note),r.id},function(item) return item.fields[5]==r.id and item.fields[2]~="pending" end)
+end
+function F:WithdrawGroup(requestID)
+    local r=self:Find(requestID)
+    if not r or r.kind~="REQUEST" or r.fields[2]~="pending" then return nil,"Ursprüngliche Anfrage nicht gefunden." end
+    return upsert("REQUEST",{r.fields[1],"withdrawn",r.fields[3],"",r.id},function(item) return item.fields[5]==r.id and item.fields[2]~="pending" end)
+end
+local function later(a,b)
+    if not b then return true end
+    if a.updated~=b.updated then return a.updated>b.updated end
+    if a.revision~=b.revision then return a.revision>b.revision end
+    local ai,bi=tonumber(a.id:match(":(%d+)$")),tonumber(b.id:match(":(%d+)$"))
+    if ai and bi and ai~=bi then return ai>bi end
+    return a.id>b.id
+end
+function C:RequestIndex()
+    if not self.requestCache or self.requestCache.store~=F.store or self.requestCache.serial~=F.changeSerial then
+        local cache={store=F.store,serial=F.changeSerial,originals={},responses={}}
+        for _,r in ipairs(F:List("REQUEST")) do
+            if r.fields[2]=="pending" then cache.originals[#cache.originals+1]=r
+            else local key=r.fields[5];cache.responses[key]=cache.responses[key] or {};cache.responses[key][#cache.responses[key]+1]=r end
+        end
+        self.requestCache=cache
+    end
+    return self.requestCache
+end
+function F:RequestState(requestID)
+    local r=self:Find(requestID);if not r or r.kind~="REQUEST" or r.deleted or r.fields[2]~="pending" then return "missing" end
+    local g=self:Find(r.fields[1]);if not g or g.kind~="GROUP" or g.deleted then return "missing" end
+    if tonumber(g.fields[5])<=now() then return "expired" end
+    local response
+    for _,item in ipairs(C:RequestIndex().responses[r.id] or {}) do
+        if item.fields[5]==r.id and item.fields[1]==g.id then
+            if item.fields[2]=="withdrawn" and same(item.owner,r.owner) then return "withdrawn",item end
+            if (item.fields[2]=="accepted" or item.fields[2]=="declined") and same(item.owner,g.owner) and later(item,response) then response=item end
+        end
+    end
+    return response and response.fields[2] or "pending",response
+end
+function F:GroupRequests(groupID,search)
+    local rows,latest={},{};local me=self:Self()
+    local query=ns.Trim(search):lower()
+    for _,r in ipairs(C:RequestIndex().originals) do
+        local g=self:Find(r.fields[1])
+        local matches=query=="" or (r.owner.." "..r.guild.." "..table.concat(r.fields," ")):lower():find(query,1,true)
+        if matches and (not groupID or r.fields[1]==groupID) and g and g.kind=="GROUP" and not g.deleted and (groupID or same(g.owner,me) or same(r.owner,me)) then
+            local key=r.fields[1]..":"..r.owner:lower()
+            if later(r,latest[key]) then latest[key]=ns.Copy(r) end
+        end
+    end
+    for _,r in pairs(latest) do r.state=self:RequestState(r.id);rows[#rows+1]=r end
+    table.sort(rows,function(a,b) return a.owner:lower()<b.owner:lower() end)
+    return rows
+end
+function F:GroupState(groupID)
+    local g=self:Find(groupID);local result={free=0,pending=0,accepted=0,expired=true}
+    if not g or g.kind~="GROUP" or g.deleted then return result end
+    result.expired=tonumber(g.fields[5])<=now()
+    for _,r in ipairs(self:GroupRequests(g.id)) do if r.state=="accepted" then result.accepted=result.accepted+1 elseif r.state=="pending" then result.pending=result.pending+1 end end
+    result.free=result.expired and 0 or math.max(0,tonumber(g.fields[4])-result.accepted)
+    return result
+end
+function F:InviteParty(name)
+    name=ns:CanonicalName(name)
+    local me=self:Self();if same(name,me) then return nil,"Du kannst dich nicht selbst einladen." end
+    if not name or not self:CanLeadGroup() or (InCombatLockdown and InCombatLockdown()) then return nil,"Gruppeneinladung benötigt native Gruppenrechte und einen gültigen Namen außerhalb des Kampfes." end
+    local invite=C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
+    if not invite then return nil,"Die native Gruppeneinladung ist nicht verfügbar." end
+    local ok,result=pcall(invite,name)
+    if not ok or result==false then return nil,"WoW hat die Gruppeneinladung abgewiesen." end
+    return true
+end
+function F:InviteGroup(requestID)
+    local request=self:Find(requestID);local me=self:Self()
+    local group=request and self:Find(request.fields[1])
+    if not request or request.kind~="REQUEST" or not group or group.kind~="GROUP" or self:RequestState(request.id)~="accepted" then return nil,"Zuerst muss die Anfrage bestätigt werden." end
+    if group.fields[1]=="need" and same(group.owner,me) then return self:InviteParty(request.owner) end
+    if group.fields[1]=="looking" and same(request.owner,me) then return self:InviteParty(group.owner) end
+    return nil,"Nur die einladende Seite kann diese Gruppenanfrage einladen."
+end
+function F:RespondEvent(eventID,status,role,note)
+    return upsert("RSVP",{eventID,status,ns.Trim(role),ns.Trim(note)},function(r) return r.fields[1]==eventID end)
+end
+function C.ParseUTC(value)
+    local y,m,d,h,minute=ns.Trim(value):match("^(%d%d%d%d)%-(%d%d)%-(%d%d) (%d%d):(%d%d)%s*UTC$")
+    if not y then y,m,d,h,minute=ns.Trim(value):match("^(%d%d%d%d)%-(%d%d)%-(%d%d) (%d%d):(%d%d)$") end
+    y,m,d,h,minute=tonumber(y),tonumber(m),tonumber(d),tonumber(h),tonumber(minute)
+    if not y or y<1970 or y>2099 or m<1 or m>12 or d<1 or h>23 or minute>59 then return nil end
+    local function leap(year) return year%4==0 and (year%100~=0 or year%400==0) end
+    local monthDays={31,leap(y) and 29 or 28,31,30,31,30,31,31,30,31,30,31}
+    if d>monthDays[m] then return nil end
+    local days=0.0;for year=1970,y-1 do days=days+(leap(year) and 366 or 365) end
+    for month=1,m-1 do days=days+monthDays[month] end
+    return (days+d-1)*86400+h*3600+minute*60
+end
+function F:AddRaidEvent(title,utcText,place,minutes)
+    local stamp,duration=C.ParseUTC(utcText),tonumber(minutes or 180)
+    if not stamp or stamp<=now() or not duration or duration~=math.floor(duration) or duration<1 or duration>1440 then return nil,"Raidtermin: zukünftiges Datum YYYY-MM-DD HH:MM UTC und 1–1440 Minuten Dauer angeben." end
+    local shown=ns.Trim(utcText):gsub("%s*UTC$","").." UTC"
+    return self:Create("EVENT",{ns.Trim(title),shown,ns.Trim(place),whole(stamp),whole(duration)})
+end
+function F:Events(search,includePast)
+    local rows={}
+    for _,r in ipairs(self:List("EVENT",search)) do if not r.fields[4] or includePast or tonumber(r.fields[4])+tonumber(r.fields[5])*60>now() then rows[#rows+1]=r end end
+    table.sort(rows,function(a,b)
+        local at,bt=tonumber(a.fields[4]),tonumber(b.fields[4])
+        if at and bt and at~=bt then return at<bt end
+        if at~=nil and bt==nil then return true elseif at==nil and bt~=nil then return false end
+        if a.fields[2]~=b.fields[2] then return a.fields[2]<b.fields[2] end
+        return a.id<b.id
+    end)
+    return rows
+end
+function F:UpdateEvent(eventID,title,whenText,place)
+    local event=self:Find(eventID)
+    if not event or event.kind~="EVENT" or event.deleted then return nil,"Termin nicht gefunden." end
+    local stamp=C.ParseUTC(whenText)
+    if stamp then
+        if stamp<=now() and whole(stamp)~=event.fields[4] then return nil,"Neue Terminzeiten müssen in der Zukunft liegen." end
+        local shown=ns.Trim(whenText):gsub("%s*UTC$","").." UTC"
+        return self:Update(eventID,{ns.Trim(title),shown,ns.Trim(place),whole(stamp),event.fields[5] or "180"})
+    end
+    if event.fields[4] then return nil,"UTC-Termin bitte als YYYY-MM-DD HH:MM UTC bearbeiten." end
+    return self:Update(eventID,{ns.Trim(title),ns.Trim(whenText),ns.Trim(place)})
+end
+function F:EventRoster(eventID)
+    local result={yes=0,no=0,maybe=0,roles={},players={}}
+    local event=self:Find(eventID);if not event or event.kind~="EVENT" or event.deleted then return result end
+    local byOwner={}
+    for _,r in ipairs(self:List("RSVP")) do if r.fields[1]==eventID and later(r,byOwner[r.owner:lower()]) then byOwner[r.owner:lower()]=r end end
+    for _,r in pairs(byOwner) do
+        result[r.fields[2]]=result[r.fields[2]]+1;result.players[#result.players+1]=r
+        if r.fields[2]=="yes" then local role=r.fields[3]~="" and r.fields[3] or "Offen";result.roles[role]=(result.roles[role] or 0)+1 end
+    end
+    table.sort(result.players,function(a,b) return a.owner:lower()<b.owner:lower() end)
+    return result
+end
+function F:InviteEvent(eventID,name)
+    local event=self:Find(eventID);local me=self:Self()
+    if not event or event.kind~="EVENT" or event.deleted or not same(event.owner,me) then return nil,"Nur der Terminverfasser kann angemeldete Spieler einladen." end
+    for _,r in ipairs(self:EventRoster(eventID).players) do if same(r.owner,ns:CanonicalName(name)) and r.fields[2]=="yes" then return self:InviteParty(r.owner) end end
+    return nil,"Für diesen Charakter liegt keine aktuelle Zusage vor."
+end
+function F:CreatePoll(question,options,minutes)
+    local ttl=tonumber(minutes)
+    if not ttl or ttl~=math.floor(ttl) or ttl<1 or ttl>43200 or type(options)~="table" then return nil,"Umfrage: 1–43200 Minuten und 2–8 Antworten angeben." end
+    local fields={ns.Trim(question),whole(now()+ttl*60)}
+    for _,option in ipairs(options) do fields[#fields+1]=ns.Trim(option) end
+    return self:Create("POLL",fields)
+end
+function F:CastVote(pollID,option)
+    local n=tonumber(option);if not n or n~=math.floor(n) then return nil,"Antwortnummer muss ganzzahlig sein." end
+    return upsert("VOTE",{pollID,whole(n)},function(r) return r.fields[1]==pollID end)
+end
+function F:PollResults(pollID)
+    local poll=self:Find(pollID);local result={total=0,options={},closed=true,voters={}}
+    if not poll or poll.kind~="POLL" or poll.deleted then return result end
+    result.closed=tonumber(poll.fields[2])<=now()
+    for i=3,#poll.fields do result.options[i-2]={label=poll.fields[i],count=0} end
+    for _,vote in ipairs(self:List("VOTE")) do
+        local index=tonumber(vote.fields[2]);local previous=result.voters[vote.owner:lower()]
+        if vote.fields[1]==pollID and result.options[index] and vote.created>=poll.created and vote.updated<=tonumber(poll.fields[2]) and later(vote,previous) then result.voters[vote.owner:lower()]=vote end
+    end
+    for _,vote in pairs(result.voters) do result.options[tonumber(vote.fields[2])].count=result.options[tonumber(vote.fields[2])].count+1;result.total=result.total+1 end
+    return result
+end
+function F:ApplicationState(applicationID)
+    local result
+    for _,r in ipairs(self:List("DECISION")) do if r.fields[1]==applicationID and later(r,result) then result=r end end
+    return result and result.fields[2] or "pending",result
+end
+function F:Applications(search,state)
+    local rows={};for _,r in ipairs(self:List("APPLICATION",search)) do r.state=self:ApplicationState(r.id);if not state or state=="all" or state==r.state then rows[#rows+1]=r end end;return rows
+end
+function C:FormatRecord(r)
+    local f=r.fields
+    if r.kind=="GROUP" then local state=F:GroupState(r.id);return (f[1]=="looking" and "Ich suche: " or "Wir brauchen: ")..f[2],f[3].." · "..state.free.." Plätze · "..(state.expired and "abgelaufen" or math.max(1,math.ceil((tonumber(f[5])-now())/60)).." Min. verbleibend")..(f[6]~="" and " · "..f[6] or "") end
+    if r.kind=="REQUEST" then local group=F:Find(f[1]);return r.owner.." · "..(labels[F:RequestState(r.id)] or f[2]),(group and group.fields[2] or "Unbekannter Gruppeneintrag").." · "..f[3].." · "..f[4] end
+    if r.kind=="RSVP" then return r.owner.." · "..(labels[f[2]] or f[2]),f[3]..(f[4]~="" and " · "..f[4] or "") end
+    if r.kind=="POLL" then local result=F:PollResults(r.id);return f[1],result.total.." bekannte Stimmen · "..(result.closed and "beendet" or "offen") end
+    if r.kind=="VOTE" then local poll=F:Find(f[1]);return r.owner.." · Stimme",poll and poll.fields[tonumber(f[2])+2] or f[2] end
+end

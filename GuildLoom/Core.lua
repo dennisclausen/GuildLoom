@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.VERSION = "0.2.2"
+ns.VERSION = "0.3.0"
 ns.PREFIX = "GLM1"
 ns.TARGET_BUILD = 71619
 ns.DEFAULTS = {
@@ -7,7 +7,7 @@ ns.DEFAULTS = {
     label = "G‘schichten aus dem Fernsehgarten", labelVersion = 2,
     channel = "GuildLoomStoriesZDF", guilds = { "stories", "ZDF Fernsehgarten" },
     contacts = {}, style = "modern", locked = true, scale = 1, hud = true,
-    shareRoster = true, hudAnchor = "minimap",
+    shareRoster = true, hudAnchor = "minimap", sharing = {}, chatTab = 0,
     position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 },
 }
 
@@ -57,6 +57,52 @@ function ns:GuildName(guild)
         if trim(guild):lower() == allowed:lower() then return allowed end
     end
 end
+
+ns.Categories = {
+    {"roster","Online-Liste"}, {"zone","Aufenthaltsgebiet"}, {"notices","Pinnwand"},
+    {"events","Termine und Anmeldungen"}, {"groups","Gruppensuche und Anfragen"},
+    {"craft","Handwerk und Rezepte"}, {"polls","Umfragen und Stimmen"},
+    {"pvp","Freiwillige Kartenpunkte und Hilferufe"}, {"other","Ämter und Spielergebnisse"},
+}
+local categories = {}
+for _, item in ipairs(ns.Categories) do categories[item[1]] = true end
+-- Unclassified kinds are local. Never infer visibility from an officer title.
+local recordCategories = { NOTICE="notices", EVENT="events", RSVP="events", GROUP="groups",
+    REQUEST="groups", CRAFT="craft", POLL="polls", VOTE="polls", OFFICE="other", GAME="other", HELP="pvp" }
+function ns:RecordCategory(kind) return recordCategories[kind] end
+function ns:Allows(guild, category, direction)
+    if not self.db or not self.db.shareRoster or not categories[category]
+        or (direction ~= "send" and direction ~= "receive") then return false end
+    local name = self:GuildName(guild)
+    if not name then return false end
+    local rules = self.db.sharing and self.db.sharing[name:lower()]
+    local options = rules and rules[direction]
+    return not options or (options[category] ~= false and (category ~= "pvp" or options.zone ~= false))
+end
+function ns:SharingLabel(kind)
+    local category, names = self:RecordCategory(kind), {}
+    for _, guild in ipairs(self.db.guilds) do
+        if self:Allows(guild, category, "send") then names[#names+1] = guild end
+    end
+    if #names == 0 then return "Nur lokal" end
+    if #names == #self.db.guilds then return "Freigabe an den ganzen Verbund" end
+    if #names > 2 then return "Freigabe an " .. #names .. " Gilden · Details in den Verbundoptionen" end
+    return "Freigabe an " .. table.concat(names, ", ")
+end
+local function sharingKey(c)
+    local denied = {}
+    for _, name in ipairs(c.guilds) do
+        local rule = c.sharing and c.sharing[name:lower()]
+        for _, dir in ipairs({"send","receive"}) do
+            for _, item in ipairs(ns.Categories) do
+                if rule and rule[dir] and rule[dir][item[1]] == false then
+                    denied[#denied+1] = name:lower() .. "\031" .. dir .. item[1]
+                end
+            end
+        end
+    end
+    return table.concat(denied, "\030")
+end
 function ns:ValidateConfig(candidate)
     if type(candidate) ~= "table" then return nil, "Ungültige Einstellungen." end
     local c = copy(candidate)
@@ -79,6 +125,27 @@ function ns:ValidateConfig(candidate)
         seen[guild:lower()], c.guilds[i] = true, guild
     end
     if type(c.contacts) ~= "table" or #c.contacts > 16 then return nil, "Maximal 16 Kontaktspieler." end
+    if type(c.sharing) ~= "table" then return nil, "Ungültige Freigaben." end
+    local sharing = {}
+    for key, rule in pairs(c.sharing) do
+        if type(key) ~= "string" or type(rule) ~= "table" then return nil, "Ungültige Freigabe." end
+        key = key:lower()
+        if seen[key] then
+            local cleanRule = {send={}, receive={}}
+            for dir, options in pairs(rule) do
+                if not cleanRule[dir] or type(options) ~= "table" then return nil, "Ungültige Richtung." end
+                for category, yes in pairs(options) do
+                    if not categories[category] or type(yes) ~= "boolean" then return nil, "Ungültige Freigabe." end
+                    if not yes then cleanRule[dir][category] = false end
+                end
+            end
+            sharing[key] = cleanRule
+        end
+    end
+    c.sharing = sharing
+    if type(c.chatTab) ~= "number" or c.chatTab ~= math.floor(c.chatTab) or c.chatTab < 0 or c.chatTab > 50 then
+        return nil, "Ungültiges Chatfenster."
+    end
     seen = {}
     local contacts = {}
     for _, contact in ipairs(c.contacts) do
@@ -116,6 +183,7 @@ end
 function ns:Changed()
     if self.UI and self.UI.Refresh then self.UI:Refresh() end
     if self.SuiteUI and self.SuiteUI.window then self.SuiteUI:Refresh() end
+    if self.AllianceUI then self.AllianceUI:Refresh() end
 end
 function ns:Status()
     return self.Transport and self.Transport:Status() or "Wird gestartet"
@@ -127,13 +195,18 @@ function ns:ApplyConfig(candidate)
     self.db = checked
     GuildLoomDB = checked
     local connectionChanged=not old or old.network~=checked.network or old.channel~=checked.channel or old.shareRoster~=checked.shareRoster
+        or sharingKey(old)~=sharingKey(checked)
         or table.concat(old.guilds,"\031")~=table.concat(checked.guilds,"\031") or table.concat(old.contacts,"\031")~=table.concat(checked.contacts,"\031")
+    if self.Alliance and old and (old.chatTab~=checked.chatTab or old.channel~=checked.channel) then
+        self.Alliance:SwitchTab(old)
+    end
     if connectionChanged then
         if self.Model then self.Model:Reset() end
         if self.Transport then self.Transport:Reconfigure(old) end
         if self.Features then self.Features:Reconfigure() end
         if self.Activities then self.Activities:Reconfigure(old) end
         if self.Services then self.Services:Reconfigure() end
+        if self.Alliance then self.Alliance:Reset() end
     end
     self:Changed()
     return true, connectionChanged
@@ -153,17 +226,23 @@ local function isStartAlliance(config)
 end
 
 function ns:Initialize()
+    local damaged = GuildLoomDB ~= nil and type(GuildLoomDB) ~= "table" and GuildLoomDB ~= false
     local saved = type(GuildLoomDB) == "table" and GuildLoomDB or {}
     if saved.schema~=nil and (type(saved.schema)~="number" or saved.schema~=saved.schema or saved.schema~=math.floor(saved.schema) or saved.schema<1) then
         GuildLoomRecovery=copy(saved)
         self:Print("Ungültige Einstellungs-Version gesichert; Standardwerte werden geladen.")
-        saved={}
+        saved={shareRoster=false}
     end
     if saved.schema and saved.schema > self.DEFAULTS.schema then
         self:Print("Neuere Einstellungs-Version erkannt. Bitte GuildLoom aktualisieren; gespeicherte Daten bleiben erhalten.")
         return false
     end
     local merged = copy(self.DEFAULTS)
+    if damaged then
+        GuildLoomRecovery=GuildLoomDB
+        merged.shareRoster=false
+        self:Print("Einstellungen beschädigt. Datenaustausch bis zur Prüfung deaktiviert.")
+    end
     for k in pairs(self.DEFAULTS) do if saved[k] ~= nil then merged[k] = copy(saved[k]) end end
     if saved.position and not saved.hudAnchor then merged.hudAnchor="free" end
     local checked, err = self:ValidateConfig(merged)
@@ -171,6 +250,7 @@ function ns:Initialize()
         -- Preserve the original table for recovery instead of silently destroying it.
         GuildLoomRecovery = copy(saved)
         checked = copy(self.DEFAULTS)
+        checked.shareRoster = false
         self:Print("Einstellungen repariert: " .. err .. " Sicherung: GuildLoomRecovery.")
     elseif saved.labelVersion == nil and (saved.label == nil or checked.label == "Gildenbund") then
         -- Migrate the former placeholder once. A later explicit "Gildenbund" must stick.

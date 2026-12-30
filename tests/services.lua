@@ -338,4 +338,108 @@ do
     check(fromA==0 and a.records["private-local"]~=nil,"disabled exchange preserves local work without sending it")
 end
 
+-- Verify the publication, replay, catch-up and old-client boundaries with
+-- real business records. These fixtures never use actual player data.
+local function fullClient(w,name,guild)
+    local c=w:Add(name,guild)
+    c.env.GuildLoomData={schema=1,networks={}}
+    c.env.GetGuildInfo=function() return c.guild,"Master",0 end
+    for _,m in ipairs({"Features","Community","Alliance"}) do loadIn("GuildLoom/"..m..".lua",c.env,c.ns) end
+    assert(c.ns.Features:Start())
+    return c
+end
+do
+    local w=worldNew()
+    local author=fullClient(w,"Original","stories")
+    local partner=fullClient(w,"Partner","ZDF Fernsehgarten")
+    local late=fullClient(w,"Later","ZDF Fernsehgarten")
+    late.active=false
+    w:Link(author,partner); w:Link(partner,late); w:Start()
+    local F=author.ns.Features
+    local app=assert(F:Apply("stories","confidential","Tank"))
+    local decision=assert(F:Decide(app.id,"accepted","private"))
+    local book=assert(F:Book(100,"private","memo"))
+    check(next(author.ns.Services.tasks)==nil,"local-only records cannot even be scheduled")
+    local note=assert(F:PostNotice("public"))
+    w:Advance(30)
+    for _,r in ipairs({app,decision,book}) do
+        check(not partner.ns.Features:Find(r.id),"no live private data "..r.kind)
+        local legacy=assert(author.ns.Services.Codec.Encode(r))
+        local payload=legacy:gsub(".",function(ch) return string.format("%02X",ch:byte()) end)
+        for i=1,math.ceil(#payload/160) do
+            local packet=author.ns.Services:Packet("R",{"0","old"..r.kind,i,math.ceil(#payload/160),payload:sub((i-1)*160+1,i*160)})
+            partner.ns.Services:Receive(packet,"WHISPER",author.full)
+        end
+        check(not partner.ns.Features:Find(r.id),"legacy peer cannot inject "..r.kind)
+    end
+    check(partner.ns.Features:Find(note.id),"non-private record still reaches the partner")
+    author.ns.Services:Reconfigure(); w:Advance(35)
+    author.active=false; late.active=true; w:Advance(60)
+    for _,c in ipairs({partner,late}) do
+        check(c.ns.Features:Find(note.id) and not c.ns.Features:Find(book.id)
+            and not c.ns.Features:Find(app.id) and not c.ns.Features:Find(decision.id),
+            "replay and a later client get only the allowed notice")
+    end
+end
+do
+    local w=worldNew()
+    local author=fullClient(w,"Author","stories")
+    local relay=fullClient(w,"Relay","stories")
+    local allowed=fullClient(w,"Allowed","ZDF Fernsehgarten")
+    local other=fullClient(w,"Other","Third")
+    for _,c in ipairs(w.clients) do c.ns.db.guilds={"stories","ZDF Fernsehgarten","Third"} end
+    author.ns.db.sharing.third={send={notices=false},receive={}}
+    allowed.ns.db.sharing.stories={send={},receive={craft=false}}
+    w:Link(author,relay);w:Link(relay,allowed);w:Link(relay,other);w:Link(allowed,other);w:Start()
+    local f=author.ns.Features
+    local notice=assert(f:PostNotice("restricted recipients"))
+    local craft=assert(f:OfferCraft("Tailoring","Blue bag"))
+    author.ns.db.shareRoster=false
+    local never=assert(f:PostNotice("created while muted"))
+    author.ns.db.shareRoster=true
+    author.ns.Services:Reconfigure()
+    w:Advance(65)
+    check(relay.ns.Features:Find(notice.id) and allowed.ns.Features:Find(notice.id),"own gateway preserves allowed recipient")
+    check(other.ns.Features:Find(craft.id) and not other.ns.Features:Find(notice.id),"gateway respects the author's original recipients per category")
+    check(not allowed.ns.Features:Find(craft.id),"independent receiving rule filters crafts")
+    check(not relay.ns.Features:Find(never.id) and not allowed.ns.Features:Find(never.id),"turning exchange back on keeps muted creations local")
+    author.active=false;relay.ns.Features:Reconfigure();relay.ns.Services:Reconfigure();w:Advance(70)
+    check(not other.ns.Features:Find(notice.id),"persisted pages after sender logout preserve exclusions")
+end
+do
+    local w=worldNew()
+    local a=fullClient(w,"Lead","stories")
+    local b=fullClient(w,"Member","ZDF Fernsehgarten")
+    w:Link(a,b);w:Start()
+    local f,g=a.ns.Features,b.ns.Features
+    local group=assert(f:PostGroup("need","Stratholme","Heiler",1,30,"Test"))
+    local raid=assert(f:AddEvent("Raid","2027-01-03 20:00","Tor"))
+    local poll=assert(f:CreatePoll("Wann?",{"Heute","Morgen"},30))
+    w:Advance(30)
+    check(g:Find(group.id) and g:Find(poll.id) and g:Find(raid.id),"community kinds reach another guild")
+    local req=assert(g:RequestGroup(group.id,"Heiler","bereit"))
+    local vote=assert(g:CastVote(poll.id,2))
+    local response=assert(g:RespondEvent(raid.id,"yes","Heiler",""))
+    w:Advance(30)
+    check(f:Find(req.id) and f:Find(vote.id) and f:Find(response.id),"community replies travel back")
+    assert(f:RespondGroup(req.id,true,"OK"));w:Advance(20)
+    check(g:RequestState(req.id)=="accepted","group confirmation reaches the applicant")
+end
+do
+    local w=worldNew()
+    local a=fullClient(w,"Scout","stories")
+    local b=fullClient(w,"Team","ZDF Fernsehgarten")
+    w:Link(a,b);w:Start()
+    a.env.C_Map={GetBestMapForUnit=function() return 7 end,
+        GetPlayerMapPosition=function() return {x=.153,y=.641} end}
+    check(a.ns.Alliance:SendPoint(true),"explicit help request publishes one point")
+    check(not a.ns.Alliance:SendPoint(false),"point rate limit")
+    w:Advance(12)
+    local p=b.ns.Alliance:Points()[1]
+    check(p and p.owner==a.full and p.help and p.x==153 and p.y==641,"temporary point arrives with scaled coordinates")
+    check(#b.ns.Features:AllRecords()==0 and #a.ns.Features:AllRecords()==0,"no persisted location or replay record")
+    w:Advance(110)
+    check(#b.ns.Alliance:Points()==0 and not b.ns.Alliance:Waypoint(p),"coordinates expire after 120 seconds")
+end
+
 print("Services sync: "..checks.." assertions passed")

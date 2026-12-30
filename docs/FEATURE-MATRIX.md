@@ -1,4 +1,18 @@
-# Funktionsumfang und Abnahme 0.2
+# Funktionsumfang und Abnahme
+
+## Änderungen ab 0.3.0
+
+Die aktuelle [Anleitung](../README.md) und die [Client-Prüfliste](IN-GAME-TESTS.md) beschreiben den heutigen Stand. Die Angaben zum früheren Austausch von Bewerbungen, Entscheidungsnotizen und Kassenbuchungen im Abschnitt 0.2 sind historisch. Diese Daten bleiben lokal.
+
+| Anforderung | In 0.3.0 hinzugekommen | Prüfnachweis |
+| --- | --- | --- |
+| GL-AUTO | Kompakte Listen, Änderungen und gezielter Neuabgleich | tests/transport.lua, scripts/benchmark.lua |
+| GL-PRIVACY | Freigaben pro Gilde und Richtung, lokale Verwaltung und private Notizen | tests/services.lua, tests/features.lua, tests/alliance.lua |
+| GL-UI | Gewichtete Hover-Liste, Rechtsklickaktionen, Favoriten, Main und Twinks, Filter und Sortierung | tests/ui.lua |
+| GL-COMMUNITY | Gruppengesuche, Anfragen, Raidtermine, Anmeldungen, Umfragen und Bewerbungsfilter | tests/features.lua, tests/suite-ui.lua |
+| GL-TOOLS | Profile, Chat-Tab, Diagnose, Aktivität, Rezeptscan, freiwillige Positionsmeldungen | tests/alliance.lua, tests/alliance-ui.lua |
+
+## Archiv 0.2
 
 Stand: 30.12.2026. **Prüfbarer Implementierungsstand 0.2.0; echte Mehr-Client-Abnahme offen.** Zielclient: Forever 1.60.1, Build 71619, Interface 16001. Startverbund: stories und ZDF Fernsehgarten, Horde EU PvP.
 

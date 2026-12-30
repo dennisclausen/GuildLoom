@@ -9,7 +9,7 @@ Stand: 30.12.2026. Der ursprüngliche Entwurf wurde vor der Sichtung des Referen
 - Produktname **GuildLoom**, Repository `dennisclausen/guildloom`. Zunächst privat angelegt; am 30.12.2026 auf ausdrücklichen Nutzerwunsch zur Abstimmung mit der Gilde öffentlich.
 - Präsenz wird über GUILD/WHISPER übertragen, da der öffentliche CHANNEL-Addon-Transport auf Forever laut Referenz keine verlässliche Grundlage ist. Öffentlicher Textchat bleibt nativ.
 - Der gewünschte gemeinsame Gildenroster wird standardmäßig vollständig für online sichtbare Mitglieder geteilt. Pro Gilde genügt ein erreichbarer Reporter; die Freigabe lässt sich deaktivieren. Kontaktspieler sind eine einstellbare Rückfallebene für die begrenzte automatische Erkennung über den Channelroster.
-- Realm und Fraktion wurden bisher nicht angegeben. Die reale Zwei-Client-Abnahme muss daher auch diese Grenzen prüfen.
+- Die Startgilden spielen auf **EU PvP, Horde**. Die Erreichbarkeit beider Gilden auf diesem Realm bleibt Teil der gemeinsamen Live-Abnahme.
 
 ## Ziel und Abgrenzung
 

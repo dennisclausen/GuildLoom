@@ -1,0 +1,226 @@
+-- Isolated domain checks: real modules, mocked client boundaries, no live claims.
+local checks=0
+local function check(value,message) checks=checks+1;assert(value,message) end
+local function loadIn(name,env,ns)
+    local chunk,err
+    if setfenv then chunk,err=loadfile("GuildLoom/"..name..".lua");if chunk then setfenv(chunk,env) end
+    else chunk,err=loadfile("GuildLoom/"..name..".lua","t",env) end
+    assert(chunk,err);chunk("GuildLoom",ns)
+end
+local function client()
+    local c={time=100,joined=true,delayJoin=false,logs={},published={},timers={},chatMessages=0,waypoints=0,joinFrames={},name="Captain Tester",guild="stories"}
+    local env=setmetatable({},{__index=_G});env._G=env;c.env=env
+    env.GuildLoomDB=false;env.GuildLoomData=false;env.GuildLoomPersonal=false
+    env.GetTime=function() return c.time end;env.GetServerTime=function() return math.floor(1000000+c.time) end
+    env.GetNormalizedRealmName=function() return "TestRealm" end;env.GetRealmName=env.GetNormalizedRealmName
+    env.UnitFullName=function() return c.name,"TestRealm" end;env.UnitName=env.UnitFullName
+    env.UnitFactionGroup=function() return "Horde" end
+    env.GetGuildInfo=function() return c.guild,"Guild Master",0 end
+    env.GetNumGuildMembers=function() return 0 end;env.GetGuildRosterInfo=function() end
+    env.issecretvalue=function(x) return type(x)=="table" and x.secret==true end
+    env.C_GuildInfo={GuildRoster=function() end}
+    env.C_Timer={After=function(_,f) c.delayed=f end,NewTicker=function(_,f) c.timers[#c.timers+1]=f;return {} end}
+    env.CreateFrame=function() return {SetScript=function() end} end
+    local function frame(id)
+        return {channels={General=true,Guild=true},GetID=function() return id end,
+            AddMessage=function(_,text) c.logs[#c.logs+1]=text end,
+            AddChannel=function(self,name) self.channels[name]=true end,
+            RemoveChannel=function(self,name) self.channels[name]=nil end}
+    end
+    env.ChatFrame1=frame(1);env.ChatFrame2=frame(2);env.ChatFrame2.channels.Trade=true
+    env.DEFAULT_CHAT_FRAME=env.ChatFrame1;env.NUM_CHAT_WINDOWS=3
+    c.titles={[1]="Allgemein",[2]="Gilde rechts",[3]=""}
+    env.GetChatWindowInfo=function(id) return c.titles[id] end
+    env.GetChannelName=function() return c.joined and 7 or 0 end
+    env.GetNumDisplayChannels=function() return 0 end
+    env.JoinPermanentChannel=function(_,_,id) c.joinFrames[#c.joinFrames+1]=id;if not c.delayJoin then c.joined=true end end
+    env.LeaveChannelByName=function() c.joined=false end
+    env.ChatFrameUtil={OpenChat=function(text,target) c.draft,c.draftFrame=text,target end}
+    env.SendChatMessage=function() c.chatMessages=c.chatMessages+1 end
+    env.C_ChatInfo={InChatMessagingLockdown=function() return c.lockdown==true end,
+        RegisterAddonMessagePrefix=function() return 0 end,SendAddonMessage=function() return 0 end}
+    env.C_Map={GetBestMapForUnit=function() return c.map or 1413 end,
+        GetPlayerMapPosition=function() return {GetXY=function() return c.x or .5,c.y or .6 end} end,
+        CanSetUserWaypointOnMap=function() return not c.blockWaypoint end,
+        SetUserWaypoint=function(point) c.waypoints=c.waypoints+1;c.waypoint=point;return true end}
+    env.UiMapPoint={CreateFromCoordinates=function(map,x,y) return {map=map,x=x,y=y} end}
+    for _,key in ipairs({"GetNumCrafts","GetCraftInfo","GetCraftDisplaySkillLine","GetNumTradeSkills","GetTradeSkillInfo","GetTradeSkillLine","IsTradeSkillLinked","C_TradeSkillUI"}) do env[key]=false end
+    local ns={};c.ns=ns
+    for _,name in ipairs({"Core","Protocol","Model","RosterSync","Transport","Features","Community","Alliance"}) do loadIn(name,env,ns) end
+    assert(ns:Initialize());assert(ns.Features:Start())
+    ns.Services={started=true,Publish=function(_,record) c.published[#c.published+1]=ns.Copy(record);return true end,Reconfigure=function() end}
+    return c
+end
+
+do
+    local c=client();local ns=c.ns;local A=ns.Alliance
+    local profile=ns.Copy(ns.db);profile.label="Äther / Gildenbund";profile.network="new-alliance";profile.guilds={}
+    for i=1,32 do profile.guilds[i]=string.format("Gilde %02d / Äther",i) end
+    profile.contacts={"Hidden Contact-TestRealm"};profile.sharing={};profile.chatTab=2
+    ns.Model:SetNote("Captain Tester","Private Notiz geheim")
+    local code=A:Profile(profile);local parsed=assert(A:ReadProfile(code))
+    check(#parsed.guilds==32 and parsed.guilds[32]==profile.guilds[32] and parsed.label==profile.label,"profile preserves 32 guilds, UTF-8 bytes and embedded slash")
+    check(parsed.network==profile.network and parsed.channel==profile.channel,"profile preserves connection identity")
+    check(not code:find("Hidden Contact",1,true) and not code:find("Private Notiz",1,true),"profile never exports contacts or personal annotations")
+    check(#parsed.contacts==0 and parsed.chatTab==ns.db.chatTab,"foreign profile clears stale contacts and keeps local chat window")
+    local maximum=ns.Copy(profile);maximum.label=string.rep("x",48)
+    for i=1,32 do maximum.guilds[i]=string.format("%02d",i)..string.rep("g",62) end
+    local maximumParsed=assert(A:ReadProfile(A:Profile(maximum)))
+    check(#maximumParsed.guilds==32 and #maximumParsed.guilds[32]==64,"profile accommodates all legal maximum-length guild entries")
+    for _,bad in ipairs({"","GL2/4/1:x/1:y/1:z/1:q",code.."extra",code:sub(1,-2),"GL1/36/1:x","GL1/4/0:/1:x/1:y/1:z","GL1/4/999:x/1:y/1:z/1:q",string.rep("x",2401)}) do
+        check(not A:ReadProfile(bad),"malformed profile is rejected")
+    end
+    local invalid=ns.Copy(ns.db);invalid.label="Bad|Label"
+    check(not A:ReadProfile(A:Profile(invalid)),"profile cannot smuggle text markup into saved settings")
+    local rules=ns.Copy(ns.db)
+    rules.sharing.stories={send={craft=false,zone=false},receive={pvp=false}}
+    assert(ns:ApplyConfig(rules));check(not ns:Allows("stories","craft","send") and not ns:Allows("stories","pvp","receive"),"direction-specific denies take effect")
+    check(ns:Initialize() and not ns:Allows("stories","craft","send") and not ns:Allows("stories","zone","send"),"privacy denies survive SavedVariables reinitialization")
+    check(not ns:Allows("stories","unknown","send") and not ns:Allows("stories","craft","unknown"),"unknown category and direction fail closed")
+    local broken=ns.Copy(ns.db);broken.sharing.stories.send.craft="yes"
+    check(not ns:ApplyConfig(broken) and not ns:Allows("stories","craft","send"),"invalid permission update cannot reopen denied category")
+    c.env.GuildLoomDB=broken;assert(ns:Initialize())
+    check(ns.db.shareRoster==false and not ns:Allows("stories","roster","send"),"corrupt saved permissions repair with exchange closed")
+end
+
+do
+    local c=client();local ns=c.ns;local A,T=ns.Alliance,ns.Transport
+    check(#A:ChatTabs()==3 and A:ChatTabs()[3].name:find("Gilde rechts",1,true),"only existing named chat windows are offered")
+    A:AttachChat();local channel=ns.db.channel
+    check(c.env.ChatFrame1.channels[channel],"default tab receives alliance channel")
+    local nextConfig=ns.Copy(ns.db);nextConfig.chatTab=2
+    local applied,connectionChanged=ns:ApplyConfig(nextConfig)
+    check(applied and not connectionChanged and A:ChatFrame()==c.env.ChatFrame2,"chat tab change stays a local operation")
+    check(not c.env.ChatFrame1.channels[channel] and c.env.ChatFrame2.channels[channel],"only alliance channel moves to selected existing tab")
+    check(c.env.ChatFrame1.channels.General and c.env.ChatFrame1.channels.Guild and c.env.ChatFrame2.channels.Trade,"tab change leaves normal guild general and trade subscriptions intact")
+    check(T:OpenChat("Text mit Itemlink") and c.draft=="/7 Text mit Itemlink" and c.draftFrame==c.env.ChatFrame2,"bund opens native draft in chosen tab")
+    check(c.chatMessages==0,"opening draft never submits a visible chat message")
+    c.joined=false;c.delayJoin=true;c.time=c.time+31
+    check(not T:OpenChat("Wartender Entwurf") and T.pendingChat.text=="Wartender Entwurf","asynchronous rejoin retains draft")
+    check(c.joinFrames[#c.joinFrames]==2,"rejoin requests selected chat frame id")
+    c.joined=true;T:Tick()
+    check(c.draft=="/7 Wartender Entwurf" and c.draftFrame==c.env.ChatFrame2 and not T.pendingChat,"rejoin opens retained draft in chosen tab without delivery claim")
+    check(c.chatMessages==0,"rejoin recovery does not submit user draft")
+    c.titles[2]="";c.env.ChatFrame2=false;A:OnEvent("UPDATE_CHAT_WINDOWS")
+    check(A:ChatFrame()==c.env.DEFAULT_CHAT_FRAME and c.env.ChatFrame1.channels[channel],"vanished tab falls back to native default")
+    T.peers.Partner={guild="ZDF Fernsehgarten",confirmed=true,last=c.time,version="0.2.2"}
+    local diagnostic,joined=A:Diagnostics()
+    check(joined and diagnostic.guilds[1].link=="Eigene Gilde" and diagnostic.guilds[2].link=="Partner · ältere Version","diagnostics distinguish joined channel local guild and legacy partner")
+    check(A:Statistics()[2].count==nil,"unknown guild is not reported as zero online")
+    local rows={{name="Anna",level=20,class="MAGE",zone="Westfall",status="ONLINE"},
+        {name="Bert",level=40,class="WARRIOR",zone="Westfall",status="AFK"},
+        {name="Clara",level=60,class="PRIEST",zone="Durotar",status="DND"}}
+    assert(ns.Model:Replace("stories",rows,"Captain Tester",c.time,"local"))
+    local s=A:Statistics()[1]
+    check(s.count==3 and s.average==40 and s.active==1 and s.afk==1 and s.dnd==1 and s.zone=="Westfall" and s.players==2,"statistics reflect real fresh roster state")
+    assert(ns.Model:Replace("ZDF Fernsehgarten",{},"Partner",c.time,"remote"))
+    check(A:Statistics()[2].count==0,"fresh empty roster is distinct from unknown")
+    c.time=c.time+181;ns.Model:Expire(c.time)
+    check(A:Statistics()[1].count==nil and A:Statistics()[2].count==nil,"expired statistics become unknown again")
+    c.lockdown=true;check(not A:Repair(),"repair respects client communication lockdown")
+end
+
+do
+    local c=client();local ns,e=c.ns,c.env;local A,F=ns.Alliance,ns.Features
+    e.GetNumTradeSkills=function() return 3 end
+    e.GetTradeSkillLine=function() return "Alchemie" end
+    e.GetTradeSkillInfo=function(i)
+        if i==1 then return "Tränke","header" end
+        return i==2 and "Großer Heiltrank" or "Manatrank",i==2 and "optimal" or "trivial"
+    end
+    check(A:Scan() and #A.recipes.Alchemie==2,"legacy own profession scan reads trained recipes and skips headers")
+    check(#c.published==0 and #F:List("CRAFT")==0,"profession scan never publishes automatically")
+    check(A:PublishRecipes("Alchemie") and #F:List("CRAFT")==1,"explicit publication creates actual craft record")
+    local published=#c.published;local first=F:List("CRAFT")[1]
+    check(A:PublishRecipes("Alchemie") and #c.published==published and F:Find(first.id).revision==first.revision,"unchanged recipe publication is idempotent")
+    e.IsTradeSkillLinked=function() return true end
+    check(not A:Scan() and #A.recipes.Alchemie==2,"linked foreign legacy profession cannot overwrite local recipes")
+    e.IsTradeSkillLinked=false
+    e.GetNumTradeSkills=false;e.GetTradeSkillLine=false;e.GetTradeSkillInfo=false
+    e.C_TradeSkillUI={IsTradeSkillLinked=function() return false end,IsTradeSkillGuild=function() return false end,
+        GetBaseProfessionInfo=function() return {professionName="Schmiedekunst"} end,
+        GetAllRecipeIDs=function() return {1,2,3,4} end,
+        GetRecipeInfo=function(id) return {name=id==2 and "Eisendolch" or id==3 and "Kupferschwert" or "Kupferdolch",learned=id~=2} end}
+    check(A:Scan() and #A.recipes.Schmiedekunst==2,"modern scan includes learned recipes only and deduplicates names")
+    check(#A:RecipeRows("Kupfer")==2 and #A:RecipeRows("Eisendolch")==0,"recipe search finds learned local names without unlearned recipe")
+    check(#A:RecipeRows("Captain Tester")>=2,"recipe search includes published owner and split item names")
+    e.C_TradeSkillUI.IsTradeSkillLinked=function() return true end
+    check(not A:Scan(),"linked modern profession is rejected")
+    e.C_TradeSkillUI.IsTradeSkillLinked=function() return false end
+    e.C_TradeSkillUI.IsTradeSkillGuild=function() return true end
+    check(not A:Scan(),"guild profession view is rejected")
+    e.C_TradeSkillUI=false
+    e.GetNumCrafts=function() return 3 end;e.GetCraftDisplaySkillLine=function() return "Verzauberung" end
+    e.GetCraftInfo=function(i) return i==1 and "Waffen" or "Verzauberung "..i,"",i==1 and "header" or "optimal" end
+    check(A:Scan(true) and #A.recipes.Verzauberung==2,"legacy craft API scans personal learned enchantments")
+    local reads=0
+    e.GetNumTradeSkills=function() return 2500 end;e.GetTradeSkillLine=function() return "Alchemie" end
+    e.GetTradeSkillInfo=function(i) reads=reads+1;return "Rezept "..i,"trivial" end
+    check(A:Scan(false) and reads==2000 and #A.recipes.Alchemie==2000,"legacy recipe traversal has hard two-thousand entry bound")
+    A.recipes.Alchemie={string.rep("a",200),string.rep("b",200),string.rep("c",200)}
+    assert(A:PublishRecipes("Alchemie"));check(#F:List("CRAFT")==3,"long recipes split into bounded actual records")
+    for _,record in ipairs(F:List("CRAFT")) do check(#record.fields[2]<=250,"published recipe field respects packet-independent field bound") end
+    A.recipes.Alchemie={"Ein verbleibendes Rezept"};assert(A:PublishRecipes("Alchemie"))
+    check(#F:List("CRAFT")==1,"removed recipe groups are tombstoned instead of left published")
+    published=#c.published;assert(A:PublishRecipes("Alchemie"))
+    check(#c.published==published,"publication remains idempotent after recipe replacement")
+    local limited=client();limited.ns.Features.MAX_PER_KIND=2
+    limited.ns.Alliance.recipes.Grenze={string.rep("a",200),string.rep("b",200),string.rep("c",200)}
+    local ok,message=limited.ns.Alliance:PublishRecipes("Grenze")
+    check(not ok and message:find("Speichergrenze",1,true) and #limited.ns.Features:List("CRAFT")==0,"reject oversized lists before publishing fragments")
+    A.recipes.Test={}
+    for i=1,14 do A.recipes.Test[i]=string.rep("x",180)..i end
+    assert(A:PublishRecipes("Test"));published=#c.published;assert(A:PublishRecipes("Test"))
+    check(published==#c.published,"numeric order of same-second fragments remains stable beyond nine records")
+end
+
+do
+    local c=client();local ns,e=c.ns,c.env;local A=ns.Alliance
+    c.x=0;c.y=0
+    check(not A:SendPoint(false) and #c.published==0,"missing zero position cannot be published")
+    c.x=-.1;c.y=.5
+    check(not A:SendPoint(true),"negative client position is rejected")
+    c.x=.5;c.y=1.1
+    check(not A:SendPoint(true),"out-of-map client position is rejected")
+    c.x=.5;c.y=.6;c.map=0
+    check(not A:SendPoint(true),"invalid native map id cannot be published")
+    c.map=1413
+    check(A:SendPoint(false) and #c.published==1,"valid own position requires explicit publication")
+    local point=A:Points()[1]
+    check(point.map==1413 and point.x==500 and point.y==600 and c.waypoints==0,"map point stores bounded coordinates without setting waypoint automatically")
+    check(#ns.Features:AllRecords()==0,"ephemeral points are not persisted in shared record store")
+    check(not A:SendPoint(true),"point publication respects fifteen-second rate limit")
+    check(A:Waypoint(point) and c.waypoints==1 and c.waypoint.x==.5,"only explicit waypoint action invokes native map API")
+    c.blockWaypoint=true
+    check(not A:Waypoint(point) and c.waypoints==1,"native waypoint refusal is reported without fake success")
+    c.blockWaypoint=false
+    local function record(owner)
+        local stamp=e.GetServerTime()
+        return {kind="HELP",id="help-1",owner=owner or "Partner-TestRealm",guild="ZDF Fernsehgarten",created=stamp,updated=stamp,revision=1,deleted=false,fields={"1413","300","400","help"}}
+    end
+    local remote=record()
+    check(A:ReceivePoint(remote) and #A:Points()==2 and c.waypoints==1,"received help point is visible without automatic waypoint")
+    check(not A:ReceivePoint(remote),"duplicate point cannot extend freshness")
+    for _,change in ipairs({function(r) r.fields[1]="0" end,function(r) r.fields[2]="-1" end,
+        function(r) r.fields[3]="1001" end,function(r) r.fields[2]="0.5" end,
+        function(r) r.fields[4]="unknown" end,function(r) r.revision=2 end,
+        function(r) r.created=r.created+3;r.updated=r.created end,function(r) r.created=r.created-120;r.updated=r.created end,
+        function(r) r.guild="Unknown Guild" end,function(r) r.deleted=true end}) do
+        local invalid=record("Invalid-TestRealm");change(invalid)
+        check(not A:ReceivePoint(invalid),"malformed expired future or unapproved point is rejected")
+    end
+    c.time=c.time+119
+    check(#A:Points()==2,"map points remain live immediately before their two-minute expiry")
+    c.time=c.time+1
+    check(#A:Points()==0 and not A:Waypoint(point),"at two minutes points disappear and stale waypoint references are rejected")
+    local rules=ns.Copy(ns.db);rules.sharing["zdf fernsehgarten"]={receive={pvp=false}}
+    assert(ns:ApplyConfig(rules));check(not A:ReceivePoint(record("Denied-TestRealm")),"point receive privacy deny is enforced")
+    c.lockdown=true
+    check(not A:SendPoint(true),"client lockdown prevents new point publication")
+    local bounded=client();local B=bounded.ns.Alliance
+    for i=1,100 do local r=record("Player"..i.."-TestRealm");r.created=bounded.env.GetServerTime();r.updated=r.created;check(B:ReceivePoint(r),"point capacity fixture admitted") end
+    local excess=record("OneTooMany-TestRealm");excess.created=bounded.env.GetServerTime();excess.updated=excess.created
+    check(not B:ReceivePoint(excess) and #B:Points()==100,"point memory is bounded at one hundred live senders")
+end
+
+print("Alliance logic/chat integration: "..checks.." assertions passed")
