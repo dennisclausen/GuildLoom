@@ -107,7 +107,7 @@ end
 -- Optional reference. Each topic has a title and three short, actionable tips.
 local topics = {
     {L["Chat & channels"],
-        {L["Talk to the alliance"],L["Use /loom for the whole alliance, /loomgroup for groups and /loomtrade for trading. Press Enter to send. Trade access depends on your role."]},
+        {L["Talk to the alliance"],L["Use /loom, /loomgroup or /loomtrade (with permission). Click the smiley to add emoji. Press Enter to send."]},
         {L["Keep guild chat separate"],L["GuildLoom never forwards /g. The officer room uses your own guild’s /o channel. WoW checks your guild rank there."]},
         {L["Missing a message?"],L["Open /guildloom diagnose to select a chat tab and check channel access. Use /guildloom connect to retry. Never post keys in chat."]}},
     {L["Roster & HUD"],

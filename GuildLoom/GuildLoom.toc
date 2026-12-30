@@ -13,6 +13,7 @@ Core.lua
 Crypto.lua
 Access.lua
 ChatGuard.lua
+Emoji.lua
 Protocol.lua
 Model.lua
 RosterSync.lua
@@ -23,6 +24,7 @@ Activities.lua
 Services.lua
 Alliance.lua
 UI.lua
+EmojiUI.lua
 SuiteUI.lua
 AllianceUI.lua
 AccessUI.lua

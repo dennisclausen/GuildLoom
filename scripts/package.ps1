@@ -11,6 +11,9 @@ if (-not (Test-Path -LiteralPath $tocPath -PathType Leaf)) {
     throw "Addon manifest missing: $tocPath"
 }
 $toc = Get-Content -LiteralPath $tocPath
+if (-not (Test-Path -LiteralPath (Join-Path $addonRoot 'Media/Emoji.tga') -PathType Leaf)) {
+    throw 'The GuildLoom chat emoji texture is missing.'
+}
 if (-not (Test-Path -LiteralPath (Join-Path $addonRoot 'Bindings.xml') -PathType Leaf)) {
     throw 'The dedicated WoW keybinding file is missing.'
 }

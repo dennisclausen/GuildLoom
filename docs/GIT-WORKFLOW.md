@@ -33,6 +33,7 @@ Tests: tests/ui.lua, tests/locale.lua
 
 | ID | Behavior | Relevant checks |
 | --- | --- | --- |
+| GL-EMOJI | Chat rendering, drafts, picker and sprite order | `tests/emoji.lua`, `tests/emoji-ui.lua`, `tests/chatguard.lua`, `scripts/emoji-atlas.mjs --check` |
 | GL-WELCOME | First login, tour, preferences, join and create paths, replay and deferral | `tests/welcome.lua`, `tests/access.lua`, `tests/access-ui.lua` |
 | GL-ACCESS | Credentials, account access, alts, guests, roles and protected chat | `tests/access.lua`, `tests/access-ui.lua`, `tests/chatguard.lua`, `tests/access-services.lua`, `scripts/test-generator.mjs` |
 | GL-AUTO | Discovery, reconnection, bounded transport, roster exchange, chat drafts | `tests/transport.lua`, `scripts/benchmark.lua`, `scripts/closed-benchmark.lua` |

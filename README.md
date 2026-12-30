@@ -58,6 +58,7 @@ Enter `/loom` followed by your message. GuildLoom opens the native chat editor. 
 | `/loom` | `/bund` | Alliance chat |
 | `/loomgroup` | `/bundgruppe` | Group finder chat |
 | `/loomtrade` | `/bundhandel` | Trade and profession chat, subject to access |
+| `/guildloom emoji` | `/guildloom emojis` | Show or hide the emoji picker |
 | `/guildloom welcome` | `/guildloom setup`, `/guildloom hilfe` | Open or replay the welcome guide |
 | `/guildloom access` | `/guildloom zugang` | Join, create, invite, manage members, rotate keys or leave |
 
@@ -75,6 +76,21 @@ Use `/guildloom` alone to toggle the roster. Add one of these subcommands after 
 | `stats` | Compare online counts, average levels, AFK/DND and activity by zone |
 | `status`, `connect`, `refresh` | Print connection status, reconnect or request fresh data |
 | `reset` | Restore HUD position and scale by the minimap |
+
+### Chat emoji
+
+Try `/loom Great run! :fire: :heart:` and press Enter in the native editor. Click the smiley next to a GuildLoom draft or the roster's **Alliance chat** button to see all 32 emoji. Hover for the shortcode. Click to insert it at the caret or start an alliance draft if no chat is open. The picker also opens with `/guildloom emoji`.
+
+| Faces | Reactions | More |
+| --- | --- | --- |
+| `:smile:` `:grin:` `:joy:` `:wink:` | `:heart:` `:broken_heart:` | `:fire:` `:star:` `:sparkles:` |
+| `:tongue:` `:heart_eyes:` `:sunglasses:` | `:thumbs_up:` `:thumbs_down:` | `:tada:` `:beer:` `:cheers:` |
+| `:thinking:` `:cry:` `:sob:` `:angry:` | `:clap:` `:pray:` `:muscle:` | `:skull:` `:eyes:` `:check:` |
+| `:surprised:` `:sweat_smile:` `:rofl:` `:upside_down:` | `:wave:` | |
+
+Alliance, group finder and trade chat display up to 16 icons per message. Familiar faces such as `☺`, `:)`, `;-)`, `:D`, `<3` and aliases like `:+1:` also work. Use shortcodes for reliable delivery. GuildLoom converts supported Unicode emoji supplied with a chat command to shortcodes when they fit. WoW handles text pasted directly into an open editor. Skin tone variants share one icon. Unsupported sequences stay as typed.
+
+The artwork is local. Older versions, clients with emoji disabled and **Copy history** retain the text. Guild, officer, whisper and unrelated channels are unchanged. To turn this feature off, uncheck **Show emoji in GuildLoom chat** in `/guildloom settings` and save.
 
 ## Roster and HUD
 

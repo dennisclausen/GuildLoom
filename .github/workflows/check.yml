@@ -23,6 +23,8 @@ jobs:
         run: node scripts/verify-release.mjs
       - name: Check translation coverage and format arguments
         run: node scripts/check-locales.mjs
+      - name: Verify the emoji texture and shortcode order
+        run: node scripts/emoji-atlas.mjs --check
       - name: Run offline tests in English
         run: lua5.1 tests/run.lua
       - name: Run offline tests in German

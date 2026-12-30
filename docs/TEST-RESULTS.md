@@ -1,3 +1,9 @@
+# 0.7.0 test results
+
+On 2026-12-30 both local Lua 5.1 suites passed 2,341 checks each. [Emoji rendering](../tests/emoji.lua) covers both chat filter APIs, event arguments, current channel membership, restrictions, links, UTF-8 input and expansion limits. [Picker tests](../tests/emoji-ui.lua) cover the 32 buttons in both styles, insertion at the caret and protection of unrelated or full drafts. Native chat and startup fixtures also check aliases, history and room permissions.
+
+The Node suites, localization check (835 phrases), both roster benchmarks, key generator and reproducible atlas check passed. The [live checklist](IN-GAME-TESTS.md) still covers the actual chat editor, server delivery, other chat addons and the appearance of the texture on build 71619.
+
 # 0.6.0 test results
 
 On 2026-12-30 the two local Lua 5.1 suites passed 2,093 checks each, including 104 [welcome guide checks](../tests/welcome.lua) per run. Coverage includes unconfigured and returning players, deferred setup, language and character changes, both styles, a narrow viewport, the optional tour, joining, creation, invitations, cancellation, timeout, retry, guest restrictions, masked fields and shortcuts. The locale check matched 828 English phrases to German translations.

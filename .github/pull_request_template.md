@@ -8,6 +8,7 @@
 
 | Requirement | Commit | Tests and observed results |
 | --- | --- | --- |
+| GL-EMOJI | | |
 | GL-WELCOME | | |
 | GL-AUTO | | |
 | GL-ACCESS | | |

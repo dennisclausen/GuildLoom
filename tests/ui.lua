@@ -146,6 +146,8 @@ ns.Transport={Status=function() return "Alliance ready" end,
     OpenChat=function() chats=chats+1 end,
     Reconfigure=function(self) self:Connect() end,RequestRefresh=function() end}
 assert(loadfile("GuildLoom/UI.lua"))("GuildLoom",ns)
+assert(loadfile("GuildLoom/Emoji.lua"))("GuildLoom",ns)
+assert(loadfile("GuildLoom/EmojiUI.lua"))("GuildLoom",ns)
 ns.UI:Create()
 local ui=ns.UI
 check(ui.hud:IsShown() and not ui.window:IsShown(),"default HUD visible and roster closed")
@@ -181,6 +183,8 @@ ui:OpenSettings()
 check(settingsOpened==7,"native settings opens category id")
 ui.settings:Show()
 check(ui.settings.fields.network:GetText()=="stories-zdf","settings loads saved config")
+check(ui.settings.fields.chatEmoji:GetChecked() and ui.window.emoji:IsShown(),"emoji enabled on first use")
+assert(loadfile("tests/emoji-ui.lua"))(ns,check,object)
 local roster={}
 for i=1,31 do roster[i]={name=string.format("Player%02d",i),level=40,class="MAGE",zone="Westfall",status="ONLINE"} end
 assert(ns.Model:Replace("stories",roster,"Reporter-ForeverPvE",currentTime,"local"))
@@ -231,6 +235,12 @@ check(labelCaption and localHint,"alliance name field explains independent local
 local priorNetwork,priorChannel,priorGuilds=ns.db.network,ns.db.channel,table.concat(ns.db.guilds,";")
 local priorRows=#ns.Model:Rows(nil,nil,currentTime)
 local beforeRenameConnects=connects
+ui.settings.fields.chatEmoji:SetChecked(false)
+save.scripts.OnClick(save)
+check(not ns.db.chatEmoji and not ui.window.emoji:IsShown() and connects==beforeRenameConnects,"disable emoji locally without reconnect")
+ui.settings:Hide();ui.settings:Show()
+check(not ui.settings.fields.chatEmoji:GetChecked(),"emoji setting preserved")
+ui.settings.fields.chatEmoji:SetChecked(true)
 ns.db.label="Bisheriger Name"
 ui.settings.fields.label:SetText(allianceName)
 save.scripts.OnClick(save)

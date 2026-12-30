@@ -22,6 +22,8 @@ local function scenario(loggedIn, saved)
     ns.Access={Active=function() return true end,Start=function() ns:AccessChanged(true);return true end,OnEvent=function() end}
     ns.Crypto={}
     ns.ChatGuard={OnEvent=function() end}
+    ns.Emoji={Start=function(self) self.started=(self.started or 0)+1 end,Close=function() end,
+        Toggle=function(self) self.toggled=(self.toggled or 0)+1 end}
     ns.AccessUI={Refresh=function() end, Open=function(self) self.opens=(self.opens or 0)+1 end}
     ns.UI={created=0,toggled=0,settings=0,refreshes=0}
     function ns.UI:Create() self.created=self.created+1 end
@@ -51,6 +53,9 @@ do
     event("PLAYER_LOGIN")
     event("PLAYER_LOGIN")
     check(ns.UI.created==1 and ns.Transport.started==1,"startup idempotent")
+    env.SlashCmdList.GUILDLOOM("emoji")
+    env.SlashCmdList.GUILDLOOM("emojis")
+    check(ns.Emoji.started==1 and ns.Emoji.toggled==2,"emoji filter starts once and both picker commands work")
     check(env.BINDING_HEADER_GUILDLOOM=="GuildLoom" and type(env.GuildLoom_ToggleMain)=="function","keybinding registered")
     check(env.BINDING_NAME_GUILDLOOM_TOGGLE==ns.L["Toggle the GuildLoom main window"],"localized keybinding")
     check(env.SLASH_GUILDLOOMCHAT1=="/loom" and env.SLASH_GUILDLOOMCHAT2=="/bund","both chat commands")

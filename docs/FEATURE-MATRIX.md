@@ -1,5 +1,12 @@
 # GuildLoom feature matrix and acceptance checks
 
+## Version 0.7.0
+
+| Requirement | Behavior | What to verify |
+| --- | --- | --- |
+| GL-EMOJI | Alliance, trade and group finder messages display 32 local emoji. | Check the picker, typing, Unicode, channel changes, item links, opt-out and text-only history. |
+| GL-UI, GL-TOOLS | Both themes offer the roster smiley, native editor shortcut and `/guildloom emoji`. | Verify English and German on left- and right-aligned chat tabs. Confirm the player still sends with Enter. |
+
 ## Version 0.5.0
 
 | Requirement | Behavior | What to verify |

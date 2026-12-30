@@ -4,6 +4,14 @@ local _, ns = ...
 local translations = {}
 if GetLocale and GetLocale() == "deDE" then
     translations = {
+        -- Chat emoji
+        ["Emoji"] = "Emojis",
+        ["Show emoji in GuildLoom chat"] = "Emojis im GuildLoom-Chat anzeigen",
+        ["Enable chat emoji in GuildLoom settings."] = "Aktiviere die Chat-Emojis in den GuildLoom-Einstellungen.",
+        ["Open a GuildLoom chat draft first. Other chats are left untouched."] = "Öffne zuerst eine GuildLoom-Chatzeile. Andere Chats bleiben unverändert.",
+        ["There is not enough room in this chat draft."] = "In dieser Chatzeile ist zu wenig Platz.",
+        ["Click to insert a shortcode. Press Enter in chat to send."] = "Klick fügt das Kürzel ein. Mit Enter im Chat sendest du die Nachricht.",
+        ["GuildLoom chat is unavailable."] = "Der GuildLoom-Chat ist gerade nicht verfügbar.",
         -- Core, activities and networking
         [" · Chat draft saved"] = " · Chatentwurf gespeichert",
         [" · Finding peers"] = " · automatische Partnersuche",
@@ -12,7 +20,7 @@ if GetLocale and GetLocale() == "deDE" then
         [" · Sync paused by WoW"] = " · Synchronisation durch WoW pausiert",
         [" · Your guild is outside the alliance"] = " · eigene Gilde nicht im Verbund",
         ["\"Type\",\"ID\",\"Author\",\"Guild\",\"Time\",\"Source\",\"Content\""] = "\"Typ\",\"ID\",\"Autor\",\"Gilde\",\"Zeit\",\"Quelle\",\"Inhalt\"",
-        ["/loom [message] – Press Enter to send. /guildloom [welcome|show|access|suite|rooms|games|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"] = "/bund [Text] – Enter sendet. /guildloom [hilfe|show|zugang|suite|rooms|games|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]",
+        ["/loom [message] – Press Enter to send. /guildloom [welcome|show|access|suite|rooms|emoji|games|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"] = "/bund [Text] – Enter sendet. /guildloom [hilfe|show|zugang|suite|rooms|emoji|games|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]",
         ["%d min left"] = "%d Min. verbleibend",
         ["%s · %d moves · local game"] = "%s · %d Züge · lokale Partie",
         ["%s · Visible recipes saved locally: %d"] = "%s · Lokal erfasste sichtbare Rezepte: %d",
@@ -842,7 +850,7 @@ if GetLocale and GetLocale() == "deDE" then
         ["Talk to the alliance"] = "An die Allianz schreiben",
         ["Topic %d of %d"] = "Thema %d von %d",
         ["Use /guildloom map to browse zones. Share a pin or call for help under /guildloom pvp. Pins expire after two minutes. Setting a waypoint replaces the old one."] = "Durchsuche mit /guildloom map die Gebiete. Teile mit /guildloom pvp für zwei Minuten einen Standort oder Hilferuf. Ein Wegpunkt ersetzt den vorherigen.",
-        ["Use /loom for the whole alliance, /loomgroup for groups and /loomtrade for trading. Press Enter to send. Trade access depends on your role."] = "Mit /bund schreibst du an alle, mit /bundgruppe an die Gruppensuche und mit /bundhandel in den Handel. Enter sendet. Der Handel hängt von deiner Rolle ab.",
+        ["Use /loom, /loomgroup or /loomtrade (with permission). Click the smiley to add emoji. Press Enter to send."] = "Nutze /bund, /bundgruppe oder /bundhandel (mit Berechtigung). Ein Klick auf den Smiley öffnet die Emoji-Auswahl. Enter sendet.",
     }
 end
 ns.L = setmetatable(translations, { __index = function(_, english) return english end })
