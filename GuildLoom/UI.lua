@@ -33,7 +33,7 @@ end
 
 local function text(parent, size, anchor, x, y, width)
     local f = parent:CreateFontString(nil, "OVERLAY")
-    f:SetFont(theme().font, size)
+    f:SetFont(theme().font, size, "")
     f:SetTextColor(unpack(theme().text))
     f:SetJustifyH("LEFT")
     f:SetWordWrap(false)
@@ -318,10 +318,10 @@ local function sizeHUD(hud)
     end
     measure:SetWidth(0)
     measure:SetWordWrap(false)
-    measure:SetFont(theme().font, 14)
+    measure:SetFont(theme().font, 14, "")
     measure:SetText(hud.count:GetText())
     local countWidth = math.max(52, math.ceil(width()) + 2)
-    measure:SetFont(theme().font, 12)
+    measure:SetFont(theme().font, 12, "")
     measure:SetText(hud.label:GetText())
     local desired = math.max(202, math.ceil(width()) + countWidth + 34)
     local maximum = parentWidth and parentWidth > 24 and (parentWidth - 24) / (ns.db.scale or 1) or desired
@@ -366,7 +366,7 @@ function UI:EditPersonal(name,kind)
         f.caption=text(f,11,"TOPLEFT",15,-42,390);f.caption:SetWordWrap(true);f.caption:SetHeight(32)
         local bg=surface("Frame",nil,f);bg:SetSize(390,28);bg:SetPoint("TOPLEFT",15,-84)
         f.edit=CreateFrame("EditBox",nil,bg);f.edit:SetPoint("TOPLEFT",8,-5);f.edit:SetPoint("BOTTOMRIGHT",-8,5)
-        f.edit:SetFont(theme().font,12);f.edit:SetAutoFocus(false);f.edit:SetMaxLetters(256)
+        f.edit:SetFont(theme().font,12,"");f.edit:SetAutoFocus(false);f.edit:SetMaxLetters(256)
         f.edit:SetScript("OnEscapePressed",function() f:Hide() end)
         f.error=text(f,11,"TOPLEFT",15,-120,390)
         button(f,L["Save"],120,15,-151,function()
@@ -434,7 +434,7 @@ local function createMain()
     f.search:SetPoint("TOPLEFT", 9, -4)
     f.search:SetPoint("BOTTOMRIGHT", -9, 4)
     f.search:SetAutoFocus(false)
-    f.search:SetFont(theme().font, 13)
+    f.search:SetFont(theme().font, 13, "")
     f.search:SetMaxLetters(80)
     f.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     f.search:SetScript("OnTextChanged", function() UI.offset = 0;UI.allowReorder=true;UI:RefreshRows() end)
@@ -461,7 +461,7 @@ local function createMain()
     local function levelInput(x)
         local bg=surface("Frame",nil,f);bg:SetSize(42,26);bg:SetPoint("TOPLEFT",x,-107)
         local edit=CreateFrame("EditBox",nil,bg);edit:SetPoint("TOPLEFT",6,-5);edit:SetPoint("BOTTOMRIGHT",-6,5)
-        edit:SetFont(theme().font,12);edit:SetAutoFocus(false);edit:SetMaxLetters(3)
+        edit:SetFont(theme().font,12,"");edit:SetAutoFocus(false);edit:SetMaxLetters(3)
         if edit.SetNumeric then edit:SetNumeric(true) end
         edit:SetScript("OnTextChanged",filterChanged);edit:SetScript("OnEscapePressed",function(self) self:ClearFocus() end);return edit
     end
@@ -661,12 +661,12 @@ local function input(parent, title, x, y, width, height, multiline)
         edit:SetHeight(height - 10)
         clip:SetScrollChild(edit)
         local measure = frame:CreateFontString(nil, "BACKGROUND")
-        measure:SetFont(theme().font, 13)
+        measure:SetFont(theme().font, 13, "")
         measure:SetWidth(width - 18)
         measure:SetWordWrap(true)
         measure:Hide()
         edit:SetScript("OnTextChanged", function(self)
-            measure:SetFont(theme().font, 13)
+            measure:SetFont(theme().font, 13, "")
             measure:SetText(self:GetText() or "")
             self:SetHeight(math.max(height - 10, measure:GetStringHeight() + 8))
         end)
@@ -682,7 +682,7 @@ local function input(parent, title, x, y, width, height, multiline)
         edit:SetPoint("BOTTOMRIGHT", -8, 6)
     end
     edit:SetAutoFocus(false)
-    edit:SetFont(theme().font, 13)
+    edit:SetFont(theme().font, 13, "")
     edit:SetMultiLine(multiline or false)
     edit:SetMaxLetters(multiline and 2500 or 120)
     edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -896,16 +896,16 @@ function UI:Refresh()
     if self.appliedTheme~=p or self.appliedScale~=ns.db.scale or self.parentScale~=scale then
         self.appliedTheme,self.appliedScale,self.parentScale=p,ns.db.scale,scale
         for _, item in ipairs(self.fonts or {}) do
-            item.object:SetFont(p.font, item.size)
+            item.object:SetFont(p.font, item.size, "")
             item.object:SetTextColor(unpack(p.text))
         end
         self.hud:SetScale(ns.db.scale or 1)
         for _, frame in ipairs(self.surfaces or {}) do backdrop(frame) end
-        self.window.search:SetFont(p.font, 13)
-        self.window.minLevel:SetFont(p.font,12);self.window.maxLevel:SetFont(p.font,12)
-        if self.personalEditor then self.personalEditor.edit:SetFont(p.font,12) end
+        self.window.search:SetFont(p.font, 13, "")
+        self.window.minLevel:SetFont(p.font,12,"");self.window.maxLevel:SetFont(p.font,12,"")
+        if self.personalEditor then self.personalEditor.edit:SetFont(p.font,12,"") end
         for _, field in pairs(self.settings.fields) do
-            if field.GetObjectType and field:GetObjectType() == "EditBox" then field:SetFont(p.font, 13) end
+            if field.GetObjectType and field:GetObjectType() == "EditBox" then field:SetFont(p.font, 13, "") end
         end
         self.window.scroll:GetThumbTexture():SetVertexColor(unpack(p.accent))
     end

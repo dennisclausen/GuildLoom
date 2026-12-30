@@ -19,7 +19,7 @@ local function input(parent,x,y,w,max)
     local field=W.surface("EditBox",nil,parent)
     field:SetSize(w,28)
     field:SetPoint("TOPLEFT",x,-y)
-    field:SetFont(W.theme().font,13)
+    field:SetFont(W.theme().font,13,"")
     if field.SetTextInsets then field:SetTextInsets(7,7,0,0) end
     field:SetAutoFocus(false)
     field:SetMaxLetters(max)
@@ -280,12 +280,12 @@ function V:Data(p)
             return {"","","",""},{}
         end
         local c=self.pending and A:ReadProfile(self.pending) or ns.db
-        p.code:SetFont(W.theme().font,13)
+        p.code:SetFont(W.theme().font,13,"")
         p.details:SetText(ns:SafeText((self.pending and L["Preview"] or L["Current profile"]).." · "..c.label.." · "..c.network.." · "..c.channel.."\n"..L["Paste and review the code. New guilds start with the default sharing settings."]))
         for i,g in ipairs(c.guilds) do rows[#rows+1]={g,string.format(L["Guild %d"],i),ns:IsMemberGuild(g) and L["Already in profile"] or L["New guild"],""} end
         return {L["Guild name"],L["Order"],"Status",""},rows
     elseif self.active=="craft" then
-        p.search:SetFont(W.theme().font,13)
+        p.search:SetFont(W.theme().font,13,"")
         p.prof.label:SetText(ns:SafeText(A.lastProfession or L["No profession"]))
         local pending=self.confirm and self.confirm==A.recipes[A.lastProfession]
         p.send.label:SetText(pending and L["Confirm"] or L["Share list"])

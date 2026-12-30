@@ -15,7 +15,12 @@ local function object(kind, parent)
     return value
 end
 function Methods:GetObjectType() return self.kind end
-function Methods:SetFont(path,size) assert(type(path)=="string" and size>0,"font"); self.font,self.fontSize=path,size end
+function Methods:SetFont(path,size,flags)
+    assert(type(path)=="string" and size>0,"font")
+    if self.kind=="EditBox" then assert(type(flags)=="string","EditBox:SetFont requires flags") end
+    self.font,self.fontSize=path,size
+    return true
+end
 function Methods:SetText(value)
     self.valueText=tostring(value or "")
     if self.kind=="EditBox" and self.scripts.OnTextChanged then self.scripts.OnTextChanged(self,false) end
