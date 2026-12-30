@@ -4,6 +4,7 @@ local checks = 0
 local unpack = unpack or table.unpack
 local function check(value, label) checks=checks+1; assert(value, label) end
 local globals = { "CreateFrame", "UIParent", "Minimap", "UISpecialFrames", "Settings", "C_Timer",
+    "EventRegistry", "EditModeManagerFrame", "EllesmereUI",
     "ChatFrameUtil", "ChatFrame_SendTell", "ChatFrame_OpenChat", "GameTooltip", "RAID_CLASS_COLORS",
     "GuildLoomDB", "GuildLoomPersonal", "GetTime", "GetNormalizedRealmName", "GetRealZoneText", "GetZoneText", "UnitFactionGroup", "LOCALIZED_CLASS_NAMES_MALE", "C_GuildInfo" }
 local original = {}
@@ -48,7 +49,9 @@ function Methods:SetBackdropBorderColor(...) self.border={...} end
 function Methods:SetFrameStrata(value) self.strata=value end
 function Methods:GetEffectiveScale() return self.scale*(self.parent and self.parent:GetEffectiveScale() or 1) end
 function Methods:SetScale(value) self.scale=value end
+function Methods:SetAlpha(value) self.alpha=value end
 function Methods:SetMovable(value) self.movable=value end
+function Methods:SetUserPlaced(value) self.userPlaced=value end
 function Methods:EnableMouse() end
 function Methods:EnableMouseWheel() end
 function Methods:RegisterForDrag() end
@@ -157,8 +160,20 @@ assert(loadfile("GuildLoom/Emoji.lua"))("GuildLoom",ns)
 assert(loadfile("GuildLoom/EmojiUI.lua"))("GuildLoom",ns)
 local welcomeOpened = false
 ns.Welcome = { Open=function() welcomeOpened=true end }
+local callbacks, unlock, resume = {}
+EventRegistry={RegisterCallback=function(_,event,fn,owner)
+    assert(not callbacks[event] and owner==ns.UI.hud)
+    callbacks[event]=function() fn(owner) end
+end}
+EditModeManagerFrame={IsEditModeActive=function() return true end}
+EllesmereUI={RegisterUnlockModeListener=function(_,owner,listener,visibility)
+    assert(owner=="GuildLoom")
+    unlock,resume=listener,visibility
+end}
 ns.UI:Create()
 local ui=ns.UI
+check(ui.hud.editing and ui.hud.alpha==1,"creation during an active WoW edit session picks up its state")
+callbacks["EditMode.Exit"]()
 check(ui.hud:IsShown() and not ui.window:IsShown(),"default HUD visible and roster closed")
 Minimap=object("Frame",UIParent)
 ui:Refresh()
@@ -176,17 +191,32 @@ for _=1,5 do ui:Refresh() end
 check(#objects==totalObjects,"no new controls or textures on periodic refresh")
 local initialLabel=ns.db.label
 local networkName="G‘schichten aus dem Fernsehgarten"
+check(ns.db.compactHUD and ns.db.fadeHUD,"new profiles default to a minimal, translucent HUD")
 for _,style in ipairs({"modern","classic"}) do
-    ns.db.style=style;ns.db.label=networkName;ui:Refresh()
+    ns.db.style=style;ns.db.label=networkName;ns.db.compactHUD=true;ui:Refresh()
     local wide=style=="modern"
     check(art==window.loomArt and art.mark:IsShown()==wide and window.hub.loomIcon:IsShown()==wide,style.." switches decorations in place")
     check(window.width==(wide and 962 or 760) and window.content.point[4]==(wide and 202 or 0),style.." restores the matching layout")
     check(window.roster:IsShown()==wide and ui.settings.fields.hud.thumb:IsShown()==wide,style.." toggles navigation and switches")
+    local hud=ui.hud
+    local width=hud.width
+    check(hud.symbol:IsShown() and not hud.label:IsShown() and not hud.rule:IsShown() and hud.count:GetText():find("?",1,true),
+        style.." minimal HUD keeps the icon and missing report warning without the title or divider")
+    check(hud.height==24 and width<=64 and hud.alpha==.60,style.." minimal HUD is small and translucent at rest")
+    hud.mouseOver=true;hud.scripts.OnEnter(hud);ui:Refresh()
+    check(hud.alpha==1 and hud.width==width and hud.height==24 and ui.hover:IsShown()
+        and ui.hover.title:GetText():find(networkName,1,true),style.." hover reveals the name at full opacity without resizing the button")
+    hud.mouseOver=false;hud.scripts.OnLeave(hud)
+    check(hud.alpha==.60 and not ui.hover:IsShown(),style.." leaving the HUD returns it to idle")
+    ns.db.label=string.rep("W",48);ui:Refresh()
+    check(hud.width==width and hud.height==24,style.." long network names do not change the minimal HUD footprint")
+    ns.db.label=networkName;ns.db.compactHUD=false;ui:Refresh()
+    check(hud.label:IsShown() and hud.rule:IsShown()==wide and hud.symbol:IsShown()==wide,style.." restores the full HUD in place")
     check(ui.hud.label:GetText()==networkName and ui.hud.label.width>=ui.hud.label:GetUnboundedStringWidth(),style.." HUD displays full network name")
     check(12+ui.hud.label.width<=ui.hud.width-12-ui.hud.count.width-8,style.." name and count have a visible gap")
-    check(ui.hud.width>202 and ui.hud.height==36,style.." full name uses compact one-line HUD")
+    check(ui.hud.width>202 and ui.hud.height==36,style.." full name uses a single line")
     ns.db.label="Bund";ui:Refresh()
-    check(ui.hud.width==202 and ui.hud.height==36,style.." short names keep previous compact size")
+    check(ui.hud.width==202 and ui.hud.height==36,style.." short names keep previous full HUD size")
     UIParent:SetWidth(280);ns.db.scale=2;ns.db.label=string.rep("W",48);ui:Refresh()
     check(ui.hud.width*ns.db.scale<=UIParent:GetWidth()-24,style.." long maximum-length name respects viewport")
     check(ui.hud.label:GetText()==string.rep("W",48) and ui.hud.label.nonSpaceWrap and ui.hud.height>=ui.hud.label.height+16,style.." narrow viewport wraps full name without clipping")
@@ -234,6 +264,10 @@ end
 ui:Refresh()
 check(ui.hud.count.width>=ui.hud.count:GetUnboundedStringWidth(),"wide online counter is measured independently")
 check(12+ui.hud.label.width<=ui.hud.width-12-ui.hud.count.width-8,"large count does not overlap network name")
+ns.db.compactHUD=true;ui:Refresh()
+check(ui.hud.count:GetText():find("32000",1,true) and ui.hud.count.width>=ui.hud.count:GetUnboundedStringWidth()
+    and ui.hud.symbol.point[4]+ui.hud.symbol.width<ui.hud.width+ui.hud.count.point[4]-ui.hud.count.width,
+    "minimal HUD fits a five-digit count and warning without overlapping the icon")
 ns.Model.Summary=realSummary;ui:Refresh()
 ui:Toggle()
 check(ui.window:IsShown() and ui.maxOffset==19,"virtual roster bounds")
@@ -259,6 +293,58 @@ check(#ui.hover.rows==14 and ui.hover.footer:GetText():find(string.format(ns.L["
 check(ui.hover.headers[2].point[4]==199 and ui.hover.rows[1].level.point[4]==185,"hover headers use explicit column anchors")
 ui.hud.scripts.OnDragStart(ui.hud)
 check(not ui.hud.started,"locked HUD does not drag")
+do
+    local hud, events = ui.hud,ui.hud.scripts
+    local previous = ns.db.position
+    settingsOpened=0
+    check(not events.OnUpdate,"HUD editing and dimming use no polling")
+    callbacks["EditMode.Enter"]()
+    check(hud.editing and hud.alpha==1 and not ui.hover:IsShown(),"edit mode clears a prior hover and reveals the HUD")
+    local hint={SetOwner=function(self,owner) self.owner=owner end,SetText=function(self,text) self.title=text end,
+        AddLine=function(self,text) self.line=text end,Show=function(self) self.visible=true end,
+        IsOwned=function(self,owner) return self.owner==owner end,Hide=function(self) self.visible=false end}
+    GameTooltip=hint
+    events.OnEnter(hud)
+    events.OnClick(hud,"LeftButton");events.OnClick(hud,"RightButton")
+    check(hint.visible and hint.line and hint.title=="GuildLoom" and not ui.hover:IsShown() and ui.window:IsShown() and settingsOpened==0,
+        "only the move hint is interactive while editing")
+    events.OnDragStart(hud)
+    hud:SetPoint("TOPLEFT",UIParent,"TOPLEFT",55,-21)
+    events.OnLeave(hud);ui:Refresh()
+    check(hud.started and not hint.visible and hud.alpha==1 and hud.point[4]==55,"refresh while dragging keeps position and hides move hint")
+    callbacks["EditMode.Exit"]()
+    events.OnDragStop(hud)
+    check(not hud.started and hud.point[2]==Minimap and ns.db.position==previous and ns.db.hudAnchor=="minimap",
+        "exit before drop restores the original dock and ignores a late mouse release")
+    GameTooltip=nil
+    callbacks["EditMode.Enter"]()
+    events.OnDragStart(hud);hud:SetPoint("BOTTOM",UIParent,"BOTTOM",101,20)
+    events.OnDragStop(hud);callbacks["EditMode.Exit"]()
+    check(ns.db.locked and ns.db.hudAnchor=="free" and not ui.settings.fields.hudDock:GetChecked()
+        and ns.db.position.x==101 and ns.db.position.y==20 and hud.userPlaced==false,"edit mode saves a locked move without stale docking")
+    assert(ns:Initialize());ui:Refresh()
+    events.OnDragStart(hud)
+    check(hud.point[2]==UIParent and hud.point[4]==101 and hud.point[5]==20 and not hud.started and hud.alpha==.60,
+        "position survives reload, idle dimming and normal lock resume")
+    unlock(true);events.OnDragStart(hud)
+    check(hud.started and hud.alpha==1,"EllesmereUI unlock permits dragging")
+    resume(false)
+    check(not hud.started and not hud.editing and hud.alpha==.60,"EllesmereUI combat pause suspends movement")
+    resume(true);events.OnDragStart(hud)
+    hud:SetPoint("TOP",UIParent,"TOP",-13,-25);events.OnDragStop(hud)
+    callbacks["EditMode.Enter"]();unlock(false,"exit")
+    check(hud.editing and ns.db.position.x==-13 and ns.db.locked,"the two editors have independent lifetimes")
+    callbacks["EditMode.Exit"]()
+    check(not hud.editing and hud.strata=="MEDIUM" and hud.alpha==.60,"last editor restores normal HUD")
+    ns.db.hud=false;ui:Refresh();callbacks["EditMode.Enter"]()
+    check(not hud:IsShown(),"editing never exposes a disabled HUD")
+    callbacks["EditMode.Exit"]()
+    ns.db.hud=true;ui:Refresh()
+    events.OnClick(hud,"RightButton")
+    check(settingsOpened==7,"normal clicks return after editing")
+    events.OnEnter(hud);hud:Hide();hud:Show()
+    check(hud.alpha==.60 and not ui.hover:IsShown(),"hiding the UI while hovered restores idle opacity")
+end
 ns.db.locked=false
 ui.hud.scripts.OnDragStart(ui.hud)
 ui.hud:SetPoint("TOPLEFT",UIParent,"TOPLEFT",23,-44)
@@ -277,6 +363,21 @@ do
     local calls,before=0,connects
     local function click(button) button.scripts.OnClick(button) end
     local function reopen() panel:Hide();panel:Show() end
+    local minimal,fade=fields.compactHUD,fields.fadeHUD
+    check(minimal:GetChecked() and fade:GetChecked(),"settings reflect both HUD defaults")
+    fade:SetChecked(false);click(fade)
+    check(ns.db.fadeHUD and ui.hud.alpha==.60,"unsaved opacity does not change the HUD")
+    click(save);reopen()
+    check(minimal:GetChecked() and not fade:GetChecked() and ui.hud.alpha==1 and not ui.hud.label:IsShown(),
+        "minimal HUD can stay fully visible")
+    minimal:SetChecked(false);click(save)
+    assert(ns:Initialize());ui:Refresh();reopen()
+    check(not minimal:GetChecked() and not fade:GetChecked() and ui.hud.label:IsShown() and ui.hud.alpha==1,
+        "full HUD and disabled fading survive a saved profile reload")
+    fade:SetChecked(true);click(save);reopen()
+    check(ui.hud.label:IsShown() and ui.hud.alpha==.60 and connects==before and ns.db.hudAnchor=="free",
+        "fading also works on the full HUD without reconnecting or moving it")
+    minimal:SetChecked(true);click(save);reopen()
     local compact,label=fields.compactChat,fields.chatLabel
     check(compact:GetChecked() and label:GetText()=="" and panel.chatPreview:GetText()~="",
         "compact labels default to automatic in clients without a chat renderer")
@@ -539,9 +640,12 @@ for _,obj in ipairs(objects) do if obj.label and obj.label:GetText()==ns.L["Netw
 click(settingsOptions);check(optionOpens==2,"network options reachable from roster and settings")
 ns.NetworkUI=nil
 Settings=nil
+EventRegistry,EditModeManagerFrame=nil,nil
+EllesmereUI={RegisterUnlockModeListener=function() error("unavailable optional integration") end}
 ns.UI=nil
 assert(loadfile("GuildLoom/UI.lua"))("GuildLoom",ns)
 ns.UI:Create(); ns.UI:OpenSettings()
+check(ns.UI.hud:IsShown() and not ns.UI.hud.editing,"missing editor APIs and an unavailable listener do not break startup")
 check(ns.UI.settingsFallback:IsShown() and ns.UI.settings.fields.label:GetText()==ns.db.label,"standalone settings fallback")
 UIParent:SetSize(720,550);ns.UI.hud.scripts.OnEvent(ns.UI.hud,"DISPLAY_SIZE_CHANGED")
 check(ns.UI.settingsFallback.height*ns.UI.settingsFallback.scale<=526.01,"fallback settings keep Save reachable on small screens")

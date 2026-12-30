@@ -59,6 +59,10 @@ local function client(locale)
     end
     local onShow
     e.EventRegistry={RegisterCallback=function(_,name,fn,owner)
+        if name=="EditMode.Enter" or name=="EditMode.Exit" then
+            assert(owner==ns.UI.hud)
+            return
+        end
         assert(name=="ChatFrame.OnEditBoxShow")
         onShow=function(b) fn(owner,b) end
         callbacks=callbacks+1

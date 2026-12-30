@@ -14,6 +14,7 @@ local function fixture(style)
         local f=setmetatable({kind=kind,parent=parent,scripts={},shown=true,enabled=true,width=0,height=0,scale=1,value=0},{__index=M});objects[#objects+1]=f;return f
     end
     for _,key in ipairs({"SetAutoFocus","SetJustifyH","SetClampedToScreen","SetMovable","EnableMouse","EnableMouseWheel","RegisterForDrag","RegisterForClicks","StartMoving","StopMovingOrSizing","SetAllPoints","SetFrameStrata","Raise","SetOrientation","SetValueStep","SetObeyStepOnDrag","SetNumeric","SetTextInsets","RegisterEvent"}) do M[key]=function() end end
+    function M:SetAlpha(value) self.alpha=value end
     function M:SetFont(font,size,flags)
         assert(type(font)=="string" and size>0,"invalid font")
         if self.kind=="EditBox" then assert(type(flags)=="string","bad argument #3 to 'SetFont' (flags expected)") end
@@ -258,10 +259,15 @@ for _,style in ipairs({"modern","classic"}) do
 end
 do
     local ns,env,state,objects=fixture("modern");local V=ns.AccessUI
+    local editing={}
+    env.EventRegistry={RegisterCallback=function(_,event,callback) editing[event]=callback end}
     ns.UI:Create();ns.UI:Toggle()
     check(V.window:IsShown() and not ns.UI.window:IsShown(),"locked main roster redirects to access wizard")
     state.active=true;state.role="guest";ns.UI:Refresh();ns.UI:ShowHover()
     check(not ns.UI.hud:IsShown() and (not ns.UI.hover or not ns.UI.hover:IsShown()),"guest without list permission cannot open cached roster hover")
+    editing["EditMode.Enter"]();ns.UI:Refresh()
+    check(not ns.UI.hud:IsShown(),"the editor cannot expose a roster HUD to a chat-only guest")
+    editing["EditMode.Exit"]()
     ns.UI:OpenSettings();local settings=ns.UI.settings
     for _,key in ipairs({"network","channel","guilds"}) do check(not settings.fields[key].container:IsShown(),"production connection field is hidden") end
     check(settings.fields.contacts.container:IsShown(),"fallback contacts are editable in the closed network")

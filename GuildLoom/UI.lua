@@ -310,26 +310,23 @@ local function button(parent, caption, width, x, y, callback)
     return b
 end
 
-local function makeMovable(frame)
+local function enableDragging(frame)
     frame:SetMovable(true)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
     frame:SetClampedToScreen(true)
+end
+
+local function makeMovable(frame)
+    enableDragging(frame)
     frame:SetScript("OnDragStart", function(self)
-        if self ~= UI.hud or not ns.db.locked then
-            self:StartMoving()
-            self.moving = true
-        end
+        self:StartMoving()
+        self.moving = true
     end)
     frame:SetScript("OnDragStop", function(self)
         if not self.moving then return end
         self:StopMovingOrSizing()
         self.moving = nil
-        if self == UI.hud then
-            local point, _, relativePoint, x, y = self:GetPoint(1)
-            ns.db.position = { point = point, relativePoint = relativePoint, x = x, y = y }
-            ns.db.hudAnchor = "free"
-        end
     end)
 end
 
@@ -375,6 +372,7 @@ function UI:HideHoverLater()
 end
 
 function UI:ShowHover(summary)
+    if self.hud.editing or self.hud.moving then return end
     if ns.Access and (not ns.Access:Active() or not ns.Access:Can("roster")) then if self.hover then self.hover:Hide() end;return end
     if not self.hover then
         self.hover = surface("Frame", nil, UIParent)
@@ -502,13 +500,104 @@ function UI:ShowHover(summary)
     self.hover:Show()
 end
 
+local function positionHUD(hud)
+    if hud.moving then return end
+    local pos = ns.db.position or ns.DEFAULTS.position
+    local anchor = ns.db.hudAnchor=="minimap" and Minimap or UIParent
+    if UI.hudAnchor==anchor and UI.hudPosition==pos then return end
+    UI.hudAnchor,UI.hudPosition=anchor,pos
+    hud:ClearAllPoints()
+    if anchor==UIParent then
+        hud:SetPoint(pos.point, UIParent, pos.relativePoint, pos.x, pos.y)
+    else
+        hud:SetPoint("BOTTOMRIGHT",Minimap,"BOTTOMLEFT",-36,0)
+    end
+end
+
+local function updateHUDAlpha(hud)
+    local idle = not (hud.hovered or hud.moving or hud.editing)
+    local alpha = idle and ns.db.fadeHUD and .60 or 1
+    if hud.lastAlpha ~= alpha then
+        hud:SetAlpha(alpha)
+        hud.lastAlpha = alpha
+    end
+end
+
+local function hideMoveHint(hud)
+    if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(hud) then GameTooltip:Hide() end
+end
+
+local function stopHUDDrag(hud, cancel)
+    if not hud.moving then return end
+    hud:StopMovingOrSizing()
+    hud.moving = nil
+    -- StartMoving detaches the minimap anchor. Keep SavedVariables as the
+    -- single source of truth, including after an interrupted drag.
+    if not cancel then
+        local point, _, relativePoint, x, y = hud:GetPoint(1)
+        if point and relativePoint and x and y then
+            ns.db.position = { point=point, relativePoint=relativePoint, x=x, y=y }
+            ns.db.hudAnchor = "free"
+            local dock = UI.settings.fields.hudDock
+            dock:SetChecked(false)
+            dock:Restyle()
+        end
+    end
+    if hud.SetUserPlaced then hud:SetUserPlaced(false) end
+    UI.hudPosition = nil
+    positionHUD(hud)
+    updateHUDAlpha(hud)
+end
+
+local function enableHUDEditing(hud)
+    local blizzard, ellesmere = false, false
+    local function sync()
+        local active = blizzard or ellesmere
+        if hud.editing == active then return end
+        hud.editing = active
+        stopHUDDrag(hud, true)
+        hideMoveHint(hud)
+        if UI.hover then UI.hover:Hide() end
+        hud:SetFrameStrata(active and "DIALOG" or "MEDIUM")
+        hud:SetBackdropBorderColor(unpack(active and theme().accent or theme().border))
+        updateHUDAlpha(hud)
+    end
+    -- These are registry callbacks, not frame events. Edit Mode can hide
+    -- its manager temporarily without ending the editing session.
+    if EventRegistry and EventRegistry.RegisterCallback then
+        EventRegistry:RegisterCallback("EditMode.Enter", function() blizzard=true; sync() end, hud)
+        EventRegistry:RegisterCallback("EditMode.Exit", function() blizzard=false; sync() end, hud)
+        if EditModeManagerFrame and EditModeManagerFrame.IsEditModeActive then
+            blizzard = EditModeManagerFrame:IsEditModeActive() or false
+        end
+    end
+    -- Unlock Mode is separate from Blizzard Edit Mode. GuildLoom saves
+    -- its own position on drop, without modifying an EllesmereUI profile.
+    if type(EllesmereUI)=="table" and type(EllesmereUI.RegisterUnlockModeListener)=="function" then
+        local function unlock(visible) ellesmere=visible; sync() end
+        -- A partial update to the optional addon must not block login.
+        local ok = pcall(EllesmereUI.RegisterUnlockModeListener, EllesmereUI, ADDON, unlock, unlock)
+        if not ok then ellesmere=false end
+    end
+    sync()
+end
+
 local function createHUD()
     local hud = surface("Button", "GuildLoomHUD", UIParent)
     UI.hud = hud
-    hud:SetSize(202, 36)
+    hud:SetSize(48, 24)
     hud:SetFrameStrata("MEDIUM")
     hud:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    makeMovable(hud)
+    enableDragging(hud)
+    hud:SetScript("OnDragStart", function(self)
+        if self.moving or (ns.db.locked and not self.editing) then return end
+        if UI.hover then UI.hover:Hide() end
+        hideMoveHint(self)
+        self:StartMoving()
+        self.moving = true
+        updateHUDAlpha(self)
+    end)
+    hud:SetScript("OnDragStop", function(self) stopHUDDrag(self, false) end)
     hud.label = text(hud, 12, "LEFT", 12, 0, 124)
     hud.count = text(hud, 14, "RIGHT", -12, 0, 52)
     hud.count:SetJustifyH("RIGHT")
@@ -518,9 +607,33 @@ local function createHUD()
     hud.measure:Hide()
     hud.label:SetWordWrap(true)
     if hud.label.SetNonSpaceWrap then hud.label:SetNonSpaceWrap(true) end
-    hud:SetScript("OnEnter", function() UI:ShowHover() end)
-    hud:SetScript("OnLeave", function() UI:HideHoverLater() end)
-    hud:SetScript("OnClick", function(_, mouseButton)
+    hud:SetScript("OnEnter", function(self)
+        self.hovered = true
+        updateHUDAlpha(self)
+        if self.editing and not self.moving and GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+            GameTooltip:SetText("GuildLoom")
+            GameTooltip:AddLine(L["Drag to move. The position is saved on drop."])
+            GameTooltip:Show()
+        else
+            UI:ShowHover()
+        end
+    end)
+    hud:SetScript("OnLeave", function(self)
+        self.hovered = nil
+        updateHUDAlpha(self)
+        hideMoveHint(self)
+        UI:HideHoverLater()
+    end)
+    hud:SetScript("OnHide", function(self)
+        self.hovered = nil
+        hideMoveHint(self)
+        stopHUDDrag(self, true)
+        updateHUDAlpha(self)
+        if UI.hover then UI.hover:Hide() end
+    end)
+    hud:SetScript("OnClick", function(self, mouseButton)
+        if self.editing or self.moving then return end
         if UI.hover then UI.hover:Hide() end
         if mouseButton == "RightButton" then UI:OpenSettings() else UI:Toggle() end
     end)
@@ -543,10 +656,10 @@ local function sizeHUD(hud)
     -- cannot truncate the measurement after a rename or a theme/scale change.
     local measure = hud.measure
     local parentWidth = UIParent:GetWidth()
-    local font=theme().font
-    if hud.lastWidth==parentWidth and hud.lastScale==ns.db.scale and hud.lastFont==font
+    local p,compact = theme(),ns.db.compactHUD
+    if hud.lastWidth==parentWidth and hud.lastScale==ns.db.scale and hud.lastPalette==p and hud.lastCompact==compact
         and hud.lastLabel==hud.label:GetText() and hud.lastCount==hud.count:GetText() then return end
-    hud.lastWidth,hud.lastScale,hud.lastFont=parentWidth,ns.db.scale,font
+    hud.lastWidth,hud.lastScale,hud.lastPalette,hud.lastCompact=parentWidth,ns.db.scale,p,compact
     hud.lastLabel,hud.lastCount=hud.label:GetText(),hud.count:GetText()
     local function width()
         if measure.GetUnboundedStringWidth then return measure:GetUnboundedStringWidth() end
@@ -554,10 +667,24 @@ local function sizeHUD(hud)
     end
     measure:SetWidth(0)
     measure:SetWordWrap(false)
-    measure:SetFont(theme().font, 14, "")
+    hud.label:SetShown(not compact)
+    hud.symbol:SetShown(compact or p==modern)
+    hud.rule:SetShown(not compact and p==modern)
+    hud.symbol:SetVertexColor(unpack(p.accent))
+    hud.symbol:SetSize(compact and 15 or 17, compact and 15 or 17)
+    move(hud.symbol,"LEFT",hud,compact and 6 or 10,0)
+    move(hud.count,"RIGHT",hud,compact and -6 or -12,0)
+    local countFont,countSize = compact and p.heading or p.font, compact and 13 or 14
+    hud.count:SetFont(countFont,countSize,"")
+    measure:SetFont(countFont,countSize,"")
     measure:SetText(hud.count:GetText())
-    local countWidth = math.max(52, math.ceil(width()) + 2)
-    measure:SetFont(theme().font, 12, "")
+    local countWidth = math.max(compact and 16 or 52, math.ceil(width()) + 2)
+    if compact then
+        hud.count:SetWidth(countWidth)
+        hud:SetSize(6 + 15 + 5 + countWidth + 6, 24)
+        return
+    end
+    measure:SetFont(p.font, 12, "")
     measure:SetText(hud.label:GetText())
     local inset=theme()==modern and 57 or 34
     local desired = math.max(202, math.ceil(width()) + countWidth + inset)
@@ -565,7 +692,6 @@ local function sizeHUD(hud)
     local hudWidth = math.min(desired, math.floor(maximum))
     countWidth = math.min(countWidth, math.max(1, hudWidth - 58))
     local labelWidth = math.max(1, hudWidth - countWidth - inset)
-    hud.symbol:SetShown(theme()==modern);hud.rule:SetShown(theme()==modern)
     move(hud.label,"LEFT",hud,inset-22,0)
     move(hud.rule,"RIGHT",hud,-countWidth-7,0)
     measure:SetWidth(labelWidth)
@@ -1119,17 +1245,19 @@ local function createSettings()
         previewChat()
     end)
     fields.scale = input(c, L["HUD scale (0.60–2.00)"], 326, -367, 290, 28)
-    fields.hud = checkbox(c, L["Show HUD"], 18, -423)
-    fields.locked = checkbox(c, L["Lock HUD position"], 326, -423)
-    fields.shareRoster = checkbox(c, L["Enable network data sharing"], 18, -453)
-    fields.hudDock = checkbox(c, L["Dock HUD by the minimap"], 326, -453)
-    fields.chatEmoji = checkbox(c, L["Show emoji in GuildLoom chat"], 18, -483)
-    fields.compactChat = checkbox(c, L["Short channel names"], 326, -483)
+    fields.hud = checkbox(c, L["Show HUD"], 18, -420)
+    fields.hudDock = checkbox(c, L["Dock HUD by the minimap"], 326, -420)
+    fields.compactHUD = checkbox(c, L["Compact HUD"], 18, -446)
+    fields.locked = checkbox(c, L["Only move HUD in Edit Mode"], 326, -446)
+    fields.fadeHUD = checkbox(c, L["Dim HUD until hovered"], 18, -472)
+    fields.shareRoster = checkbox(c, L["Enable network data sharing"], 326, -472)
+    fields.chatEmoji = checkbox(c, L["Show emoji in GuildLoom chat"], 18, -498)
+    fields.compactChat = checkbox(c, L["Short channel names"], 326, -498)
     fields.compactChat:SetScript("OnClick",function(self) self:Restyle();previewChat() end)
     fields.chatLabel:SetScript("OnTextChanged",previewChat)
     fields.label:SetScript("OnTextChanged",previewChat)
-    fields.officerSound = checkbox(c, L["Play “Achtung!” on officer login"], 18, -513)
-    fields.officerPreview = button(c, L["Preview sound"], 144, 326, -510, function()
+    fields.officerSound = checkbox(c, L["Play “Achtung!” on officer login"], 18, -524)
+    fields.officerPreview = button(c, L["Preview sound"], 144, 326, -521, function()
         local ok, message
         if ns.OfficerAlerts and ns.OfficerAlerts.Preview then
             ok, message = ns.OfficerAlerts:Preview()
@@ -1138,14 +1266,14 @@ local function createSettings()
             or L["Sound unavailable. Check your sound effects and addon installation."])
         panel.error:SetTextColor(unpack(ok and theme().accent or { 1, 0.35, 0.3 }))
     end)
-    local soundHint = text(c, 11, "TOPLEFT", 18, -541, 598)
+    local soundHint = text(c, 11, "TOPLEFT", 18, -550, 598)
     soundHint:SetWordWrap(true)
     soundHint:SetText(L["The alert covers guild leaders and officers across the network. You can preview it even when alerts are off."])
     soundHint:SetHeight(30)
-    local explanation = text(c, 11, "TOPLEFT", 18, -574, 598)
+    local explanation = text(c, 11, "TOPLEFT", 18, -580, 598)
     explanation:SetWordWrap(true)
     explanation:SetText(L["Turning off data sharing pauses roster and hub updates. Network chat still works. Other members can still report your guild roster. Choose guilds and categories in Network options."])
-    explanation:SetHeight(48)
+    explanation:SetHeight(42)
     panel.error = text(c, 12, "TOPLEFT", 18, -625, 598)
     panel.error:SetWordWrap(true)
     panel.error:SetHeight(34)
@@ -1162,6 +1290,8 @@ local function createSettings()
         local scaleText = (fields.scale:GetText() or ""):gsub(",", ".")
         candidate.scale = tonumber(scaleText)
         candidate.hud = fields.hud:GetChecked() and true or false
+        candidate.compactHUD = fields.compactHUD:GetChecked() and true or false
+        candidate.fadeHUD = fields.fadeHUD:GetChecked() and true or false
         candidate.locked = fields.locked:GetChecked() and true or false
         candidate.shareRoster = fields.shareRoster:GetChecked() and true or false
         candidate.chatEmoji = fields.chatEmoji:GetChecked() and true or false
@@ -1206,7 +1336,7 @@ local function createSettings()
     logo:SetSize(28,28);logo:SetPoint("TOPLEFT",18,-12)
     if logo.SetTexture then logo:SetTexture(MEDIA.."GuildLoom.tga") end
     local dividers={}
-    for _,y in ipairs({89,363,616}) do
+    for _,y in ipairs({89,363,622}) do
         dividers[#dividers+1]=bar(c,"TOPLEFT",18,-y,598,1,modern.border)
     end
     function panel:Restyle()
@@ -1244,6 +1374,8 @@ local function createSettings()
         end
         fields.scale:SetText(string.format("%.2f", ns.db.scale))
         fields.hud:SetChecked(ns.db.hud)
+        fields.compactHUD:SetChecked(ns.db.compactHUD)
+        fields.fadeHUD:SetChecked(ns.db.fadeHUD)
         fields.locked:SetChecked(ns.db.locked)
         fields.shareRoster:SetChecked(ns.db.shareRoster)
         fields.chatEmoji:SetChecked(ns.db.chatEmoji)
@@ -1285,6 +1417,7 @@ function UI:Create()
     createHUD()
     createMain()
     createSettings()
+    enableHUDEditing(self.hud)
     self:Refresh()
 end
 
@@ -1315,6 +1448,7 @@ function UI:Refresh()
             backdrop(frame)
             if frame.loomRole then paint(frame) end
         end
+        if self.hud.editing then self.hud:SetBackdropBorderColor(unpack(p.accent)) end
         layoutRoster(self.window)
         self.settings:Restyle()
         self.window.search:SetFont(p.font, 13, "")
@@ -1332,25 +1466,17 @@ function UI:Refresh()
         if self.personalEditor then self.personalEditor:Hide() end
         return
     end
-    if not self.hud.moving then
-        local pos = ns.db.position or ns.DEFAULTS.position
-        local anchor=ns.db.hudAnchor=="minimap" and Minimap or UIParent
-        if self.hudAnchor~=anchor or self.hudPosition~=pos then
-            self.hudAnchor,self.hudPosition=anchor,pos
-            self.hud:ClearAllPoints()
-            if anchor==UIParent then self.hud:SetPoint(pos.point or "CENTER", UIParent, pos.relativePoint or "CENTER", pos.x or 0, pos.y or -180)
-            else self.hud:SetPoint("BOTTOMRIGHT",Minimap,"BOTTOMLEFT",-36,0) end
-        end
-    end
+    positionHUD(self.hud)
     self.hud:SetShown(ns.db.hud ~= false)
     if ns.db.hud == false and self.hover then self.hover:Hide() end
     if not self.hud:IsShown() and not self.window:IsShown() then return end
     local summary = ns.Model:Summary(now())
     self.hud.label:SetText(safe(ns.db.label))
-    local marker=summary.fresh~=summary.total and " ?" or (p==modern and "" or " ●")
+    local marker=summary.fresh~=summary.total and " ?" or (not ns.db.compactHUD and p~=modern and " ●" or "")
     self.hud.count:SetText(tostring(summary.online)..marker)
     sizeHUD(self.hud)
-    self.hud.count:SetTextColor(unpack(summary.fresh == summary.total and p.accent or p.muted))
+    updateHUDAlpha(self.hud)
+    self.hud.count:SetTextColor(unpack(ns.db.compactHUD and p.text or (summary.fresh == summary.total and p.accent or p.muted)))
     if self.hover and self.hover:IsShown() then self:ShowHover(summary) end
     if not self.window:IsShown() then return end
     self.window.title:SetText(safe(ns.db.label) .. "  ·  " .. string.format(L["%d online"], summary.online))

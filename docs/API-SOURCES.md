@@ -8,6 +8,8 @@ The implementation draws on these files from the [December 22, 2026 snapshot of 
 
 | Source | Relevant behavior |
 | --- | --- |
+| [EditModeManager.lua](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_EditMode/Shared/EditModeManager.lua#L90-L138) | The manager announces Edit Mode through EventRegistry. It also exposes the current state when GuildLoom loads during a session. |
+| [EllesmereUI 10.2.8 Unlock Mode](https://github.com/EllesmereGaming/EllesmereUI/blob/v10.2.8/EUI_UnlockMode.lua#L54-L95) | Optional session and combat pause callbacks. GuildLoom owns its HUD position and saves on drop. |
 | [ChatInfoDocumentation.lua](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_APIDocumentationGenerated/ChatInfoDocumentation.lua) | Addon messages, chat lockdown, channel rosters and chat event fields |
 | [ChatConstantsDocumentation.lua](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_APIDocumentationGenerated/ChatConstantsDocumentation.lua) | Message send return values |
 | [GuildInfoDocumentation.lua](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_APIDocumentationGenerated/GuildInfoDocumentation.lua) | Guild roster refresh |
