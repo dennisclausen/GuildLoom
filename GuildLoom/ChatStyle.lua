@@ -4,14 +4,27 @@ local S={watched=setmetatable({},{__mode="k"}),registered={}}
 ns.ChatStyle=S
 
 local colors={
-    modern={all="38c5ff",group="67e4c4",trade="ffc669"},
-    classic={all="ffd15c",group="9de2b5",trade="ffad65"},
+    modern={group="67e4c4",trade="ffc669"},
+    classic={group="9de2b5",trade="ffad65"},
 }
 local topics={group=L["LFG"],trade=L["Trade"]}
 local crest="|TInterface\\AddOns\\GuildLoom\\Media\\GuildLoom:14:14:0:0|t "
 local function plain(x) return not (issecretvalue and issecretvalue(x)) end
 
+local function component(x)
+    return plain(x) and type(x)=="number" and x>=0 and x<=1
+end
+local function guildColor()
+    local g=ChatTypeInfo and ChatTypeInfo.GUILD
+    if g and component(g.r) and component(g.g) and component(g.b) then return g.r,g.g,g.b end
+    return .25,1,.25
+end
+
 function S:Color(room,style)
+    if room=="all" then
+        local r,g,b=guildColor()
+        return string.format("%02x%02x%02x",math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5))
+    end
     return (colors[style or ns.db.style] or colors.modern)[room]
 end
 
@@ -35,6 +48,102 @@ local function channelDisplay(room,id,name)
     return value
 end
 
+-- EllesmereUI Chat 10.2.8 mirrors Blizzard history into a second message
+-- frame. It abbreviates custom channels AFTER message filters have run.
+-- The visible text and the invisible native link targets must stay aligned.
+local function mirrorFor(frame)
+    local modules=type(EllesmereUI)=="table" and EllesmereUI._ModuleNS
+    local chat=type(modules)=="table" and modules.EllesmereUIChat
+    local windows=type(chat)=="table" and chat._chatWins
+    local win=type(windows)=="table" and windows[frame]
+    return type(win)=="table" and win.smf
+end
+function S:ShortPreview()
+    local frame=ns.Network and ns.Network.ChatFrame and ns.Network:ChatFrame() or DEFAULT_CHAT_FRAME
+    local profile=type(_ECHAT_DB)=="table" and _ECHAT_DB.profile
+    return mirrorFor(frame) and type(profile)=="table" and type(profile.chat)=="table" and profile.chat.abbreviateChannels
+end
+
+local observed=setmetatable({},{__mode="k"})
+local function latest(frame,text,eventSlot)
+    local history=frame.historyBuffer
+    local entry=history and history.GetEntryAtIndex and history:GetEntryAtIndex(1)
+    if not plain(entry) or type(entry)~="table" or not plain(entry.message) or entry.message~=text then return end
+    local data=entry.extraData
+    if plain(data) and type(data)=="table" and plain(data[eventSlot]) and data[eventSlot]=="CHAT_MSG_CHANNEL" then
+        return entry,data
+    end
+end
+
+local channelLink="|Hchannel:channel:"
+-- Only touch an already accepted, formatted channel line. Do not replay
+-- messages, change chat settings or infer a room from a recycled number.
+local function decorate(frame,mirror,text,lineID)
+    if not ns.db or not ns.db.compactChat or not plain(text) or type(text)~="string"
+        or not plain(lineID) or type(lineID)~="number" or ns.ChatGuard:IsLocked() then return end
+    local start=text:find("|H",1,true)
+    if not start or text:sub(start,start+#channelLink-1)~=channelLink then return end
+    local entry,data=latest(frame,text,4)
+    local args=data and data[5]
+    if not plain(args) or type(args)~="table" or not plain(args[11]) or args[11]~=lineID then return end
+    local id,base=args[8],args[9]
+    if not plain(base) or type(base)~="string" or base=="" then return end
+    local room=ns.ChatGuard:JoinedRoom(id,base)
+    if not room then return end
+    if C_ChatInfo and C_ChatInfo.IsChatLineCensored then
+        local ok,censored=pcall(C_ChatInfo.IsChatLineCensored,lineID)
+        if not ok or not plain(censored) or censored then return end
+    end
+    local link=channelLink..id.."|h"
+    if text:sub(start,start+#link-1)~=link then return end
+    local copy
+    if mirror then
+        local meta
+        copy,meta=latest(mirror,text,3)
+        if not copy or not plain(meta[2]) or meta[2]~=lineID then return end
+        local abbreviated=link.."["..id.."]|h"
+        if text:sub(start,start+#abbreviated-1)==abbreviated then
+            -- Put the color inside the link but outside its brackets. EUI's
+            -- scrollback rebuild then preserves our label and the link ID.
+            local label="|cff"..S:Color(room).."["..S:Label(room).."]|r"
+            text=text:sub(1,start-1)..link..label.."|h"..text:sub(start+#abbreviated)
+        end
+    end
+    local r,g,b=guildColor()
+    entry.message,entry.r,entry.g,entry.b=text,r,g,b
+    if copy then copy.message,copy.r,copy.g,copy.b=text,r,g,b end
+end
+
+-- The native and EUI AddMessage signatures carry different metadata.
+-- Both have already marked the new entry dirty, before the next paint.
+local function onMirror(smf,text,r,g,b,kind,lineID,event)
+    if not plain(event) or event~="CHAT_MSG_CHANNEL" then return end
+    local frame=observed[smf]
+    if frame and mirrorFor(frame)==smf then decorate(frame,smf,text,lineID) end
+end
+local function onNative(frame,text,r,g,b,kind,accessID,typeID,event,args)
+    if not plain(event) or event~="CHAT_MSG_CHANNEL" or not plain(args) or type(args)~="table" then return end
+    if not mirrorFor(frame) then decorate(frame,nil,text,args[11]) end
+end
+local function watchOutput(frame,base)
+    if not frame or not hooksecurefunc or not frame.historyBuffer then return end
+    local mirror=mirrorFor(frame)
+    local target=mirror or frame
+    if observed[target] or not target.AddMessage or not target.historyBuffer then return end
+    -- Blizzard visits filters on other tabs before deciding where to display
+    -- a message. Avoid installing observers on those tabs or the combat log.
+    if type(frame.channelList)=="table" then
+        local subscribed=false
+        for _,name in pairs(frame.channelList) do
+            if plain(name) and type(name)=="string" and name:lower()==base:lower() then subscribed=true;break end
+        end
+        if not subscribed then return end
+    end
+    if pcall(hooksecurefunc,target,"AddMessage",mirror and onMirror or onNative) then
+        observed[target]=frame
+    end
+end
+
 local function ownConfirmation(state,author)
     if not state.passwordNoticeUntil or not GetTime or GetTime()>state.passwordNoticeUntil
         or not state.secured or state.failed or not plain(author) or type(author)~="string" then return false end
@@ -46,7 +155,7 @@ local events={
     CHAT_MSG_CHANNEL=true,CHAT_MSG_CHANNEL_NOTICE=true,CHAT_MSG_CHANNEL_NOTICE_USER=true,
     CHAT_MSG_CHANNEL_JOIN=true,CHAT_MSG_CHANNEL_LEAVE=true,
 }
-local function filter(_,event,text,sender,language,display,other,flags,zone,id,base,...)
+local function filter(frame,event,text,sender,language,display,other,flags,zone,id,base,...)
     if not events[event] or not ns.db or not ns.db.compactChat or not plain(text)
         or not plain(id) or not plain(base) or not plain(display) or type(text)~="string"
         or type(id)~="number" or id<=0 or type(display)~="string" or type(base)~="string"
@@ -68,6 +177,7 @@ local function filter(_,event,text,sender,language,display,other,flags,zone,id,b
         end
     end
     if not room then return false end
+    if event=="CHAT_MSG_CHANNEL" then watchOutput(frame,base) end
     local name=guard.rooms[room].name
     return false,text,sender,language,channelDisplay(room,id,name),other,flags,zone,id,base,...
 end
@@ -118,6 +228,7 @@ local function headerUpdated(box)
     end
     if suffix then suffix:Hide() end
     box:SetTextInsets(offset+width,right,top,bottom)
+    if box.SetTextColor then box:SetTextColor(guildColor()) end
     S.watched[box]="styled"
 end
 

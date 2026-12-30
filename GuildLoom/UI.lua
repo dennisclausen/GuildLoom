@@ -1104,8 +1104,9 @@ local function createSettings()
         end
         local chat=ns.ChatStyle
         local label=chat and chat:Label("all",fields.chatLabel:GetText(),fields.label:GetText()) or "GuildLoom"
-        local color=chat and chat:Color("all",panel.pendingStyle) or "37C5FF"
-        panel.chatPreview:SetText("[1. |cff"..color..safe(label).."|r] |cff3FC7EB[Mira]|r: "..L["Hi!"])
+        local color=chat and chat:Color("all",panel.pendingStyle) or "40ff40"
+        local prefix=chat and chat:ShortPreview() and "" or "1. "
+        panel.chatPreview:SetText("|cff"..color.."["..prefix..safe(label).."]|r |cff3FC7EB[Mira]|r|cff"..color..": "..L["Hi!"].."|r")
     end
     local hint = text(c, 11, "TOPLEFT", 18, -326, 598)
     hint:SetWordWrap(true)
