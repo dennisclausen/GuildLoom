@@ -134,6 +134,15 @@ local function route(guild,target)
     return guild.."\031"..(target or "GUILD")
 end
 
+function S:Forget(name)
+    for _,guild in ipairs(ns.db.guilds) do
+        self.sent[route(guild,name)]=nil
+        local sources=self.received[guild]
+        if sources then sources[name]=nil end
+    end
+    for k,item in pairs(self.pending) do if item.sender==name then self.pending[k]=nil end end
+end
+
 function S:Send(guild,rows,generated,target,batchKey,legacy,reporter)
     local t,stamp=ns.Transport,GetTime()
     local key=route(guild,target)

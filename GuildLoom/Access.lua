@@ -1,0 +1,673 @@
+local _,ns=...
+local A={PREFIX="GLA4",online={},challenges={},outbox={},rates={}}
+ns.Access=A
+local C=ns.Crypto
+local function epoch() return GetServerTime and GetServerTime() or 0 end
+local function now() return GetTime and GetTime() or 0 end
+local function plain(x) return not (issecretvalue and issecretvalue(x)) end
+local function same(a,b) return a and b and a:lower()==b:lower() end
+local function size(t) local n=0;for _ in pairs(t) do n=n+1 end;return n end
+local function current()
+    local name,realm
+    if UnitFullName then name,realm=UnitFullName("player") end
+    if not plain(name) or not plain(realm) then return end
+    if not name and UnitName then name=UnitName("player") end
+    if plain(name) and name then return ns:CanonicalName(realm and realm~="" and name.."-"..realm or name) end
+end
+local function guild()
+    local g=GetGuildInfo and GetGuildInfo("player")
+    return plain(g) and ns:GuildName(g) or nil
+end
+local function environment()
+    local r=GetNormalizedRealmName and GetNormalizedRealmName()
+    local f=UnitFactionGroup and UnitFactionGroup("player")
+    if plain(r) and plain(f) and r and f and r~="" and f~="" then return r:lower()..":"..f end
+end
+local function hex(s,n) return type(s)=="string" and #s==n and not s:find("[^a-f0-9]") end
+local function equal(a,b)
+    if type(a)~="string" or type(b)~="string" or #a~=#b then return false end
+    local bad=0
+    for i=1,#a do if a:byte(i)~=b:byte(i) then bad=bad+1 end end
+    return bad==0
+end
+local function mac(key,context)
+    return C.HMAC(C.Unhex(key),"GuildLoom/4/"..context)
+end
+local function secret(a,b) return mac(a,"access/"..b) end
+local function ownerID(key,name) return mac(key,"network/"..name:lower()):sub(1,16) end
+local function split(value,delimiter)
+    local f={}
+    for part in (value..delimiter):gmatch("(.-)"..delimiter) do f[#f+1]=part end
+    return f
+end
+local function validName(name) return type(name)=="string" and ns:CanonicalName(name)==name end
+local function goodMaster(value)
+    local master=ns.Trim(value):lower()
+    if not hex(master,64) or master:sub(1,32)==master:sub(33) then return end
+    return master
+end
+local function restricted()
+    return (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown())
+        or (C_RestrictedActions and C_RestrictedActions.IsAddOnRestrictionActive and Enum and Enum.AddOnRestrictionType
+        and Enum.AddOnRestrictionType.Chat and C_RestrictedActions.IsAddOnRestrictionActive(Enum.AddOnRestrictionType.Chat))
+end
+
+function A:Active()
+    local a=self.account
+    if not a or a.disabled or not self.name or not self.key or self.scope~=environment()
+        or not ns.db or ns.db.network~=a.id or ns.db.channel~=a.channel then return false end
+    return (a.expires==0 or epoch()<a.expires) and not a.blocked[self.name:lower()] and not a.blocked[a.main:lower()]
+        and (not a.guest or same(a.main,self.name)) or false
+end
+function A:Home()
+    if not self:Active() then return end
+    local native=not self.account.guest and guild()
+    return native or ns:GuildName(self.account.home)
+end
+function A:Role()
+    if not self:Active() then return end
+    local a=self.account
+    if a.guest then return "guest" end
+    if not guild() or not same(self.name,a.main) then return "twink" end
+    if same(self.name,a.owner) then return "admin" end
+    return a.officers[self.name:lower()] and "officer" or "member"
+end
+local function allowed(role,flags,category)
+    if not role then return false end
+    if category=="manage" then return role=="admin" end
+    if category=="invite" then return role=="admin" or role=="officer" end
+    if category=="local" then return role~="guest" and role~="twink" end
+    if category=="chat" or category=="groups" then return true end
+    if role=="guest" then
+        return (category=="roster" and flags:sub(1,1)=="1") or (category=="events" and flags:sub(2,2)=="1")
+    end
+    return category=="roster" or category=="zone" or category=="events" or category=="notices" or
+        category=="pvp" or category=="other" or category=="craft" or category=="polls"
+end
+function A:Can(category)
+    return self:Active() and allowed(self:Role(),self.account.flags,category)
+end
+function A:Peer(name)
+    if not self:Active() or type(name)~="string" then return end
+    local p=self.online[name:lower()]
+    if p and p.ready and not self.account.blocked[name:lower()] and not self.account.blocked[p.main:lower()]
+        and now()-p.last<135 and (p.expires==0 or epoch()<p.expires) then return p end
+end
+function A:PeerCan(name,category)
+    local p=self:Peer(name)
+    return p and allowed(p.role,p.flags,category) or false
+end
+function A:Password(room)
+    if self:Active() and (room=="all" or room=="group" or room=="trade" and self:Can("craft")) then
+        self.passwords=self.passwords or {}
+        self.passwords[room]=self.passwords[room] or mac(self.chat,"room/"..room):sub(1,20)
+        return self.passwords[room]
+    end
+end
+function A:Status()
+    return self.problem or (self.pending and "Einlösung läuft. Der Aussteller muss online sein.")
+        or (self:Active() and "Zugang aktiv" or "Kein gültiger Zugang")
+end
+function A:Members()
+    if not self:Active() then return {} end
+    local result={}
+    for key,m in pairs(self.account.known) do
+        if self:Can("invite") or same(self.name,m.name) then
+            local row=ns.Copy(m)
+            row.blocked=self.account.blocked[key]==true
+            if row.role=="member" or row.role=="officer" then row.role=self.account.officers[key] and "officer" or "member" end
+            result[#result+1]=row
+        end
+    end
+    table.sort(result,function(a,b) return a.name:lower()<b.name:lower() end)
+    return result
+end
+local function remember(a,name,main,role,expires)
+    local key=name:lower()
+    if a.known[key] or size(a.known)<2000 then
+        a.known[key]={name=name,main=main,role=role,expires=expires}
+    end
+end
+local function config(a)
+    local c=ns.Copy(ns.db)
+    c.label,c.guilds,c.network,c.channel=a.label,ns.Copy(a.guilds),a.id,a.channel
+    if ns.db.network~=a.id then c.contacts={} end
+    return ns:ValidateConfig(c)
+end
+function A:Matches(c)
+    local a=self.account
+    return self:Active() and c.network==a.id and c.channel==a.channel and table.concat(c.guilds,"\031")==table.concat(a.guilds,"\031")
+end
+local function prepare(a)
+    if type(a)~="table" or a.schema~=4 or type(a.flags)~="string" or not a.flags:match("^[01][01]$")
+        or type(a.expires)~="number" or a.expires<0 or type(a.guilds)~="table" or type(a.home)~="string"
+        or not validName(a.main) or not validName(a.owner) or not hex(a.first,64) or not hex(a.second,64)
+        or type(a.guest)~="boolean" then return end
+    for _,field in ipairs({"blocked","officers","known","tickets","rules"}) do if type(a[field])~="table" then return end end
+    local key=a.guest and a.first or secret(a.first,a.second)
+    local chat=a.guest and a.second or mac(key,"chat")
+    if not hex(a.id,16) or (not a.guest and ownerID(key,a.owner)~=a.id) then return end
+    if a.channel~="GL"..mac(chat,"channel"):sub(1,18) then return end
+    local c=config(a)
+    if not c then return end
+    for _,g in ipairs(c.guilds) do if same(g,a.home) then return c,key,chat end end
+end
+function A:ResetOnline()
+    self.online,self.challenges,self.outbox,self.rates,self.passwords,self.waiting={},{},{},{},nil,{}
+    self.sessions={}
+    if self.session then self.session=C.SHA256(self.session.."/reset/"..now()):sub(1,24) end
+    self.nextPresence=0
+end
+function A:Activate(a)
+    local c,key,chat=prepare(a)
+    if not c or not self.name or not self.scope or epoch()==0 then return nil,"Zugang ungültig oder Spielwelt noch nicht geladen." end
+    if a.disabled or (a.expires>0 and epoch()>=a.expires) or a.blocked[self.name:lower()] or a.blocked[a.main:lower()]
+        or (a.guest and not same(self.name,a.main)) then return nil,"Zugang gesperrt, abgelaufen oder an einen anderen Charakter gebunden." end
+    self:ResetOnline()
+    self.account,self.key,self.chat,self.pending,self.problem=a,key,chat,nil,nil
+    self.store.accounts[self.scope]=a
+    ns.db,GuildLoomDB=c,c
+    remember(a,self.name,a.main,self:Role(),a.expires)
+    if ns.AccessChanged then ns:AccessChanged(true) end
+    return true,"Zugang aktiv."
+end
+
+local function newAccount(label,guilds,owner,main,home)
+    return {schema=4,label=label,guilds=ns.Copy(guilds),owner=owner,main=main,home=home,guest=false,
+        expires=0,flags="11",officers={},blocked={},known={},tickets={},rules={},sequence=0}
+end
+function A:Create(label,guilds,master)
+    if self:Active() then return nil,"Bitte zuerst die aktuelle Allianz verlassen." end
+    if not self.name or not self.scope or not self.session then return nil,"Spielwelt noch nicht geladen. Bitte /reload." end
+    local seed=goodMaster(master)
+    if not seed then return nil,"Bitte 64 zufällige Hex-Zeichen aus Schluessel.html oder einem Passwortmanager verwenden." end
+    local c=ns.Copy(ns.db)
+    c.label,c.guilds=label,guilds
+    local checked,err=ns:ValidateConfig(c)
+    if not checked then return nil,err end
+    local actual=GetGuildInfo and GetGuildInfo("player")
+    if not plain(actual) then return nil,"Gildeninformation noch nicht verfügbar." end
+    for _,g in ipairs(checked.guilds) do
+        if same(g,actual) then
+            local a=newAccount(checked.label,checked.guilds,self.name,self.name,g)
+            a.first,a.second=mac(seed,"first"),mac(seed,"second")
+            local key=secret(a.first,a.second)
+            a.id=ownerID(key,a.owner)
+            a.channel="GL"..mac(mac(key,"chat"),"channel"):sub(1,18)
+            return self:Activate(a)
+        end
+    end
+    return nil,"Zum Erstellen musst du Mitglied einer der angegebenen Gilden sein."
+end
+
+-- Standard member invitations are reusable bearer credentials. Named invitations
+-- carry only one component. The issuer releases the other to the named WoW
+-- sender over a direct whisper, after verifying a fresh proof of possession.
+local function guestKey(key,name,expires,flags)
+    return mac(key,"guest/"..name:lower().."/"..expires.."/"..flags)
+end
+function A:Invite(kind,target,days,roster,events)
+    if not self:Can("invite") then return nil,"Nur Leitung und Offiziere können einladen." end
+    local a=self.account
+    local first,second,expires,flags=a.first,a.second,0,"11"
+    if kind=="member" then target=""
+    elseif kind=="guest" or kind=="personal" then
+        target=ns:CanonicalName(target)
+        if not validName(target) or same(target,self.name) or a.blocked[target:lower()] then return nil,"Bitte gültiges Ziel als Name-Realm angeben." end
+        if size(a.tickets)>=500 then return nil,"Zu viele offene Einladungen." end
+        if kind=="guest" then
+            days=tonumber(days)
+            if days~=0 and days~=1 and days~=7 then return nil,"Gastdauer ungültig." end
+            expires=days==0 and 0 or epoch()+days*86400
+            flags=(roster and "1" or "0")..(events and "1" or "0")
+            first=guestKey(self.key,target,expires,flags)
+        end
+        a.sequence=a.sequence+1
+        second=mac(self.key,table.concat({"ticket",self.name,target,epoch(),a.sequence,now()},"/"))
+    else return nil,"Unbekannter Einladungstyp." end
+    local data={kind,self.scope,a.id,a.channel,a.owner,self.name,target,self:Home(),expires,flags,first,second,ns.db.label}
+    for _,g in ipairs(a.guilds) do data[#data+1]=g end
+    local raw=table.concat(data,"|")
+    local digest=C.SHA256(raw):sub(1,32)
+    if kind~="member" then
+        a.tickets[digest]={name=target,key=second,guest=kind=="guest",expires=expires}
+    end
+    return "GL4."..C.Encode(raw).."."..digest
+end
+local function send(packet,target)
+    if restricted() or not C_ChatInfo or not C_ChatInfo.SendAddonMessage or #packet>240 then return false end
+    local ok,result=pcall(C_ChatInfo.SendAddonMessage,A.PREFIX,packet,"WHISPER",target)
+    return ok and (result==0 or result==true)
+end
+function A:Queue(target,parts)
+    if #self.outbox>=256 then return false end
+    local packet=table.concat(parts,"|")
+    if #packet>240 then return false end
+    self.outbox[#self.outbox+1]={packet=packet,target=target,created=now()}
+    return true
+end
+local function nonce()
+    A.serial=(A.serial or 0)+1
+    return C.SHA256(table.concat({A.name,epoch(),now(),A.serial,math.random(10000000,99999999)},"/")):sub(1,24)
+end
+function A:Claim()
+    local t=self.pending
+    local proof=mac(t.key,"claim/"..t.id.."/"..t.nonce)
+    if not send(table.concat({"J",t.id,t.nonce,proof},"|"),t.issuer) then self.problem="Einlösung wartet auf die Verbindung." end
+    t.nextTry=now()+8
+end
+function A:Join(code)
+    if self:Active() then return nil,"Bereits verbunden. Vor dem Wechsel bitte die Allianz verlassen." end
+    if not self.name or not self.scope or not self.session or epoch()==0 then return nil,"Spielwelt noch nicht geladen." end
+    code=ns.Trim(code)
+    local bad="Einladung unvollständig, ungültig oder veraltet."
+    if #code>4096 then return nil,bad end
+    local encoded,id=code:match("^GL4%.([%w+/]+=*=*)%.([a-f0-9]+)$")
+    if not encoded or #encoded%4~=0 or not hex(id,32) then return nil,bad end
+    local ok,raw=pcall(C.Decode,encoded)
+    if not ok or not raw or raw:find("[%c]") or C.Encode(raw)~=encoded or C.SHA256(raw):sub(1,32)~=id then return nil,bad end
+    local f=split(raw,"|")
+    if #f<14 or #f>45 or not hex(f[3],16) or not validName(f[5]) or not validName(f[6])
+        or not f[9]:match("^%d+$") or #f[9]>10 or not f[10]:match("^[01][01]$") or not hex(f[11],64) or not hex(f[12],64) then return nil,bad end
+    if f[2]~=self.scope then return nil,"Anderer Realm oder andere Fraktion." end
+    local guilds={}
+    for i=14,#f do guilds[#guilds+1]=f[i] end
+    local a=newAccount(f[13],guilds,f[5],self.name,f[8])
+    a.id,a.channel,a.expires,a.flags,a.first=f[3],f[4],tonumber(f[9]),f[10],f[11]
+    local c=config(a)
+    if not c or (a.expires>0 and a.expires<=epoch()) then return nil,"Einladung ungültig oder abgelaufen." end
+    if f[1]=="member" then
+        if f[7]~="" or a.expires~=0 or f[10]~="11" then return nil,bad end
+        a.second=f[12]
+        local actual=GetGuildInfo and GetGuildInfo("player")
+        if plain(actual) then
+            for _,g in ipairs(c.guilds) do
+                if same(actual,g) then a.home=g;return self:Activate(a) end
+            end
+        end
+        return nil,"Mitgliederschlüssel zuerst mit dem Gildencharakter einlösen. Für Gildenlose gibt es persönliche Einladungen."
+    end
+    if f[1]~="personal" and f[1]~="guest" then return nil,bad end
+    if not same(self.name,f[7]) then return nil,"Dieser Schlüssel ist an einen anderen Charakter gebunden." end
+    a.guest=f[1]=="guest"
+    self.pending={issuer=f[6],account=a,key=f[12],nonce=nonce(),id=id,started=now()}
+    self.problem=nil
+    self:Claim()
+    return true,"Anfrage gesendet. Der Aussteller muss für die erste Bestätigung online sein."
+end
+
+function A:Redeem(sender,f)
+    if #f~=4 or not self:Can("invite") or not hex(f[2],32) or not hex(f[3],24) then return end
+    local a=self.account
+    local t=a.tickets[f[2]]
+    if not t or not same(sender,t.name) or (t.expires>0 and t.expires<=epoch()) or a.blocked[sender:lower()] then return end
+    if t.used and (t.nonce~=f[3] or epoch()-t.used>60) then return end
+    if not equal(f[4],mac(t.key,"claim/"..f[2].."/"..f[3])) then return end
+    t.used,t.nonce=t.used or epoch(),f[3]
+    local value=t.guest and self.chat or a.second
+    local proof=mac(t.key,"accept/"..f[2].."/"..f[3].."/"..value)
+    send(table.concat({"K",f[2],f[3],value,proof},"|"),sender)
+end
+function A:Accept(sender,f)
+    local t=self.pending
+    if not t or not same(t.issuer,sender) or #f~=5 or f[2]~=t.id or f[3]~=t.nonce or not hex(f[4],64) then return end
+    if not equal(f[5],mac(t.key,"accept/"..t.id.."/"..t.nonce.."/"..f[4])) then return end
+    t.account.second=f[4]
+    local ok,msg=self:Activate(t.account)
+    if not ok then self.problem,self.pending=msg,nil end
+end
+
+-- Mutual fresh challenges, keyed proofs bound to both WoW sender names.
+-- Only this module can add a peer in a live 0.4 client. A channel member
+-- or an advertised guild name alone never establishes a data route.
+function A:Probe(target,force)
+    if not self:Active() or not ns.db.shareRoster or restricted() then return false end
+    target=ns:CanonicalName(target)
+    if not target or same(target,self.name) or self.account.blocked[target:lower()] then return false end
+    local k=target:lower()
+    local last=self.challenges[k]
+    if last and now()-last.time<12 then return true end
+    local peer=self:Peer(target)
+    if not force and peer and now()-peer.last<45 then return true end
+    if not last and size(self.challenges)>=256 then return false end
+    local n=nonce()
+    local a=self.account
+    local parts={"C",a.id,n,a.guest and "G" or "M",tostring(a.expires),a.flags,self.session}
+    parts[8]=mac(self.key,"hello/"..self.name:lower().."|"..target:lower().."|"..table.concat(parts,"|")):sub(1,48)
+    if not self:Queue(target,parts) then return false end
+    self.challenges[k]={nonce=n,time=now()}
+    return true
+end
+local function proofKey(a,name,kind,expiry,flags)
+    if kind=="G" then
+        if a.guest or not expiry or expiry<0 or (expiry~=0 and (expiry<=epoch() or expiry>epoch()+604810))
+            or not flags:match("^[01][01]$") then return end
+        return guestKey(A.key,name,expiry,flags)
+    end
+    if (kind=="M" or kind=="T") and expiry==0 and flags=="11" then return A.key end
+end
+local function sign(key,from,to,f)
+    return mac(key,"proof/"..from:lower().."|"..to:lower().."|"..table.concat(f,"|",1,8)):sub(1,48)
+end
+function A:Answer(sender,f)
+    if #f~=8 or not hex(f[3],24) or not hex(f[7],24) then return end
+    local a=self.account
+    local key=proofKey(a,sender,f[4],tonumber(f[5]),f[6])
+    if not key then return end
+    if a.guest then
+        -- Guests lack the member secret. Require a reply to our own guest
+        -- challenge first, then answer the member with our scoped credential.
+        if not self.online[sender:lower()] then
+            if self:Probe(sender) then self.waiting[sender:lower()]=f end
+            return
+        end
+    else
+        local expected=mac(key,"hello/"..sender:lower().."|"..self.name:lower().."|"..table.concat(f,"|",1,7)):sub(1,48)
+        if not equal(expected,f[8]) then return end
+    end
+    local home=self:Home()
+    local idx
+    for i,g in ipairs(a.guilds) do if home==g then idx=i end end
+    if not idx then return end
+    local kind=a.guest and "G" or guild() and "M" or "T"
+    local parts={"P",a.id,f[3],kind,tostring(a.expires),a.flags,tostring(idx),a.main}
+    parts[9]=sign(key,self.name,sender,parts)
+    -- If a logout notice was lost, a new login must not wait for the full
+    -- peer timeout or inherit the previous character's outstanding transfers.
+    local old=self.online[sender:lower()]
+    if old and old.session and old.session~=f[7] then
+        self:Drop(sender)
+        old=nil
+    end
+    self.sessions[sender:lower()]=f[7]
+    if old then old.session=f[7] end
+    if self:Queue(sender,parts) and not old then self:Probe(sender) end
+end
+function A:Verify(sender,f)
+    local k=sender:lower()
+    local pending=self.challenges[k]
+    if not pending or #f~=9 or pending.nonce~=f[3] or now()-pending.time>40 or not validName(f[8]) then return end
+    local a=self.account
+    local home=a.guilds[tonumber(f[7])]
+    if not home or a.blocked[f[8]:lower()] or (f[4]=="G" and not same(sender,f[8])) then return end
+    local key=proofKey(a,sender,f[4],tonumber(f[5]),f[6])
+    if not key or not equal(f[9],sign(key,sender,self.name,f)) then return end
+    if not self.online[k] and size(self.online)>=512 then return end
+    self.challenges[k]=nil
+    local role=f[4]=="G" and "guest" or (f[4]=="T" or not same(sender,f[8])) and "twink"
+        or same(sender,a.owner) and "admin" or a.officers[k] and "officer" or "member"
+    local p={name=sender,main=f[8],home=home,role=role,flags=f[6],expires=tonumber(f[5]),last=now(),native=f[4]=="M"}
+    local previous=self.online[k]
+    p.session=self.sessions[k]
+    self.online[k]=p
+    if self.waiting[k] then
+        local request=self.waiting[k]
+        self.waiting[k]=nil
+        self:Answer(sender,request)
+    end
+    if previous and previous.ready and previous.home==home and previous.native==p.native and previous.main==p.main then
+        p.ready=true
+        if ns.Transport.peers[sender] then ns.Transport.peers[sender].last=p.last end
+    end
+    self:Queue(sender,{"V",a.id})
+end
+function A:Confirm(sender)
+    local p=self.online[sender:lower()]
+    if not p or now()-p.last>40 then return end
+    if not p.ready then
+        p.ready=true
+        self:Queue(sender,{"V",self.account.id})
+        remember(self.account,sender,p.main,p.role,p.expires)
+        local t=ns.Transport
+        t.peers[sender]={last=p.last,guild=p.home,version=ns.VERSION,confirmed=true,native=p.native}
+        t.nextPublish=0
+        self:SendRules(sender)
+        self:Presence(sender)
+        ns:Changed()
+        if ns.AccessUI then ns.AccessUI:Refresh() end
+    end
+end
+
+-- Unaffiliated characters cannot replace a guild snapshot.
+local function unitRow()
+    local level=UnitLevel and UnitLevel("player")
+    local _,class
+    if UnitClass then _,class=UnitClass("player") end
+    local zone=GetRealZoneText and GetRealZoneText() or GetZoneText and GetZoneText() or ""
+    if not plain(level) or not plain(class) or not plain(zone) or type(level)~="number" or level<1 then return end
+    local afk,dnd=UnitIsAFK and UnitIsAFK("player"),UnitIsDND and UnitIsDND("player")
+    if not plain(afk) or not plain(dnd) then return end
+    return level,class or "UNKNOWN",zone,dnd and "DND" or afk and "AFK" or "ONLINE"
+end
+function A:Presence(target)
+    if not self:Can("roster") or not ns.db.shareRoster or (guild() and not self.account.guest) then return end
+    local level,class,zone,status=unitRow()
+    if not level then return end
+    if not target then
+        ns.Model:PersonalRow(self.name,self:Home(),self.account.main,self:Role(),level,class,zone,status)
+    end
+    for _,p in pairs(self.online) do
+        if (not target or same(target,p.name)) and self:PeerCan(p.name,"roster") and ns:Allows(p.home,"roster","send") then
+            local location=ns:Allows(p.home,"zone","send") and p.role~="guest" and zone or ""
+            if #location>160 or location:find("[|%c]") then location="" end
+            self:Queue(p.name,{"Y",self.account.id,level,class,status,location})
+        end
+    end
+end
+function A:Drop(name)
+    local k=name:lower()
+    self.online[k],self.challenges[k],self.sessions[k]=nil,nil,nil
+    ns.Transport.peers[name]=nil
+    for i=#ns.Transport.queue,1,-1 do
+        if same(ns.Transport.queue[i].target,name) then ns.Transport:DropBatch(i) end
+    end
+    for i=#self.outbox,1,-1 do
+        if same(self.outbox[i].target,name) then table.remove(self.outbox,i) end
+    end
+    ns.RosterSync:Forget(name)
+    ns.Model.individuals[k]=nil
+    for key,s in pairs(ns.Model.snapshots) do
+        if s.source=="remote" and same(s.reporter,name) then ns.Model.snapshots[key]=nil end
+    end
+    ns:Changed()
+end
+function A:Leave(reason)
+    self.pending=nil
+    if self.account then
+        if self:Active() then
+            for _,p in pairs(self.online) do send("L|"..self.account.id,p.name) end
+        end
+        ns.ChatGuard:Leave()
+        self.store.accounts[self.scope]=nil
+    end
+    self.account,self.key,self.chat=nil,nil,nil
+    self.problem=type(reason)=="string" and reason or nil
+    self:ResetOnline()
+    if ns.AccessChanged then ns:AccessChanged(false) end
+    return true,self.problem or "Allianz verlassen. Lokale Daten bleiben gespeichert."
+end
+function A:Rotate(master)
+    if not self:Can("manage") then return nil,"Nur die Leitung kann den Schlüssel wechseln." end
+    local seed=goodMaster(master)
+    if not seed or mac(seed,"first")==self.account.first then return nil,"Bitte einen neuen 64-stelligen Hex-Schlüssel verwenden." end
+    local old=self.account
+    for _,p in pairs(self.online) do send("X|"..old.id,p.name) end
+    ns.ChatGuard:Leave()
+    self.account=nil
+    return self:Create(ns.db.label,old.guilds,seed)
+end
+
+-- Only direct, server-attributed messages from the owner may delegate.
+local function applyRule(sender,kind,name,value,stamp)
+    local a=A.account
+    if not validName(name) or same(name,a.owner) or not stamp or stamp>epoch()+5 or stamp<1 then return end
+    local k=name:lower()
+    if kind~="O" and kind~="B" then return end
+    if not same(sender,a.owner) and (kind=="O" or not a.officers[sender:lower()] or a.officers[k]) then return end
+    local id=kind..k
+    local old=a.rules[id]
+    if old and (old.time>stamp or old.time==stamp and old.value==value) then return end
+    if not old and size(a.rules)>=1500 then return end
+    a.rules[id]={time=stamp,kind=kind,name=name,value=value,author=sender}
+    if kind=="O" then
+        a.officers[k]=value or nil
+        local p=A.online[k]
+        if p and p.native and same(p.main,p.name) then p.role=value and "officer" or "member" end
+    else
+        a.blocked[k]=value or nil
+        if value then
+            for _,p in pairs(A.online) do
+                if same(p.main,name) or same(p.name,name) then A:Drop(p.name) end
+            end
+        end
+    end
+    if not A:Active() then A:Leave("Zugang gesperrt.") end
+    if ns.AccessUI then ns.AccessUI:Refresh() end
+    return true
+end
+function A:SendRules(target)
+    if not self:Can("invite") then return end
+    for _,r in pairs(self.account.rules) do
+        if same(self.name,r.author) then
+            self:Queue(target,{"R",self.account.id,r.kind,r.name,r.value and "1" or "0",r.time})
+        end
+    end
+end
+local function change(kind,name,value)
+    name=ns:CanonicalName(name)
+    if not A:Can(kind=="O" and "manage" or "invite") or type(value)~="boolean" or not name or same(name,A.name) then
+        return nil,"Fehlende Berechtigung oder ungültiger Charakter."
+    end
+    local a=A.account
+    local m=a.known[name:lower()]
+    if not m or (kind=="O" and (m.role=="guest" or m.role=="twink" or a.blocked[name:lower()])) then
+        return nil,"Bitte ein bekanntes Mitglied auswählen."
+    end
+    local targets={}
+    for _,p in pairs(A.online) do targets[#targets+1]=p.name end
+    local stamp=epoch()
+    if not applyRule(A.name,kind,name,value,stamp) then return nil,"Änderung nicht zulässig oder bereits gespeichert." end
+    for _,target in ipairs(targets) do
+        A:Queue(target,{"R",a.id,kind,name,value and "1" or "0",stamp})
+    end
+    return true,kind=="O" and "Rolle gespeichert." or "Zugangsregel gespeichert. Für dauerhaften Ausschluss Schlüssel wechseln."
+end
+function A:Block(name,value) return change("B",name,value) end
+function A:Officer(name,value) return change("O",name,value) end
+
+function A:Receive(message,distribution,sender)
+    if restricted() or not plain(message) or not plain(sender) or distribution~="WHISPER" or
+        type(message)~="string" or #message>240 or message:find("[%c]") then return end
+    sender=ns:CanonicalName(sender)
+    if not sender or same(sender,self.name) then return end
+    local k=sender:lower()
+    local rate=self.rates[k]
+    if not rate or now()-rate.at>=1 then
+        if not rate and size(self.rates)>=1024 then return end
+        rate={at=now(),n=0};self.rates[k]=rate
+    end
+    rate.n=rate.n+1
+    if rate.n>16 then return end
+    local f=split(message,"|")
+    if f[1]=="K" then self:Accept(sender,f);return end
+    if not self:Active() or self.account.blocked[k] then return end
+    if f[1]=="J" then self:Redeem(sender,f);return end
+    if self.account.id~=f[2] or not ns.db.shareRoster then return end
+    if f[1]=="C" then self:Answer(sender,f);return end
+    if f[1]=="P" then self:Verify(sender,f);return end
+    if f[1]=="V" and #f==2 then self:Confirm(sender);return end
+    local p=self:Peer(sender)
+    if not p then return end
+    if f[1]=="Y" and #f==6 and not p.native and self:Can("roster") and self:PeerCan(sender,"roster")
+        and ns:Allows(p.home,"roster","receive") then
+        ns.Model:PersonalRow(sender,p.home,p.main,p.role,tonumber(f[3]),f[4],ns:Allows(p.home,"zone","receive") and f[6] or "",f[5])
+    elseif f[1]=="R" and #f==6 and (f[5]=="1" or f[5]=="0") and self:PeerCan(sender,"invite") then
+        applyRule(sender,f[3],f[4],f[5]=="1",tonumber(f[6]))
+    elseif f[1]=="L" and #f==2 then self:Drop(sender)
+    elseif f[1]=="X" and #f==2 and same(sender,self.account.owner) then self:Leave("Schlüssel gewechselt. Bitte neue Einladung einlösen.") end
+end
+
+function A:Tick()
+    local t=now()
+    if self.pending and not restricted() then
+        if t-self.pending.started>=60 then
+            self.pending=nil
+            self.problem="Bestätigung fehlt. Aussteller muss online und der Code unbenutzt sein."
+            if ns.AccessUI then ns.AccessUI:Refresh() end
+        elseif t>=self.pending.nextTry then self:Claim() end
+    end
+    if self.account and not self:Active() then
+        if not environment() then return end
+        self:Leave("Zugang abgelaufen oder gesperrt.");return
+    end
+    if self:Active() and not restricted() then
+        local b=self.outbox[1]
+        if b then
+            if t-b.created>35 or (b.packet:sub(1,1)=="Y" and not self:PeerCan(b.target,"roster"))
+                or send(b.packet,b.target) then table.remove(self.outbox,1)
+            else
+                b.retries=(b.retries or 0)+1
+                if b.retries>3 then table.remove(self.outbox,1) end
+            end
+        end
+    end
+    if t<(self.nextCheck or 0) then return end
+    self.nextCheck=t+1
+    for k,r in pairs(self.rates) do if t-r.at>=20 then self.rates[k]=nil end end
+    for k,p in pairs(self.challenges) do if t-p.time>=40 then self.challenges[k],self.waiting[k]=nil,nil end end
+    if not self:Active() then return end
+    for id,ticket in pairs(self.account.tickets) do
+        if (ticket.used and epoch()-ticket.used>60) or (ticket.expires>0 and epoch()>=ticket.expires) then self.account.tickets[id]=nil end
+    end
+    for _,p in pairs(self.online) do
+        if (p.ready and not self:Peer(p.name)) or (not p.ready and t-p.last>40) then self:Drop(p.name) end
+    end
+    if not restricted() and t>=(self.nextPresence or 0) then
+        self.nextPresence=t+35
+        self:Presence()
+    end
+end
+function A:Start()
+    if self.started then return self:Active() end
+    self.started=true
+    self.scope,self.name=environment(),current()
+    self.sessions={}
+    if type(GuildLoomAccess)~="table" then GuildLoomAccess={} end
+    self.store=GuildLoomAccess
+    if type(self.store.accounts)~="table" then self.store.accounts={} end
+    ns.ChatGuard:Migrate()
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix,self.PREFIX) end
+    if C_Timer and C_Timer.NewTicker then self.timer=C_Timer.NewTicker(.125,function() A:Tick() end)
+    elseif CreateFrame then
+        self.timer=CreateFrame("Frame")
+        self.timer:SetScript("OnUpdate",function() A:Tick() end)
+    end
+    if not self.scope or not self.name or not C then self.problem="Spielwelt oder Zugangsmodul fehlt. Bitte /reload.";return end
+    local ok,digest=pcall(C.HMAC,string.rep(string.char(11),20),"Hi There")
+    if not ok or digest~="b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7" then
+        self.problem="Die lokale Schlüsselprüfung ist fehlgeschlagen. Zugang bleibt gesperrt."
+        return false
+    end
+    self.session=nonce()
+    local saved=self.store.accounts[self.scope]
+    if saved then
+        local ok,err=self:Activate(saved)
+        if not ok then self.problem=err end
+        return ok
+    end
+    return false
+end
+function A:OnEvent(event,...)
+    if event=="CHAT_MSG_ADDON" then
+        local prefix,message,distribution,sender=...
+        if plain(prefix) and prefix==self.PREFIX then self:Receive(message,distribution,sender) end
+    elseif event=="PLAYER_LOGOUT" then
+        if self:Active() and ns.db.shareRoster then
+            for _,p in pairs(self.online) do send("L|"..self.account.id,p.name) end
+        end
+        ns.ChatGuard:Leave()
+    elseif event=="ZONE_CHANGED_NEW_AREA" or event=="ZONE_CHANGED" or event=="PLAYER_LEVEL_UP"
+        or event=="PLAYER_FLAGS_CHANGED" or event=="PLAYER_GUILD_UPDATE" then
+        self.nextPresence=now()+1
+    end
+end

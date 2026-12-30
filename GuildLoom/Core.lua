@@ -1,6 +1,6 @@
 local ADDON, ns = ...
-ns.VERSION = "0.3.0"
-ns.PREFIX = "GLM1"
+ns.VERSION = "0.4.0"
+ns.PREFIX = "GLM4"
 ns.TARGET_BUILD = 71619
 ns.DEFAULTS = {
     schema = 1, network = "stories-zdf",
@@ -191,6 +191,8 @@ end
 function ns:ApplyConfig(candidate)
     local checked, err = self:ValidateConfig(candidate)
     if not checked then return nil, err end
+    if self.Access and not self.Access:Matches(checked) then return nil,"Geschlossene Allianz nur über Zugang wechseln." end
+    if self.Access then self.Access.account.label=checked.label end
     local old = self.db
     self.db = checked
     GuildLoomDB = checked

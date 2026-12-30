@@ -8,6 +8,8 @@ end
 local function integer(x,lo,hi) return type(x)=="number" and x>=lo and x<=hi and x==math.floor(x) end
 local function now() return GetTime and GetTime() or 0 end
 local function epoch() return GetServerTime and GetServerTime() or 0 end
+local function allowed(category) return not ns.Access or (ns.Access:Active() and ns.Access:Can(category)) end
+local function same(a,b) return type(a)=="string" and type(b)=="string" and a:lower()==b:lower() end
 
 -- A profile contains only public connection details. Lengths are UTF-8 bytes.
 function A:Profile(config)
@@ -19,6 +21,7 @@ function A:Profile(config)
     return table.concat(out,"/")
 end
 function A:ReadProfile(code)
+    if ns.Access then return nil,"GL1-Profile erteilen keine Verbundzulassung. Bitte eine gültige persönliche Einladung verwenden." end
     code=ns.Trim(code)
     local count,pos=code:match("^GL1/(%d+)()")
     count=tonumber(count)
@@ -60,6 +63,7 @@ function A:ChatFrame(config)
     return DEFAULT_CHAT_FRAME
 end
 function A:AttachChat()
+    if ns.Access and (not ns.Access:Active() or not ns.ChatGuard or not ns.ChatGuard:Ready("all")) then return end
     local frame=self:ChatFrame()
     if not frame or not frame.AddChannel or self.attaching then return end
     self.attaching=true
@@ -80,6 +84,7 @@ function A:SwitchTab(old)
 end
 
 function A:Diagnostics()
+    if not allowed("roster") then return {guilds={},fresh=0,total=0,online=0},false end
     local T=ns.Transport
     local age=now()
     local joined=GetChannelName and GetChannelName(ns.db.channel)
@@ -89,7 +94,7 @@ function A:Diagnostics()
         local s=ns.Model.snapshots[row.name:lower()]
         row.reporter=s and s.reporter or ""
         row.localGuild=row.name==own
-        row.link=row.localGuild and "Eigene Gilde" or "Suche läuft"
+        row.link=row.localGuild and (ns.Access and "Registrierte Heimat" or "Eigene Gilde") or "Suche läuft"
         if not row.localGuild then
             local peer,old
             for _,p in pairs(T.peers or {}) do
@@ -107,6 +112,7 @@ function A:Diagnostics()
     return summary,plain(joined) and type(joined)=="number" and joined>0
 end
 function A:Repair()
+    if ns.Access and not ns.Access:Active() then return nil,"Keine aktive Verbundzulassung." end
     -- Use the normal handshake, restriction, probe and queue limits.
     if ns.Transport.wasBlocked or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
         and C_ChatInfo.InChatMessagingLockdown()) then return nil,"WoW pausiert den Austausch." end
@@ -131,6 +137,7 @@ local function position()
     return id,math.floor(x*1000+.5),math.floor(y*1000+.5)
 end
 function A:SendPoint(help)
+    if not allowed("pvp") then return nil,"Keine Verbundberechtigung für PvP-Hilfe." end
     if not ns.db.shareRoster or not ns.Services or not ns.Services.started or not GetServerTime then return nil,"Austausch ist aus." end
     if now()<(self.nextPoint or 0) then return nil,"Bitte warte vor dem nächsten Ruf." end
     local owner,guild=ns.Features:Self()
@@ -149,7 +156,17 @@ function A:SendPoint(help)
     self:ReceivePoint(record)
     return true,"Für zwei Minuten vorgemerkt. Zustellung hängt von der Verbindung ab."
 end
-function A:ReceivePoint(record)
+function A:ReceivePoint(record,sender)
+    if not allowed("pvp") or type(record)~="table" or type(record.fields)~="table" then return false end
+    if ns.Access then
+        local me,home=ns.Features:Self()
+        if same(record.owner,me) then
+            if sender or not same(record.guild,home) then return false end
+        else
+            local peer=type(sender)=="string" and ns.Access:Peer(sender)
+            if not peer or not same(record.owner,sender) or not same(record.guild,peer.home) or not ns.Access:PeerCan(sender,"pvp") then return false end
+        end
+    end
     local f=record.fields
     if record.deleted or #f~=4 or record.revision~=1 or record.created~=record.updated or
         record.created>epoch()+2 or epoch()-record.created>=120 or (f[4]~="point" and f[4]~="help")
@@ -175,14 +192,25 @@ function A:ReceivePoint(record)
 end
 function A:Points()
     local rows={}
+    if not allowed("pvp") then return rows end
     for k,p in pairs(self.points) do
         if epoch()-p.time>=120 then self.points[k]=nil
-        elseif ns:Allows(p.guild,"pvp","receive") then rows[#rows+1]=p end
+        elseif ns:Allows(p.guild,"pvp","receive") then
+            local me,home=ns.Features:Self()
+            local peer=ns.Access and ns.Access:Peer(p.owner)
+            if not ns.Access or (same(p.owner,me) and same(p.guild,home))
+                or (peer and same(p.guild,peer.home) and ns.Access:PeerCan(p.owner,"pvp")) then rows[#rows+1]=p end
+        end
     end
     table.sort(rows,function(a,b) if a.time~=b.time then return a.time>b.time end return a.owner<b.owner end)
     return rows
 end
 function A:Waypoint(point)
+    if not allowed("pvp") then return nil,"Keine Verbundberechtigung für PvP-Hilfe." end
+    if ns.Access then
+        local visible=false;for _,p in ipairs(self:Points()) do if p==point then visible=true end end
+        if not visible then return nil,"Punktquelle nicht mehr zugelassen." end
+    end
     if not point or self.points[point.owner:lower()]~=point or epoch()-point.time>=120 then return nil,"Punkt abgelaufen." end
     if not C_Map or not C_Map.SetUserWaypoint or not UiMapPoint or not UiMapPoint.CreateFromCoordinates then
         return nil,"Dieser Client unterstützt keine Wegpunkte. Die Koordinaten stehen in der Liste."
@@ -232,6 +260,7 @@ local function scan(craft)
     return profession,list
 end
 function A:Scan(craft)
+    if not allowed("craft") then return nil,"Keine Verbundberechtigung für Handwerk." end
     local ok,profession,recipes=pcall(scan,craft)
     if not ok or not profession then return nil,"Öffne dein Berufsfenster und blende die Rezepte ein." end
     self.recipes[profession]=recipes
@@ -241,6 +270,7 @@ function A:Scan(craft)
 end
 local prefix="Rezepte · "
 function A:PublishRecipes(profession)
+    if not allowed("craft") then return nil,"Keine Verbundberechtigung für Handwerk." end
     local recipes=self.recipes[profession]
     if not recipes or #recipes==0 then return nil,"Erst das Berufsfenster öffnen." end
     local groups={}
@@ -284,6 +314,7 @@ function A:PublishRecipes(profession)
 end
 function A:RecipeRows(query)
     local hits={}
+    if not allowed("craft") then return hits end
     query=ns.Trim(query):lower()
     for profession,names in pairs(self.recipes) do
         for _,name in ipairs(names) do
@@ -306,6 +337,7 @@ function A:RecipeRows(query)
     return hits
 end
 function A:Statistics()
+    if not allowed("roster") then return {} end
     local rows=ns.Model:Rows(nil,nil,now())
     local out={}
     for _,g in ipairs(ns.db.guilds) do

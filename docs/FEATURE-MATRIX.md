@@ -1,4 +1,10 @@
-# Funktionsumfang und Abnahme
+# Funktionen und Abnahme ab Version 0.4.0
+
+Die [Zugangsregeln](ZUGANG.md) und die [Bedienung](../README.md) beschreiben den geschlossenen Verbund. GL-ACCESS ersetzt die frühere automatische Teilnahme, die öffentlichen Chatkanäle, den GL1-Profilimport sowie die Weiterleitung über GUILD und fremde Verfasser. Die [neue Abnahme](IN-GAME-TESTS.md) prüft Mitglieder, Twinks und Gastzugänge.
+
+## Archiv bis Version 0.3
+
+### Funktionsumfang und Abnahme
 
 ## Änderungen ab 0.3.0
 

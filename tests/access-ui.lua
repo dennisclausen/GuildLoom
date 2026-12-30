@@ -1,0 +1,192 @@
+-- Access screens run against the public Access API contract, with no keys sent.
+local checks=0
+local unpack=unpack or table.unpack
+local function check(value,label) checks=checks+1;assert(value,label) end
+local function loadIn(name,env,ns)
+    local chunk,err
+    if setfenv then chunk,err=loadfile("GuildLoom/"..name..".lua");if chunk then setfenv(chunk,env) end
+    else chunk,err=loadfile("GuildLoom/"..name..".lua","t",env) end
+    assert(chunk,err);chunk("GuildLoom",ns)
+end
+local function fixture(style)
+    local objects,M={},{}
+    local function object(kind,parent)
+        local f=setmetatable({kind=kind,parent=parent,scripts={},shown=true,enabled=true,width=0,height=0,scale=1,value=0},{__index=M});objects[#objects+1]=f;return f
+    end
+    for _,key in ipairs({"SetAutoFocus","SetJustifyH","SetClampedToScreen","SetMovable","EnableMouse","EnableMouseWheel","RegisterForDrag","RegisterForClicks","StartMoving","StopMovingOrSizing","SetAllPoints","SetFrameStrata","Raise","SetOrientation","SetValueStep","SetObeyStepOnDrag","SetNumeric","SetTextInsets","RegisterEvent"}) do M[key]=function() end end
+    function M:SetFont(font,size) self.font,self.fontSize=font,size end
+    function M:SetWordWrap(value) self.wrap=value end
+    function M:SetNonSpaceWrap(value) self.nonspace=value end
+    function M:SetMaxLetters(value) self.maxLetters=value end
+    function M:SetMultiLine(value) self.multiline=value end
+    function M:SetPassword(value) self.password=value end
+    function M:SetText(value) self.text=tostring(value or "");if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self,false) end end
+    function M:GetText() return self.text or "" end
+    function M:SetTextColor(...) self.color={...} end
+    function M:SetPoint(...) self.point={...} end
+    function M:GetPoint() return unpack(self.point) end
+    function M:ClearAllPoints() self.point=nil end
+    function M:SetWidth(v) self.width=v end
+    function M:SetHeight(v) self.height=v end
+    function M:SetSize(w,h) self.width,self.height=w,h end
+    function M:GetWidth() return self.width end
+    function M:GetHeight() return self.height end
+    function M:SetScale(v) self.scale=v end
+    function M:GetEffectiveScale() return self.scale*(self.parent and self.parent:GetEffectiveScale() or 1) end
+    function M:SetBackdrop(v) self.backdrop=v end
+    function M:SetBackdropColor(...) self.bg={...} end
+    function M:SetBackdropBorderColor(...) self.border={...} end
+    function M:SetScript(name,callback) self.scripts[name]=callback end
+    function M:SetShown(v) if v then self:Show() else self:Hide() end end
+    function M:Show() local change=not self.shown;self.shown=true;if change and self.scripts.OnShow then self.scripts.OnShow(self) end end
+    function M:Hide() local change=self.shown;self.shown=false;if change and self.scripts.OnHide then self.scripts.OnHide(self) end end
+    function M:IsShown() return self.shown end
+    function M:IsMouseOver() return self.hovered==true end
+    function M:SetEnabled(v) self.enabled=v==true end
+    function M:IsEnabled() return self.enabled end
+    function M:SetFocus() self.focused=true end
+    function M:ClearFocus() self.focused=false end
+    function M:HighlightText() self.highlighted=true end
+    function M:SetScrollChild(v) self.child=v end
+    function M:SetVerticalScroll(v) self.scroll=v end
+    function M:GetVerticalScroll() return self.scroll or 0 end
+    function M:GetVerticalScrollRange() return math.max(0,(self.child and self.child.height or 0)-self.height) end
+    function M:SetMinMaxValues(a,b) self.minimum,self.maximum=a,b end
+    function M:SetValue(v) self.value=v end
+    function M:SetThumbTexture() self.thumb=object("Texture",self) end
+    function M:GetThumbTexture() return self.thumb end
+    function M:SetColorTexture(...) self.color={...} end
+    function M:SetVertexColor(...) self.color={...} end
+    function M:SetCheckedTexture() end
+    function M:SetChecked(v) self.checked=v end
+    function M:GetChecked() return self.checked end
+    function M:SetParent(v) self.parent=v end
+    function M:CreateFontString() return object("FontString",self) end
+    function M:CreateTexture() return object("Texture",self) end
+    function M:GetUnboundedStringWidth() return #(self:GetText())*(self.fontSize or 12)*.55 end
+    function M:GetStringWidth() return self:GetUnboundedStringWidth() end
+    function M:GetStringHeight() local _,n=self:GetText():gsub("\n","");return math.max(n+1,math.ceil(#self:GetText()/70))*16 end
+    local env=setmetatable({},{__index=_G});env._G=env
+    env.UIParent=object("Frame");env.UIParent:SetSize(1024,720)
+    env.CreateFrame=function(kind,_,parent) return object(kind,parent) end
+    env.UISpecialFrames={};env.GetTime=function() return 100 end;env.GetServerTime=function() return 1000000 end
+    env.GetNormalizedRealmName=function() return "TestRealm" end
+    env.Settings=false;env.Minimap=false;env.GuildLoomDB=false;env.GuildLoomPersonal=false
+    if style=="frames" then return env end
+    local ns={};loadIn("Core",env,ns);ns.db=ns.Copy(ns.DEFAULTS);ns.db.style=style
+    loadIn("Model",env,ns)
+    ns.ApplyConfig=function(self,candidate) self.applied=ns.Copy(candidate);self.db=ns.Copy(candidate);return true,false end
+    local state={active=false,role=nil,calls={},pending=false,members={{name="Captain-TestRealm",main="Captain-TestRealm",role="admin",expires=0,blocked=false},{name="Friend-TestRealm",main="Captain-TestRealm",role="twink",expires=1001000,blocked=false}}}
+    state.chat=0;env.DEFAULT_CHAT_FRAME={AddMessage=function() state.chat=state.chat+1 end}
+    env.ChatFrameUtil={OpenChat=function() state.chat=state.chat+1 end}
+    ns.Access={Active=function() return state.active end,Role=function() return state.role end,
+        Status=function() return state.active and "Zugang aktiv" or "Zugang gesperrt" end,
+        Can=function(_,cap) return state.active and ((cap=="invite" or cap=="manage") and (state.role=="admin" or state.role=="officer") or (cap=="roster" or cap=="events") and state.role~="guest") end,
+        Members=function() return ns.Copy(state.members) end}
+    local function count(name,...) state.calls[name]=state.calls[name] or {};state.calls[name][#state.calls[name]+1]={...} end
+    function ns.Access:Create(...) count("Create",...);state.active=true;state.role="admin";return true,"Allianz erstellt." end
+    function ns.Access:Join(code) count("Join",code);if code=="invalid" then return nil,"Schlüssel ungültig." end;if not state.pending then state.active=true;state.role="member" end;return true,state.pending and "Warte auf den Aussteller." or "Beigetreten." end
+    function ns.Access:Rotate(key) count("Rotate",key);return true,"Gewechselt." end
+    function ns.Access:Leave() count("Leave");state.active=false;state.role=nil;return true,"Verlassen." end
+    function ns.Access:Block(name,yes) count("Block",name,yes);for _,m in ipairs(state.members) do if m.name==name then m.blocked=yes end end;return true end
+    function ns.Access:Officer(name,yes) count("Officer",name,yes);for _,m in ipairs(state.members) do if m.name==name then m.role=yes and "officer" or "member" end end;return true end
+    function ns.Access:Invite(...) count("Invite",...);return "TEST-PRIVATE-INVITE-"..string.rep("x",4096) end
+    loadIn("UI",env,ns);loadIn("AccessUI",env,ns)
+    ns.Transport={Status=function() return "Bereit" end,Connect=function() state.connects=(state.connects or 0)+1 end}
+    return ns,env,state,objects
+end
+local function click(b) assert(b and b.scripts.OnClick);if b.IsEnabled then assert(b:IsEnabled(),"button disabled") end;b.scripts.OnClick(b,"LeftButton") end
+if ...=="frames" then return fixture("frames"),click end
+for _,style in ipairs({"modern","classic"}) do
+    local ns,env,state,objects=fixture(style);local V=ns.AccessUI
+    V:Open()
+    check(V.window:IsShown() and V.page=="join" and V.panels.join:IsShown(),style.." locked access opens join wizard")
+    check(V.panels.join.code.password and V.panels.create.master.password and V.panels.rotate.master.password,style.." incoming keys and masters are masked")
+    check(V.panels.create.name:GetText()==ns.db.label and V.panels.create.guilds:GetText()==table.concat(ns.db.guilds,"\n"),style.." create wizard uses configured alliance defaults")
+    check(V.window.backdrop.edgeFile==(style=="classic" and "Interface\\Tooltips\\UI-Tooltip-Border" or "Interface\\Buttons\\WHITE8X8"),style.." access window follows native theme")
+    click(V.panels.join.join);check(not state.calls.Join and V.status:GetText()~="",style.." empty join shows a real validation error")
+    V.panels.join.code:SetText("GL1/4/1:x/1:y/1:z/1:q");click(V.panels.join.join)
+    check(not state.calls.Join and V.status:GetText():find("Profilcode",1,true),style.." public legacy profile never reaches join API")
+    V.panels.join.code:SetText("invalid");click(V.panels.join.join)
+    check(V.status:GetText()=="Schlüssel ungültig." and V.panels.join.code:GetText()=="",style.." rejected join clears key and shows API error")
+    state.pending=true;local longKey="TEST-PERSONAL-"..string.rep("x",7000)
+    V.panels.join.code:SetText(longKey);click(V.panels.join.join)
+    check(state.calls.Join[2][1]==longKey and V.panels.join.code.maxLetters>#longKey,style.." long personal key reaches API in full")
+    check(V.page=="join" and V.status:GetText():find("Aussteller",1,true),style.." asynchronous join keeps visible waiting state")
+    state.active=true;state.role="twink";V:Refresh()
+    check(V.page=="members" and not V.nav.invite:IsShown() and V.panels.members.rows[2].cells[2]:GetText()=="Captain-TestRealm",style.." confirmed twink sees member and main without officer controls")
+    V:Close();state.active=false;state.role=nil;state.pending=false;V:Open();click(V.nav.create)
+    V.panels.create.master:SetText(string.rep("a",63));click(V.panels.create.create)
+    check(not state.calls.Create and V.status:GetText():find("64",1,true),style.." master length is validated")
+    V.panels.create.master:SetText(string.rep("a",64));V.panels.create.guilds:SetText("stories\nSTORIES");click(V.panels.create.create)
+    check(not state.calls.Create,style.." duplicate guilds rejected before creation")
+    V.panels.create.guilds:SetText("stories\nZDF Fernsehgarten");click(V.panels.create.create)
+    check(state.calls.Create[1][3]==string.rep("a",64) and V.page=="members" and V.panels.create.master:GetText()=="",style.." create submits complete master and clears it on activation")
+    click(V.panels.members.rows[2]);click(V.panels.members.block)
+    check(state.members[2].blocked and V.panels.members.block.label:GetText()=="Entsperren",style.." selected member can be blocked")
+    click(V.panels.members.block);check(not state.members[2].blocked,style.." selected member can be unblocked")
+    click(V.panels.members.officer);check(state.members[2].role=="officer",style.." administrator can appoint officer")
+    click(V.panels.members.officer);check(state.members[2].role=="member",style.." administrator can remove officer role")
+    click(V.nav.invite);local p=V.panels.invite;click(p.issue)
+    check(V.pendingCode and not V.copy and not V.status:GetText():find("TEST-PRIVATE",1,true),style.." issued invitation is hidden until explicit reveal")
+    click(p.reveal)
+    check(V.copy:IsShown() and V.copy.edit:GetText()==V.pendingCode and not V.copy.edit.password,style.." explicit confidential reveal shows complete copyable key")
+    click(p.kind);check(V.kind=="personal" and not V.copy:IsShown() and V.copy.edit:GetText()=="",style.." changing invitation parameters clears shown secret")
+    p.target:SetText("BareName");click(p.issue);check(#state.calls.Invite==1,style.." personal invitation requires complete target realm")
+    p.target:SetText("Personal Target-TestRealm");click(p.issue)
+    check(state.calls.Invite[2][1]=="personal" and state.calls.Invite[2][2]=="Personal Target-TestRealm",style.." personal invitation preserves full character identity")
+    click(p.kind);p.target:SetText("Guest Target-OtherRealm");click(p.roster);click(p.days);click(p.days);click(p.issue)
+    local guest=state.calls.Invite[3]
+    check(guest[1]=="guest" and guest[2]=="Guest Target-OtherRealm" and guest[3]==1 and guest[4]==true and guest[5]==false,style.." guest target duration roster and event options reach API exactly")
+    click(p.reveal);state.role="member";V:Refresh()
+    check(not V.copy:IsShown() and V.copy.edit:GetText()=="" and V.pendingCode==nil and not V.nav.invite:IsShown(),style.." permission loss clears all displayed invitation secrets")
+    local previous=#state.calls.Invite;p.issue.scripts.OnClick(p.issue)
+    check(#state.calls.Invite==previous,style.." stale invite callback rechecks permission")
+    state.role="officer";V:Refresh()
+    check(V.nav.invite:IsShown() and V.panels.members.block:IsShown() and not V.panels.members.officer:IsShown() and not V.nav.rotate:IsShown(),style.." officer gets invitation management without administrator escalation")
+    state.role="admin";V:Refresh();click(V.nav.rotate)
+    local rotation=V.panels.rotate;rotation.master:SetText(string.rep("b",64));click(rotation.apply)
+    check(not state.calls.Rotate and V.rotateKey,style.." rotation first click only prepares confirmation")
+    rotation.master:SetText(string.rep("c",64));click(rotation.apply);check(not state.calls.Rotate,style.." editing new master invalidates earlier confirmation")
+    click(rotation.apply);check(#state.calls.Rotate==1 and state.calls.Rotate[1][1]==string.rep("c",64) and rotation.master:GetText()=="",style.." confirmed rotation submits exact master once and clears input")
+    click(V.nav.leave);click(V.panels.leave.apply);check(not state.calls.Leave,style.." leave requires confirmation")
+    click(V.panels.leave.apply);check(#state.calls.Leave==1 and not V.window:IsShown(),style.." confirmed leave closes access panels")
+    for _,edit in ipairs(V.inputs) do check(edit:GetText()=="",style.." close clears input") end
+    for _,panel in pairs(V.panels) do check(not panel:IsShown(),style.." close hides every access panel") end
+    check(state.chat==0,style.." access actions never send keys to native chat")
+end
+do
+    local ns,env,state,objects=fixture("modern");local V=ns.AccessUI
+    ns.UI:Create();ns.UI:Toggle()
+    check(V.window:IsShown() and not ns.UI.window:IsShown(),"locked main roster redirects to access wizard")
+    state.active=true;state.role="guest";ns.UI:Refresh();ns.UI:ShowHover()
+    check(not ns.UI.hud:IsShown() and (not ns.UI.hover or not ns.UI.hover:IsShown()),"guest without list permission cannot open cached roster hover")
+    ns.UI:OpenSettings();local settings=ns.UI.settings
+    for _,key in ipairs({"network","channel","guilds","contacts"}) do check(not settings.fields[key].container:IsShown(),"production connection field is hidden") end
+    local network,channel=ns.db.network,ns.db.channel
+    settings.fields.network:SetText("tampered");settings.fields.channel:SetText("TamperedChannel");settings.fields.guilds:SetText("Unwanted Guild")
+    local save
+    for _,o in ipairs(objects) do if o.label and o.label:GetText()=="Speichern" then save=o end end
+    click(save)
+    check(ns.applied.network==network and ns.applied.channel==channel and ns.applied.guilds[1]=="stories","saving local display cannot change derived connection profile")
+    state.role="admin";V:Open()
+    for i=3,17 do state.members[i]={name=string.format("Player%02d-TestRealm",i),main="Captain-TestRealm",role="member",expires=0,blocked=i==4} end
+    V:Refresh();click(V.panels.members.next)
+    check(V.offset==7 and V.panels.members.rows[10].item.name=="Player17-TestRealm","member pagination reaches last member")
+    V.panels.members.search:SetText("Player04")
+    check(V.offset==0 and V.panels.members.rows[1].item.name=="Player04-TestRealm" and not V.panels.members.rows[2]:IsShown(),"member search resets paging and narrows actual records")
+    check(V.panels.members.rows[1].cells[5]:GetText()=="Gesperrt" and V.panels.members.rows[1].cells[4]:GetText()=="Unbefristet","member list displays blocked state and permanent lifetime")
+    ns.db.style="classic";V:Refresh()
+    check(V.window.backdrop.edgeFile=="Interface\\Tooltips\\UI-Tooltip-Border" and V.title.font=="Fonts\\FRIZQT__.TTF","open access window updates both border and typography after style change")
+    ns.Alliance={recipes={}};loadIn("AllianceUI",env,ns)
+    ns.AllianceUI:Open("privacy")
+    check(ns.AllianceUI.tabs.profile.label:GetText()=="Zugang" and not ns.AllianceUI.panels.profile.code,"production profile tab exposes access instead of public profile editor")
+    ns.AllianceUI:Open("profile")
+    check(V.window:IsShown() and not ns.AllianceUI.window:IsShown(),"profile navigation redirects directly to access management")
+    V.panels.members.search:SetText("")
+    V:Close();V:Refresh()
+    for _,panel in pairs(V.panels) do check(not panel:IsShown(),"closed access UI remains closed during background refresh") end
+    state.active=false;state.role=nil;V:Open();check(V.page=="join","reopening after loss of access returns to join wizard")
+    V:Close()
+end
+print("Access UI: "..checks.." checks passed (mock; real-client rendering required)")

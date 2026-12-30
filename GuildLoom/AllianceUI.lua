@@ -113,6 +113,12 @@ local function makeChat()
 end
 local function profile()
     local p=panel()
+    if ns.Access then
+        p.accessText=note(p,"Mitgliedschaften und vertrauliche Schlüssel werden unter Zugang verwaltet. Öffentliche GL1-Profilcodes sind keine Einladung mehr.",24,6,710,13)
+        wrap(p.accessText,65)
+        btn(p,"Zugang öffnen",24,94,260,function() if ns.AccessUI then V.window:Hide();ns.AccessUI:Open() end end)
+        return p
+    end
     p.code=input(p,22,0,437,2400)
     p.code:SetScript("OnTextChanged",function()
         V.pending=nil
@@ -210,7 +216,7 @@ function V:Create()
     self.tabs={}
     for i,t in ipairs(tabs) do
         local id=t[1]
-        self.tabs[id]=btn(frame,t[2],22+(i-1)*122,53,113,function() V:Open(id) end)
+        self.tabs[id]=btn(frame,id=="profile" and ns.Access and "Zugang" or t[2],22+(i-1)*122,53,113,function() V:Open(id) end)
     end
     self.panels={privacy=privacy(),diagnose=makeChat(),profile=profile(),pvp=pvp(),craft=craft(),stats=panel()}
     self.panels.stats.summary=note(self.panels.stats,"",23,0,700,14)
@@ -263,6 +269,10 @@ function V:Data(p)
         end
         return {"Gilde","Verbindung","Letzte gültige Liste","Gemeldet von"},rows
     elseif self.active=="profile" then
+        if ns.Access then
+            p.accessText:SetText(ns:SafeText(ns.Access:Status().." · Vertrauliche Schlüssel und Mitglieder unter Zugang verwalten."))
+            return {"","","",""},{}
+        end
         local c=self.pending and A:ReadProfile(self.pending) or ns.db
         p.code:SetFont(W.theme().font,13)
         p.details:SetText(ns:SafeText((self.pending and "Vorschau" or "Aktuelles Profil").." · "..c.label.." · "..c.network.." · "..c.channel.."\nCode einfügen und prüfen. Neue Gilden verwenden zunächst die Standardfreigaben."))
@@ -317,7 +327,7 @@ function V:Refresh(timer)
         b.label:SetTextColor(unpack(k==self.active and W.theme().accent or W.theme().text))
     end
     local p=self.panels[self.active]
-    self.table:SetShown(self.active~="privacy")
+    self.table:SetShown(self.active~="privacy" and not (self.active=="profile" and ns.Access))
     if self.active=="privacy" then
         local guild=ns.db.guilds[self.index]
         p.guild:SetText(ns:SafeText(guild.."  ·  "..self.index.."/"..#ns.db.guilds))
@@ -348,11 +358,16 @@ function V:Refresh(timer)
     self.range:SetText(#items==0 and "Keine Einträge" or (self.offset+1).."–"..math.min(#items,self.offset+PAGE).." von "..#items)
 end
 function V:Open(id)
+    if ns.Access and (id=="profile" or not ns.Access:Active()) then
+        if self.window then self.window:Hide() end
+        if ns.AccessUI then ns.AccessUI:Open() end
+        return
+    end
     if not self.window then self:Create() end
     if not self.window:IsShown() then self:LoadRules() end
     self.active=self.panels[id] and id or "privacy"
     self.offset,self.confirm,self.pending=0,nil,nil
-    self.panels.profile.apply.label:SetText("Vorschau")
+    if self.panels.profile.apply then self.panels.profile.apply.label:SetText("Vorschau") end
     for _,row in ipairs(self.rows) do row.hovered=nil end
     self.window:SetScale(math.min(1,(UIParent:GetWidth()-20)/770,(UIParent:GetHeight()-20)/566))
     self.window:Show()

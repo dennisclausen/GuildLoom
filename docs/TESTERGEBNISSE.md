@@ -1,3 +1,17 @@
+# Prüfergebnisse 0.4.0
+
+Der lokale Mehr-Client-Test mit Lua 5.1 verwendet die tatsächlichen Module für Zugang, Authentifizierung, Chat, Online-Listen und Einträge. Nur der Spielclient und seine Netzwerkzustellung werden simuliert. Der vollständige Testlauf enthält auch die Bedienung der echten Dialoge mit simulierten Frames.
+
+| Online-Mitglieder | Addon-Clients | Erste vollständige Listen | Einzelner Gebietswechsel |
+| --- | ---: | ---: | ---: |
+| 2 × 20 | 2 | 4 s | 2 s |
+| 2 × 400 | 2 | 14 s | 2 s |
+| 2 × 250 | 4 einschließlich eines gildenlosen Teilnehmers | 23 s | 2 s |
+
+Die Messung erfolgte mit `lua5.1 scripts/closed-benchmark.lua` über jeweils 300 simulierte Sekunden. Nach dem ersten vollständigen Stand gab es keine Unterbrechung. Die Änderung erfolgt nach 75 Sekunden und betrifft den letzten Spieler der zweiten Gilde. Alle Werte beginnen ab dem simulierten Spielereignis. Reale Latenz, Drosselung und eine größere Zahl gleichzeitig aktiver Addon-Installationen können die Ergebnisse verändern.
+
+`scripts/benchmark.lua` ist weiterhin der isolierte Vergleich des älteren Übertragungswegs. Die Werte für den geschlossenen Verbund stammen ausschließlich aus `scripts/closed-benchmark.lua`. Die [Live-Abnahme](IN-GAME-TESTS.md) auf Build 71619 steht aus.
+
 # Offline-Prüfstand 0.3.0
 
 Am 30.12.2026 liefen die lokalen Prüfungen in Lua 5.1 und mit Node.js/Fengari. Die Online-Listen wurden zusätzlich in getrennten Client-Umgebungen simuliert. Für die Vergleichsmessung wurde der gleiche Versuchsaufbau mit dem Stand [v0.2.2](https://github.com/dennisclausen/guildloom/tree/v0.2.2) ausgeführt. Die Prüfläufe für den finalen Commit sind im zugehörigen Pull Request verlinkt.

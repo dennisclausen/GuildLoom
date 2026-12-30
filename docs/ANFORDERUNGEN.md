@@ -1,4 +1,10 @@
-# GuildLoom – Anforderungsentwurf
+# Anforderungen ab Version 0.4.0
+
+Die [Zugangsregeln](ZUGANG.md) und die [Bedienung](../README.md) beschreiben den geschlossenen Verbund. GL-ACCESS ersetzt die frühere automatische Teilnahme, die öffentlichen Chatkanäle, den GL1-Profilimport sowie die Weiterleitung über GUILD und fremde Verfasser. Die [neue Abnahme](IN-GAME-TESTS.md) prüft Mitglieder, Twinks und Gastzugänge.
+
+## Archiv bis Version 0.3
+
+### GuildLoom – Anforderungsentwurf
 
 Stand: 30.12.2026. Der ursprüngliche Entwurf wurde vor der Sichtung des Referenz-Addons erstellt. Die folgenden Entscheidungen wurden anschließend anhand der Referenz und der Nutzerangaben ergänzt.
 

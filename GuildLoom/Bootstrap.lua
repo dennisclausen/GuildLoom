@@ -5,14 +5,48 @@ local events = { "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "GUIL
     "PLAYER_GUILD_UPDATE", "CHAT_MSG_ADDON", "CHAT_MSG_CHANNEL", "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_OFFICER", "CHAT_MSG_CHANNEL_JOIN", "CHANNEL_UI_UPDATE",
     "CHANNEL_ROSTER_UPDATE", "CHANNEL_COUNT_UPDATE", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED",
     "PLAYER_LEVEL_UP", "PLAYER_FLAGS_CHANGED", "PLAYER_REGEN_ENABLED" }
-local function start()
-    if started or not initialized then return end
-    started = true
+local live=false
+function ns:AccessChanged(active)
+    if ns.Model then ns.Model:Reset() end
+    if not active then
+        if ns.Transport.started then ns.Transport:Reconfigure() end
+        if ns.Services then ns.Services:Reconfigure() end
+        if ns.Alliance then ns.Alliance:Reset() end
+        if ns.Activities then ns.Activities:Reconfigure() end
+        for _,module in pairs({ns.UI,ns.SuiteUI,ns.AllianceUI}) do
+            if module.window then module.window:Hide() end
+            if module.copy then module.copy:Hide() end
+        end
+        ns.UI:Refresh()
+        ns.AccessUI:Open()
+        return
+    end
+    if live then
+        if ns.Features then ns.Features:Reconfigure() end
+        ns.Transport:Reconfigure()
+        if ns.Services then ns.Services:Reconfigure() end
+        if ns.Alliance then ns.Alliance:Reset() end
+        if ns.Activities then ns.Activities:Reconfigure() end
+        ns:Changed()
+        ns.AccessUI:Refresh()
+        return
+    end
+    live=true
     if ns.Features and not ns.Features:Start() then ns:Print(ns.Features.problem or "Suite-Daten konnten nicht geladen werden.") end
     ns.UI:Create()
     ns.Transport:Start()
     if ns.Alliance then ns.Alliance:Start() end
     if ns.Services and ns.Features and ns.Features.started then ns.Services:Start() end
+    ns.AccessUI:Refresh()
+end
+local function start()
+    if started or not initialized then return end
+    if not ns.Access or not ns.ChatGuard or not ns.AccessUI or not ns.Crypto then
+        ns:Print("Zugangsmodul fehlt. Keine Verbindung. Bitte die vollständige Version installieren.")
+        return
+    end
+    started = true
+    if not ns.Access:Start() then ns.AccessUI:Open() end
     local _, build, _, interface = GetBuildInfo()
     if tonumber(interface) ~= 16001 then
         ns:Print("Entwickelt für Forever Interface 16001; dieser Client meldet " .. tostring(interface) .. ".")
@@ -27,6 +61,8 @@ frame:SetScript("OnEvent",function(_,event,...)
         initialized = ns:Initialize()
         if not initialized then return end
         for _, name in ipairs(events) do frame:RegisterEvent(name) end
+        pcall(frame.RegisterEvent,frame,"CHAT_MSG_CHANNEL_NOTICE_USER")
+        pcall(frame.RegisterEvent,frame,"CHANNEL_PASSWORD_REQUEST")
         if ns.Alliance then
             for _, name in ipairs({"TRADE_SKILL_SHOW","TRADE_SKILL_LIST_UPDATE","TRADE_SKILL_UPDATE",
                 "TRADE_SKILL_CLOSE","CRAFT_SHOW","CRAFT_UPDATE","CRAFT_CLOSE","UPDATE_CHAT_WINDOWS"}) do
@@ -37,6 +73,9 @@ frame:SetScript("OnEvent",function(_,event,...)
     elseif initialized then
         if event == "PLAYER_LOGIN" then start() end
         if started then
+            ns.ChatGuard:OnEvent(event,...)
+            ns.Access:OnEvent(event,...)
+            if not ns.Access:Active() then return end
             ns.Transport:OnEvent(event,...)
             if ns.Alliance then ns.Alliance:OnEvent(event,...) end
             if event=="PLAYER_GUILD_UPDATE" and ((...)==nil or (...)=="player") then
@@ -51,6 +90,7 @@ frame:SetScript("OnEvent",function(_,event,...)
 end)
 local function ready()
     if not started then ns:Print("Wird gestartet. Bitte nach dem Login erneut versuchen."); return false end
+    if not ns.Access:Active() then ns.AccessUI:Open();return false end
     return true
 end
 BINDING_HEADER_GUILDLOOM = "GuildLoom"
@@ -67,8 +107,9 @@ SlashCmdList.GUILDLOOM = function(text)
     if not ready() then return end
     local command = ns.Trim(text):lower()
     if command == "" or command == "show" then ns.UI:Toggle()
+    elseif command=="access" or command=="zugang" or command=="profile" then ns.AccessUI:Open()
     elseif command == "settings" or command == "config" then ns.UI:OpenSettings()
-    elseif ns.AllianceUI and (command=="options" or command=="privacy" or command=="profile"
+    elseif ns.AllianceUI and (command=="options" or command=="privacy"
         or command=="craft" or command=="stats" or command=="pvp" or command=="diagnose") then
         ns.AllianceUI:Toggle(command=="options" and "privacy" or command)
     elseif command == "connect" then ns.Transport:Connect(); ns:Print(ns:Status())
@@ -82,7 +123,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print("HUD-Position und Größe zurückgesetzt.")
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print("/bund [Text] – Enter sendet. /guildloom [show|suite|rooms|games|map|settings|privacy|profile|craft|stats|pvp|diagnose|connect|refresh|status|reset]")
+        ns:Print("/bund [Text] – Enter sendet. /guildloom [show|zugang|suite|rooms|games|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]")
     end
 end
 SLASH_GUILDLOOMGROUP1="/bundgruppe"

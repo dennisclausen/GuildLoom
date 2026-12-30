@@ -4,7 +4,21 @@
 
 Die Startgilden spielen auf Horde EU PvP. Der Zielclient ist Forever 1.60.1, Build 71619, Interface 16001. Vor dem Test die tatsächliche Ausgabe von `GetBuildInfo()` notieren.
 
-## Vorbereitung
+## Abnahme 0.4.0
+
+- [ ] Frischen Account und Update von 0.3 mit öffentlichem Kanal testen. Ohne Schlüssel bleibt nur die Einrichtung sichtbar. Alte Abos werden beim Einloggen der betreffenden Charaktere verlassen.
+- [ ] Auf dem ersten Account `Schluessel.html` lokal öffnen, einen neuen Schlüssel erzeugen und unter **Zugang → Allianz erstellen** verwenden. Bei beiden Gilden die Schreibweise einschließlich Leerzeichen kontrollieren. Für den Test keine Produktivschlüssel verwenden.
+- [ ] Mit dem zweiten Account einen Mitgliederschlüssel einmal einfügen. Verbindungsaufbau, Hover und vollständige Liste prüfen. Danach auf diesem Account zu einem gildenlosen Charakter wechseln. Er erscheint bei der Gegenseite als Twink mit Main, Stufe und Gebiet. Er meldet keine eigene Gildenliste.
+- [ ] Mit einem nicht freigeschalteten Testaccount die Isolation der Listen und die native Passwortabfrage für alle drei Testräume prüfen. Nach dem vollständigen Logout aller Teilnehmer erneut prüfen. Ein offener Raum oder ein Beitritt ohne Passwort wäre ein Fehler. Keine vertraulichen Chatnachrichten zum Test verwenden.
+- [ ] Persönliche Einladung an den angegebenen Charakter mit Aussteller online einlösen. Einen anderen Namen, eine zweite Einlösung und ein ausgelaufenes Gastrecht negativ testen. Optionale Gastrechte auf Liste und Termine einzeln kontrollieren.
+- [ ] Administrator ernennt und entfernt einen Offizier. Als Offizier Einladungen und Sperren prüfen. Mit einem Mitglied, Twink und Gast die fehlenden Verwaltungsrechte kontrollieren. Native Gildenrechte müssen getrennt bleiben.
+- [ ] Den Austausch pausieren und erneut aktivieren. Auch nach Instanzsperren, Zonenwechsel, Chatfensterwechsel, Reload und erneuter Anmeldung müssen die richtigen Partner und Chatfenster gewählt werden.
+- [ ] Schlüsselwechsel ausschließlich im Testverbund ausführen. Alte Zugangsdaten erreichen den neuen Verbund nicht. Nach dem Einfügen neuer Schlüssel verbinden sich beide Gilden wieder.
+- [ ] Classic und Modern auf dem Zielbildschirm testen. Maskierung, Kopieren, Abbrechen, Schließen und erneutes Öffnen ohne sichtbare Schlüssel prüfen.
+
+## Archiv der früheren Abnahme
+
+Die folgenden Aufgaben sind der frühere Stand. Bei Widersprüchen gelten die Zugangsregeln der Version 0.4.0.
 
 ### Zusätzliche Abnahme für 0.3.0
 

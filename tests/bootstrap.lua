@@ -19,6 +19,10 @@ local function scenario(loggedIn, saved)
         chunk("GuildLoom",ns)
     end
     load("Core")
+    ns.Access={Active=function() return true end,Start=function() ns:AccessChanged(true);return true end,OnEvent=function() end}
+    ns.Crypto={}
+    ns.ChatGuard={OnEvent=function() end}
+    ns.AccessUI={Refresh=function() end}
     ns.UI={created=0,toggled=0,settings=0,refreshes=0}
     function ns.UI:Create() self.created=self.created+1 end
     function ns.UI:Toggle() self.toggled=self.toggled+1 end

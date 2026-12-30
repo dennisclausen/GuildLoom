@@ -144,6 +144,7 @@ function UI:HideHoverLater()
 end
 
 function UI:ShowHover()
+    if ns.Access and (not ns.Access:Active() or not ns.Access:Can("roster")) then if self.hover then self.hover:Hide() end;return end
     if not self.hover then
         self.hover = surface("Frame", nil, UIParent)
         self.hover:SetWidth(610)
@@ -225,7 +226,7 @@ function UI:ShowHover()
             row.name:SetTextColor(color and color.r or theme().text[1], color and color.g or theme().text[2], color and color.b or theme().text[3])
             row.level:SetText(tostring(item.level or "?"))
             row.guild:SetWidth(modern and 74 or 165)
-            row.guild:SetText(safe(modern and ns.Model:GuildTag(item.guild) or item.guild))
+            row.guild:SetText(safe(item.affiliation or (modern and ns.Model:GuildTag(item.guild) or item.guild)))
             row.zone:ClearAllPoints();row.zone:SetPoint("TOPLEFT",modern and 312 or 402,0)
             row.zone:SetWidth(modern and 158 or 178)
             row.zone:SetText(safe(item.zone ~= "" and item.zone or "Unbekannt"))
@@ -300,6 +301,7 @@ function UI:PlayerTooltip(owner,item)
     if not item or not GameTooltip then return end
     GameTooltip:SetOwner(owner,"ANCHOR_RIGHT");GameTooltip:SetText(safe(item.name))
     GameTooltip:AddLine(safe(item.guild),1,.82,.36)
+    if item.affiliation then GameTooltip:AddLine("Verbundzuordnung: "..safe(item.affiliation),.8,.85,.9,true) end
     if item.obsolete then GameTooltip:AddLine("Keine aktuelle Onlinemeldung.",1,.65,.3) end
     GameTooltip:AddLine("Aktualisiert "..ageLabel(item.age),.7,.7,.7)
     local note=ns.Model:Note(item.name);local main=ns.Model:Main(item.name)
@@ -496,6 +498,7 @@ local function createMain()
     button(f, "Einstellungen", 122, 274, -534, function() UI:OpenSettings() end)
     button(f, "Verbund-Zentrale", 138, 406, -534, function() if ns.SuiteUI then ns.SuiteUI:Toggle() end end)
     button(f,"Verbundoptionen",138,554,-534,openAllianceOptions)
+    if ns.Access then button(f,"Zugang",110,594,-17,function() if ns.AccessUI then ns.AccessUI:Open() end end) end
     f.brand = text(f, 11, "TOPRIGHT", -20, -507, 180)
     f.brand:SetJustifyH("RIGHT")
     f.brand:SetText("GuildLoom " .. tostring(ns.VERSION or ""))
@@ -550,7 +553,7 @@ function UI:RefreshRows()
             local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[item.class]
             row.name:SetTextColor(color and color.r or theme().text[1], color and color.g or theme().text[2], color and color.b or theme().text[3])
             row.level:SetText(tostring(item.level or "?"))
-            row.guild:SetText(safe(ns.db.style=="modern" and ns.Model:GuildTag(item.guild) or item.guild))
+            row.guild:SetText(safe(item.affiliation or (ns.db.style=="modern" and ns.Model:GuildTag(item.guild) or item.guild)))
             row.zone:SetText(safe(item.zone ~= "" and item.zone or "Unbekannt"))
             row.zone:SetTextColor(unpack(item.sameZone and theme().accent or theme().text))
         end
@@ -594,6 +597,7 @@ local function input(parent, title, x, y, width, height, multiline)
         end)
     end
     local edit = CreateFrame("EditBox", nil, clip or frame)
+    edit.container,edit.caption=frame,label
     if multiline then
         edit:SetWidth(width - 18)
         edit:SetHeight(height - 10)
@@ -654,7 +658,8 @@ local function createSettings()
     title:SetText("GuildLoom")
     local intro = text(c, 12, "TOPLEFT", 18, -48, 590)
     intro:SetWordWrap(true)
-    intro:SetText("Dein lokaler Anzeigename (max. 48 Bytes) ist unabhängig von der Verbindung. Verbundkennung, Channel und Gildenliste müssen in allen Gilden übereinstimmen.")
+    intro:SetText(ns.Access and "Dein lokaler Anzeigename und deine Darstellung sind unabhängig vom Zugang. Mitgliedschaft und vertrauliche Schlüssel verwaltest du unter Zugang. Schlüssel niemals in einen Chat senden."
+        or "Dein lokaler Anzeigename (max. 48 Bytes) ist unabhängig von der Verbindung. Verbundkennung, Channel und Gildenliste müssen in allen Gilden übereinstimmen.")
     intro:SetHeight(36)
     panel.fields = {}
     local fields = panel.fields
@@ -664,9 +669,17 @@ local function createSettings()
     fields.channel = input(c, "Gemeinsamer WoW-Channel", 18, -158, 598, 28)
     fields.guilds = input(c, "Gilden – ein Name pro Zeile", 18, -220, 290, 78, true)
     fields.contacts = input(c, "Kontaktspieler – Name-Realm pro Zeile", 326, -220, 290, 78, true)
+    local accessEntry
+    if ns.Access then
+        accessEntry=button(c,"Zugang verwalten",290,326,-116,function() if ns.AccessUI then ns.AccessUI:Open() end end)
+        local accessHint=text(c,12,"TOPLEFT",18,-163,598)
+        accessHint:SetWordWrap(true);accessHint:SetHeight(130)
+        accessHint:SetText("Allianzprofil, Gilden und Verbindung werden aus deinem Zugang geladen. Es werden hier keine öffentlichen Profilcodes importiert und keine Verbindungskennung oder Channels manuell geändert.\n\nZum Beitreten einen vollständigen vertraulichen Schlüssel unter Zugang einfügen. Persönliche Einladungen können auf den online befindlichen Aussteller warten.")
+    end
     local hint = text(c, 11, "TOPLEFT", 18, -326, 598)
     hint:SetWordWrap(true)
-    hint:SetText("Kontakte helfen, wenn die automatische Erkennung ausbleibt. Ein erreichbarer Addon-Nutzer pro Partnergilde genügt als Ansprechpartner. Gildenangaben fremder Clients sind nicht authentifiziert.")
+    hint:SetText(ns.Access and "Zugangsschlüssel sind vertraulich. Sie gehören nicht in WoW-Chat, öffentliche Profile, Screenshots oder Fehlerberichte."
+        or "Kontakte helfen, wenn die automatische Erkennung ausbleibt. Ein erreichbarer Addon-Nutzer pro Partnergilde genügt als Ansprechpartner. Gildenangaben fremder Clients sind nicht authentifiziert.")
     hint:SetHeight(45)
     fields.style = button(c, "Stil: Modern", 190, 18, -385, function(self)
         panel.pendingStyle = panel.pendingStyle == "classic" and "modern" or "classic"
@@ -687,10 +700,12 @@ local function createSettings()
     button(c, "Speichern", 194, 18, -620, function()
         local candidate = copyConfig(ns.db)
         candidate.label = fields.label:GetText()
-        candidate.network = fields.network:GetText()
-        candidate.channel = fields.channel:GetText()
-        candidate.guilds = lines(fields.guilds:GetText())
-        candidate.contacts = lines(fields.contacts:GetText())
+        if not ns.Access then
+            candidate.network = fields.network:GetText()
+            candidate.channel = fields.channel:GetText()
+            candidate.guilds = lines(fields.guilds:GetText())
+            candidate.contacts = lines(fields.contacts:GetText())
+        end
         candidate.style = panel.pendingStyle
         local scaleText = (fields.scale:GetText() or ""):gsub(",", ".")
         candidate.scale = tonumber(scaleText)
@@ -723,6 +738,9 @@ local function createSettings()
         fields.channel:SetText(ns.db.channel)
         fields.guilds:SetText(table.concat(ns.db.guilds, "\n"))
         fields.contacts:SetText(table.concat(ns.db.contacts or {}, "\n"))
+        if ns.Access then
+            for _,key in ipairs({"network","channel","guilds","contacts"}) do fields[key].container:Hide();fields[key].caption:Hide() end
+        end
         fields.scale:SetText(string.format("%.2f", ns.db.scale))
         fields.hud:SetChecked(ns.db.hud)
         fields.locked:SetChecked(ns.db.locked)
@@ -764,6 +782,13 @@ end
 
 function UI:Refresh()
     if not self.hud or not ns.db then return end
+    if ns.Access and (not ns.Access:Active() or not ns.Access:Can("roster")) then
+        self.hud:Hide();self.window:Hide()
+        if self.hover then self.hover:Hide() end
+        if self.playerMenu then self.playerMenu:Hide() end
+        if self.personalEditor then self.personalEditor:Hide() end
+        return
+    end
     local p = theme()
     local scale = UIParent:GetEffectiveScale()
     if self.appliedTheme~=p or self.appliedScale~=ns.db.scale or self.parentScale~=scale then
@@ -806,6 +831,7 @@ function UI:Refresh()
 end
 
 function UI:Toggle()
+    if ns.Access and (not ns.Access:Active() or not ns.Access:Can("roster")) then if ns.AccessUI then ns.AccessUI:Open() end;return end
     if not self.window then self:Create() end
     if self.window then self.window:SetShown(not self.window:IsShown()) end
 end
