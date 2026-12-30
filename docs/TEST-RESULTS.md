@@ -1,0 +1,88 @@
+# 0.5.0 test results
+
+On 2026-12-30 both Lua 5.1 suites passed locally with 1,989 checks each. The same flows ran in English and German. The Node-based tests and offline key generator also passed. The localization check found 731 English phrases, each with a German translation and matching format arguments.
+
+The [language tests](../tests/locale.lua) cover deDE, enUS, enGB, frFR, esES, an unavailable locale API, missing translations, legacy recipe batches and game results. The [access simulation](../tests/access.lua) pairs an English organizer with a German member, sends a notice containing German characters and switches the member to English using the existing account settings.
+
+These are offline results. Text fit in both styles, real client APIs and channel behavior on EU PvP still require [in-game testing](IN-GAME-TESTS.md).
+
+# 0.4.0 test results
+
+The local Lua 5.1 test runs several clients using GuildLoom's actual access, authentication, chat, roster and record modules. It simulates only the game client and network delivery. The full suite also exercises the addon's dialogs with simulated frames.
+
+| Online members | Addon clients | Time to first complete rosters | Delay after one zone change |
+| --- | ---: | ---: | ---: |
+| 2 × 20 | 2 | 4 s | 2 s |
+| 2 × 400 | 2 | 14 s | 2 s |
+| 2 × 250 | 4 including one guildless player | 23 s | 2 s |
+
+Each run of `lua5.1 scripts/closed-benchmark.lua` covered 300 simulated seconds. Once the rosters were complete, they stayed complete. At 75 seconds, the last player in the second guild changed zones. All timings start at the simulated game event. Network latency, throttling and the number of active addon clients can affect real-world results.
+
+`scripts/benchmark.lua` still tests the older transport in isolation. All results for closed alliances come from `scripts/closed-benchmark.lua`. [In-game testing](IN-GAME-TESTS.md) on build 71619 remains open.
+
+# 0.3.0 offline tests
+
+On December 30, 2026, the local checks ran under Lua 5.1 and Node.js/Fengari. Additional simulations used separate client environments to test roster updates. The comparison used the same setup with [v0.2.2](https://github.com/dennisclausen/guildloom/tree/v0.2.2). The corresponding pull request links to the checks for the final commit.
+
+## Roster comparison
+
+One client per guild reports all members it can see online. Each run lasts 300 simulated seconds, with a sample every second. Rosters count as complete when every client has a fresh list with the expected number of rows for every guild. Each transition from complete to incomplete counts as one gap.
+
+| Guilds × members | First complete rosters in 0.2.2 | First complete rosters in 0.3.0 | Gaps 0.2.2 → 0.3.0 | Packets 0.2.2 → 0.3.0 |
+| --- | ---: | ---: | ---: | ---: |
+| 2 × 20 | 6 s | 4 s | 0 → 0 | 1458 → 106 |
+| 2 × 100 | 16 s | 7 s | 0 → 0 | 4130 → 232 |
+| 2 × 250 | 35 s | 12 s | 0 → 0 | 4770 → 486 |
+| 2 × 400 | 54 s | 17 s | 1 → 0 | 4770 → 732 |
+| 2 × 500 | 66 s | 20 s | 2 → 0 | 4770 → 894 |
+| 3 × 100 | 29 s | 11 s | 0 → 0 | 7153 → 674 |
+| 3 × 250 | 67 s | 21 s | 2 → 0 | 7153 → 1433 |
+
+In four separate runs, the last player in the first guild changed zones after 75 seconds. With 20, 100, 250 and 400 players per guild, the other client displayed the change after 18, 29, 87 and 181 seconds respectively in 0.2.2. In 0.3.0, the delay was 2 seconds in all four runs.
+
+Two additional 0.3.0 scenarios simulated three addon clients per guild and a zone change every 18 seconds. The rosters were complete after 31 seconds with 2 × 400 members and after 49 seconds with 3 × 250. They stayed current for the rest of both runs.
+
+## Reproducing the results and interpreting the limits
+
+- `lua5.1 tests/run.lua` covers recovery from packet loss, duplicate and out-of-order fragments, older clients, separate send and receive permissions, private records stored locally, late joiners and UI callbacks.
+- `lua5.1 scripts/benchmark.lua` runs the simulated clients from `tests/transport.lua` at 125 ms intervals. The roster size tests require complete rosters within one minute and no gaps afterward. Each of the four individual updates must arrive within five seconds.
+- The scenarios use synthetic names and identical starting zones. The simulation includes no extra server throttling, latency or gameplay. Timing starts at the simulated roster event. In game, WoW also takes time to report the change.
+- Live results for Forever build 71619 are still pending. See the [in-game checklist](IN-GAME-TESTS.md).
+
+# 0.2.0 offline tests
+
+On December 30, 2026, **599 checks and assertions passed** on Windows using Node.js/Fengari, with a separate Lua 5.1 syntax check.
+
+| Area | Passed |
+| --- | --- |
+| Core, packet format and roster model | 45 |
+| Presence across clients and automatic startup | 200 |
+| Existing UI including minimap docking | 25 |
+| Startup, events and key bindings | 15 |
+| Feature logic, permissions, persistence, rooms, map and game | 184 |
+| Suite synchronization, paging and reconnection | 84 |
+| Alliance hub and forms | 46 |
+
+Regression tests and follow-up checks closed the findings in [the 0.2 review](REVIEW-0.2.md). New cases covered permissions after switching guilds, corrupt schema values, history retention when the guild list changes, full room identity, error reporting for unknown maps, confirmed peers and every legal sequence of human moves in the local game.
+
+The pull request links to separate CI runs. Rendering, native key bindings, delivery, realm and instance behavior, and secret values still require [testing in the Forever client](IN-GAME-TESTS.md).
+
+## 0.1.0 historical results
+
+Tests ran on December 30, 2026, on Windows using Node.js/Fengari, with a separate Lua 5.1 syntax check.
+
+| Area | Result |
+| --- | --- |
+| Configuration, packet format and roster model | 43 checks passed |
+| Simulated data exchange across clients | 64 assertions passed |
+| UI behavior with a limited frame mock | 23 checks passed |
+| Login, events and slash commands | 13 checks passed |
+| Lua 5.1 syntax, TOC files and target build | Passed |
+
+Transport tests covered automatic discovery, mutual contacts, a contact endpoint that was not the elected reporter and forwarded messages via GUILD, incomplete and invalid packets, throttling, queue limits and the option to disable roster sharing. Transport and relay delays preserve the actual age of the data. The addon rejects reports that are 180 seconds old.
+
+The UI checks covered Classic and Modern styles, border width, hover limits, scrolling, search, whispers, HUD locking and positioning, settings and invalid input. They did not evaluate screenshots or rendering.
+
+To reproduce the checks, run `npm ci`, `npm run check` and `npm test`. GitHub CI also runs `lua5.1 tests/run.lua` and `luac5.1 -p`. Verify each CI run separately in the repository.
+
+**Open checks** include live delivery, rendering, secret values, taint, and faction and realm boundaries on Forever build 71619. The [in-game checklist](IN-GAME-TESTS.md) must be completed before rollout to both guilds.

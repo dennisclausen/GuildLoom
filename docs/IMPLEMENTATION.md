@@ -1,47 +1,57 @@
-# Implementierung ab Version 0.4.0
+# GuildLoom implementation
 
-Die [Zugangsregeln](ZUGANG.md) und die [Bedienung](../README.md) beschreiben den geschlossenen Verbund. GL-ACCESS ersetzt die frühere automatische Teilnahme, die öffentlichen Chatkanäle, den GL1-Profilimport sowie die Weiterleitung über GUILD und fremde Verfasser. Die [neue Abnahme](IN-GAME-TESTS.md) prüft Mitglieder, Twinks und Gastzugänge.
+## Language selection in 0.5.0
 
-## Archiv bis Version 0.3
+GuildLoom uses English by default. A WoW client reporting `deDE` automatically displays German. [Locale.lua](../GuildLoom/Locale.lua) loads before the other modules and exposes the shared translation table `ns.L`. Modules use English phrases as keys for labels, prompts and status messages. A missing translation falls back to the English key. Keep player input, guild and alliance names, chat content, saved IDs and network fields independent of the interface language.
 
-### GuildLoom 0.3.0
+The English commands are `/loom`, `/loomgroup`, `/loomtrade` and `/guildloom access`. The existing aliases `/bund`, `/bundgruppe`, `/bundhandel` and `/guildloom zugang` remain available. The [in-game checklist](IN-GAME-TESTS.md) covers mixed-language clients.
 
-Ziel ist Forever 1.60.1 mit Build 71619 und Interface 16001. Die [TOC](../GuildLoom/GuildLoom.toc) legt die Ladereihenfolge und SavedVariables fest. Das eigene Bindings.xml nutzt den separaten WoW-Lader. Der Einstieg in Bootstrap.lua initialisiert die Daten beim Laden und startet die Module einmalig beim Login. Optional verfügbare Berufsevents sind einzeln abgesichert.
+## Closed alliances since 0.4.0
 
-## Grundeinstellungen und Daten
+The [access guide](ACCESS.md) and [README](../README.md) describe the current setup. GL-ACCESS introduced an explicit invitation step and temporary password-protected chat rooms. It retired automatic membership, public chat rooms, GL1 profile imports, `GUILD` relays and forwarding other authors' records. The [in-game checklist](IN-GAME-TESTS.md) covers members, alts and guests.
 
-Core.lua prüft Namen einschließlich Forever-Nachnamen und setzt den Realm ein, falls er fehlt. Die Startkonfiguration für Horde auf EU PvP verbindet stories und ZDF Fernsehgarten als „G‘schichten aus dem Fernsehgarten“. Andere Verbünde können bis zu 32 Gilden angeben. Der Einladungscode überträgt Anzeigename, Netzwerkkennung, Channel und Gildenliste. Die Vorschau lässt lokale Freigaben, Kontaktnamen, Notizen und Anzeigeoptionen außerhalb des Codes.
+## Archive for 0.3.0 and earlier
 
-- GuildLoomDB enthält die geprüften Einstellungen. Beschädigte Einstellungen werden in GuildLoomRecovery gesichert. Änderungen von Verbund, Kontakten oder Freigaben setzen die zugehörigen Verbindungen und Warteschlangen zurück.
-- GuildLoomPersonal enthält private Favoriten, Notizen und Main-Zuordnungen. Die Trennung erfolgt nach Realm, Fraktion und Netzwerk.
-- GuildLoomData hält Einträge der Verbundzentrale im jeweiligen Netzwerk. Ältere fremde Bewerbungen, Entscheidungen und Kassendaten werden separat abgelegt. Neue Einträge dieser Arten bleiben lokal. Eine Kopie in einer früheren Installation kann weiter existieren.
-- Online-Daten und freiwillige Kartenpunkte bleiben flüchtig. Koordinaten und Hilferufe laufen nach 120 Sekunden ab. Eine gesperrte Gebietsfreigabe sperrt auch den Standort.
+The following sections document historical behavior, including the former public channels and transport protocols. See the [access guide](ACCESS.md) for current permissions and delivery rules.
 
-## Chat und Partnersuche
+### Loading the addon
 
-Der Befehl `/bund` öffnet die native Eingabe für den öffentlichen Channel im ausgewählten Chatfenster. Der Nutzer sendet mit Enter. GuildLoom spiegelt keine Gildennachrichten. Für den Offiziersraum gelten die Rechte des nativen Chats der eigenen Gilde.
+GuildLoom 0.3.0 targeted Forever 1.60.1, build 71619, interface 16001. The [TOC](../GuildLoom/GuildLoom.toc) specified the load order and SavedVariables. WoW used a separate loader for `Bindings.xml`. The entry point in `Bootstrap.lua` initialized data on load and started the modules once at login. Each optional profession event had its own availability check.
 
-Die automatische Suche prüft Teilnehmer des gemeinsamen Channels in rotierenden Gruppen. Pro Gilde suchen zwei aktive Clients nach Partnern. Gildeninterne Begrüßungen melden erreichbare Kontakte. Bei fehlender Channel-Liste können gegenseitig eingetragene Ansprechpartner die Verbindung herstellen. Ein direkter Partner muss die Begrüßung bestätigen. Ein erreichbarer Partner pro Gilde reicht aus, um online sichtbare Mitglieder ohne Addon in der Liste zu zeigen. Ein Handshake bestätigt die Verbindung. Er beweist keine Gildenmitgliedschaft.
+### Configuration and data
 
-## Präsenzprotokoll GLM1
+`Core.lua` validated character names, including Forever surnames, and supplied a realm when necessary. The default Horde EU PvP setup connected `stories` and `ZDF Fernsehgarten` under the name “G‘schichten aus dem Fernsehgarten”. Other alliances could specify up to 32 guilds. The invitation code carried the display name, network ID, channel and guild list. The profile preview excluded local sharing settings, contact names, notes and display options from that code.
 
-Protocol.lua begrenzt Pakete auf 240 Bytes und zwölf Felder. Für Addon-Daten sind GUILD und WHISPER zugelassen. Die Netzwerkkennung und die Gildenliste begrenzen die Annahme. Transport.lua wählt einen meldenden Client und sendet pro Zielgilde an einen Partner. Warteschlangen sind auf 24 Übertragungen und 4096 Pakete begrenzt. Instanzsperren verwerfen laufende Übertragungen. Nach der Sperre wird neu verbunden.
+- `GuildLoomDB` held validated settings. GuildLoom backed up damaged settings in `GuildLoomRecovery`. Changes to the alliance, contacts or sharing rules reset the relevant connections and queues.
+- `GuildLoomPersonal` held private favorites, notes and main character associations, separated by realm, faction and network.
+- `GuildLoomData` held alliance hub records for each network. The addon set aside older applications, decisions and ledger entries received from other clients. New entries of those types stayed local. Earlier installations could retain copies.
+- Online presence and voluntary map pings stayed in memory. Coordinates and calls for help expired after 120 seconds. Disabling zone sharing also disabled location sharing.
 
-- **H** meldet Gilde, Version, Erreichbarkeit und Anfrage oder Antwort. Innerhalb der eigenen Gilde kommen bis zu vier Routen hinzu.
-- **B/R/E** überträgt vollständige Listen für ältere Partner. Kopf und Abschluss müssen bei Kennung, Zahl, Quelle und Zeit übereinstimmen.
-- **D** überträgt ab 0.3 eine vollständige Liste oder eine Änderung. Die Felder enthalten Gilde, Revision, Basisrevision, Beobachtungszeit nach Serveruhr, Teilnummer, Teilanzahl und Daten. Basis 0 kennzeichnet eine vollständige Liste. Das Gebietsverzeichnis gilt für genau eine Übertragung. Ein Plus fügt einen Eintrag ein oder ersetzt ihn, ein Minus entfernt ihn. Nur eine vollständige, geprüfte Folge mit passender Basis ersetzt den sichtbaren Stand. Ein unveränderter Stand kann mit einer leeren Änderung bestätigt werden.
-- **Q** fordert bei fehlender Basis den adressierten Sender zum Vollabgleich auf. Anfragen und Antworten sind begrenzt. Separate Revisionen pro Übertragungsweg verhindern, dass sich direkte und weitergeleitete Listen gegenseitig ungültig machen. Pro Gilde bleiben höchstens vier Empfangsstände verfügbar. Spätestens 120 Sekunden nach dem letzten Vollabgleich beginnt der nächste Versand mit einer Vollversion.
+### Chat and peer discovery
 
-RosterSync.lua verwirft nach 150 Sekunden unvollständige Übertragungen. Maximal zwölf sind gleichzeitig offen, zwei je Absender. Pro Folge sind höchstens 1500 Fragmente zulässig. Das Modell übernimmt bis zu 1000 geprüfte Online-Zeilen. Die ursprüngliche Beobachtungszeit bleibt auch bei Weiterleitung erhalten. Nach 180 Sekunden gilt ein Stand als unbekannt. Das HUD unterscheidet fehlende Daten von einer leeren Liste. Drosselung, lange Namen, häufige Änderungen und viele Zielgilden können die Aktualität beeinflussen.
+`/bund` opened WoW's native chat input for the public channel in the selected chat window. Players pressed Enter to send. GuildLoom did not mirror guild messages. The officer room followed the player's own guild chat permissions.
 
-## Verbundzentrale und Freigaben
+Automatic discovery scanned the shared channel's members in rotating batches. Two active clients per guild looked for peers. Greetings within the guild announced reachable contacts. If the channel roster was unavailable, the two sides could list each other as contacts to establish a connection. A direct peer had to acknowledge the greeting. One reachable peer per guild could report online guild members who did not run GuildLoom. The handshake established connectivity without verifying guild membership.
 
-Core.lua ordnet Eintragstypen Kategorien zu. Nur ausdrücklich zugeordnete Kategorien können übertragen werden. Jede Gilde hat getrennte Sende- und Empfangsregeln. Das Gebiet wird vor Versand und Weiterleitung bei fehlender Freigabe entfernt. Einstellungen gelten lokal. Andere Clients können den eigenen Gildenroster unabhängig melden.
+### GLM1 presence protocol
 
-Services.lua nutzt für Einträge das Präfix GLMS1 und begrenzte, längencodierte Meldungen. Der Datensatz im Format 2 enthält den bei der Veröffentlichung zulässigen Empfängerkreis. Weitere Verteiler dürfen ihn nur verkleinern. Die Prüfung umfasst auch Nachlieferungen bei späterem Beitritt. Ältere Einträge laufen durch die aktuellen Empfangsregeln. Meldungen verleihen keine Rechte. Für Gildeneinladungen, Ämter und Buchungen sind die lokalen Rollen- und Rechteprüfungen maßgeblich.
+`Protocol.lua` limited packets to 240 bytes and 12 fields. The allowed addon transports were `GUILD` and `WHISPER`. The network ID and guild list restricted incoming messages. `Transport.lua` elected a reporting client and sent to one peer per destination guild. Queues held up to 24 transfers and 4,096 packets. Instance restrictions discarded active transfers. The addon reconnected once the restriction ended.
 
-Community.lua behandelt Gruppengesuche, Anfragen, UTC-Termine, Anmeldungen, Umfragen und Bewerbungsfilter. Alliance.lua verwaltet Profile, Chatfenster, Verbindungsdiagnose, aktuelle Statistiken, freiwillige Kartenpunkte und Rezeptlisten. Der Berufsscan verwendet sichtbare Rezepte und veröffentlicht nur nach Bestätigung. Siehe [Bedienung](../README.md) und [Client-Prüfliste](IN-GAME-TESTS.md).
+- **H** carried the guild, version, reachability and a request or response flag. Within the sender's guild, the message could include up to four additional routes.
+- **B/R/E** sent full rosters to older peers. The header and trailer had to agree on ID, count, source and timestamp.
+- **D** carried a full roster or an incremental update starting in 0.3. Its fields were guild, revision, base revision, observation time on the server clock, part number, part count and payload. Base revision 0 indicated a full roster. The zone dictionary applied to one transfer. A plus sign inserted or replaced a row, and a minus sign removed one. Only a complete, validated sequence with a matching base could replace the visible roster. An empty update could confirm an unchanged roster.
+- **Q** asked a specific sender for a full roster when the receiver lacked the required base. Requests and replies were rate-limited. Separate revisions per route kept direct and relayed rosters from invalidating each other. Each guild retained up to four incoming states. Once 120 seconds had elapsed since the previous full sync, the next transmission began with a full roster.
 
-## Oberfläche und Prüfung
+`RosterSync.lua` discarded incomplete transfers after 150 seconds. It allowed up to 12 concurrent transfers, two per sender, with at most 1,500 fragments per sequence. The model accepted up to 1,000 validated online rows. Relays preserved the original observation time. After 180 seconds, the roster state became unknown. The HUD distinguished missing data from an empty roster. Throttling, long names, frequent changes and many destination guilds could delay updates.
 
-UI.lua zeigt das schwebende HUD, die Online-Liste und die Einstellungen. SuiteUI.lua und AllianceUI.lua bieten die Verbundzentrale und Verbundoptionen. Beide Stile verwenden dieselben Aktionen. Modern richtet die Randstärke an der effektiven UI-Skalierung aus. Classic verwendet Blizzard-Rahmen. Die Tests prüfen die Lua-Logik und simulierte Bedienung. Darstellung, Chat, Serverdrosselung und native Aktionen bleiben im Client zu prüfen.
+### Alliance hub and sharing
+
+`Core.lua` mapped record types to categories. Only explicitly mapped categories could be sent. Each guild had separate rules for sending and receiving. GuildLoom stripped zones before sending or forwarding when sharing was disabled. Settings applied locally. Other clients could independently report their own guild's roster.
+
+`Services.lua` used the GLMS1 prefix and bounded, length-prefixed messages. A version 2 record included the audience permitted at publication. Relays could only narrow that audience. Checks also applied to records delivered to late arrivals. Older records went through the current receive rules. Messages granted no permissions. Guild invitations, offices and ledger entries relied on local role and permission checks.
+
+`Community.lua` handled group listings, requests, UTC events, sign-ups, polls and application filters. `Alliance.lua` managed profiles, chat windows, connection diagnostics, current statistics, optional map pings and recipe lists. The profession scanner used visible recipes and required confirmation before sharing. See the [README](../README.md) and [client checklist](IN-GAME-TESTS.md).
+
+### Interface and testing
+
+`UI.lua` provided the floating HUD, roster and settings. `SuiteUI.lua` and `AllianceUI.lua` provided the alliance hub and alliance options. Both styles supported the same actions. Modern adjusted border width to the effective UI scale. Classic used Blizzard frames. Offline tests covered Lua logic and simulated interactions. Rendering, chat, server throttling and native actions still required live verification.

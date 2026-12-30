@@ -1,64 +1,52 @@
-# Git- und Releaseablauf
+# Git and releases
 
-GuildLoom verwendet SemVer und Conventional Commits. Für 0.4 genügt ein gemeinsamer Featurebranch, ein PR mit Review und anschließend ein Release von `main` mit **einem Tag `v0.4.0` und einem Addon-ZIP**. Zusätzliche Releasebranches, Vorab-Tags oder eine Release-Automationsplattform sind dafür nicht erforderlich. Bestehende History, veröffentlichte Tags und alte Release-Artefakte bleiben erhalten.
+GuildLoom uses Semantic Versioning and Conventional Commits. The release path is one feature branch, one reviewed pull request, a merge into `main`, an annotated version tag and one installable ZIP. Preserve published history, tags and assets.
 
-## Versionsregeln
+## Versioning
 
-- `0.4.0`: die zusammengehörige neue Funktionsfassung.
-- `0.4.1`: anschließende kompatible Fehlerkorrektur.
-- `0.5.0`: nächste Erweiterung oder bewusst angekündigte inkompatible Änderung vor 1.0. Inkompatible Änderungen erhalten zusätzlich `!` und einen `BREAKING CHANGE:`-Hinweis.
-- Ab 1.0 gilt das übliche MAJOR.MINOR.PATCH-Schema für die öffentlich zugesagten Schnittstellen.
+Version 0.5.0 introduces English defaults and automatic German localization. Use 0.5.1 for a compatible bug fix and 0.6.0 for the next feature release or a clearly announced incompatible change before 1.0. Mark breaking changes with `!` and a `BREAKING CHANGE:` footer. From 1.0, use major, minor and patch increments according to the public API.
 
-Addon-Version in TOC und Core, Entwicklungspaket-Version sowie Changelog müssen beim Release denselben Stand nennen. Protokoll- und SavedVariable-Schema-Versionen werden separat geändert, wenn deren Format dies tatsächlich benötigt. Eine neue Produktversion allein rechtfertigt keinen Schemawechsel.
+The TOC, Core, package metadata, lockfile and changelog must agree. Change the protocol and SavedVariables versions only when their formats require it. A change to a display label alone does not require either.
 
-## Ein Featurebranch und ein PR
+## Development and review
 
-1. Einen Featurebranch aus dem aktuellen `main` verwenden, etwa `feat/guildloom-0.4`. Zusammengehörige Arbeiten dürfen in wenigen sachlichen Commits auf diesem Branch liegen.
-2. Änderungen mit ihrem Grund committen. Beispiele: `feat(suite): add shared activity workspace`, `fix(transport): resume automatic discovery`, `test(ui): cover native permission gates`, `docs: describe the 0.4 release scope`.
-3. Betroffene Anforderungs-IDs im Committext unter `Refs:` nennen. Code, passende Tests und Dokumentation sollen in derselben überprüfbaren Änderung zusammenfinden. Ein Commit darf mehrere IDs abdecken.
-4. Einen PR gegen `main` mit dem Repository-Template öffnen. Der PR beschreibt das endgültige Verhalten, verlinkt die Commits und tatsächlich beobachteten Prüfergebnisse und nennt offene Clientprüfungen ausdrücklich.
-5. Den PR prüfen: Fehler und Berechtigungsgrenzen, Abgleich mit den Anforderungen, begrenzte Warteschlangen, Persistenz und Bedienung. Review-Ergebnisse im PR festhalten. Ein vorhandener Testworkflow ist noch kein erfolgreicher Check; den Lauf für den endgültigen Head prüfen.
-6. Nach dem Review und den erforderlichen Checks nach `main` mergen. Vorhandene Commits nicht per Force-Push neu schreiben. Ein normaler Merge erhält die nachvollziehbare Entwicklungsgeschichte.
+1. Branch from the current `main`, for example `feat/english-default`. Use a few focused commits with tests and documentation.
+2. Write commit messages, code and documentation in English. Use a conventional type and scope, and explain the reason in the body where helpful. Record affected [requirement IDs](REQUIREMENTS.md) in a `Refs:` trailer.
+3. For interface changes use English phrases as literal keys in `ns.L`. Add the German translations in `GuildLoom/Locale.lua`. Keep format arguments compatible. Never use translated labels as persistent identifiers or access checks.
+4. Run the checks below. Keep the next changelog entry marked Unreleased until the release preparation commit. Update the version files and set the actual release date together.
+5. Open a PR against `main` using the repository template. Link each affected ID to a real commit and tests. Include observed outcomes and pending in-game tests.
+6. Review permissions, bounded queues, persistence, compatibility, both styles and both languages. Record findings and fixes in the PR. Verify the completed GitHub Actions run for the final head.
+7. Merge with a regular merge commit to retain the development history. Confirm the merge has the reviewed contents and a successful run on `main`.
 
-Beispiel für einen Committext:
+Example commit message
 
 ```text
-feat(suite): add the GuildLoom activity workspace
+feat(ui): localize the roster and hover panel
 
-Add native-gated office, application and ledger actions and show
-reported records with their source. Keep the computer game local.
+Follow the WoW client locale while keeping the same character identities.
 
-Refs: GL-SUITE, GL-UI
-Tests: tests/suite-ui.lua, tests/services.lua
+Refs: GL-UI, GL-TOOLS
+Tests: tests/ui.lua, tests/locale.lua
 ```
 
-## Anforderungen, Tests und Commits zuordnen
+## Requirement coverage
 
-Die folgenden IDs bezeichnen den vereinbarten 0.4-Umfang. Die Testdateien enthalten prüfbare Fälle; sie werden erst durch einen beobachteten Lauf zum Ergebnisnachweis. Ein manueller Clienttest bleibt zusätzlich nötig.
+| ID | Behavior | Relevant checks |
+| --- | --- | --- |
+| GL-ACCESS | Credentials, account access, alts, guests, roles and protected chat | `tests/access.lua`, `tests/access-ui.lua`, `tests/chatguard.lua`, `tests/access-services.lua`, `scripts/test-generator.mjs` |
+| GL-AUTO | Discovery, reconnection, bounded transport, roster exchange, chat drafts | `tests/transport.lua`, `scripts/benchmark.lua`, `scripts/closed-benchmark.lua` |
+| GL-PRIVACY | Per-guild sharing and local data boundaries | `tests/services.lua`, `tests/features.lua`, `tests/alliance.lua` |
+| GL-COMMUNITY | Groups, events, sign-ups, polls and applications | `tests/features.lua`, `tests/services.lua`, `tests/suite-ui.lua` |
+| GL-TOOLS | Commands, diagnostics, chat tabs, recipes, map and invitations | `tests/alliance.lua`, `tests/alliance-ui.lua`, `tests/bootstrap.lua` |
+| GL-SUITE | Hub actions, ownership and permissions | `tests/suite-ui.lua`, `tests/services.lua` |
+| GL-UI | English defaults, German clients, Classic and Modern styles, HUD and roster | `tests/ui.lua`, `tests/locale.lua`, `scripts/check-locales.mjs` |
+| GL-KEY | Key binding registration and main window toggle | `tests/bootstrap.lua`, `scripts/verify-release.mjs` and an in-game key binding check |
 
-| ID | Anforderung und Implementierung | Zugeordnete Offline-Prüfung | Commit-Zuordnung |
-| --- | --- | --- | --- |
-| **GL-ACCESS** | Schlüssel, Konten, Twinks, Chat, Rollen und Gastrechte | `tests/access.lua`, `tests/access-services.lua`, `tests/chatguard.lua`, `tests/access-ui.lua`, `scripts/closed-benchmark.lua`, `scripts/test-generator.mjs` | `Refs: GL-ACCESS` |
-| **GL-PRIVACY** | Empfang und Versand nach Datenart und Zielgilde, lokale Verwaltung vertraulicher Einträge | `tests/services.lua`, `tests/features.lua`, `tests/alliance.lua` | `Refs: GL-PRIVACY` |
-| **GL-COMMUNITY** | Gruppensuche, Raidtermine, Anmeldungen, Umfragen und Verwaltung | `tests/features.lua`, `tests/services.lua`, `tests/suite-ui.lua` | `Refs: GL-COMMUNITY` |
-| **GL-TOOLS** | Einladungscode, Chatfenster, Diagnose, Aktivität, Rezeptscan, Kartenpunkte | `tests/alliance.lua`, `tests/alliance-ui.lua` | `Refs: GL-TOOLS` |
-| **GL-AUTO** | Automatischer Channelbeitritt nach Freischaltung und Partnersuche, Kontakte nur als Rückfallebene, Wiederaufnahme und Chatentwurf; `Transport.lua`, `RosterSync.lua` | `scripts/benchmark.lua`, `tests/transport.lua`: Erkennung ohne Kontakte, Wahl/Übernahme, gegenseitiger Handshake, Begrenzungen, Unterbrechung und Entwurf | Änderungscommit nennt `Refs: GL-AUTO`; tatsächliche SHA im PR verlinken |
-| **GL-SUITE** | Zwölf bedienbare Bereiche, persistierte Einträge, Herkunft und native Rechte; `Features.lua`, `Activities.lua`, `Services.lua`, `SuiteUI.lua` | `tests/suite-ui.lua`: Formulare mit echten Domänen-APIs, Einladung separat, fremde Einträge schreibgeschützt, Karte/Spiel; `tests/services.lua`: Seiten, Revisionen, Löschung, späterer Beitritt, Begrenzung | Änderungscommit nennt `Refs: GL-SUITE`; tatsächliche SHA im PR verlinken |
-| **GL-UI** | Classic/Modern, Anthrazit/Cyan, Minimap- und freie HUD-Position, Hover und skalierbare Übersicht; `UI.lua`, `SuiteUI.lua`, `Core.lua` | `tests/ui.lua`, `tests/suite-ui.lua`: Stil, Randstärke, HUD, Suche/Scrollen und Formularzustand | Änderungscommit nennt `Refs: GL-UI`; tatsächliche SHA im PR verlinken |
-| **GL-KEY** | Belegbares Tastenkürzel unter AddOns → GuildLoom für das Online-Hauptfenster; `Bindings.xml`, `Bootstrap.lua` | `tests/bootstrap.lua`: Registrierung und Umschaltfunktion; Tastenbelegungs-Menü zusätzlich im Client prüfen | Änderungscommit nennt `Refs: GL-KEY`; tatsächliche SHA im PR verlinken |
+Use `git log --all --oneline --grep='Refs:.*GL-UI'` to trace a requirement. A documentation commit alone does not establish that a feature was implemented or tested.
 
-Die reale Zuordnung lässt sich ohne fest im Dokument erfundene Commit-SHAs aus der History lesen, zum Beispiel mit `git log --all --oneline --grep='Refs:.*GL-SUITE'`. Im PR steht ergänzend je ID die tatsächliche Commit-SHA und der Prüflauf-Link. Eine reine Dokumentationsänderung darf keine noch nicht vorhandenen Implementierungs-Commits oder bestandenen Clienttests behaupten.
+## Checks and publication
 
-## Überprüfen und ein Release erstellen
-
-Vor dem Merge `npm ci`, `npm run check` und `npm test` ausführen. Die konfigurierte GitHub-Prüfung führt zusätzlich native Lua-5.1-Syntax-/Offlineprüfungen und den Paketbau aus. Ergebnisse einschließlich Datum und Commit im PR festhalten; einen noch laufenden oder unbekannten Check nicht als bestanden markieren.
-
-Für den Release-Commit und den anschließenden Merge nach `main` gelten folgende Schritte.
-
-1. Versionen abgleichen und den Changelog-Eintrag **0.4.0 – Unreleased** erst im Release-Commit mit dem tatsächlichen Freigabedatum versehen. Abweichungen zur Implementierung vor dem Tag korrigieren.
-2. Die erforderlichen Prüfungen für diesen Stand abschließen. Offene Live-Abnahme darf nicht als bestanden gelten. Bei Veröffentlichung eines noch nicht live abgenommenen Builds diese Einschränkung im Releasetext sichtbar nennen.
-3. `./scripts/package.ps1` ausführen und den ZIP-Inhalt prüfen: genau der installierbare `GuildLoom/`-Ordner, die TOC-Dateien vorhanden, keine Entwicklungspakete, Geheimnisse oder privaten Testdaten.
-4. Einen annotierten Tag **`v0.4.0`** auf genau diesen `main`-Commit setzen. Unter diesem Tag ein Release mit dem einzelnen Asset **`GuildLoom-0.4.0.zip`** erstellen. Repository und Release sind auf Nutzerwunsch öffentlich, damit die Gilden die Fassung gemeinsam prüfen können.
-5. Tag, Release-Commit, ZIP-Version und tatsächlich abgeschlossene Checks im Release verlinken. Keine zusätzlichen Testversionen oder ZIP-Varianten veröffentlichen, wenn sie nicht benötigt werden.
-
-Die offene manuelle Abnahme umfasst mindestens zwei Gildenclients sowie einen später beitretenden Client, Login/Reload, Rollen-/Einladungs-/Buchungsrechte, Datenalter, Instanzen und Chat-Sperren, beide Stile, Minimap-Anbindung, Tastenkürzel und vollständige Bedienabläufe. Ein Offline-Mock ersetzt diese Abnahme nicht. Siehe [IN-GAME-TESTS.md](IN-GAME-TESTS.md) und die Grenzen in [FEATURE-MATRIX.md](FEATURE-MATRIX.md).
+- Run `npm ci`, `npm run check` and `npm test`. CI checks Lua 5.1 syntax, the manifest, versions, localization, both offline suites, two roster benchmarks, the offline key generator and packaging.
+- Build with `./scripts/package.ps1`. Inspect the ZIP for exactly one installable `GuildLoom/` directory, the correct manifest, bindings and offline generator. Exclude developer tools, credentials and private data.
+- Tag the verified merge commit on `main` with an annotated tag such as `v0.5.0`. Publish one asset named `GuildLoom-0.5.0.zip`. Link the PR, commit, completed checks and tag in the public release. Verify the download against the local archive.
+- State pending live checks prominently. The [in-game checklist](IN-GAME-TESTS.md) covers multiple guilds, late joins, mixed locales, login and reload, permissions, roster age, instances, chat restrictions, both styles, minimap placement and key bindings. Mock clients cannot establish live behavior.

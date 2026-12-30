@@ -1,86 +1,90 @@
-# Funktionen und Abnahme ab Version 0.4.0
+# GuildLoom feature matrix and acceptance checks
 
-Die [Zugangsregeln](ZUGANG.md) und die [Bedienung](../README.md) beschreiben den geschlossenen Verbund. GL-ACCESS ersetzt die frühere automatische Teilnahme, die öffentlichen Chatkanäle, den GL1-Profilimport sowie die Weiterleitung über GUILD und fremde Verfasser. Die [neue Abnahme](IN-GAME-TESTS.md) prüft Mitglieder, Twinks und Gastzugänge.
+## Version 0.5.0
 
-## Archiv bis Version 0.3
-
-### Funktionsumfang und Abnahme
-
-## Änderungen ab 0.3.0
-
-Die aktuelle [Anleitung](../README.md) und die [Client-Prüfliste](IN-GAME-TESTS.md) beschreiben den heutigen Stand. Die Angaben zum früheren Austausch von Bewerbungen, Entscheidungsnotizen und Kassenbuchungen im Abschnitt 0.2 sind historisch. Diese Daten bleiben lokal.
-
-| Anforderung | In 0.3.0 hinzugekommen | Prüfnachweis |
+| Requirement | Behavior | What to verify |
 | --- | --- | --- |
-| GL-AUTO | Kompakte Listen, Änderungen und gezielter Neuabgleich | tests/transport.lua, scripts/benchmark.lua |
-| GL-PRIVACY | Freigaben pro Gilde und Richtung, lokale Verwaltung und private Notizen | tests/services.lua, tests/features.lua, tests/alliance.lua |
-| GL-UI | Gewichtete Hover-Liste, Rechtsklickaktionen, Favoriten, Main und Twinks, Filter und Sortierung | tests/ui.lua |
-| GL-COMMUNITY | Gruppengesuche, Anfragen, Raidtermine, Anmeldungen, Umfragen und Bewerbungsfilter | tests/features.lua, tests/suite-ui.lua |
-| GL-TOOLS | Profile, Chat-Tab, Diagnose, Aktivität, Rezeptscan, freiwillige Positionsmeldungen | tests/alliance.lua, tests/alliance-ui.lua |
+| GL-UI | English is the default. German WoW clients (`deDE`) use German automatically. Missing translations fall back to English. | Compare Classic and Modern across languages. Check the HUD, roster, access screens, alliance hub, messages, settings and keybinding. |
+| GL-TOOLS | `/loom`, `/loomgroup`, `/loomtrade` and `/guildloom access` provide English commands. The offline key generator is `KeyGenerator.html`. | Check that `/bund`, `/bundgruppe`, `/bundhandel` and `/guildloom zugang` still work. |
+| GL-ACCESS | Client language has no bearing on account access. | Verify that a language change preserves credentials, guild and alliance names, player content and alt access. Check communication between English and German clients. |
 
-## Archiv 0.2
+## Version 0.4.0
 
-Stand: 30.12.2026. **Prüfbarer Implementierungsstand 0.2.0; echte Mehr-Client-Abnahme offen.** Zielclient: Forever 1.60.1, Build 71619, Interface 16001. Startverbund: stories und ZDF Fernsehgarten, Horde EU PvP.
+The [access rules](ACCESS.md) and [user guide](../README.md) describe the closed alliance. **GL-ACCESS** retired automatic enrollment, public channels, GL1 profile imports, `GUILD` relays and forwarding on behalf of other authors. The [in-game checklist](IN-GAME-TESTS.md) covers members, alts and guests.
 
-Die nachfolgenden Abläufe sind implementierter Umfang, keine Erklärung einer bereits erfolgreichen Live-Abnahme. Offline-Prüfungen decken Logik und simulierte Bedienung ab. Serverzustellung, Darstellung, Secret Values, geschützte Aktionen und Mehr-Client-Betrieb müssen im tatsächlichen Client geprüft werden. Die [dokumentierten Testergebnisse](TESTERGEBNISSE.md) bestätigen ausschließlich die dort ausdrücklich bezeichnete Version und den tatsächlich geprüften Commit.
+## Version 0.3.0 archive
 
-GuildLoom ist eine eigenständige Implementierung. Die Referenzbewertung zu Olympus 1.6.8, Commit `d1b404ebe9b3af76591da80aa5f12e35426916f5`, bleibt in [REFERENZANALYSE.md](REFERENZANALYSE.md) nachvollziehbar. Eine vergleichbare Bereichsüberschrift ist **keine vollständige Funktionsgleichheit** mit der gesamten Referenz-Suite.
+Applications, decision notes and ledger entries became local in 0.3. The 0.2 archive below describes their earlier behavior. For current instructions, use the [user guide](../README.md) and [client checklist](IN-GAME-TESTS.md).
 
-## Gemeinsames Fundament
-
-| Anforderung | Implementiert | Grenze / noch manuell abzunehmen | Nachweis |
-| --- | --- | --- | --- |
-| **GL-AUTO**: Start ohne Kontaktpflege | Gleiche Standardkonfiguration, automatischer Channelbeitritt, begrenzte Discovery und gegenseitige Handshakes; Wahl/Übernahme von Reportern und Verbindungspartnern. Kontakte sind Rückfallebene. | Je Gilde mindestens ein erreichbarer Addon-Client; Servergrenzen bleiben bestehen. Erkennung ohne Kontakte, Übergabe nach Logout und Wiederverbindung real prüfen. | `Transport.lua`; `tests/transport.lua` |
-| Gemeinsamer Chat | `/bund` öffnet native Eingabe; Enter sendet. Chatentwurf bleibt bei noch nicht verbundenem Channel erhalten. | Native Chatlinks, Eingabefokus und Zustellung in beiden Richtungen real prüfen. Kein automatisches `/g`-Relay, keine sichtbaren Timer-Protokollnachrichten. | `Transport.lua`, `Bootstrap.lua`; `tests/transport.lua`, `tests/bootstrap.lua` |
-| Gemeinsame Online-Liste | Vollständige lokale Gildenroster mit Online-Mitgliedern, Stufe, Klasse, Gebiet und Status; fremde Meldungen werden zusammengeführt. Suche, Gildenfilter und Flüstern. | Keine fremde Roster-API. Fehlende/180 Sekunden alte Meldungen zählen nicht als frische Online-Daten; `?` ist kein leerer Roster. | `Model.lua`, `Transport.lua`, `UI.lua`; `tests/run.lua`, `tests/transport.lua`, `tests/ui.lua` |
-| **GL-SUITE**: gemeinsame persistierte Einträge | Versionierte Datensätze mit Urheber, Gilde, Quelle, Revision und Löschmeldung; begrenzte Übertragung und Aufholsynchronisation über GUILD/WHISPER. | Gemeldete Fremddaten sind nicht authentifizierte native Autorität. Gespeichert bedeutet nicht nachweislich global zugestellt. Späteren dritten Client und Reload real prüfen. | `Features.lua`, `Services.lua`; `tests/services.lua`, `tests/suite-ui.lua` |
-| **GL-UI**: HUD und zwei Stile | Minimap-Anbindung oder freie Position; Sperre, Größe, Hover, Classic und Modern. Modern verwendet Anthrazitflächen, dünne schwarze Ränder, kompakte Sans-Schrift und Cyan; Klassennamenfarben bleiben erhalten. | Schrift-/Randdarstellung, lange Namen, Bildschirmränder und UI-Skalierung im echten Client prüfen. Hover zeigt bis zu 14 Spieler; die vollständige Liste ist im Fenster scrollbar. | `Core.lua`, `UI.lua`, `SuiteUI.lua`; `tests/ui.lua`, `tests/suite-ui.lua` |
-| **GL-KEY**: Tastenkürzel | Unter AddOns → GuildLoom belegbare Aktion für das Online-Hauptfenster; keine vorgegebene Taste überschreibt die Nutzerbelegung. | Menüeintrag, Kollisionen und Umschalten im tatsächlichen Client prüfen. | `Bindings.xml`, `Bootstrap.lua`; `tests/bootstrap.lua` |
-
-## Die sechs angefragten Bereiche
-
-| Bereich | Nutzbarer Ablauf in 0.2 | Bewusste Grenze gegenüber der Referenz | Offline-Zuordnung |
-| --- | --- | --- | --- |
-| Rollen und Ämter | Native eigene Gildenleitung vergibt frei benannte Ämter. Einträge nennen Spieler, Titel, Urheber, Gilde und Quelle; eigene Einträge sind bearbeitbar/löschbar. | Ein Amtsverzeichnis ersetzt keine nativen WoW-Ränge. Fremde behauptete Ämter berechtigen zu keiner Mutation anderer Gilden. Keine König-/Kronen-/Kirchenordnung oder Autoren-Sonderrollen. | `tests/suite-ui.lua`: Amtsformular, Änderungen, native Berechtigung und fremder Schreibschutz; `tests/services.lua`: Herkunft und fremde Ansprüche |
-| Chaträume | Verbund, Gruppensuche und Handel über normale Channels; native Eingabe und lokaler kopierbarer Verlauf. Offiziersraum über den nativen Offizierschat der eigenen Gilde. | Keine verbundweiten privilegierten Whisperräume und keine Vertraulichkeitsgarantie für öffentliche Themenchannels. Fremde Offiziersbehauptungen öffnen keine eigene Offizierskommunikation. | `tests/suite-ui.lua`: Raumöffnung; native Kanal-/Verlaufsbedienung zusätzlich im Client |
-| Rekrutierung | Selbst bewerben oder mit nativen Rechten einen Kandidaten für die eigene Gilde erfassen; Bewerbung sehen, annehmen, ablehnen oder zurückziehen. Einladen ist ein separater Klick mit erneuter nativer Berechtigungsprüfung. | Keine automatische JOIN-Whisperqueue, Massenansprache, Übernahme durch andere Recruiter oder garantiert erfolgreicher Gildenbeitritt. Annahme ist keine automatische Einladung. | `tests/suite-ui.lua`: vollständige Formulare, getrennte Entscheidung/Einladung und Rechte |
-| Finanzen | Manuelle Einnahme/Ausgabe kupfergenau erfassen, bekannte Buchungen und Saldo ansehen, über Gegenbuchung korrigieren, CSV kopieren. Native eigene Ränge 0/1 buchen. | Gemeldete fremde Bücher bleiben schreibgeschützt und mit Quelle sichtbar. Kein verifizierter Bankbestand, keine Trade-/Mail-Erkennung, Beiträgeinziehung oder Goldübertragung. | `tests/suite-ui.lua`: Betrag, ungültige Eingabe und CSV; `tests/services.lua`: persistente Revisionen und Herkunft |
-| Karte | Frische Aufenthaltsgebiete gruppieren, Namen/Gilden/Stufen ansehen und kopieren; native Weltkarte öffnen, bekannte Zone anhand des Client-Kartenkatalogs auflösen. | **Keine Live-Pins**, Spielerkoordinaten, Layer, Führungspositionsmarker oder erfundene Zonenmittelpunkte. Eine nicht aufgelöste Zone bleibt eine Textinformation; die native Karte kann beim aktuellen Kartenausschnitt bleiben. | `tests/suite-ui.lua`: echte frische Rostergruppe und native Map-ID; Datenalter über Modell-/Transporttests |
-| Spiele | Lokales **Drei gewinnt gegen einen deterministischen Computer**: Start, gültige Züge, Computerantwort, Ende, Neustart und Ergebnisverlauf. Ergebnisse werden als Selbstangaben behandelt. | Kein Mehrspielermodus, Einladungs-/Turniersystem, Farkle, Lottery, Zuschauer oder Goldwetten. „Lokal“ ist ausdrücklich sichtbar; das Spiel beansprucht keine Arena-Parität. | `tests/suite-ui.lua`: spielbares Brett und tatsächliche Spielmutation; Regeln/Endzustände zusätzlich auf Domänenebene prüfen |
-
-## Weitere implementierte Bereiche
-
-| Bereich | Implementierter Ablauf | Grenze |
+| Requirement | Added in 0.3.0 | Test coverage |
 | --- | --- | --- |
-| Pinnwand | Mitteilung veröffentlichen; eigenen Eintrag ändern/löschen; Quelle und Urheber anzeigen; Detailtext kopieren. | Keine privilegierten globalen Ansagen, Sanktionen oder automatische Raidwarnings. |
-| Termine | Titel, Zeitpunkt als Freitext und Treffpunkt veröffentlichen; eigene Termine ändern/löschen. | Keine native Kalenderintegration, RSVP, Zeitzonenumrechnung oder automatischen Erinnerungen. |
-| Handwerk | Beruf sowie Angebot/Gesuch veröffentlichen und eigene Einträge verwalten. | Keine automatisch ausgelesenen Rezepte/Skills, Auftragsannahme, Verwahrung, Gebühren oder Zahlungsabwicklung. |
-| Verbundzentrale | Neun erreichbare Tabs, Suche, virtualisierte Listen, Detailansicht, Formulare, Fehlerhinweise und kopierbarer Export. Beide Stile; Verkleinerung bei kleinem Bildschirm. | UI-Mocks bestätigen keine native Darstellung. Controller-/Chataddon-Kompatibilität ist nicht zugesagt. |
+| GL-AUTO | Compact rosters, incremental updates and targeted resync | `tests/transport.lua`, `scripts/benchmark.lua` |
+| GL-PRIVACY | Per-guild controls for sending and receiving, local administration and private notes | `tests/services.lua`, `tests/features.lua`, `tests/alliance.lua` |
+| GL-UI | Balanced representation in the hover list, right-click actions, favorites, mains and alts, filters and sorting | `tests/ui.lua` |
+| GL-COMMUNITY | Group listings, requests, raid events, RSVPs, polls and application filters | `tests/features.lua`, `tests/suite-ui.lua` |
+| GL-TOOLS | Profiles, chat tab selection, diagnostics, activity, recipe scans and optional location reports | `tests/alliance.lua`, `tests/alliance-ui.lua` |
 
-Diese Abläufe werden in `tests/suite-ui.lua` gegen die tatsächlichen Features-/Activities-APIs angesteuert. Die Tests sind eine prüfbare Zuordnung und kein pauschales „alles bestanden“-Protokoll für einen noch nicht festgelegten Release-Commit.
+## Version 0.2.0 archive
 
-## Referenzbereiche außerhalb von 0.2
+As of December 30, 2026, the implementation was ready for review. **Live testing with multiple clients remained open.** The target was Forever 1.60.1, build 71619, interface 16001. The first alliance connected `stories` and `ZDF Fernsehgarten` on Horde EU PvP.
 
-Das frühere Funktionsinventar der Referenz umfasst zusätzliche Produkte und Integrationen. Folgende Bereiche werden durch die 0.2-Überschriften nicht stillschweigend mitgeliefert:
+Offline checks covered logic and simulated interactions. Server delivery, rendering, WoW secret values, protected actions and multi-client behavior still required testing in the game. The [test results](TEST-RESULTS.md) apply only to the versions and commits identified there.
 
-| Referenzbereich | GuildLoom-Status |
+GuildLoom was implemented independently. The [reference review](REFERENCE-REVIEW.md) documents the comparison with Olympus 1.6.8 at commit `d1b404ebe9b3af76591da80aa5f12e35426916f5`. Shared feature names do not establish parity with the full reference suite.
+
+### Shared foundation in 0.2
+
+| Requirement | Implementation | Limits and manual checks | Code and tests |
+| --- | --- | --- | --- |
+| **GL-AUTO** · Startup without a contact list | Common defaults, automatic channel joining, bounded peer discovery and mutual handshakes. Peers elect and replace reporters and connection partners. Contacts serve as a fallback. | Each guild needs a reachable GuildLoom client. Server limits apply. Check discovery without contacts, handover after logout and reconnection. | `Transport.lua`, `tests/transport.lua` |
+| Shared chat | `/bund` opens native input. Enter sends the message. GuildLoom keeps the draft while the channel connects. | Check chat links, input focus and delivery in both directions. No automatic `/g` relay or visible protocol messages from timers. | `Transport.lua`, `Bootstrap.lua`, `tests/transport.lua`, `tests/bootstrap.lua` |
+| Online roster | Merge local online guild members with remote reports. Show level, class, zone and status. Support search, guild filters and whispers. | There is no API for arbitrary remote guild rosters. Missing reports and reports at least 180 seconds old count as stale. A `?` signals unknown coverage. | `Model.lua`, `Transport.lua`, `UI.lua`, `tests/run.lua`, `tests/transport.lua`, `tests/ui.lua` |
+| **GL-SUITE** · Persistent shared entries | Versioned records store author, guild, source, revision and deletion markers. Transfers and catch-up sync over `GUILD` and `WHISPER` have size limits. | A remote report cannot grant WoW privileges. A saved record may still be missing on other clients. Test a third client joining late and reloading. | `Features.lua`, `Services.lua`, `tests/services.lua`, `tests/suite-ui.lua` |
+| **GL-UI** · HUD and styles | Choose minimap anchoring or a free position, lock, scale and hover. Classic and Modern support class colors. Modern uses charcoal panels, thin black borders, compact sans-serif text and cyan accents. | Check fonts, edges, long names, screen boundaries and scaling in WoW. The 0.2 hover list showed up to 14 players. The full window supported scrolling. | `Core.lua`, `UI.lua`, `SuiteUI.lua`, `tests/ui.lua`, `tests/suite-ui.lua` |
+| **GL-KEY** · Keybinding | Bind the main roster window under AddOns → GuildLoom. The addon assigns no default key. | Check the menu entry, binding conflicts and toggling in the client. | `Bindings.xml`, `Bootstrap.lua`, `tests/bootstrap.lua` |
+
+### Six requested areas in 0.2
+
+| Area | Available workflow | Limits | Offline coverage |
+| --- | --- | --- | --- |
+| Roles and offices | The local guild master assigns custom office titles. Entries show player, title, author, guild and source. Authors can edit and delete their entries. | Offices leave WoW ranks intact. Remote titles grant no rights over other guilds. No royal, religious or author-specific privileges. | `tests/suite-ui.lua` covers the form, edits, WoW permissions and read-only remote entries. `tests/services.lua` covers provenance and remote claims. |
+| Chat rooms | Alliance, group finder and trade use standard channels, native input and local history that users can copy. Officer chat stays within the player's own guild. | No privileged alliance-wide whisper rooms. Public channels lack confidentiality. A remote claim of officer status cannot unlock local officer chat. | `tests/suite-ui.lua` covers opening rooms. Native channel and history behavior require live testing. |
+| Recruitment | Apply or use guild invite permissions to add a candidate to your guild. View, accept, decline or withdraw an application. Sending an invite takes a separate click and rechecks WoW permissions. | No automated JOIN whisper queue, mass outreach or recruiter handoff. Accepting an application never sends an invite automatically. WoW determines whether a player joins. | `tests/suite-ui.lua` covers forms, separate decisions and invitations, and permission checks. |
+| Finances | Guild ranks 0 and 1 can record income and expenses down to the copper. Review known entries and balances, correct mistakes with reversals and copy CSV data. | Remote ledgers display their source and remain read-only. No verified bank balance, trade or mail tracking, dues collection or gold transfers. | `tests/suite-ui.lua` covers amounts, invalid input and CSV. `tests/services.lua` covers stored revisions and provenance. |
+| Map | Group fresh reports by zone. View and copy names, guilds and levels. Open the world map and resolve known zones through the client’s map catalog. | No live pins, coordinates, layer data, leader markers or invented zone centers. Unresolved zones remain text. The map may stay on its current view. | `tests/suite-ui.lua` uses fresh roster data and a native map ID. Model and transport tests cover freshness. |
+| Games | Play local tic-tac-toe against a deterministic computer. Start a game, take valid turns, receive computer moves, finish, restart and view self-reported results. | The UI identifies the game as local. No multiplayer, invitations, tournaments, Farkle, lottery, spectators or gold betting. | `tests/suite-ui.lua` exercises the board and game state. Game rules and end states also need domain tests. |
+
+### Other workflows in 0.2
+
+| Area | Available workflow | Limits |
+| --- | --- | --- |
+| Notice board | Publish notices, edit and delete your own entries, inspect the source and author and copy details. | No privileged global announcements, sanctions or automatic raid warnings. |
+| Events | Publish a title, free-form time and meeting point. Edit or delete your own events. | No native calendar integration, RSVP, time-zone conversion or automatic reminders. |
+| Crafting | Post professions, offers and requests. Manage your own listings. | No automatic recipe or skill scans, order acceptance, escrow, fees or payments. |
+| Alliance hub | Nine tabs with search, virtualized lists, details, forms, error messages and copyable exports. Both styles scale down on small screens. | Mock UI tests cannot verify native rendering. Controller and third-party chat addon compatibility remained unverified. |
+
+`tests/suite-ui.lua` exercises these workflows through the actual Features and Activities APIs. A test mapping documents coverage. Check the recorded run for the release commit before reporting a pass.
+
+### Reference features outside the 0.2 scope
+
+| Reference area | GuildLoom 0.2 status |
 | --- | --- |
-| Census-Statistiken über Rasse, Berufe, Inaktivität und dauerhafte Personenprofile | Online-Roster vorhanden; weitergehende Statistik-/Profilmodelle nicht implementiert. |
-| Alt-Verknüpfungen und bestätigte Personenidentität | Nicht implementiert. |
-| Rollen-Whisperräume, individuelle Raum-Mutes und Chataddon-Integration | Normale Themenchannels/native eigene Offiziere vorhanden; die weitergehenden Systeme nicht implementiert. |
-| Recruiter-Handoff, Einladungsrankings, beobachtete Beitrittsstatistik und Werbeprofile | Bewerbungsliste und native Einzelaktion vorhanden; diese zusätzlichen Abläufe nicht implementiert. |
-| Beiträge, Treasury-Rankings, Bank-/Trade-/Mail-Snapshots und Gebührenmodelle | Manuelles Verbundbuch vorhanden; diese Finanzsysteme nicht implementiert. |
-| LFG-Board, RSVP, feste Teams, Einsatzplanung und Kriegsraum | Termine/Pinnwand vorhanden; diese eigenen Arbeitsabläufe nicht implementiert. |
-| Umfragen, Moderationsakten, Warnungen und Gerichte | Nicht implementiert. |
-| Sichtungen, Wanted/Slayer, kontinuierliche Suche und Layerwechsel-Hilfe | Nicht implementiert; Roster-Gebiet ist keine gemessene Spielerposition. |
-| Portraitrahmen, Nameplate-Abzeichen, Ehrungen und Profil-Effekte | Eigene Classic/Modern-Oberfläche vorhanden; keine solchen Zusatzsysteme oder Originalassets. |
-| Mehrspieler-Arena, Duellturniere, Farkle/Bones, Lottery und Zuschauer | Lokales Drei gewinnt vorhanden; diese Spielprodukte nicht implementiert. |
-| Discord-Nachweis, externer Website-Aggregator, privater Editor | Nicht Bestandteil von GuildLoom; keine versteckte externe Abhängigkeit. |
+| Census statistics for race, professions and inactivity, persistent player profiles | Online roster only. |
+| Linked alts and verified player identity | Unavailable. |
+| Role-specific whisper rooms, per-room mutes and chat addon integration | Standard topic channels and native officer chat within the player's own guild only. |
+| Recruiter handoff, invitation rankings, observed join statistics and recruiting profiles | Application list and individual WoW invites only. |
+| Dues, treasury rankings, bank, trade and mail snapshots, fee models | Manual ledger only. |
+| Group finder board, RSVPs, fixed teams, deployment planning and war room | Events and notice board only. |
+| Polls, moderation records, warnings and courts | Unavailable. |
+| Sightings, Wanted/Slayer, continuous searches and layer switching | The roster reports zones. It does not measure player positions. |
+| Portrait frames, nameplate badges, honors and profile effects | Original Classic and Modern UI without these extensions or reference assets. |
+| Multiplayer arena, duel tournaments, Farkle/Bones, lottery and spectators | Local tic-tac-toe only. |
+| Discord verification, external web aggregator and private editor | Outside the project. GuildLoom has no hidden dependency on these services. |
 
-Referenzquellen: [Olympus-README am betrachteten Commit](https://github.com/dnl-gentile/olympus-addon/blob/d1b404ebe9b3af76591da80aa5f12e35426916f5/README.md), [ChatRooms](https://github.com/dnl-gentile/olympus-addon/blob/d1b404ebe9b3af76591da80aa5f12e35426916f5/Olympus/ChatRooms.lua), [Treasury](https://github.com/dnl-gentile/olympus-addon/blob/d1b404ebe9b3af76591da80aa5f12e35426916f5/Olympus/Treasury.lua), [Arena-Oberfläche](https://github.com/dnl-gentile/olympus-addon/blob/d1b404ebe9b3af76591da80aa5f12e35426916f5/Olympus_Arena/PagesPlayer.lua). Referenzgrafiken, benannte Originalpersonen und deren privilegierte Gemeinschaftsordnung werden nicht übernommen.
+The review used the [Olympus README](https://github.com/dnl-gentile/olympus-addon/blob/d1b404ebe9b3af76591da80aa5f12e35426916f5/README.md), [ChatRooms](https://github.com/dnl-gentile/olympus-addon/blob/d1b404ebe9b3af76591da80aa5f12e35426916f5/Olympus/ChatRooms.lua), [Treasury](https://github.com/dnl-gentile/olympus-addon/blob/d1b404ebe9b3af76591da80aa5f12e35426916f5/Olympus/Treasury.lua) and [arena UI](https://github.com/dnl-gentile/olympus-addon/blob/d1b404ebe9b3af76591da80aa5f12e35426916f5/Olympus_Arena/PagesPlayer.lua) at the reviewed commit. GuildLoom excludes the reference artwork, named individuals and special community privileges.
 
-## Abnahme und Nachvollziehbarkeit
+### Acceptance and traceability for 0.2
 
-Vor einer Live-Fertigmeldung sind mindestens zwei reale Accounts aus den beiden Gilden und ein später beitretender dritter Client nötig. Zu prüfen sind automatische Erkennung ohne Kontakte, native Chatnachrichten, Reporterwechsel, Wiederverbindung/Instanzen, Datenalter, Reload/Persistenz, eigene/fremde Schreibrechte, alle Formulare, native Einladungen, Kassenexport, Kartenauflösung, Spielende, beide Stile, Minimap-Anbindung und Tastenkürzel. Unerledigte Punkte bleiben ausdrücklich offen.
+Live acceptance required at least two real accounts from the initial guilds and a third client joining later. The checklist covered automatic discovery without contacts, native chat, reporter handover, reconnects, instances, data age, persistence after reload, local and remote editing rights, all forms, native invitations, ledger export, map resolution, game completion, both styles, minimap anchoring and keybindings. Unchecked items remained open.
 
-Die ID-Zuordnung **GL-AUTO, GL-SUITE, GL-UI, GL-KEY** verbindet Anforderungen mit Implementierungsdateien und Tests. Die tatsächlichen Commit-SHAs und beobachteten Prüfläufe stehen im PR; Committexte nennen die IDs unter `Refs:`. Regeln und einfacher Ablauf **Featurebranch → PR/Review → main → `v0.2.0` + ein ZIP**: [GIT-WORKFLOW.md](GIT-WORKFLOW.md). Offene Live-Prüfung: [IN-GAME-TESTS.md](IN-GAME-TESTS.md).
+**GL-AUTO**, **GL-SUITE**, **GL-UI** and **GL-KEY** connect requirements to implementation files and tests. The pull request records commit hashes and observed test runs. Commit messages use the `Refs:` trailer. The [Git workflow](GIT-WORKFLOW.md) describes the path from a feature branch through review and merge into `main` to the `v0.2.0` tag and one ZIP. See the [in-game checklist](IN-GAME-TESTS.md) for outstanding live checks.

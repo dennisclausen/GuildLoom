@@ -1,23 +1,88 @@
-# Suite contract 0.2 (historical)
+# GuildLoom suite contract for 0.2 (archive)
 
-For version 0.3, see [Implementation](IMPLEMENTATION.md). Applications, decisions and ledger entries are now local-only. Older references to their transmission or shared visibility describe version 0.2 exclusively.
+This document records the 0.2 design for WoW Forever build 71619, Horde EU PvP. For current behavior, see the [implementation notes](IMPLEMENTATION.md) and [access guide](ACCESS.md).
 
-Independent modules; Forever71619,Horde EU PvP. Load: Core,Protocol,Model,Transport,Features,Activities,Services,UI,SuiteUI,Bootstrap. Separate SavedVariable GuildLoomData schema1/per-network. Root owns Features/Activities/Core/Bootstrap/UI links. Agents own Services or SuiteUI exclusively. No remote claim grants authority; native own guild only. No automatic invitations/money transfers/public timer chat.
+- Since 0.3, applications, decisions and ledger entries stay local.
+- Since 0.4, closed alliances require credentials and use direct communication with confirmed peers.
+- In 0.5.0, interface text defaults to English. German clients (`deDE`) select German automatically. Localizing the interface leaves record values, identifiers and player content intact.
 
-## Features (Root)
+## Module boundaries in 0.2
 
-Records={kind,id,owner,guild,created,updated,revision,fields={strings...},deleted=bool}. id<=64 ASCII,ownerName-Realm,guildwhitelist,fields<=12 each<=256bytes,total4096,cap1000/kind. Kinds OFFICE,APPLICATION,DECISION,LEDGER,NOTICE,EVENT,CRAFT,GAME. Local-owner incoming spoof rejected. Start/Reconfigure; Receive(record,source) validates/merges newest,Changed,never republishes; source local/guild/reported. AllRecords/OwnRecords return copies. Self()=>name,guild. CanManage(guild) only own nativeGM. CanInvite native,CanBook native own rank0/1. Create(kind,fields),Update(id,fields),Delete(id) owner tombstone; local mutation persists and Services:Publish. List(kind,search) newest,Find(id),FormatRecord(record)=>title,detail. Return nil,error on validation.
+The load order was `Core`, `Protocol`, `Model`, `Transport`, `Features`, `Activities`, `Services`, `UI`, `SuiteUI`, then `Bootstrap`. The separate `GuildLoomData` SavedVariable used schema 1 with a store per network.
 
-Helpers: AssignOffice(name,title) OFFICE={name,title},GM only. Apply(targetGuild,note,role) APPLICATION={selfName,targetGuild,note,role}. AddCandidate(name,targetGuild,note,role) requires native invite permission own guild. Decide(applicationID,status,note) DECISION={id,accepted/rejected/withdrawn,note}; accept/reject target own guild and CanInvite,withdraw owner self. Invite(name) explicit native call,never automatic. Book(signedCopper,reason,reference) LEDGER={amountString,reason,reference},CanBook. ParseMoney(text) exact signed gold up to4decimals or g/s/c;FormatMoney(copper),LedgerBalance(guild) known reported entries only,ExportCSV(kind) copyable. PostNotice(text) NOTICE={text};AddEvent(title,whenText,place) EVENT={title,whenText,place};OfferCraft(profession,text) CRAFT={profession,text}. Public member listings.
+The integration work covered Core, Features, Activities, Bootstrap and the main UI. Services and SuiteUI each had a dedicated implementation and test file. Guild privileges came from the player's own WoW guild. Remote claims could never grant authority. The addon could not automatically invite players, transfer money or post timer messages to public chat.
 
-## Activities (Root)
+## Features
 
-Rooms()=>{{id,label,description}} all/group/trade/officer. OpenRoom(id,text) native: all existing base,group/trade on-demand join,officer native OFFICER own guild. No crossguild private-room promise. OnEvent collects History(room,query)=>{name,text,time},newest,max100. ZoneGroups(search) from fresh Model=>{{zone,count,players}} sorted count/zone. OpenMap(zone) opens native map (only known current map available),nil,error if unavailable; no invented coordinates/layers. Games API follows Root message shortly; playable tactical local game with score history, honest locality, no stakes.
+Each record used the following structure.
 
-## Services (reference_review)
+```lua
+{
+    kind = kind, id = id, owner = owner, guild = guild,
+    created = created, updated = updated, revision = revision,
+    fields = { ... }, deleted = false
+}
+```
 
-Own Services.lua + tests/services.lua. PrefixGLMS1. Defensive flat record codec (length-prefix or equivalent,no Lua deserialize),packet240,record4096,fields12,chunkpayload160,totalchunks<=80,incomplete<=16/TTL30. Incoming GUILD or WHISPER from confirmed Transport peer only. Remote owner/guild claims source reported,never powers. Calls Features:Receive. WHISPER can forward GUILD once; GUILD from own guild can send one endpoint per partner guild;dedupe/no loops. Paged OwnRecords request/response <=10records/page,bounded queue,retry,eventual resume (not silent backlog drop). Ownrecords creator may reach partner through own guild endpoint. Publish(record),Start(),Reconfigure(),OnEvent(event,...),Tick(),Status(). Reset oldnetworkbuffers. Timer0.25,restrictions/resultcodes. Don't edit Transport. Tests codec,limits,pagination/reconnect,duplicates,network changes. Record fields above stable.
+Record IDs used at most 64 ASCII characters. The owner was a `Name-Realm` character and the guild had to appear on the alliance allowlist. Each record held up to 12 string fields of at most 256 bytes each. The total record limit was 4,096 bytes. The store held up to 1,000 records per kind. Incoming records claiming the local player as owner were rejected.
 
-## SuiteUI (ui agent)
+### Record operations
 
-Own SuiteUI.lua + tests/suite-ui.lua. 900x650 movable themed workspace, tabs Ämter,Räume,Bewerbungen,Kasse,Karte,Spiele,Pinnwand,Termine,Handwerk. Same two palettes. Root adds Suite button and /guildloom suite command. Create(),Toggle(tab),Refresh(); lazy after Features Start. Forms call APIs,clear error text;virtualized lists/scroll;owner/guild/source shown. Export copyable multiline dialog. Invite/Decide explicit clicks; role/finance buttons native permission explanation. Rooms viaActivities;mapzones+players/native map; games actual state/API follows. No fake functions or automatic actions. ns:Changed refresh only if created,no recursion.
+- `Start()` and `Reconfigure()` initialize the store and switch networks.
+- `Receive(record, source)` validates incoming data, merges the newest revision and triggers a change notification without republishing the record. The source values are `local`, `guild` and `reported`.
+- `AllRecords()` and `OwnRecords()` return copies. `List(kind, search)` returns matching records, newest first. `Find(id)` looks up a record. `FormatRecord(record)` returns its title and details.
+- `Self()` returns the character name and guild. `CanManage(guild)` checks for the local guild master. `CanInvite` checks native invite permissions. `CanBook` requires rank 0 or 1 in the player's own guild.
+- `Create(kind, fields)`, `Update(id, fields)` and `Delete(id)` persist local changes and call `Services:Publish`. Deleting an owned record creates a tombstone. Validation failures return `nil, error`.
+
+### Record kinds and helpers
+
+| Kind | Stored fields in order | Operation and permission |
+| --- | --- | --- |
+| `OFFICE` | Name, title | `AssignOffice(name, title)` requires the guild master. |
+| `APPLICATION` | Character name, target guild, note, role | `Apply(targetGuild, note, role)` records the player's own application. `AddCandidate(name, targetGuild, note, role)` requires permission to invite into the player's own guild. |
+| `DECISION` | Application ID, status, note | `Decide(applicationID, status, note)` accepts `accepted`, `rejected` or `withdrawn`. Accepting or rejecting requires invite rights in the target guild. Only the applicant can withdraw. `Invite(name)` is a separate, explicit WoW action. |
+| `LEDGER` | Signed amount as a string, reason, reference | `Book(signedCopper, reason, reference)` requires `CanBook`. |
+| `NOTICE` | Text | `PostNotice(text)` publishes a member notice. |
+| `EVENT` | Title, free-form time, place | `AddEvent(title, whenText, place)` publishes an event. |
+| `CRAFT` | Profession, text | `OfferCraft(profession, text)` publishes a crafting offer or request. |
+| `GAME` | Self-reported game result | The original draft left the exact game API to the Activities implementation. |
+
+`ParseMoney(text)` accepts signed gold with up to four decimal places or explicit `g/s/c` denominations. `FormatMoney(copper)` formats an amount. `LedgerBalance(guild)` totals known reported entries only. `ExportCSV(kind)` returns text users can copy.
+
+## Activities
+
+- `Rooms()` returns entries with `id`, `label` and `description`. `OpenRoom(id, text)` opens native chat. The `all` room uses the existing base channel. The `group` and `trade` rooms join channels on demand. The `officer` room uses the local guild's `OFFICER` chat. The contract offered no cross-guild privacy guarantee.
+- `OnEvent` captures chat messages. `History(room, query)` returns up to 100 matching entries, newest first, with `name`, `text` and `time`.
+- `ZoneGroups(search)` groups fresh Model data into `zone`, `count` and `players`, sorted by count and zone. `OpenMap(zone)` opens the native world map where available, or returns `nil, error`. The current map may be the only known map. Never invent coordinates or layer data.
+- The game must be playable locally and display its local scope and score history. No wagers are allowed.
+
+## Services
+
+The 0.2 transport contract covered `Services.lua` and `tests/services.lua`. It used the prefix `GLMS1` and a bounded flat record format with length-prefixed fields or an equivalent encoding. Incoming data must never be evaluated as Lua.
+
+| Limit | Value |
+| --- | ---: |
+| Packet size | 240 bytes |
+| Record size | 4,096 bytes |
+| Fields per record | 12 |
+| Chunk payload | 160 bytes |
+| Chunks per record | 80 |
+| Incomplete transfers | 16 |
+| Incomplete transfer lifetime | 30 seconds |
+| Records per sync page | 10 |
+| Timer interval | 0.25 seconds |
+
+Only confirmed Transport peers could send records over `GUILD` or `WHISPER`. Remote owner and guild claims used the `reported` source. The receiver passed records to `Features:Receive`. A whisper could be relayed once to the local guild. A local guild message could reach one endpoint per partner guild. Deduplication prevented loops.
+
+The paged `OwnRecords` request and response sequence used a bounded queue. After interruptions it had to retry and resume pending work. An author could reach a partner through the author's own guild endpoint. A network change cleared buffers for the previous network.
+
+The API comprised `Publish(record)`, `Start()`, `Reconfigure()`, `OnEvent(event, ...)`, `Tick()` and `Status()`. Services had to respect client restrictions and send result codes while leaving Transport and the record schema intact. Tests covered encoding, limits, pagination, reconnection, duplicates and network changes.
+
+## SuiteUI
+
+The original design for `SuiteUI.lua` and `tests/suite-ui.lua` called for a movable 900 × 650 window in Classic and Modern. Its nine tabs were Offices, Chat rooms, Applications, Ledger, Map, Games, Notice board, Events and Crafting. The main UI provided a button and the `/guildloom suite` command.
+
+- `Create()` builds the window on first use after Features starts. `Toggle(tab)` opens or closes it. `Refresh()` updates its contents. `ns:Changed` refreshes an existing window without recursion.
+- Forms call the domain APIs and show clear errors. Virtualized lists support scrolling. Details show the owner, guild and source. A multiline export dialog supports copying.
+- Decisions and invitations require separate clicks. Office and ledger controls explain WoW permission requirements.
+- Room controls use Activities. The map shows zones and players and opens the native world map. Game controls reflect the actual game state. Every control must perform its stated action without triggering unrelated automatic actions.

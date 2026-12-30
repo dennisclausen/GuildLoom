@@ -1,0 +1,18 @@
+# Forever API sources
+
+The player's `GetBuildInfo()` output identifies the target as **WoW Forever 1.60.1, build 71619, December 21, 2026, interface 16001**. The [addon manifest](../GuildLoom/GuildLoom.toc) records the build and interface numbers. The API references informed the implementation. Live testing on this build is still required.
+
+## UI source snapshot
+
+The implementation draws on these files from the [December 22, 2026 snapshot of the Forever UI](https://github.com/Gethe/wow-ui-source/tree/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac).
+
+| Source | Relevant behavior |
+| --- | --- |
+| [ChatInfoDocumentation.lua](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_APIDocumentationGenerated/ChatInfoDocumentation.lua) | Addon messages, chat lockdown, channel rosters and chat event fields |
+| [ChatConstantsDocumentation.lua](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_APIDocumentationGenerated/ChatConstantsDocumentation.lua) | Message send return values |
+| [GuildInfoDocumentation.lua](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_APIDocumentationGenerated/GuildInfoDocumentation.lua) | Guild roster refresh |
+| [ChatFrameUtil.lua](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua) | Opening the native chat input |
+| [ChannelList.lua](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_Channels/Mainline/ChannelList.lua) and [ChannelRoster.lua](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_Channels/Mainline/ChannelRoster.lua) | Channel display indices and member lists |
+| [Blizzard_Settings.lua](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_Settings_Shared/Blizzard_Settings.lua) | Registering an addon category in the native settings panel |
+
+The [reference review](REFERENCE-REVIEW.md) documents observed limits on `CHANNEL` transport separately from these API definitions. The presence of an API or a successful synchronous return value cannot establish that the recipient actually received a message.

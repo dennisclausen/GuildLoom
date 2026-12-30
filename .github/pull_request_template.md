@@ -1,12 +1,12 @@
-## Änderung und Verhalten
+## Change and behavior
 
-<!-- Konkreter Auslöser, Verhalten danach, wesentliche Grenze. Keine vollständige Olympus-Parität behaupten. -->
+<!-- Explain the user need, resulting behavior and important limits. -->
 
-## Anforderungen und Commits
+## Requirements and commits
 
-<!-- Nur betroffene IDs behalten; echte Commitlinks ergänzen. Die Commits nennen dieselben IDs im Refs:-Trailer. -->
+<!-- Keep the relevant rows. Link actual commits matching their Refs trailers. -->
 
-| Anforderung | Commit-SHA / Link | Passende Tests / beobachteter Lauf |
+| Requirement | Commit | Tests and observed results |
 | --- | --- | --- |
 | GL-AUTO | | |
 | GL-ACCESS | | |
@@ -17,22 +17,20 @@
 | GL-UI | | |
 | GL-KEY | | |
 
-## Überprüfung
+## Verification
 
-<!-- Tatsächlich ausgeführte Befehle mit Ergebnis/Datum und Link zum Check des endgültigen Head. Nicht ausgeführte Prüfungen als offen führen. -->
+<!-- Include commands, dates, results and the completed check for the final head. Identify pending checks. -->
 
-- Lua-5.1-Syntax / Manifest:
-- Offline-Tests:
-- Paketbau / ZIP-Inhalt:
-- GitHub-Check für diesen Head:
-- Manuelle Forever-Abnahme (Build, Accounts/Gilden, Ergebnis oder ausdrücklich offen):
+- Lua 5.1 syntax, manifest and localization
+- English and German suites
+- ZIP build and contents
+- GitHub Actions for this head
+- Live Forever testing with build, accounts, guilds and result, or pending status
 
 ## Review
 
-<!-- Befunde und deren Erledigung verlinken. Native Berechtigungen prüfen; fremde Meldungen verleihen keine Rechte. Rechte, Transportgrenzen und noch ungetestete Darstellung klar benennen. -->
+<!-- Record findings and fixes. Check native permissions, transport limits, compatibility and UI. -->
 
 ## Release
 
-<!-- Ein Featurebranch → dieser geprüfte PR → main → ein SemVer-Tag und ein Addon-ZIP. Keine bestehende History oder Tags umschreiben. Changelog bis zum Release-Commit als Unreleased führen. -->
-
-Offene Einschränkungen für die Releasehinweise:
+<!-- One feature branch, one reviewed PR, main, one annotated SemVer tag and one addon ZIP. Preserve history and existing tags. Mention open limitations in the release notes. -->

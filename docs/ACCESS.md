@@ -1,0 +1,46 @@
+# Closed alliances since 0.4.0
+
+## Getting access
+
+Open `/guildloom access` to create or join an alliance, issue invitations or manage members. GuildLoom 0.5.0 uses English by default. German clients (`deDE`) automatically show the German interface. Both `/guildloom zugang` and `/guildloom access` open the same window.
+
+Without valid local credentials, `Bootstrap.lua` opens only the setup screen. It does not start peer discovery, join alliance chat or request a roster. To redeem a personal invitation, the locked client can send a confirmation request directly to the issuer. It leaves any old public channels as each affected character logs in.
+
+WoW saves `GuildLoomAccess` for the local account. GuildLoom selects the entry for the normalized realm name and faction. The character that first redeems a member key or personal invitation becomes the main. A guildless alt on the same account, realm and faction can then log in without entering another code. On a different computer without those SavedVariables, set up access again.
+
+## Who can see what
+
+| Area | How GuildLoom checks access | Limits |
+| --- | --- | --- |
+| Member key | The key contains the credentials. The first character to redeem it must belong to a guild listed in the profile. | Anyone with a copy can share the key. A local guild check cannot independently verify membership. |
+| Personal invitation | GuildLoom checks the recipient, issuing character and prior use. The named character needs both the invitation and direct confirmation from the issuer. If delivery fails, the same request can be retried for up to 60 seconds. | The issuer's SavedVariables track redemptions. Restoring a backup can make a used invitation valid again. |
+| Guest | A separate credential binds the character name, expiration time, roster access and event permissions. The clock starts when the invitation is issued. | Guests connect to regular members. Two guests cannot sync addon data directly with each other. Native chat uses its own password checks. |
+| Connection | Each side answers a fresh challenge using HMAC-SHA-256. The proof covers both WoW character names, the session challenge, participant type and guild affiliation. Both sides must confirm the connection before exchanging data. | GuildLoom relies on the sender identity supplied by WoW. Someone with a valid member key and a modified client can misrepresent their guild, main or account relationship. |
+| Online roster | GLM4 accepts `WHISPER` messages only from confirmed peers, for configured guilds and permitted categories. A guildless character reports only their own row. | A guild member may report other online members who do not run the addon. Multiple active clients and throttling can delay updates. |
+| Shared records | GLMS4 checks that the author matches the confirmed direct sender. The category and destination are checked on both send and receipt. | The author must be online to deliver records to late arrivals. Guests without roster access may still see their group members in the group finder. |
+| Roles and blocks | Only a direct message from the verified administrator character can delegate authority. Authorized issuers share their own rules with reachable peers. | Offline or disconnected players can retain earlier permissions. Rotate the key if it leaks or if a player must be permanently excluded. |
+| Native chat | GuildLoom joins temporary rooms with separate passwords. When the character owns a room, the addon tries to set its password. The chat input requires a recognized channel connection. | WoW controls chat membership. GuildLoom cannot fully verify password enforcement on the server. Expiring or blocking addon access cannot erase a password someone already knows. |
+
+## Keys and private data
+
+The optional [KeyGenerator.html](../GuildLoom/KeyGenerator.html) runs locally in a browser. It uses [Web Crypto](https://developer.mozilla.org/en-US/docs/Web/API/Crypto/getRandomValues) to generate 32 random bytes and loads no external resources. A password manager that can generate 64 random hex digits also works. The clipboard may retain copied values after you close the page.
+
+**Keep the administrator's master key private.** It is never included in the addon or release. The WoW profile stores readable credentials. Anyone with access to that profile can copy them. Treat derived values, SavedVariables, backups and invitations as sensitive.
+
+For a named invitation, the issuer sends the remaining part of the credential directly to the confirmed character through a WoW addon whisper. Native chat and addon messages lack end-to-end encryption. Keep sensitive personal information off both channels.
+
+The HMAC and SHA-256 code uses a Lua 5.1 subset of [pure_lua_SHA, version 12](https://github.com/Egor-Skriptunoff/pure_lua_SHA/blob/6adac177c16c3496899f69d220dfb20bc31c03df/sha2.lua). [Crypto.lua](../GuildLoom/Crypto.lua) includes the license. Tests check a [test vector from RFC 4231](https://www.rfc-editor.org/rfc/rfc4231#section-4.2) and a known SHA-256 result.
+
+## Rotating the key
+
+1. As the administrator, open **Access → Rotate key** and enter a new random master key. This creates a new network ID and new chat rooms.
+2. Connected, verified members receive a notification. Old invitations cannot grant access to the new alliance. Issue fresh invitations to the remaining members and deliver them privately.
+3. Anyone who still sees the previous alliance must select **Leave** before joining the new one.
+
+Copies of earlier data can remain in the old network, and some participants may still be connected to it.
+
+## Verification
+
+The offline tests load production modules with simulated game APIs. [tests/access.lua](../tests/access.lua) covers login, initial setup, switching between a main and an alt, expired and used invitations, guest permissions, role management, reconnecting after a missed logout and key rotation. Separate UI, chat and alliance hub tests cover the related workflows.
+
+Live testing in Forever is still required. A [player report about rejoining custom channels](https://us.forums.blizzard.com/en/wow/t/wow-forever-custom-chat-channels-with-passwords-cant-be-rejoined-if-everyone-leaves/2403383) concerns a different ruleset. Behavior on EU PvP remains unverified. The [in-game checklist](IN-GAME-TESTS.md) includes a dedicated test for rejoining after everyone logs out.
