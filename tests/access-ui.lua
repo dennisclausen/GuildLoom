@@ -97,7 +97,7 @@ local function fixture(style)
     function ns.Access:Block(name,yes) count("Block",name,yes);for _,m in ipairs(state.members) do if m.name==name then m.blocked=yes end end;return true end
     function ns.Access:Officer(name,yes) count("Officer",name,yes);for _,m in ipairs(state.members) do if m.name==name then m.role=yes and "officer" or "member" end end;return true end
     function ns.Access:Invite(...) count("Invite",...);return "TEST-PRIVATE-INVITE-"..string.rep("x",4096) end
-    loadIn("UI",env,ns);loadIn("AccessUI",env,ns)
+    loadIn("UI",env,ns);loadIn("MasterKeyUI",env,ns);loadIn("AccessUI",env,ns)
     ns.Transport={Status=function() return "Ready" end,Connect=function() state.connects=(state.connects or 0)+1 end}
     return ns,env,state,objects
 end

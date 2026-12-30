@@ -319,4 +319,104 @@ do
     alt:logout()
     returning:logout()
 end
+-- Drive the private key workflow with deterministic fixture input. This
+-- checks control flow and data boundaries, not the strength of real input.
+for _,locale in ipairs({"enUS","deDE"}) do
+    local c=login("Local Owner","stories",nil,nil,true,locale)
+    local w,v=choose(c,"create")
+    if locale=="deDE" then press(c,w.classic) end
+    local p=advance(c,"create")
+    local previous=c.ns.Crypto.SHA256("fixture before generation")
+    p.master:SetText(previous)
+    press(c,p.generate)
+    local d=c.ns.MasterKeyUI.dialog
+    check(shown(d) and not d.scripts.OnUpdate and not d.apply:IsEnabled(),"opening alone never samples the cursor")
+    press(c,d.start)
+    check(not d.apply:IsEnabled() and not d.scripts.OnUpdate,"missing timing API never falls back to weak values")
+    press(c,d.cancel)
+    check(p.master:GetText()==previous and not shown(d),"cancel keeps the previous key")
+    local n,t=0,10
+    c.e.GetCursorPosition=function() n=n+1;return 40+n*19%580,60+n*17%193 end
+    c.e.GetTimePreciseSec=function() t=t+.031;return t end
+    local function fill()
+        press(c,d.start)
+        d.pad.hovered=true
+        for i=1,300 do if d.scripts.OnUpdate then d.scripts.OnUpdate(d,.031) end end
+        check(d.apply:IsEnabled() and not d.result and not d.session,"the dialog holds no raw key or input history")
+        check(not d.scripts.OnUpdate and d.percent==100,"completion stops collection")
+    end
+    press(c,p.generate);press(c,d.start)
+    d.scripts.OnUpdate(d,.1)
+    check(n==0,"no collection outside the pad")
+    d.pad.hovered=true
+    local cursor=c.e.GetCursorPosition
+    c.e.GetCursorPosition=function() return 125,200 end
+    for i=1,300 do d.scripts.OnUpdate(d,.05) end
+    check(d.percent==0 and not d.apply:IsEnabled(),"idle input cannot generate a key")
+    c.e.GetCursorPosition=function() error("restricted") end
+    d.scripts.OnUpdate(d,.05)
+    check(not d.apply:IsEnabled() and not d.scripts.OnUpdate,"unavailable cursor data stops collection")
+    press(c,d.cancel)
+    c.e.GetCursorPosition=cursor
+    press(c,p.generate);press(c,d.start)
+    d.scripts.OnUpdate(d,91)
+    check(not d.scripts.OnUpdate and not shown(d) and p.master:GetText()==previous and v.status:GetText()~="","timeout reports the canceled session and preserves the input")
+    press(c,p.generate);press(c,d.start)
+    c.e.GetCursorPosition=function() n=n+1;return n*4,120 end
+    for i=1,300 do d.scripts.OnUpdate(d,.03) end
+    check(not d.result and not d.apply:IsEnabled(),"a straight sweep is insufficient")
+    press(c,d.cancel)
+    c.e.GetCursorPosition=cursor
+    press(c,p.generate)
+    fill()
+    press(c,d.cancel)
+    check(not d.apply:IsEnabled() and not d.target and p.master:GetText()==previous,"a ready key is discarded on cancellation")
+    press(c,p.generate)
+    fill()
+    check(not c.ns.Access:Active() and c.joins==0 and p.master:GetText()==previous,
+        "generation is local and never submits or overwrites the form by itself")
+    press(c,d.apply)
+    local key=p.master:GetText()
+    check(#key==64 and key:match("^[0-9a-f]+$") and key~=previous and p.master.password and not shown(d),
+        "apply fills only the masked field with a fresh master key")
+    press(c,p.showKey)
+    check(not p.master.password and p.master.highlighted,"explicit reveal selects for manual backup")
+    press(c,p.showKey)
+    check(p.master.password and not c.ns.Access:Active(),"hide restores masking")
+    press(c,p.showKey)
+    p.master.scripts.OnEditFocusLost(p.master)
+    check(p.master.password and v.status:GetText()=="","moving focus away masks the key and clears the copy hint")
+    local guilds=p.guilds:GetText()
+    p.guilds:SetText("Different Guild")
+    press(c,p.create)
+    check(not c.ns.Access:Active() and p.master:GetText()==key and p.master.password,
+        "a recoverable guild mismatch keeps the key masked for retry")
+    p.guilds:SetText(guilds)
+    press(c,p.create)
+    check(w.step=="invite" and c.ns.Access:Role()=="admin" and p.master:GetText()=="","generated key works in the normal create flow")
+    v:Close();command(c,"access");press(c,v.nav.rotate)
+    local r=v.panels.rotate
+    local oldID=c.ns.Access.account.id
+    r.master:SetText(key);press(c,r.apply);press(c,r.apply)
+    check(not v.rotateKey and r.master:GetText()==key and r.master.password and c.ns.Access.account.id==oldID,
+        "rejected rotation leaves the key masked and requires fresh confirmation")
+    r.master:SetText(previous);press(c,r.apply)
+    press(c,r.generate)
+    fill()
+    press(c,d.apply)
+    local replacement=r.master:GetText()
+    check(r.master.password and not v.rotateKey and replacement~=key and replacement~=previous,"a generated replacement resets pending confirmation")
+    press(c,r.apply)
+    check(v.rotateKey==replacement and c.ns.Access.account.id==oldID,"preparation preserves the current alliance")
+    press(c,r.apply)
+    check(c.ns.Access.account.id~=oldID and not v.rotateKey,"only confirmation rotates credentials")
+    press(c,v.nav.rotate);press(c,r.generate);press(c,d.start)
+    v:Close()
+    check(not d.scripts.OnUpdate and not d.session and not shown(d),"close stops active collection")
+    command(c,"access");press(c,v.nav.rotate);press(c,r.generate)
+    fill()
+    local saved=c:logout()
+    check(not d.apply:IsEnabled() and not shown(d) and not contains(saved,key) and not contains(saved,replacement),
+        "logout clears the dialog and no raw keys are persisted")
+end
 print("Welcome wizard: "..checks.." checks passed (mock clients)")

@@ -82,6 +82,7 @@ frame:SetScript("OnEvent",function(_,event,...)
     elseif initialized then
         if event == "PLAYER_LOGIN" then start() end
         if started then
+            if event=="PLAYER_LOGOUT" and ns.AccessUI.ClearSecrets then ns.AccessUI:ClearSecrets() end
             if event=="PLAYER_GUILD_UPDATE" or event=="PLAYER_FLAGS_CHANGED" then
                 local unit=...
                 if (issecretvalue and issecretvalue(unit)) or (unit and unit~="player") then return end

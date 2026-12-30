@@ -29,6 +29,7 @@ UI.lua
 EmojiUI.lua
 SuiteUI.lua
 AllianceUI.lua
+MasterKeyUI.lua
 AccessUI.lua
 Welcome.lua
 Bootstrap.lua
