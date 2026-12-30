@@ -4,8 +4,15 @@ local _, ns = ...
 local translations = {}
 if GetLocale and GetLocale() == "deDE" then
     translations = {
+        ["Short channel names"] = "Kurze Kanalnamen",
+        ["Chat label (up to 16 characters)"] = "Chatkürzel (bis zu 16 Zeichen)",
+        ["Chat preview"] = "Chatvorschau",
+        ["Leave blank for an automatic label. Only you see this change."] = "Lass das Feld für ein automatisches Kürzel leer. Nur du siehst die Änderung.",
+        ["Using WoW channel names"] = "WoW zeigt die normalen Kanalnamen an",
+        ["Hi!"] = "Hallo!",
+        ["Your invitation sets up guilds and channels. The network name and appearance apply only to you. Manage membership and keys under Access."] = "Die Einladung richtet Gilden und Kanäle ein. Verbundname und Darstellung gelten nur für dich. Mitglieder und Schlüssel verwaltest du unter Zugang.",
+        ["Missing a guild? Check Chat & status. You can also add an online member from that guild here. Both players should add each other."] = "Fehlt eine Gilde? Prüfe Chat & Status. Du kannst hier auch ein Mitglied dieser Gilde eintragen, das gerade online ist. Tragt euch gegenseitig ein.",
         ["Another chat is open. Close it and retry the room command."] = "Eine andere Chateingabe ist offen. Schließe sie und wiederhole den Kanalbefehl.",
-        ["Optional fallback if discovery fails. Add an online network member from each missing guild. Both players should add each other."] = "Falls die automatische Suche scheitert, füge aus jeder fehlenden Gilde ein Mitglied des Verbunds hinzu, das gerade online ist. Tragt euch gegenseitig ein.",
         -- Officer login alerts
         ["Play “Achtung!” on officer login"] = "„Achtung!“ bei Offiziers-Login",
         ["Preview sound"] = "Anhören",
@@ -598,9 +605,7 @@ if GetLocale and GetLocale() == "deDE" then
         ["Updated %d s ago"] = "Aktualisiert vor %d s",
         ["Whisper"] = "Flüstern",
         ["Whispering is unavailable."] = "Flüsterfunktion nicht verfügbar.",
-        ["Your invitation sets up the guilds and chat channels automatically. Use Manage access for invitations and membership.\n\nMissing a guild? Open Chat & status below to check the connection and the age of each roster."] = "Deine Einladung richtet Gilden und Chatkanäle automatisch ein. Unter Zugang verwalten findest du Einladungen und Mitglieder.\n\nEine Gilde fehlt? Unter Chat & Status siehst du die Verbindung und das Alter der letzten Meldung jeder Gilde.",
         ["Your local display name (up to 48 bytes) is independent of the connection. All guilds must use the same network ID, channel and guild list."] = "Dein lokaler Anzeigename (max. 48 Bytes) ist unabhängig von der Verbindung. Verbund-ID, Chatkanal und Gildenliste müssen in allen Gilden übereinstimmen.",
-        ["Your local display name and appearance are independent of your access settings. Manage membership and keys under Access. Never paste keys into chat."] = "Dein lokaler Anzeigename und deine Darstellung sind unabhängig vom Zugang. Mitgliedschaft und vertrauliche Schlüssel verwaltest du unter Zugang. Schlüssel niemals in einen Chat senden.",
         ["ZONE"] = "GEBIET",
 
         -- Network hub

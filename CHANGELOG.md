@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **GL-UI, GL-TOOLS** – Show a short, color-coded name and a small GuildLoom crest in the native editor. Keep the clickable channel number on incoming lines. The default network uses **G‘schichten**.
+- **GL-UI, GL-PRIVACY** – Preview a personal label of up to 16 characters in settings, or switch back to native names. Label changes stay local and require no reconnect.
+- **GL-ACCESS, GL-EMOJI** – Hide the owner's immediate password confirmation during automatic setup. Keep failures, changes by other players, WoW links and emoji visible.
+
 ## 1.2.1 – 2026-12-30
 
 - **GL-TOOLS, GL-EMOJI** – Fix `/bund`, `/loom` and the group and trade commands closing the chat field immediately. Open the draft after WoW clears the command. The player still presses Enter to send.
