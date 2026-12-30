@@ -64,9 +64,18 @@ local function client()
     }
     ns.Features={Self=function()return "Tester Test-TestRealm","stories" end}
     module("ChatGuard",env,ns)
+    module("Emoji",env,ns)
     module("Activities",env,ns)
     c.env,c.ns=env,ns
     return c,ns.ChatGuard,ns.Activities
+end
+do
+    local c,g,a=client()
+    check(a:OpenRoom("group","Ready 👍") and c.drafts[1]=="/5 Ready :thumbs_up:","group chat uses readable codes")
+    check(a:OpenRoom("trade","🍻") and c.drafts[2]=="/6 :cheers:","trade chat uses readable codes")
+    check(a:OpenRoom("officer","Hi 👍") and c.drafts[3]=="/o Hi 👍","officer chat always keeps original text")
+    a:OnEvent("CHAT_MSG_CHANNEL","Raid :fire:","Tester",nil,nil,nil,nil,nil,5,a:Channel("group"))
+    check(a:History("group","fire")[1].text=="Raid :fire:","searchable and copyable history is never expanded")
 end
 local function notice(g,kind,name)
     g:OnEvent("CHAT_MSG_CHANNEL_NOTICE",kind,nil,nil,"3. "..name,nil,nil,nil,3,name)

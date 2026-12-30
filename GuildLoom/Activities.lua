@@ -33,7 +33,7 @@ function A:OpenRoom(room,value)
         return nil,L["WoW has paused chat."]
     end
     if room=="all" then return ns.Transport:OpenChat(value) end
-    local prefix
+    local prefix,target
     if room=="officer" then
         if not officerAllowed() then return nil,L["Officer chat is for your own guild. WoW checks your permissions."] end
         prefix="/o "
@@ -59,11 +59,14 @@ function A:OpenRoom(room,value)
             return nil,L["Joining the room. Open it again once connected."]
         end
         prefix="/"..id.." "
+        target=id
         if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddChannel then DEFAULT_CHAT_FRAME:AddChannel(channel) end
     end
     local open=ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
     if not open then return nil,L["The WoW chat input is unavailable."] end
-    open(prefix..value,DEFAULT_CHAT_FRAME)
+    if room~="officer" and ns.Emoji then value=ns.Emoji:Encode(value,255-#prefix) end
+    local editor=open(prefix..value,DEFAULT_CHAT_FRAME)
+    if target and ns.Emoji and ns.Emoji.OnDraft then ns.Emoji:OnDraft(editor,target) end
     return true
 end
 function A:OnEvent(event,...)

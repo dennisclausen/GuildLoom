@@ -495,10 +495,11 @@ local function createMain()
     f.guildSummary:SetHeight(35)
     f.guildSummary:SetWordWrap(true)
     button(f, L["Alliance chat"], 122, 20, -534, function() ns.Transport:OpenChat("") end)
-    button(f, L["Connect"], 112, 152, -534, function() ns.Transport:Connect() end)
-    button(f, L["Settings"], 122, 274, -534, function() UI:OpenSettings() end)
-    button(f, L["Alliance hub"], 138, 406, -534, function() if ns.SuiteUI then ns.SuiteUI:Toggle() end end)
-    button(f,L["Alliance options"],138,554,-534,openAllianceOptions)
+    if ns.Emoji then f.emoji=ns.Emoji:Button(f,148,-534) end
+    button(f, L["Connect"], 112, 190, -534, function() ns.Transport:Connect() end)
+    button(f, L["Settings"], 122, 312, -534, function() UI:OpenSettings() end)
+    button(f, L["Alliance hub"], 138, 444, -534, function() if ns.SuiteUI then ns.SuiteUI:Toggle() end end)
+    button(f,L["Alliance options"],148,592,-534,openAllianceOptions)
     if ns.Access then button(f,L["Access"],110,594,-17,function() if ns.AccessUI then ns.AccessUI:Open() end end) end
     f.brand = text(f, 11, "TOPRIGHT", -20, -507, 180)
     f.brand:SetJustifyH("RIGHT")
@@ -691,13 +692,14 @@ local function createSettings()
     fields.locked = checkbox(c, L["Lock HUD position"], 326, -437)
     fields.shareRoster = checkbox(c, L["Share my guild's online roster"], 18, -475)
     fields.hudDock = checkbox(c, L["Dock HUD by the minimap"], 326, -475)
-    local explanation = text(c, 11, "TOPLEFT", 18, -510, 598)
+    fields.chatEmoji = checkbox(c, L["Show emoji in GuildLoom chat"], 18, -513)
+    local explanation = text(c, 11, "TOPLEFT", 18, -543, 598)
     explanation:SetWordWrap(true)
     explanation:SetText(L["The roster shares names, levels, classes, zones and status. Applications, decisions and the ledger stay local. Manage other sharing settings in Alliance options. Only your guild sees /g messages."])
     explanation:SetHeight(48)
-    panel.error = text(c, 12, "TOPLEFT", 18, -570, 598)
+    panel.error = text(c, 12, "TOPLEFT", 18, -590, 598)
     panel.error:SetWordWrap(true)
-    panel.error:SetHeight(40)
+    panel.error:SetHeight(29)
     button(c, L["Save"], 194, 18, -620, function()
         local candidate = copyConfig(ns.db)
         candidate.label = fields.label:GetText()
@@ -713,6 +715,7 @@ local function createSettings()
         candidate.hud = fields.hud:GetChecked() and true or false
         candidate.locked = fields.locked:GetChecked() and true or false
         candidate.shareRoster = fields.shareRoster:GetChecked() and true or false
+        candidate.chatEmoji = fields.chatEmoji:GetChecked() and true or false
         candidate.hudAnchor = fields.hudDock:GetChecked() and "minimap" or "free"
         local applied, connectionChanged = ns:ApplyConfig(candidate)
         if not applied then
@@ -752,6 +755,7 @@ local function createSettings()
         fields.hud:SetChecked(ns.db.hud)
         fields.locked:SetChecked(ns.db.locked)
         fields.shareRoster:SetChecked(ns.db.shareRoster)
+        fields.chatEmoji:SetChecked(ns.db.chatEmoji)
         fields.hudDock:SetChecked(ns.db.hudAnchor=="minimap")
         panel.pendingStyle = ns.db.style
         fields.style.label:SetText(ns.db.style == "classic" and L["Classic style"] or L["Modern style"])
@@ -789,6 +793,10 @@ end
 
 function UI:Refresh()
     if not self.hud or not ns.db then return end
+    if self.window.emoji then
+        self.window.emoji:SetShown(ns.db.chatEmoji)
+        if not ns.db.chatEmoji then ns.Emoji:Close() end
+    end
     if ns.Access and (not ns.Access:Active() or not ns.Access:Can("roster")) then
         self.hud:Hide();self.window:Hide()
         if self.hover then self.hover:Hide() end

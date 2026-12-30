@@ -471,13 +471,13 @@ end
 function T:FlushChat()
     local draft, id = self.pendingChat, connectedChannel()
     if not draft or not id or draft.channel ~= ns.db.channel then return false end
-    local initial = "/" .. id .. " " .. draft.text
-    if ChatFrameUtil and ChatFrameUtil.OpenChat then
-        ChatFrameUtil.OpenChat(initial, chatFrame())
-    elseif ChatFrame_OpenChat then
-        ChatFrame_OpenChat(initial, chatFrame())
-    else ns:Print(L["WoW chat input is unavailable. Your draft has been saved."]); return false end
+    local prefix = "/" .. id .. " "
+    local initial = prefix .. (ns.Emoji and ns.Emoji:Encode(draft.text, 255 - #prefix) or draft.text)
+    local open = ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
+    if not open then ns:Print(L["WoW chat input is unavailable. Your draft has been saved."]); return false end
+    local editor = open(initial, chatFrame())
     self.pendingChat = nil
+    if ns.Emoji and ns.Emoji.OnDraft then ns.Emoji:OnDraft(editor, id) end
     return true
 end
 

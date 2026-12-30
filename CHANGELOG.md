@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 – 2026-12-30
+
+- **GL-EMOJI, GL-UI** – Added 32 original pixel emoji, a picker next to the chat editor and on the roster, and a local setting. Hover over an icon to learn its shortcode. Both styles support English and German.
+- **GL-ACCESS, GL-TOOLS** – GuildLoom renders icons only in confirmed alliance, group finder and trade rooms. The picker and supported Unicode in command drafts use readable shortcodes. WoW still handles sending. Other channels and local history keep their text.
+
 ## 0.6.0 – 2026-12-30
 
 - **GL-WELCOME** – Added a first-login guide with separate paths for joining and creating an alliance. Members can defer setup and reopen it with `/guildloom welcome`, `/guildloom setup` or `/guildloom hilfe`. Existing members and eligible alts skip the automatic welcome.

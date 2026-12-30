@@ -8,6 +8,7 @@ local events = { "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "GUIL
     "PLAYER_LEVEL_UP", "PLAYER_FLAGS_CHANGED", "PLAYER_REGEN_ENABLED" }
 local live=false
 function ns:AccessChanged(active)
+    if ns.Emoji then ns.Emoji:Close() end
     if ns.Model then ns.Model:Reset() end
     if not active then
         if ns.Transport.started then ns.Transport:Reconfigure() end
@@ -49,6 +50,7 @@ local function start()
         return
     end
     started = true
+    if ns.Emoji then ns.Emoji:Start() end
     if not ns.Access:Start() then
         if ns.Welcome then ns.Welcome:OnLogin() else ns.AccessUI:Open() end
     end
@@ -120,6 +122,7 @@ SlashCmdList.GUILDLOOM = function(text)
     if started and (command=="access" or command=="zugang" or command=="profile") then ns.AccessUI:Open();return end
     if not ready() then return end
     if command == "" or command == "show" then ns.UI:Toggle()
+    elseif (command == "emoji" or command == "emojis") and ns.Emoji then ns.Emoji:Toggle()
     elseif command == "settings" or command == "config" then ns.UI:OpenSettings()
     elseif ns.AllianceUI and (command=="options" or command=="privacy"
         or command=="craft" or command=="stats" or command=="pvp" or command=="diagnose") then
@@ -135,7 +138,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print(L["HUD position and size reset."])
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|access|suite|rooms|games|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
+        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|access|suite|rooms|emoji|games|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
     end
 end
 SLASH_GUILDLOOMGROUP1="/loomgroup"

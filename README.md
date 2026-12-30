@@ -4,13 +4,13 @@ GuildLoom connects guilds on the same realm and faction through a shared WoW cha
 
 [Download the latest release](https://github.com/dennisclausen/guildloom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 0.6.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Testing on live clients is still pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild names, alliance names, chat and player-written content stay as entered. A zone or recipe name supplied by another player's client may appear in that player's language.
+**Version 0.7.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Testing on live clients is still pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and alliance names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
 ## Install or update
 
-1. Download **GuildLoom-0.6.0.zip** from the release. With WoW closed, replace the `GuildLoom` folder under `World of Warcraft/_forever_/Interface/AddOns/`. Check that `GuildLoom/GuildLoom.toc` is directly inside `AddOns`.
+1. Download **GuildLoom-0.7.0.zip** from the release. With WoW closed, replace the `GuildLoom` folder under `World of Warcraft/_forever_/Interface/AddOns/`. Check that `GuildLoom/GuildLoom.toc` is directly inside `AddOns`.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
-3. **Updating from 0.4 or 0.5** keeps your membership, settings and data. If you already have access, your main and eligible alts skip the welcome guide. Since 0.5, the offline key generator is named `KeyGenerator.html`.
+3. **Updating from 0.4, 0.5 or 0.6** keeps your membership, settings and data. If you already have access, your main and eligible alts skip the welcome guide. Since 0.5, the offline key generator is named `KeyGenerator.html`.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up a closed alliance. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
 
 ## First login
@@ -58,6 +58,7 @@ Enter `/loom` followed by your message. GuildLoom opens the native chat editor. 
 | `/loom` | `/bund` | Alliance chat |
 | `/loomgroup` | `/bundgruppe` | Group finder chat |
 | `/loomtrade` | `/bundhandel` | Trade and profession chat, subject to access |
+| `/guildloom emoji` | `/guildloom emojis` | Show or hide the emoji picker |
 | `/guildloom welcome` | `/guildloom setup`, `/guildloom hilfe` | Open or replay the welcome guide |
 | `/guildloom access` | `/guildloom zugang` | Join, create, invite, manage members, rotate keys or leave |
 
@@ -75,6 +76,21 @@ Use `/guildloom` alone to toggle the roster. Add one of these subcommands after 
 | `stats` | Compare online counts, average levels, AFK/DND and activity by zone |
 | `status`, `connect`, `refresh` | Print connection status, reconnect or request fresh data |
 | `reset` | Restore HUD position and scale by the minimap |
+
+### Chat emoji
+
+Try `/loom Great run! :fire: :heart:` and press Enter in the native editor. Click the smiley next to a GuildLoom draft or the roster's **Alliance chat** button to see all 32 emoji. Hover for the shortcode. Click to insert it at the caret or start an alliance draft if no chat is open. The picker also opens with `/guildloom emoji`.
+
+| Faces | Reactions | More |
+| --- | --- | --- |
+| `:smile:` `:grin:` `:joy:` `:wink:` | `:heart:` `:broken_heart:` | `:fire:` `:star:` `:sparkles:` |
+| `:tongue:` `:heart_eyes:` `:sunglasses:` | `:thumbs_up:` `:thumbs_down:` | `:tada:` `:beer:` `:cheers:` |
+| `:thinking:` `:cry:` `:sob:` `:angry:` | `:clap:` `:pray:` `:muscle:` | `:skull:` `:eyes:` `:check:` |
+| `:surprised:` `:sweat_smile:` `:rofl:` `:upside_down:` | `:wave:` | |
+
+Alliance, group finder and trade chat display up to 16 icons per message. Familiar faces such as `☺`, `:)`, `;-)`, `:D`, `<3` and aliases like `:+1:` also work. Use shortcodes for reliable delivery. GuildLoom converts supported Unicode emoji supplied with a chat command to shortcodes when they fit. WoW handles text pasted directly into an open editor. Skin tone variants share one icon. Unsupported sequences stay as typed.
+
+The artwork is local. Older versions, clients with emoji disabled and **Copy history** retain the text. Guild, officer, whisper and unrelated channels are unchanged. To turn this feature off, uncheck **Show emoji in GuildLoom chat** in `/guildloom settings` and save.
 
 ## Roster and HUD
 

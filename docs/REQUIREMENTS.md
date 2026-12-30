@@ -1,5 +1,9 @@
 # GuildLoom requirements
 
+## Version 0.7.0
+
+**GL-EMOJI** adds optional emoji to active alliance, group finder and trade chat. Provide a visual picker, text shortcuts and supported Unicode input. Keep the existing editor, permissions and explicit Enter action. Preserve native links, other channels and searchable history. Default to enabled on both new and existing installations. Store only the preference. The [chat guide](../README.md#chat-emoji) lists the supported codes.
+
 ## Version 0.6.0
 
 **GL-WELCOME** introduces guided setup for new players and a replayable introduction for existing members.

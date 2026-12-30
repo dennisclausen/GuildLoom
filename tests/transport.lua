@@ -125,7 +125,7 @@ local function worldNew(discovery)
         ns.db = ns.Copy(ns.DEFAULTS)
         ns.db.contacts = contacts or {}
         for key, value in pairs(overrides or {}) do ns.db[key] = value end
-        for _, module in ipairs({ "Protocol", "Model", "RosterSync", "Transport" }) do
+        for _, module in ipairs({ "Emoji", "Protocol", "Model", "RosterSync", "Transport" }) do
             loadIn("GuildLoom/" .. module .. ".lua", env, ns)
         end
         self.clients[#self.clients + 1] = client
@@ -174,6 +174,13 @@ do
     local foreign = a.ns.Model:Rows(nil, b.guild, world.now)
     check(foreign[1].status == "DND" and foreign[1].zone == "Duskwood", "status and zone must survive the wire")
     check(a.ns.Transport:OpenChat("Hallo") and a.openedChat == "/7 Hallo", "chat must use native channel input")
+    local line="Good run! ❤️ :joy: :)"
+    check(a.ns.Transport:OpenChat(line) and a.openedChat=="/7 Good run! :heart: :joy: :)", "only shortcodes go into the native draft")
+    local full=string.rep("x",244).." 👍"
+    check(a.ns.Transport:OpenChat(full) and a.openedChat=="/7 "..full,"expansion cannot truncate a draft with its channel prefix")
+    a.ns.db.chatEmoji=false
+    check(a.ns.Transport:OpenChat(line) and a.openedChat=="/7 "..line,"disabled emoji leave native text alone")
+    a.ns.db.chatEmoji=true
     check(a.chatCalls == 0 and b.chatCalls == 0, "no automatic plain-text chat may be sent")
     b.roster = { row("Birgit Garden", 43, "DRUID", "Ironforge") }
     b.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")

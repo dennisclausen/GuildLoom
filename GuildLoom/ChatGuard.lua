@@ -43,6 +43,24 @@ function G:Channel(room)
     return (room=="group" and "G" or "H")..name:sub(1,30)
 end
 
+function G:IsLocked()
+    return locked()
+end
+
+-- A chat filter may run once per visible tab. Unlike Ready(), this lookup
+-- must never rejoin, change a password or alter the selected channel.
+function G:JoinedRoom(id,base)
+    if locked() or not plain(id) or not plain(base) or type(id)~="number" or id<=0 then return end
+    if base~=nil and type(base)~="string" then return end
+    for room,state in pairs(self.rooms) do
+        if not state.failed and (state.secured or state.knownOwner)
+            and (not base or base=="" or base:lower()==state.name:lower())
+            and channelID(state.name)==id and self:Channel(room)==state.name and can(room) then
+            return room
+        end
+    end
+end
+
 -- Old permanent subscriptions belong to each character. Remember the old
 -- names once, before the first private setup replaces the account's profile.
 function G:Migrate()

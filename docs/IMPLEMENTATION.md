@@ -1,5 +1,11 @@
 # GuildLoom implementation
 
+## Chat emoji in 0.7.0
+
+`Emoji.lua` installs one read-only filter for `CHAT_MSG_CHANNEL`. It matches the current channel index and, when provided, the base name against approved ChatGuard rooms. The filter only replaces the first payload field and leaves all remaining arguments in place. Rendering uses a fixed local texture, skips links and caps output at 16 icons. History receives the unmodified chat event. No extra network traffic or protocol changes are needed.
+
+`EmojiUI.lua` binds a temporary smiley to the native editor after WoW parses its channel. The picker rechecks the active editor, channel, permissions and available space before inserting a shortcode. It never submits the draft. The local `chatEmoji` preference defaults to true. Regenerate the texture with `node scripts/emoji-atlas.mjs`. Its `--check` option compares the bytes and the Lua catalog order.
+
 ## Guided setup in 0.6.0
 
 `Welcome.lua` adds optional setup pages and a five-topic tour to the existing access window. `Bootstrap.lua` checks saved membership before opening it. `GuildLoomAccess.welcome` holds one dismissal flag per realm and faction within the local account. A saved membership bypasses setup even when the flag is absent. The preview keeps style, HUD and sharing choices in memory until a successful activation. The activation callback applies those three preferences before starting transport.

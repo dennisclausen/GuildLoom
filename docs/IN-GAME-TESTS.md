@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Chat emoji checks for 0.7.0 (GL-EMOJI)
+
+- [ ] Restart both clients after installing the full ZIP. Test all four rows of the picker in Modern and Classic, in English and German. Check the texture orientation, borders and readability at several chat font sizes. Verify the smiley position on left and right chat tabs.
+- [ ] Send `/bund GG :fire: :joy: <3` from one guild. Check one message per tab on each client, then reply with the picker. Try multiple clicks at the caret, a nearly full draft, Esc, a delayed join and a chat lockdown. Only Enter should send.
+- [ ] On the other client test `/loomgroup`, `/loomtrade`, `/guildloom emoji` and the roster smiley. Switch to a whisper while the picker is open. Verify no insertion into unrelated drafts. Check guest permissions and a channel number change after reconnecting.
+- [ ] Verify clickable item and player links, URLs, unsupported Unicode and shortcode history. Disable emoji, save, reload and verify that new lines show plain shortcodes. Confirm there is no effect on guild, officer, whisper or general chat. Repeat with other chat addons enabled.
+
 ## Welcome guide checks for 0.6.0 (GL-WELCOME)
 
 Use an isolated test alliance, disposable keys and at least two accounts. Keep real credentials and production SavedVariables out of these tests. The [first-login guide](../README.md#first-login) describes the expected player experience.
