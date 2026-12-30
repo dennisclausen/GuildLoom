@@ -450,7 +450,7 @@ local function chatFrame()
 end
 local function attachChannel()
     local frame = chatFrame()
-    if frame and frame.AddChannel then frame:AddChannel(ns.db.channel) end
+    if frame and frame.AddChannel then pcall(frame.AddChannel,frame,ns.db.channel) end
 end
 
 function T:JoinChannel()
@@ -500,14 +500,34 @@ function T:RequestRefresh()
     return true
 end
 
-function T:FlushChat()
+function T:FlushChat(automatic)
     local draft, id = self.pendingChat, connectedChannel()
     if not draft or not id or draft.channel ~= ns.db.channel then return false end
+    if automatic then
+        -- Rejoining can take long enough for the player to start a whisper.
+        -- Leave that editor untouched and offer manual recovery instead.
+        local get=ChatFrameUtil and ChatFrameUtil.GetActiveWindow or ChatEdit_GetActiveWindow
+        local active=ACTIVE_CHAT_EDIT_BOX
+        if get then
+            local ok,box=pcall(get)
+            if not ok then return false end
+            active=box
+        end
+        if active then
+            draft.expired=true
+            ns:Print(L["Your draft has been saved. Use /loom to open it once connected."])
+            return false
+        end
+    end
     local prefix = "/" .. id .. " "
     local initial = prefix .. (ns.Emoji and ns.Emoji:Encode(draft.text, 255 - #prefix) or draft.text)
     local open = ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
-    if not open then ns:Print(L["WoW chat input is unavailable. Your draft has been saved."]); return false end
-    local editor = open(initial, chatFrame())
+    local ok,editor=pcall(open,initial,chatFrame())
+    if not ok or editor==false then
+        draft.expired=true
+        ns:Print(L["WoW chat input is unavailable. Your draft has been saved."])
+        return false
+    end
     self.pendingChat = nil
     if ns.Emoji and ns.Emoji.OnDraft then ns.Emoji:OnDraft(editor, id) end
     return true
@@ -734,7 +754,7 @@ function T:Tick()
             if stamp >= self.pendingChat.expires then
                 self.pendingChat.expired = true
                 ns:Print(L["Your draft has been saved. Use /loom to open it once connected."])
-            else self:FlushChat() end
+            else self:FlushChat(true) end
         end
     end
 end

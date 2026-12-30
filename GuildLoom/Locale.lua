@@ -4,6 +4,7 @@ local _, ns = ...
 local translations = {}
 if GetLocale and GetLocale() == "deDE" then
     translations = {
+        ["Optional fallback if discovery fails. Add an online alliance member from each missing guild. Both players should add each other."] = "Falls die automatische Suche scheitert, füge ein aktives Allianzmitglied aus jeder fehlenden Gilde hinzu. Tragt euch gegenseitig ein.",
         -- Officer login alerts
         ["Play “Achtung!” on officer login"] = "„Achtung!“ bei Offiziers-Login",
         ["Preview sound"] = "Anhören",

@@ -68,15 +68,28 @@ function A:AttachChat()
     local frame=self:ChatFrame()
     if not frame or not frame.AddChannel or self.attaching then return end
     self.attaching=true
-    if self.lastFrame and self.lastFrame~=frame and self.lastFrame.RemoveChannel then
-        pcall(self.lastFrame.RemoveChannel,self.lastFrame,ns.db.channel)
+    local channels={ns.db.channel}
+    if ns.ChatGuard then
+        for _,id in ipairs({"group","trade"}) do
+            if ns.ChatGuard:Ready(id) then channels[#channels+1]=ns.ChatGuard:Channel(id) end
+        end
+    end
+    for _,channel in ipairs(channels) do
+        if self.lastFrame and self.lastFrame~=frame and self.lastFrame.RemoveChannel then
+            pcall(self.lastFrame.RemoveChannel,self.lastFrame,channel)
+        end
+        pcall(frame.AddChannel,frame,channel)
     end
     self.lastFrame=frame
-    pcall(frame.AddChannel,frame,ns.db.channel)
     self.attaching=nil
 end
 function A:SwitchTab(old)
     local prior=self.lastFrame or self:ChatFrame(old)
+    if ns.ChatGuard and old.channel==ns.db.channel then
+        self.lastFrame=prior
+        self:AttachChat()
+        return
+    end
     if prior and prior.RemoveChannel and (prior~=self:ChatFrame() or old.channel~=ns.db.channel) then
         pcall(prior.RemoveChannel,prior,old.channel)
     end
@@ -85,10 +98,12 @@ function A:SwitchTab(old)
 end
 
 function A:Diagnostics()
-    if not allowed("roster") then return {guilds={},fresh=0,total=0,online=0},false end
+    local joined=not ns.ChatGuard or ns.ChatGuard:Ready("all")
+    local channel=joined and GetChannelName and GetChannelName(ns.db.channel)
+    joined=plain(channel) and type(channel)=="number" and channel>0
+    if not allowed("roster") then return {guilds={},fresh=0,total=0,online=0},joined end
     local T=ns.Transport
     local age=now()
-    local joined=GetChannelName and GetChannelName(ns.db.channel)
     local summary=ns.Model:Summary(age)
     local _,own=ns.Features:Self()
     for _,row in ipairs(summary.guilds) do
@@ -110,7 +125,7 @@ function A:Diagnostics()
             elseif T.wasBlocked then row.link=L["Paused by WoW"] end
         end
     end
-    return summary,plain(joined) and type(joined)=="number" and joined>0
+    return summary,joined
 end
 function A:Repair()
     if ns.Access and not ns.Access:Active() then return nil,L["No active alliance access."] end

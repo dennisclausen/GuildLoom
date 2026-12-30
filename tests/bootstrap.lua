@@ -8,7 +8,10 @@ local function scenario(loggedIn, saved)
     env.IsLoggedIn=function() return loggedIn end
     env.GetBuildInfo=function() return "1.60.1","71619","Dec 21 2026",16001 end
     local frame = { events={},scripts={} }
-    function frame:RegisterEvent(event) self.events[event]=true end
+    function frame:RegisterEvent(event)
+        if event=="CHANNEL_ROSTER_UPDATE" then error("unsupported event") end
+        self.events[event]=true
+    end
     function frame:SetScript(event,fn) self.scripts[event]=fn end
     env.CreateFrame=function() return frame end
     local ns={}
@@ -50,6 +53,7 @@ do
     event("ADDON_LOADED","GuildLoom")
     check(ns.db and ns.UI.created==0,"configuration initializes before login")
     check(frame.events.CHAT_MSG_ADDON and frame.events.GUILD_ROSTER_UPDATE,"transport events registered")
+    check(frame.events.PLAYER_REGEN_ENABLED,"an unavailable channel event cannot break startup")
     event("PLAYER_LOGIN")
     event("PLAYER_LOGIN")
     check(ns.UI.created==1 and ns.Transport.started==1,"startup idempotent")
@@ -68,6 +72,16 @@ do
     check(ns.UI.toggled==1,"keybinding toggles main window")
     event("GUILD_ROSTER_UPDATE")
     check(ns.Transport.events[#ns.Transport.events]=="GUILD_ROSTER_UPDATE","event forwarded")
+    local n=#ns.Transport.events
+    event("PLAYER_GUILD_UPDATE","target")
+    event("PLAYER_FLAGS_CHANGED","party2")
+    event("CHAT_MSG_ADDON","OTHER")
+    check(#ns.Transport.events==n,"irrelevant unit changes and third-party packets skip the pipeline")
+    event("CHAT_MSG_ADDON",ns.PREFIX)
+    check(#ns.Transport.events==n+1,"GuildLoom packets still reach the transport")
+    ns.Welcome={Open=function(self) self.opened=true end}
+    env.SlashCmdList.GUILDLOOM("help")
+    check(ns.Welcome.opened,"English help opens the welcome guide")
     env.SlashCmdList.GUILDLOOMCHAT("Hallo")
     check(ns.Transport.chat=="Hallo","bund text preserved")
     env.SlashCmdList.GUILDLOOM("settings")

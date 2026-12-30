@@ -87,9 +87,11 @@ local function login(name,guild,account,roster,fullUI,locale,faction)
         return {RegisterEvent=function() end,SetScript=function(_,ev,fn) if ev=="OnEvent" then c.event=fn end end}
     end
     local ns=c.ns
-    for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","ChatGuard","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Alliance"}) do loadIn(module,e,ns) end
+    for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","ChatGuard","Emoji","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Alliance"}) do
+        if fullUI or module~="Emoji" then loadIn(module,e,ns) end
+    end
     if fullUI then
-        for _,module in ipairs({"UI","SuiteUI","AllianceUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
+        for _,module in ipairs({"UI","EmojiUI","SuiteUI","AllianceUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
     else
         ns.UI={Create=function() end,Toggle=function() c.main=true end,Refresh=function() end}
         ns.AccessUI={Open=function() c.prompt=true end,Refresh=function() end}
