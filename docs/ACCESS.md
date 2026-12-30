@@ -8,6 +8,8 @@ Without valid local credentials, GuildLoom does not start peer discovery, join n
 
 WoW saves `GuildLoomAccess` for the local account. The character that first redeems a member key or personal invitation becomes the main. Guildless alts on the same account in the same game environment then log in automatically. On a different computer without those SavedVariables, set up access again.
 
+The main chosen in [My profile](../README.md#my-profile) is a display preference. Changing it leaves the original membership, owner, delegation, blocks and local character links intact. A confirmed peer can supply its own display name and chosen main using an optional `N` message under the existing roster permissions. Treat these labels as self-reported. GuildLoom keeps other players' profiles in memory for their session. Previously displayed chat lines can remain in your chat history.
+
 On Forever, [realm names can be empty](https://wowforeveraddons.com/articles/realm-name-hotfix-addons-wow-forever). GuildLoom groups access by region, game mode and faction, in line with [AceDB's regional profile handling](https://github.com/WoWUIDev/Ace3/blob/master/AceDB-3.0/AceDB-3.0.lua#L251-L277). Use the [full character name](https://news.blizzard.com/en-us/article/24304161/create-a-name-of-your-own-in-wow-forever) including the space for invitations and contacts. Older named realms still use realm and faction. GuildLoom leaves profiles in their original environment and never imports access from another environment automatically.
 
 ## Who can see what

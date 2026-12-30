@@ -715,6 +715,7 @@ do
     fields.chatLabel:SetText("")
     check(previewHas("Raid"),"clearing the draft label previews the current network name")
     roster.settingsFallback:Hide()
+    assert(client.Access:SetProfile("Miri",player.full))
     roster:Toggle()
     for _,style in ipairs({"modern","classic"}) do
         client.db.style=style
@@ -725,10 +726,13 @@ do
             row.scripts.OnEnter(row)
             check(tooltip.visible and tooltip.owner==row and tooltip.title==player.full,
                 style.." roster and HUD tooltips preserve the full regional name")
-            local escaped=false
+            local escaped,displayName,main=false,false,false
             for _,line in ipairs(tooltip.lines) do
                 if line.wrap and line.text:find("Tank ||cffff0000ready||r",1,true) then escaped=true end
+                if line.text==string.format(client.L["Display name · %s"],"Miri") then displayName=true end
+                if line.text==string.format(client.L["Chosen main · %s"],player.full) then main=true end
             end
+            check(displayName and main,style.." player tooltips include both public profile fields")
             check(tooltip.lines[1].text=="stories" and escaped,style.." tooltip shows guild and escaped local note")
             row.scripts.OnLeave(row)
             check(not tooltip.visible,style.." leaving a player row hides the tooltip")

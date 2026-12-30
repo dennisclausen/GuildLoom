@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Player profiles on 1.5.0
+
+- [ ] Update both guilds from 1.4.0. Open **My profile** in English and **Mein Profil** in German. Save a display name with an umlaut, log in with a guildless alt, choose a main, reload and verify that the choice follows the account. Check **Reset**, **Cancel** and **Save** separately.
+- [ ] Exchange messages in WoW chat and EllesmereUI with channel shortening on and off. Check one gray level after the colon at 19 and 59, no level at 60, and no placeholder before a report arrives. Check the player link, item links, emoji and class colors. Compare normal guild chat.
+- [ ] In Classic and Modern, search for both names and the main. Check a long name in the roster and hover panel. Whisper and invite the real speaker. Clear the display name and verify the main appears only on alts.
+- [ ] Test a chat-only guest, disabled sharing, a blocked alt, an interrupted save and a 1.4.0 peer. Confirm access roles are unchanged and authorized 1.5.0 peers receive updates and clears after reconnecting.
+
 ## Compact HUD on 1.4.0
 
 - [ ] Update from 1.3.1 with a saved position and custom scale. Check the icon, count and incomplete-report warning in both styles. Hover, scroll over the rows and move away. Check the network name, levels, zones and opacity against bright and dark scenery.

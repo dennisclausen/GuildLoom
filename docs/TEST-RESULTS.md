@@ -1,3 +1,11 @@
+# 1.5.0 test results
+
+The [profile tests](../tests/profiles.lua) cover saving, clearing, switching characters, mixed languages, roster permissions and access roles. Two review findings have regression tests. Blocking a selected alt now removes it from the saved profile and open picker without discarding unsaved text. A clear that exhausts the immediate send retries waits for the next peer verification.
+
+The [interface tests](../tests/profile-ui.lua) cover both styles, both locales, the preview, character selection, search, real whisper targets and stale level data. The [chat tests](../tests/ellesmere.lua) check gray levels, player and item links, guild colors, moderation, unrelated rooms and hidden level values. A separate local simulation of the EllesmereUI Chat 10.2.8 engine passed 112 checks with default profiles and 112 more with a nickname and a level 19 speaker. The offline renderer checked 16 views across both themes and languages.
+
+Lua 5.1 passed 3,298 checks per language from source and again from the 38-file ZIP. Syntax checks covered 49 Lua files. All 889 translation keys, roster and hub benchmarks and 28 mixed-version upgrade cases through 1.4.0 passed. [Live verification on build 71619](IN-GAME-TESTS.md#player-profiles-on-150) remains pending.
+
 # 1.4.0 test results
 
 The [HUD tests](../tests/ui.lua) cover both styles, long network names, a five-digit count, missing reports, an editor already open at login, interrupted moves, a simulated combat pause, lock restoration and persistence across a profile reload. A separate [access test](../tests/access-ui.lua) keeps the HUD hidden for chat-only guests. The implementation uses editor callbacks and mouse events without an update loop.

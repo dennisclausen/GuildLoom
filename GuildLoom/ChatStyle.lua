@@ -75,17 +75,65 @@ local function latest(frame,text,eventSlot)
     end
 end
 
+function S:LevelText(level)
+    if not plain(level) or type(level)~="number" or not (level>=1 and level<60) or level~=math.floor(level) then return "" end
+    -- Forever tops out at 60 even if the account owns a newer expansion.
+    if GetMaxLevelForPlayerExpansion then
+        local ok,cap=pcall(GetMaxLevelForPlayerExpansion)
+        if ok and plain(cap) and type(cap)=="number" and cap>0 and level>=cap then return "" end
+    end
+    return "|cff999999("..level..")|r "
+end
+
+-- Only the first player link following the channel can be the sender.
+-- Leave its target, class-colored name and the original event untouched.
+local function decorateSender(text,afterChannelLink,sender)
+    local name=ns:CanonicalName(sender)
+    if not name then return text end
+    local channelEnd=text:find("|h",afterChannelLink,true)
+    local first=channelEnd and text:find("|H",channelEnd+2,true)
+    if not first then return text end
+    local target,label=text:match("^|Hplayer:([^:|]+)[^|]*|h%[()",first)
+    local linked=target and ns:CanonicalName(target)
+    if not linked or linked:lower()~=name:lower() then return text end
+    local close,last=text:find("]|h",label,true)
+    if not close then return text end
+
+    -- Blizzard can put a recent-ally icon between the link and the colon.
+    local after=text:match("^|r()",last+1) or last+1
+    after=text:match("^%s*|A:friendslist%-recentallies%-yellow:[^|]*|a()",after) or after
+    local body=text:match("^%s*:%s*()",after)
+    if body then
+        local prefix=S:LevelText(ns.Model:ChatLevel(name))
+        if prefix~="" then
+            local leading=text:sub(body,body+28):gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
+            if not leading:match("^%(%d+%)%s") then
+                local space=text:sub(body-1,body-1)==":" and " " or ""
+                text=text:sub(1,body-1)..space..prefix..text:sub(body)
+            end
+        end
+    end
+    local nickname,main=ns.Access:Profile(name)
+    local alias=ns.Model:ProfileLabel(name,nickname,main)
+    if plain(alias) and type(alias)=="string" and alias~="" and not alias:find("[%c|%[%]]")
+        and not text:sub(label,close-1):find(" · ",1,true) then
+        text=text:sub(1,label-1)..alias.." · "..text:sub(label)
+    end
+    return text
+end
+
 local channelLink="|Hchannel:channel:"
 -- Only touch an already accepted, formatted channel line. Do not replay
 -- messages, change chat settings or infer a room from a recycled number.
 local function decorate(frame,mirror,text,lineID)
-    if not ns.db or not ns.db.compactChat or not plain(text) or type(text)~="string"
+    if not ns.db or not plain(text) or type(text)~="string"
         or not plain(lineID) or type(lineID)~="number" or ns.ChatGuard:IsLocked() then return end
     local start=text:find("|H",1,true)
     if not start or text:sub(start,start+#channelLink-1)~=channelLink then return end
     local entry,data=latest(frame,text,4)
     local args=data and data[5]
-    if not plain(args) or type(args)~="table" or not plain(args[11]) or args[11]~=lineID then return end
+    if not plain(args) or type(args)~="table" or not plain(args[11]) or args[11]~=lineID
+        or not plain(args[1]) or not plain(args[2]) then return end
     local id,base=args[8],args[9]
     if not plain(base) or type(base)~="string" or base=="" then return end
     local room=ns.ChatGuard:JoinedRoom(id,base)
@@ -102,16 +150,21 @@ local function decorate(frame,mirror,text,lineID)
         copy,meta=latest(mirror,text,3)
         if not copy or not plain(meta[2]) or meta[2]~=lineID then return end
         local abbreviated=link.."["..id.."]|h"
-        if text:sub(start,start+#abbreviated-1)==abbreviated then
+        if ns.db.compactChat and text:sub(start,start+#abbreviated-1)==abbreviated then
             -- Put the color inside the link but outside its brackets. EUI's
             -- scrollback rebuild then preserves our label and the link ID.
             local label="|cff"..S:Color(room).."["..S:Label(room).."]|r"
             text=text:sub(1,start-1)..link..label.."|h"..text:sub(start+#abbreviated)
         end
     end
-    local r,g,b=guildColor()
-    entry.message,entry.r,entry.g,entry.b=text,r,g,b
-    if copy then copy.message,copy.r,copy.g,copy.b=text,r,g,b end
+    text=decorateSender(text,start+#link,args[2])
+    entry.message=text
+    if copy then copy.message=text end
+    if ns.db.compactChat then
+        local r,g,b=guildColor()
+        entry.r,entry.g,entry.b=r,g,b
+        if copy then copy.r,copy.g,copy.b=r,g,b end
+    end
 end
 
 -- The native and EUI AddMessage signatures carry different metadata.
@@ -156,7 +209,8 @@ local events={
     CHAT_MSG_CHANNEL_JOIN=true,CHAT_MSG_CHANNEL_LEAVE=true,
 }
 local function filter(frame,event,text,sender,language,display,other,flags,zone,id,base,...)
-    if not events[event] or not ns.db or not ns.db.compactChat or not plain(text)
+    if not events[event] or not ns.db or (not ns.db.compactChat and event~="CHAT_MSG_CHANNEL")
+        or not plain(text) or not plain(sender)
         or not plain(id) or not plain(base) or not plain(display) or type(text)~="string"
         or type(id)~="number" or id<=0 or type(display)~="string" or type(base)~="string"
         or base=="" then return false end
@@ -178,6 +232,7 @@ local function filter(frame,event,text,sender,language,display,other,flags,zone,
     end
     if not room then return false end
     if event=="CHAT_MSG_CHANNEL" then watchOutput(frame,base) end
+    if not ns.db.compactChat then return false end
     local name=guard.rooms[room].name
     return false,text,sender,language,channelDisplay(room,id,name),other,flags,zone,id,base,...
 end

@@ -159,7 +159,8 @@ SlashCmdList.GUILDLOOM = function(text)
     if started and ns.Welcome and (command=="welcome" or command=="setup" or command=="help" or command=="hilfe") then
         ns.Welcome:Open();return
     end
-    if started and (command=="access" or command=="zugang" or command=="profile") then ns.AccessUI:Open();return end
+    if started and (command=="access" or command=="zugang") then ns.AccessUI:Open();return end
+    if started and (command=="profile" or command=="profil") then ns.UI:OpenProfile();return end
     if not ready() then return end
     if command == "" or command == "show" then ns.UI:Toggle()
     elseif (command == "emoji" or command == "emojis") and ns.Emoji then ns.Emoji:Toggle()
@@ -178,7 +179,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print(L["HUD position and size reset."])
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|access|suite|rooms|emoji|games|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
+        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|suite|rooms|emoji|games|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
     end
 end
 SLASH_GUILDLOOMGROUP1="/loomgroup"

@@ -17,6 +17,8 @@ end
 local _,_,login=assert(loadfile("tests/access.lua"))("benchmark")
 local c=login("Mira North","stories",nil,nil,false,"enUS","Horde",nil,{region=3,pvp=true})
 local ns,e=c.ns,c.e
+local level=60
+e.UnitLevel=function() return level end
 assert(ns.Access:Create(ns.db.label,ns.db.guilds,ns.Crypto.SHA256("offline display fixture")))
 ns.db.chatLabel="GF"
 local event,filter,secret="CHAT_MSG_CHANNEL",nil,{}
@@ -42,10 +44,10 @@ local function deliver(f,opts)
     opts=opts or {}
     lineID=lineID+1
     local name=opts.name or c.channel
-    local a=pack("Blue item","Mira North","","7. "..name,nil,"",0,7,name,0,lineID,"Player-1",nil,false)
+    local a=pack(opts.text or "Blue item",opts.sender or "Mira North","","7. "..name,nil,"",0,7,name,0,lineID,"Player-1",nil,false)
     local result=pack(filter(f,event,unpack(a,1,a.n)))
     assert(not result[1],"native message suppressed")
-    local text=stamp..link.."["..(result[5] or a[4]).."]"..body
+    local text=stamp..link.."["..(result[5] or a[4]).."]"..(opts.body or body)
     f:AddMessage(text,1,.75,.75,57,nil,83,event,a,formatter)
     if f==cf then
         -- EUI shortens the stored hyperlink and sends its display copy to
@@ -107,6 +109,64 @@ check(mirror.hooks==1 and previous.hooks==1 and moved.message==mirror.latest.mes
     and moved.message==custom.message,"replacement display picked up without duplicate hooks")
 c.locked=true;unchanged({},"chat lockdown");c.locked=false
 ns.db.compactChat=false;unchanged({},"native names requested");ns.db.compactChat=true
+do
+    level=19
+    assert(ns.Access:SetProfile("Hansi",c.full))
+    local player="|Hplayer:Mira North:55:CHANNEL:7|h[|cff3fc7ebMira North|r]|h"
+    local display="|Hplayer:Mira North:55:CHANNEL:7|h[Hansi · |cff3fc7ebMira North|r]|h"
+    local payload="100% |cff0070dd|Hitem:1|h[Blue item]|h|r |Hplayer:Mira North|h[Mira North]|h"
+    local raw="|h "..player..": "..payload
+    local decorated="|h "..display..": |cff999999(19)|r "..payload
+    local function ends(line,suffix) return line.message:sub(-#suffix)==suffix end
+    local direct=deliver(native,{body=raw})
+    check(ends(direct,decorated) and direct.extraData[5][2]==c.full and direct.extraData[5][1]=="Blue item",
+        "native sender gains alias and gray level without rewriting names, links or event args")
+    local line=deliver(cf,{body=raw,sender=c.full.."-Hidden"})
+    check(ends(line,decorated) and line.message==mirror.latest.message and line.message:find("[GF]",1,true),
+        "Ellesmere agrees with native hit zones even with a hidden realm suffix")
+    check(ends(deliver(cf,{body=decorated}),decorated),"replayed decorations never duplicate")
+    check(ends(deliver(cf,{body=raw,full=true}),decorated),"abbreviation off preserves the player ornaments")
+    ns.db.compactChat=false
+    local unstyled=deliver(cf,{body=raw})
+    check(unstyled.message==stamp..link.."[7]"..decorated and unstyled.r==1 and mirror.latest.r==1,
+        "player choices are independent of short channel names and guild tint")
+    local late=frame()
+    check(ends(deliver(late,{body=raw}),decorated) and late.hooks==1,"native observer installs even with compact labels off")
+    ns.db.compactChat=true
+    check(ends(deliver(cf,{body=raw,sender="Someone Else"}),raw),"link and event sender must match")
+    unchanged({name="General"},"world chat never gets a profile or level")
+    unchanged({sender=secret},"protected sender")
+    unchanged({text=secret},"protected body")
+    unchanged({mismatch=true},"profile skipped on mismatched line IDs")
+    e.C_ChatInfo.IsChatLineCensored=function() return true end
+    unchanged({},"profile skipped on censored messages")
+    e.C_ChatInfo.IsChatLineCensored=function() return false end
+    level=60
+    check(ends(deliver(cf,{body=raw}),"|h "..display..": "..payload),"an alias survives reaching the cap")
+    level=secret
+    check(ends(deliver(cf,{body=raw}),"|h "..display..": "..payload),"a protected unit level is never compared or displayed")
+    assert(ns.Access:SetProfile("",c.full))
+    level=5
+    local icon=" |A:friendslist-recentallies-yellow:11:11|a"
+    local withIcon="|h "..player..icon..": "
+    check(ends(deliver(cf,{body=withIcon..payload}),withIcon.."|cff999999(5)|r "..payload),
+        "same-character main stays implicit and a recent ally icon stays before the colon")
+    assert(ns.Model:Replace("ZDF Fernsehgarten",{{name="Lina Oak",class="MAGE",level=6,status="ONLINE",zone="Durotar"}},
+        "Reporter",e.GetTime(),"remote"))
+    local remote="|h |Hplayer:Lina Oak|h[Lina Oak]|h: "
+    local originalProfile=ns.Access.Profile
+    ns.Access.Profile=function(self,name)
+        if name=="Lina Oak" then return nil,"Mira North" end
+        return originalProfile(self,name)
+    end
+    check(ends(deliver(cf,{sender="Lina Oak",body=remote..payload}),
+        "|h |Hplayer:Lina Oak|h[Mira North · Lina Oak]|h: |cff999999(6)|r "..payload),
+        "a remote main label keeps the speaking alt's name, level and whisper target")
+    ns.Access.Profile=originalProfile
+    ns.db.shareRoster=false
+    check(ends(deliver(cf,{sender="Lina Oak",body=remote..payload}),remote..payload),"no remote level with sharing off")
+    ns.db.shareRoster=true
+end
 ns.ChatGuard.rooms.all.failed=true;unchanged({},"unavailable room")
 check(e.ChatTypeInfo.CHANNEL7.r==1 and e.ChatTypeInfo.CHANNEL7.g==.75,"no global channel recoloring")
 print("Ellesmere chat: "..checks.." checks passed")

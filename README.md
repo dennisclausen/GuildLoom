@@ -3,9 +3,11 @@
 
 GuildLoom connects guilds in the same region, game mode and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default guild network, **G‘schichten aus dem Fernsehgarten**, includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 
-[Download GuildLoom 1.4.0](https://github.com/dennisclausen/guildloom/releases/download/v1.4.0/GuildLoom-1.4.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
+[Download GuildLoom 1.5.0](https://github.com/dennisclausen/guildloom/releases/download/v1.5.0/GuildLoom-1.5.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.4.0** targets WoW Forever 1.60.1, build 71619, interface 16001. The [HUD](#roster-and-hud) now starts compact, dims until hovered and can be moved in Edit Mode. [Live verification](docs/IN-GAME-TESTS.md#compact-hud-on-140) is pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
+**Version 1.5.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Network chat shows levels below 60. Open [My profile](#my-profile) to choose your display name and main. [Live verification](docs/IN-GAME-TESTS.md#player-profiles-on-150) is pending.
+
+GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
 ![Modern roster with the navigation sidebar and two guilds](docs/modern-roster.png)
 
@@ -13,9 +15,9 @@ The roster and [welcome guide](docs/modern-guide.png) are offline previews with 
 
 ## Install or update
 
-1. Download **GuildLoom-1.4.0.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
+1. Download **GuildLoom-1.5.0.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
-3. **Updating from 0.4 through 1.3.1** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
+3. **Updating from 0.4 through 1.4.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up an invite-only network. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
 
 Two internal Lua modules have new filenames in 1.2.0. Replace the whole addon folder. Your network keeps its name, keys and members. If you have already joined, skip setup.
@@ -97,12 +99,13 @@ Type `/loom Hello` or `/bund Hello` and press Enter to run the command. The nati
 | `/guildloom emoji` | `/guildloom emojis` | Show or hide the emoji picker |
 | `/guildloom welcome` | `/guildloom help`, `/guildloom setup`, `/guildloom hilfe` | Open or replay the welcome guide |
 | `/guildloom access` | `/guildloom zugang` | Join, create, invite, manage members, rotate keys or leave |
+| `/guildloom profile` | `/guildloom profil` | Choose your display name and main, or open Access if you have yet to join |
 
 Use `/guildloom` alone to toggle the roster. Add one of these subcommands after it.
 
 | Subcommand | Action |
 | --- | --- |
-| `settings` | Edit your local display name, chat label, contacts, sharing, HUD and style |
+| `settings` | Edit the local network name, chat label, contacts, sharing, HUD and style |
 | `privacy` | Configure sending and receiving by guild and category, then click **Save** |
 | `diagnose` | Pick a chat tab, check channel membership and roster age, or reconnect |
 | `suite` | Open the network hub with all twelve sections |
@@ -112,6 +115,20 @@ Use `/guildloom` alone to toggle the roster. Add one of these subcommands after 
 | `stats` | Compare online counts, average levels, AFK/DND and activity by zone |
 | `status`, `connect`, `refresh` | Print connection status, reconnect or request fresh data |
 | `reset` | Restore HUD position and scale by the minimap |
+
+### My profile
+
+Open **My profile** in the roster or settings, or enter `/guildloom profile`. You can still open **Access** from this window or directly with `/guildloom access`.
+
+1. Pick an optional display name of up to 20 characters. Leaving it blank shows your chosen main alongside your alts. With both fields blank you see only the actual character.
+2. Select your main. The list includes the character that joined the network and your own logins since updating. Log in once with a missing character in this network. Guests can select only their invited character.
+3. Check the preview and click **Save**. Your choice follows your characters on this local account in the network. To clear both fields, click **Reset** and **Save**.
+
+![Offline preview of My profile with a nickname, selected main and level 19 chat line](docs/player-profile.png)
+
+For example, `[GF] [Hansi · Mira North]: (19) Hi!` shows Mira's current level in gray. At 60, or without recent level data, the message starts directly after the colon. This applies to new GuildLoom chat lines in WoW and EllesmereUI. Clicking the player link still targets Mira North. Normal guild chat stays unchanged.
+
+Both players need 1.5.0 or later and permission to exchange roster data to see shared profiles. Chat-only guests can personalize their own view. Search the roster by display name, character or main. Hover over a row to see the full names. Other players choose their own labels. Use the actual character name for invitations and access decisions.
 
 ### Chat emoji
 
