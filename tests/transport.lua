@@ -838,4 +838,31 @@ do
     check(ok==nil and type(message)=="string","preview reports a missing native audio API")
 end
 
+do
+    local world=worldNew(false)
+    local a=world:Add("Me","stories",{row("Me")})
+    local t,ns=a.ns.Transport,a.ns
+    local retries=0
+    ns.ChatGuard={Retry=function() retries=retries+1 end}
+    a.delayJoin=true
+    world:Start()
+    t:OpenChat("Draft")
+    t:Reconfigure()
+    world:Advance(5)
+    check(retries==0,"automatic channel recovery must respect the previous refusal")
+    t:Connect()
+    check(retries==1,"the manual reconnect control requests exactly one fresh channel attempt")
+    t:OnEvent("GUILD_ROSTER_UPDATE")
+    local baseline=ns.Model.snapshots.stories
+    t:OnEvent("GUILD_ROSTER_UPDATE")
+    check(baseline==ns.Model.snapshots.stories,"duplicate same-frame roster notifications do not rebuild the UI")
+    a.roster[1].level=42
+    t:OnEvent("GUILD_ROSTER_UPDATE")
+    check(ns.Model.snapshots.stories.rows[1].level==42,"genuine same-frame roster changes still apply")
+    local inspected=false
+    a.env.issecretvalue=function(value) if value=="WHISPER" then inspected=true;return true end end
+    t:Receive(packet(a,"H",{"ZDF Fernsehgarten","0.8.0","0","Q"}),"WHISPER","Other")
+    check(inspected and not next(t.inbound),"a protected distribution is ignored before routing")
+end
+
 print("Transport integration: " .. checks .. " assertions passed")
