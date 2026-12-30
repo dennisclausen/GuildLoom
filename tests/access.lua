@@ -114,8 +114,8 @@ local function login(name,guild,account,roster,fullUI,locale,faction,legacyMinor
         return {RegisterEvent=function() end,SetScript=function(_,ev,fn) if ev=="OnEvent" then c.event=fn end end}
     end
     local ns=c.ns
-    for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","ChatGuard","Emoji","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Network"}) do
-        local unavailable=legacyMinor and ((module=="OfficerAlerts" and legacyMinor<8) or (module=="Locale" and legacyMinor==4))
+    for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","ChatGuard","Emoji","ChatStyle","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Network"}) do
+        local unavailable=legacyMinor and (module=="ChatStyle" or (module=="OfficerAlerts" and legacyMinor<8) or (module=="Locale" and legacyMinor==4))
         if not unavailable and (fullUI or module~="Emoji") then loadIn(legacyMinor and module=="Network" and "Alliance" or module,e,ns) end
     end
     if fullUI then

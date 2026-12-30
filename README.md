@@ -3,9 +3,9 @@
 
 GuildLoom connects guilds in the same region, game mode and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default guild network, **G‘schichten aus dem Fernsehgarten**, includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 
-[Download GuildLoom 1.2.1](https://github.com/dennisclausen/guildloom/releases/download/v1.2.1/GuildLoom-1.2.1.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
+[Download GuildLoom 1.3.0](https://github.com/dennisclausen/guildloom/releases/download/v1.3.0/GuildLoom-1.3.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.2.1** targets WoW Forever 1.60.1, build 71619, interface 16001. This patch fixes native chat drafts, channel visibility and player tooltips. [Live verification](docs/IN-GAME-TESTS.md#native-chat-and-tooltips-on-121) is pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
+**Version 1.3.0** targets WoW Forever 1.60.1, build 71619, interface 16001. This release adds [short native chat labels](#chat-and-commands) and a live settings preview. [Live verification](docs/IN-GAME-TESTS.md#compact-chat-on-130) is pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
 ![Modern roster with the navigation sidebar and two guilds](docs/modern-roster.png)
 
@@ -13,9 +13,9 @@ The roster and [welcome guide](docs/modern-guide.png) are offline previews with 
 
 ## Install or update
 
-1. Download **GuildLoom-1.2.1.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
+1. Download **GuildLoom-1.3.0.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
-3. **Updating from 0.4 through 1.2.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
+3. **Updating from 0.4 through 1.2.1** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up an invite-only network. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
 
 Two internal Lua modules have new filenames in 1.2.0. Replace the whole addon folder. Your network keeps its name, keys and members. If you have already joined, skip setup.
@@ -75,6 +75,14 @@ Use the shortcuts at the end of the guide to open the roster, start a chat draft
 
 ## Chat and commands
 
+![Modern chat preview showing the network, group and trade labels and native input](docs/chat-preview.png)
+
+This offline preview uses sample messages. The channel name follows your GuildLoom style. Your chat UI controls the background, font, player colors and message text. WoW assigns each channel number.
+
+Open `/guildloom settings` to preview a personal **Chat label** of up to 16 characters, then click **Save**. Leave it blank for **G‘schichten** on the default network. Other networks use their short name or **Loom** (**Bund** in German). Group and trade labels include a topic. Turn off **Short channel names** to restore WoW's original labels and notices.
+
+These settings only change your local display. The technical channel name remains available under **Chat & status**. When GuildLoom sets the channel password as owner, it filters the immediate confirmation for your character. Errors and other players' changes remain visible.
+
 Type `/loom Hello` or `/bund Hello` and press Enter to run the command. The native chat editor reopens with **Hello** in the network channel. Check the destination and press Enter again to send. Your guild chat stays separate. The original commands work on every client, including existing macros.
 
 **Chat connected** means GuildLoom has joined the channel. The **Peers** counter tracks confirmed addon connections separately. You can open a draft with zero peers. If a whisper takes focus while the draft is opening, finish it and use `/bund` without text to recover the draft.
@@ -92,7 +100,7 @@ Use `/guildloom` alone to toggle the roster. Add one of these subcommands after 
 
 | Subcommand | Action |
 | --- | --- |
-| `settings` | Edit your local display name, contacts, sharing, HUD and style |
+| `settings` | Edit your local display name, chat label, contacts, sharing, HUD and style |
 | `privacy` | Configure sending and receiving by guild and category, then click **Save** |
 | `diagnose` | Pick a chat tab, check channel membership and roster age, or reconnect |
 | `suite` | Open the network hub with all twelve sections |

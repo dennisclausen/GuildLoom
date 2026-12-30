@@ -1069,7 +1069,7 @@ local function createSettings()
     title:SetText("GuildLoom")
     local intro = text(c, 12, "TOPLEFT", 18, -48, 590)
     intro:SetWordWrap(true)
-    intro:SetText(ns.Access and L["Your local display name and appearance are independent of your access settings. Manage membership and keys under Access. Never paste keys into chat."]
+    intro:SetText(ns.Access and L["Your invitation sets up guilds and channels. The network name and appearance apply only to you. Manage membership and keys under Access."]
         or L["Your local display name (up to 48 bytes) is independent of the connection. All guilds must use the same network ID, channel and guild list."])
     intro:SetHeight(36)
     panel.fields = {}
@@ -1077,18 +1077,35 @@ local function createSettings()
     fields.label = input(c, L["Network name"], 18, -96, 290, 28)
     fields.label:SetMaxLetters(48)
     fields.network = input(c, L["Network ID (e.g. stories-zdf)"], 326, -96, 290, 28)
-    fields.channel = input(c, L["Shared WoW channel"], 18, -158, 598, 28)
-    fields.guilds = input(c, L["Guilds – one name per line"], 18, -220, 290, 78, true)
-    fields.contacts = input(c, L["Contacts – one full name per line"], 326, ns.Access and -238 or -220, 290, ns.Access and 62 or 78, true)
-    local accessEntry
+    fields.channel = input(c, L["Shared WoW channel"], 326, -158, 290, 28)
+    fields.chatLabel = input(c, L["Chat label (up to 16 characters)"], 18, -158, 290, 28)
+    fields.chatLabel:SetMaxLetters(16)
+    local chatHint = text(c, 11, "TOPLEFT", 18, -209, ns.Access and 598 or 290)
+    chatHint:SetText(L["Leave blank for an automatic label. Only you see this change."])
+    chatHint:SetWordWrap(true)
+    chatHint:SetHeight(26)
+    fields.guilds = input(c, L["Guilds – one name per line"], 18, -238, 290, 62, true)
+    fields.contacts = input(c, L["Contacts – one full name per line"], 326, -238, 290, 62, true)
+    local accessEntry,previewTitle
     if ns.Access then
         accessEntry=button(c,L["Manage access"],290,326,-116,function() if ns.AccessUI then ns.AccessUI:Open() end end)
+        previewTitle=text(c,12,"TOPLEFT",326,-158,290)
+        previewTitle:SetText(L["Chat preview"])
         local contactsHint=text(c,11,"TOPLEFT",18,-238,290)
         contactsHint:SetWordWrap(true);contactsHint:SetHeight(82)
-        contactsHint:SetText(L["Optional fallback if discovery fails. Add an online network member from each missing guild. Both players should add each other."])
-        local accessHint=text(c,11,"TOPLEFT",18,-150,598)
-        accessHint:SetWordWrap(true);accessHint:SetHeight(84)
-        accessHint:SetText(L["Your invitation sets up the guilds and chat channels automatically. Use Manage access for invitations and membership.\n\nMissing a guild? Open Chat & status below to check the connection and the age of each roster."])
+        contactsHint:SetText(L["Missing a guild? Check Chat & status. You can also add an online member from that guild here. Both players should add each other."])
+    end
+    panel.chatPreview=text(c,12,"TOPLEFT",326,ns.Access and -178 or -209,290)
+    panel.chatPreview:SetHeight(ns.Access and 28 or 26)
+    local function previewChat()
+        if not fields.compactChat:GetChecked() then
+            panel.chatPreview:SetText(L["Using WoW channel names"])
+            return
+        end
+        local chat=ns.ChatStyle
+        local label=chat and chat:Label("all",fields.chatLabel:GetText(),fields.label:GetText()) or "GuildLoom"
+        local color=chat and chat:Color("all",panel.pendingStyle) or "37C5FF"
+        panel.chatPreview:SetText("[1. |cff"..color..safe(label).."|r] |cff3FC7EB[Mira]|r: "..L["Hi!"])
     end
     local hint = text(c, 11, "TOPLEFT", 18, -326, 598)
     hint:SetWordWrap(true)
@@ -1098,6 +1115,7 @@ local function createSettings()
     fields.style = button(c, L["Modern style"], 190, 18, -385, function(self)
         panel.pendingStyle = panel.pendingStyle == "classic" and "modern" or "classic"
         self.label:SetText(panel.pendingStyle == "classic" and L["Classic style"] or L["Modern style"])
+        previewChat()
     end)
     fields.scale = input(c, L["HUD scale (0.60–2.00)"], 326, -367, 290, 28)
     fields.hud = checkbox(c, L["Show HUD"], 18, -423)
@@ -1105,6 +1123,10 @@ local function createSettings()
     fields.shareRoster = checkbox(c, L["Enable network data sharing"], 18, -453)
     fields.hudDock = checkbox(c, L["Dock HUD by the minimap"], 326, -453)
     fields.chatEmoji = checkbox(c, L["Show emoji in GuildLoom chat"], 18, -483)
+    fields.compactChat = checkbox(c, L["Short channel names"], 326, -483)
+    fields.compactChat:SetScript("OnClick",function(self) self:Restyle();previewChat() end)
+    fields.chatLabel:SetScript("OnTextChanged",previewChat)
+    fields.label:SetScript("OnTextChanged",previewChat)
     fields.officerSound = checkbox(c, L["Play “Achtung!” on officer login"], 18, -513)
     fields.officerPreview = button(c, L["Preview sound"], 144, 326, -510, function()
         local ok, message
@@ -1142,6 +1164,8 @@ local function createSettings()
         candidate.locked = fields.locked:GetChecked() and true or false
         candidate.shareRoster = fields.shareRoster:GetChecked() and true or false
         candidate.chatEmoji = fields.chatEmoji:GetChecked() and true or false
+        candidate.compactChat = fields.compactChat:GetChecked() and true or false
+        candidate.chatLabel = fields.chatLabel:GetText()
         candidate.officerSound = fields.officerSound:GetChecked() and true or false
         candidate.hudAnchor = fields.hudDock:GetChecked() and "minimap" or "free"
         local applied, connectionChanged = ns:ApplyConfig(candidate)
@@ -1192,9 +1216,11 @@ local function createSettings()
         move(title,"TOPLEFT",c,wide and 54 or 18,-16)
         title:SetText(wide and "GuildLoom  /  "..L["Settings"] or "GuildLoom")
         title:SetFont(p.heading,wide and 19 or 22,"")
-        for _,label in ipairs({intro,hint,soundHint,explanation}) do
+        for _,label in ipairs({intro,hint,chatHint,soundHint,explanation}) do
             label:SetTextColor(unpack(wide and p.muted or p.text))
         end
+        if previewTitle then previewTitle:SetTextColor(unpack(wide and p.accent or p.text)) end
+        previewChat()
         for _,field in pairs(fields) do
             if field.Restyle then field:Restyle() end
             if field.container then
@@ -1220,6 +1246,8 @@ local function createSettings()
         fields.locked:SetChecked(ns.db.locked)
         fields.shareRoster:SetChecked(ns.db.shareRoster)
         fields.chatEmoji:SetChecked(ns.db.chatEmoji)
+        fields.compactChat:SetChecked(ns.db.compactChat ~= false)
+        fields.chatLabel:SetText(ns.db.chatLabel or "")
         fields.officerSound:SetChecked(ns.db.officerSound ~= false)
         fields.hudDock:SetChecked(ns.db.hudAnchor=="minimap")
         panel.pendingStyle = ns.db.style

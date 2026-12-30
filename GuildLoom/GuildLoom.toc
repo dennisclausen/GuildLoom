@@ -4,7 +4,7 @@
 ## Notes: Shared chat, online roster and hover HUD for guild networks.
 ## Notes-deDE: Gemeinsamer Gildenchat, Online-Übersicht und Hover-HUD für Gildenverbünde.
 ## Author: Dennis Clausen
-## Version: 1.2.1
+## Version: 1.3.0
 ## SavedVariables: GuildLoomDB, GuildLoomRecovery, GuildLoomData, GuildLoomPersonal, GuildLoomAccess
 ## X-Category: Guild
 ## X-Target-Build: 71619
@@ -16,6 +16,7 @@ Crypto.lua
 Access.lua
 ChatGuard.lua
 Emoji.lua
+ChatStyle.lua
 Protocol.lua
 Model.lua
 RosterSync.lua

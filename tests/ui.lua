@@ -277,6 +277,26 @@ do
     local calls,before=0,connects
     local function click(button) button.scripts.OnClick(button) end
     local function reopen() panel:Hide();panel:Show() end
+    local compact,label=fields.compactChat,fields.chatLabel
+    check(compact:GetChecked() and label:GetText()=="" and panel.chatPreview:GetText()~="",
+        "compact labels default to automatic in clients without a chat renderer")
+    check(compact.point[5]==fields.chatEmoji.point[5] and compact.point[4]>fields.chatEmoji.point[4]+fields.chatEmoji.label.point[4]+fields.chatEmoji.label.width,
+        "compact names and emoji have separate controls in the same row")
+    local originalChannel=ns.db.channel
+    label:SetText("Gärtner")
+    compact:SetChecked(false);click(compact)
+    check(panel.chatPreview:GetText()==ns.L["Using WoW channel names"] and ns.db.compactChat and ns.db.chatLabel=="",
+        "disabling the preview does not apply the changes")
+    click(save);reopen()
+    check(not compact:GetChecked() and label:GetText()=="Gärtner" and ns.db.chatLabel=="Gärtner" and ns.db.chatEmoji,
+        "saved custom labels survive a disabled compact display and stay independent of emoji")
+    compact:SetChecked(true);click(compact)
+    label:SetText("bad|label");click(save)
+    check(not ns.db.compactChat and ns.db.chatLabel=="Gärtner" and panel.error:GetText()~="",
+        "invalid label keeps all saved appearance options")
+    label:SetText("");click(save);reopen()
+    check(compact:GetChecked() and label:GetText()=="" and ns.db.chatLabel=="" and ns.db.channel==originalChannel and connects==before,
+        "clearing the label restores automatic mode without changing channels or reconnecting")
     ns.OfficerAlerts={Preview=function() calls=calls+1;return true end}
     check(sound:GetChecked() and calls==0,"officer alerts are enabled by default without automatic previews")
     check(sound.label:GetText()==ns.L["Play “Achtung!” on officer login"] and preview.label:GetText()==ns.L["Preview sound"],
@@ -559,6 +579,28 @@ do
     world:Advance(5)
     assert(client.Model:SetNote(player.full,"Tank |cffff0000ready|r"))
     local roster=client.UI
+    roster:OpenSettings()
+    local settings=roster.settings
+    local preview,fields=settings.chatPreview,settings.fields
+    local function previewHas(label,style)
+        local color=client.ChatStyle:Color("all",style or settings.pendingStyle)
+        return preview:GetText():find("[1. |cff"..color..label.."|r]",1,true)
+    end
+    check(fields.chatLabel.maxLetters==16 and fields.chatLabel.container:IsShown() and not fields.channel.container:IsShown(),
+        "local chat label replaces the hidden channel address in settings")
+    check(previewHas("G‘schichten") and not preview:GetText():find(client.db.channel,1,true),
+        "automatic preview shows the local label and keeps the channel address private")
+    fields.label:SetText("Garden")
+    check(previewHas("Garden"),"network name edits refresh automatic labels")
+    fields.chatLabel:SetText("Blue")
+    fields.label:SetText("Raid")
+    check(previewHas("Blue") and client.db.chatLabel=="","custom label previews without saving")
+    player.click(fields.style)
+    check(settings.pendingStyle=="classic" and previewHas("Blue","classic")
+        and client.db.style=="modern","chat preview follows the pending style without changing the saved theme")
+    fields.chatLabel:SetText("")
+    check(previewHas("Raid"),"clearing the draft label previews the current network name")
+    roster.settingsFallback:Hide()
     roster:Toggle()
     for _,style in ipairs({"modern","classic"}) do
         client.db.style=style
