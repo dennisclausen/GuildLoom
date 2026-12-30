@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.1 – 2026-12-30
 
 - **GL-TOOLS, GL-UI** – Restore personal chat labels on new lines shortened to a number by EllesmereUI Chat 10.2.8. Keep WoW's channel targets and EllesmereUI's visible text aligned. Leave other chats and settings alone.
 - **GL-UI, GL-EMOJI** – Follow the player's WoW guild color for network chat, typed text and the settings preview. Retain class colors, item links, emoji and the separate group and trade label colors.

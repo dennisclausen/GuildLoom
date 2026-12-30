@@ -1,3 +1,11 @@
+# 1.3.1 test results
+
+The [display tests](../tests/ellesmere.lua) model a native chat frame and an EllesmereUI mirror. The tests cover the link target, player and item links, timestamp, custom guild RGB, display replacement, optional shortening, unrelated channels, message restrictions and mismatched line IDs.
+
+A separate local Lua 5.1 simulation used the unmodified [EllesmereUI Chat 10.2.8 abbreviation functions](https://github.com/EllesmereGaming/EllesmereUI/blob/v10.2.8/EllesmereUIChat/EllesmereUIChat_Engine.lua#L715-L757) and [display bridge](https://github.com/EllesmereGaming/EllesmereUI/blob/v10.2.8/EllesmereUIChat/EllesmereUIChat_Engine.lua#L1040-L1114) with mocked WoW frames. The 1.3.0 ZIP reproduced **[1]** and **[10]** with the channel color. The 1.3.1 ZIP passed 112 checks across both locales and both letter modes, including **[GF]**, the preset name and a live guild color change. EllesmereUI code is not bundled.
+
+Lua 5.1 passed 3,099 checks per language from source and again using the extracted ZIP. Node tests, the offline generator, 47 Lua syntax checks, 873 translation keys and 24 mixed-version upgrade cases passed. The package contains 38 runtime files. [Live verification](IN-GAME-TESTS.md#ellesmereui-chat-on-131) remains pending.
+
 # 1.3.0 test results
 
 Lua 5.1 passed 3,076 checks per locale from source and again from the extracted ZIP. Node tests, the offline generator, syntax checks for 46 Lua files and 873 translation keys passed. All 22 mixed-version upgrade cases passed, including 1.2.1 with each host role. The package contains 38 runtime files.
