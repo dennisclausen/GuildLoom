@@ -1,3 +1,9 @@
+# 1.5.1 test results
+
+The offline client reproduced the issue in the 1.5.0 ZIP by opening the hub from the roster. Both roots were visible, with controls from the two windows interleaved. The 1.5.1 ZIP left only the hub visible. The renderer checked 32 views across English, German, Classic and Modern with no layout warnings.
+
+The [navigation suite](../tests/windows.lua) passed 179 checks including the full roster → hub → sharing → access path, Back, unsaved drafts, native and standalone settings, blocked handoffs, raised dialogs and access loss. Lua 5.1 passed 3,479 checks in each language from source and again from the extracted 38-file ZIP. Syntax checks, 889 translation keys, 30 mixed-version upgrade cases through 1.5.0 and both EllesmereUI Chat simulations passed. [Live verification on build 71619](IN-GAME-TESTS.md#window-navigation-on-151) remains pending.
+
 # 1.5.0 test results
 
 The [profile tests](../tests/profiles.lua) cover saving, clearing, switching characters, mixed languages, roster permissions and access roles. Two review findings have regression tests. Blocking a selected alt now removes it from the saved profile and open picker without discarding unsaved text. A clear that exhausts the immediate send retries waits for the next peer verification.

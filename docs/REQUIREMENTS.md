@@ -1,5 +1,10 @@
 # GuildLoom requirements
 
+## Version 1.5.1
+
+- **GL-UI, GL-SUITE, GL-TOOLS** – Show one primary view at a time across the roster, hub, options, access, profile and settings. Preserve searches and in-progress forms on Back. Keep overlays above their owner.
+- **GL-UI, GL-ACCESS, GL-WELCOME** – Clear sensitive dialogs on handoff, keep the guide's own navigation and invalidate return paths on access loss.
+
 ## Version 1.5.0
 
 - **GL-TOOLS, GL-UI** – Show a known level below the cap in gray after the sender in network chat. Preserve the character link, class color, body, channel label and native guild chat in WoW and EllesmereUI.

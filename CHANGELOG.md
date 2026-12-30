@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.1 – 2026-12-30
 
 - **GL-UI, GL-SUITE, GL-TOOLS** – Switch between full windows without mixing their titles, buttons and forms. Use **Back** to return with your search, hub form or sharing draft intact. Closing a window leaves it closed.
 - **GL-UI, GL-ACCESS, GL-WELCOME** – Keep pop-ups above their owner, clear private invitation fields on exit and discard return paths when access ends. Hide the hub's form scrollbar when all fields fit.
