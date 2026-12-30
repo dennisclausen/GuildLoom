@@ -344,7 +344,7 @@ local function fullClient(w,name,guild)
     local c=w:Add(name,guild)
     c.env.GuildLoomData={schema=1,networks={}}
     c.env.GetGuildInfo=function() return c.guild,"Master",0 end
-    for _,m in ipairs({"Features","Community","Alliance"}) do loadIn("GuildLoom/"..m..".lua",c.env,c.ns) end
+    for _,m in ipairs({"Features","Community","Network"}) do loadIn("GuildLoom/"..m..".lua",c.env,c.ns) end
     assert(c.ns.Features:Start())
     return c
 end
@@ -432,14 +432,14 @@ do
     w:Link(a,b);w:Start()
     a.env.C_Map={GetBestMapForUnit=function() return 7 end,
         GetPlayerMapPosition=function() return {x=.153,y=.641} end}
-    check(a.ns.Alliance:SendPoint(true),"explicit help request publishes one point")
-    check(not a.ns.Alliance:SendPoint(false),"point rate limit")
+    check(a.ns.Network:SendPoint(true),"explicit help request publishes one point")
+    check(not a.ns.Network:SendPoint(false),"point rate limit")
     w:Advance(12)
-    local p=b.ns.Alliance:Points()[1]
+    local p=b.ns.Network:Points()[1]
     check(p and p.owner==a.full and p.help and p.x==153 and p.y==641,"temporary point arrives with scaled coordinates")
     check(#b.ns.Features:AllRecords()==0 and #a.ns.Features:AllRecords()==0,"no persisted location or replay record")
     w:Advance(110)
-    check(#b.ns.Alliance:Points()==0 and not b.ns.Alliance:Waypoint(p),"coordinates expire after 120 seconds")
+    check(#b.ns.Network:Points()==0 and not b.ns.Network:Waypoint(p),"coordinates expire after 120 seconds")
 end
 
 print("Services sync: "..checks.." assertions passed")

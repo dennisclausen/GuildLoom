@@ -56,7 +56,7 @@ local function client()
     local ns={}
     module("Locale",env,ns); module("Core",env,ns)
     ns.db=ns.Copy(ns.DEFAULTS)
-    ns.db.channel="AlliancePrivateC"
+    ns.db.channel="NetworkPrivateC"
     ns.Access={
         Active=function() return c.active end,
         Can=function(_,category) return c.rights[category]~=false end,
@@ -151,7 +151,7 @@ do
     g:Migrate()
     local prior=c.env.GuildLoomAccess.legacyChannels
     check(#prior==3 and c.channels.General==3 and not c.channels[prior[1]],"old subscriptions cleaned selectively")
-    c.active=true;c.ns.db.channel="AlliancePrivateD"
+    c.active=true;c.ns.db.channel="NetworkPrivateD"
     c.channels[prior[2]]=6;c.channels[prior[3]]=7
     g:Migrate()
     check(not c.channels[prior[2]] and not c.channels[prior[3]] and #c.leaves==3,"later characters drop both former topics")
@@ -165,7 +165,7 @@ do
     check(not g:Ready("all"),"an existing native subscription is not an authenticated join")
     check(g:Join("all") and #c.leaves==1 and #c.joins==1,"rejoin stale native sessions with credentials")
     g:OnEvent("CHANNEL_PASSWORD_REQUEST","other")
-    check(g:Ready("all"),"unrelated password requests do not disrupt the alliance")
+    check(g:Ready("all"),"unrelated password requests do not disrupt the network")
     g:OnEvent("CHANNEL_PASSWORD_REQUEST",c.ns.db.channel)
     check(not g:Ready("all") and not next(c.channels) and #c.drafts==0,"WoW password request is not an invitation to join publicly")
     g:Leave()
@@ -198,8 +198,8 @@ do
     g:Retry()
     check(g:Ready("all") and #c.leaves==0,"reconnect keeps healthy rooms")
     a:OnEvent("CHAT_MSG_CHANNEL","Other channel","Player",nil,nil,nil,nil,nil,c.id,"Trade")
-    check(#a:History("all")==0,"a reused channel number never attributes trade messages to alliance history")
-    module("Alliance",c.env,c.ns)
+    check(#a:History("all")==0,"a reused channel number never attributes trade messages to network history")
+    module("Network",c.env,c.ns)
     local primary,secondary={},{}
     local function tab(id,channels)
         return {GetID=function() return id end, AddChannel=function(_,name) channels[name]=true end,
@@ -207,14 +207,14 @@ do
     end
     c.env.ChatFrame1=tab(1,primary);c.env.ChatFrame2=tab(2,secondary)
     c.ns.db.chatTab=2
-    c.ns.Alliance:AttachChat()
+    c.ns.Network:AttachChat()
     check(a:OpenRoom("group","Test") and c.joins[3].frame==2 and secondary[a:Channel("group")],"topic respects chosen tab")
-    local old=c.ns.Copy(c.ns.db);c.ns.db.chatTab=1;c.ns.Alliance:SwitchTab(old)
+    local old=c.ns.Copy(c.ns.db);c.ns.db.chatTab=1;c.ns.Network:SwitchTab(old)
     check(primary[a:Channel("all")] and primary[a:Channel("group")] and not next(secondary),"all joined rooms move together")
     c.env.ChatFrameUtil.OpenChat=function() error("editor unavailable") end
     check(not a:OpenRoom("group","Test"),"unavailable native editor cannot cause a Lua error")
     c.rights.roster=false
-    local summary,joined=c.ns.Alliance:Diagnostics()
+    local summary,joined=c.ns.Network:Diagnostics()
     check(joined and #summary.guilds==0,"chat-only guest sees real connection status without roster access")
 end
 print("Chat guard: "..checks.." checks passed")

@@ -10,8 +10,8 @@ The team recorded the [requirements](REQUIREMENTS.md) before examining how the r
 | Shared chat | Dedicated channels and chat window, role-specific rooms, history, search and player interactions. | Use a shared WoW channel with native chat input and links. |
 | Data from partner guilds | Each guild elects one client to publish reports. | Report the guild roster, including members without the addon, through a compact snapshot protocol of our own. |
 | Forever connectivity | GUILD and WHISPER relays, bounded queues, deduplication, reconnection and expiry of incomplete transfers. | Use GUILD and WHISPER with dynamically discovered participants and optional contacts. |
-| UI integration | Docking for different guild windows, multiple Blizzard layouts and player tooltips. | Provide a compact HUD, a roster on hover, an alliance window and a native Settings category. |
-| Arbitrary guild names | The default project applies Olympus naming and access rules. | Allow a configurable guild list and alliance ID without product-specific privileges. |
+| UI integration | Docking for different guild windows, multiple Blizzard layouts and player tooltips. | Provide a compact HUD, a roster on hover, a roster window and a native Settings category. |
+| Arbitrary guild names | The default project applies Olympus naming and access rules. | Allow a configurable guild list and network ID without product-specific privileges. |
 | Two requested styles | Blizzard-style and HD layouts differ from the requested Classic and Modern themes. | Design both themes independently. Classic uses Blizzard borders. Modern uses flat panels and borders aligned to physical pixels. |
 
 Olympus also includes offices, recruitment, finances, maps and games for its own community. The initial GuildLoom scope excluded reproducing those features. See the [project description and Census features](https://github.com/dnl-gentile/olympus-addon/blob/d1b404ebe9b3af76591da80aa5f12e35426916f5/README.md).
@@ -26,10 +26,10 @@ These findings shaped GuildLoom's original design.
 
 - The shared chat channel carries only messages entered by players.
 - GUILD handles reporter election and distribution within a guild. WHISPER connects participating clients from different guilds.
-- A remote guild report relies on the sending client's claim about its origin. An alliance ID or an approved guild list alone cannot verify membership.
+- A remote guild report relies on the sending client's claim about its origin. A network ID or a list of approved guilds alone cannot verify membership.
 - Discovery has limits. Optional contacts let clients connect if they cannot find each other automatically.
 - The UI flags missing or stale reports. An unavailable reporter must never appear as a complete roster with zero players online.
-- Channel numbers can change. Resolve the current number by name, clear queues when the guild or alliance changes and assemble each transfer in full before displaying it.
+- Channel numbers can change. Resolve the current number by name, clear queues when the guild or network changes and assemble each transfer in full before displaying it.
 
 ## Rosters and character identities
 

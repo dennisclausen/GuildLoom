@@ -7,7 +7,7 @@ end
 local function client(locale)
     local ns,env={},setmetatable({},{__index=_G})
     env.GetLocale=locale and function() return locale end or false
-    for _,name in ipairs({"Locale","Core","Features","Community","Activities","Alliance"}) do
+    for _,name in ipairs({"Locale","Core","Features","Community","Activities","Network"}) do
         local path="GuildLoom/"..name..".lua"
         local chunk
         if setfenv then
@@ -29,6 +29,12 @@ for _,locale in ipairs({false,"enUS","enGB","frFR","esES","deDE"}) do
         check(ns.L[en]==(de and german or en),tostring(locale).." · "..en)
     end
     expect("Join","Beitreten")
+    expect("Guild Network","Gildenverbund")
+    expect("Join a network","Verbund beitreten")
+    expect("Create network","Verbund erstellen")
+    expect("Network roster","Online-Übersicht")
+    expect("Network chat","Verbundchat")
+    expect("Network options","Verbundoptionen")
     expect("Officer","Offizier")
     expect("Group finder","Gruppensuche")
     expect("Level","Stufe")
@@ -36,7 +42,7 @@ for _,locale in ipairs({false,"enUS","enGB","frFR","esES","deDE"}) do
     expect("Toggle the GuildLoom main window","GuildLoom-Hauptfenster öffnen / schließen")
     expect("Future untranslated text","Future untranslated text")
     check(ns.DEFAULTS.label=="G‘schichten aus dem Fernsehgarten" and ns.DEFAULTS.guilds[2]=="ZDF Fernsehgarten",
-        "alliance and guild names never follow the locale")
+        "network and guild names never follow the locale")
     local _,err=ns:ValidateConfig(false)
     check(err==(de and "Ungültige Einstellungen." or "Invalid settings."),"localized validation")
     local F=ns.Features
@@ -44,7 +50,7 @@ for _,locale in ipairs({false,"enUS","enGB","frFR","esES","deDE"}) do
     local _,line=F:FormatRecord({kind="CRAFT",fields={"Alchemy",recipe}})
     check(line==(de and recipe or "Recipes · Fire Oil / Frostöl"),"legacy recipe marker displays in client language")
     F.List=function() return {{owner="Cook",guild="stories",fields={"Alchemy",recipe}}} end
-    local results=ns.Alliance:RecipeRows("Frostöl")
+    local results=ns.Network:RecipeRows("Frostöl")
     check(#results==1 and results[1].text=="Frostöl" and not results[1].isLocal,"recipe content stays untouched")
     for _,fields in ipairs({{"Tic-tac-toe · Computer","Draw","9 moves · local game"},
                            {"Drei gewinnt · Computer","Unentschieden","9 Züge · lokale Partie"}}) do

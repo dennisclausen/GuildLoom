@@ -1,10 +1,10 @@
-# Closed alliances since 0.4.0
+# Invite-only guild networks since 0.4.0
 
 ## Getting access
 
-New players can use the [welcome guide](../README.md#first-login) or open `/guildloom access` to create or join an alliance, issue invitations or manage members. GuildLoom uses English by default. German clients (`deDE`) automatically show the German interface. Both `/guildloom zugang` and `/guildloom access` open the same window.
+New players can use the [welcome guide](../README.md#first-login) or open `/guildloom access` to create or join a guild network, issue invitations or manage members. GuildLoom uses English by default. German clients (`deDE`) automatically show the German interface. Both `/guildloom zugang` and `/guildloom access` open the same window.
 
-Without valid local credentials, GuildLoom does not start peer discovery, join alliance chat or request a roster. To redeem a personal invitation, the locked client can send a confirmation request directly to the issuer. Closing the guide while waiting invalidates the local request. This cannot undo a redemption already recorded by the issuer. GuildLoom leaves any old public channels as each affected character logs in.
+Without valid local credentials, GuildLoom does not start peer discovery, join network chat or request a roster. To redeem a personal invitation, the locked client can send a confirmation request directly to the issuer. Closing the guide while waiting invalidates the local request. This cannot undo a redemption already recorded by the issuer. GuildLoom leaves any old public channels as each affected character logs in.
 
 WoW saves `GuildLoomAccess` for the local account. The character that first redeems a member key or personal invitation becomes the main. Guildless alts on the same account in the same game environment then log in automatically. On a different computer without those SavedVariables, set up access again.
 
@@ -40,13 +40,13 @@ The HMAC and SHA-256 code uses a Lua 5.1 subset of [pure_lua_SHA, version 12](ht
 ## Rotating the key
 
 1. As the administrator, open **Access → Rotate key** and enter a new random master key. This creates a new network ID and new chat rooms.
-2. Connected, verified members receive a notification. Old invitations cannot grant access to the new alliance. Issue fresh invitations to the remaining members and deliver them privately.
-3. Anyone who still sees the previous alliance must select **Leave** before joining the new one.
+2. Connected, verified members receive a notification. Old invitations cannot grant access to the new network. Issue fresh invitations to the remaining members and deliver them privately.
+3. Anyone who still sees the previous network must select **Leave** before joining the new one.
 
 Copies of earlier data can remain in the old network, and some participants may still be connected to it.
 
 ## Verification
 
-The offline tests load production modules with simulated game APIs. [tests/access.lua](../tests/access.lua) covers login, initial setup, switching between a main and an alt, expired and used invitations, guest permissions, role management, reconnecting after a missed logout and key rotation. Separate UI, chat and alliance hub tests cover the related workflows.
+The offline tests load production modules with simulated game APIs. [tests/access.lua](../tests/access.lua) covers login, initial setup, switching between a main and an alt, expired and used invitations, guest permissions, role management, reconnecting after a missed logout and key rotation. Separate UI, chat and network hub tests cover the related workflows.
 
 Live testing in Forever is still required. A [player report about rejoining custom channels](https://us.forums.blizzard.com/en/wow/t/wow-forever-custom-chat-channels-with-passwords-cant-be-rejoined-if-everyone-leaves/2403383) concerns a different ruleset. Behavior on EU PvP remains unverified. The [in-game checklist](IN-GAME-TESTS.md) includes a dedicated test for rejoining after everyone logs out.

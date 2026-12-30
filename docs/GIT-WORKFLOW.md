@@ -4,7 +4,7 @@ GuildLoom uses Semantic Versioning and Conventional Commits. The release path is
 
 ## Versioning
 
-Version 1.0.0 defines the compatibility surface as documented commands and aliases, the main binding, saved profile upgrades and access to GL4 alliances. Use 1.0.1 for compatible fixes and 1.1.0 for compatible new features. Removing a public command, invalidating valid memberships or requiring an incompatible migration needs a major release, migration notes, `!` and a `BREAKING CHANGE:` footer. Internal Lua modules and visual layout may change.
+Version 1.0.0 defines the compatibility surface as documented commands and aliases, the main binding, saved profile upgrades and access to GL4 networks. Use 1.0.1 for compatible fixes and 1.1.0 for compatible new features. Removing a public command, invalidating valid memberships or requiring an incompatible migration needs a major release, migration notes, `!` and a `BREAKING CHANGE:` footer. Internal Lua modules and visual layout may change.
 
 The TOC, Core, package metadata, lockfile and changelog must agree. Change the protocol and SavedVariables versions only when their formats require it. A change to a display label alone does not require either.
 
@@ -38,9 +38,9 @@ Tests: tests/ui.lua, tests/locale.lua
 | GL-WELCOME | First login, tour, preferences, join and create paths, replay and deferral | `tests/welcome.lua`, `tests/access.lua`, `tests/access-ui.lua` |
 | GL-ACCESS | Credentials, account access, alts, guests, roles and protected chat | `tests/access.lua`, `tests/access-ui.lua`, `tests/chatguard.lua`, `tests/access-services.lua`, `scripts/test-generator.mjs` |
 | GL-AUTO | Discovery, reconnection, bounded transport, roster exchange, chat drafts | `tests/transport.lua`, `scripts/benchmark.lua`, `scripts/closed-benchmark.lua` |
-| GL-PRIVACY | Per-guild sharing and local data boundaries | `tests/services.lua`, `tests/features.lua`, `tests/alliance.lua` |
+| GL-PRIVACY | Per-guild sharing and local data boundaries | `tests/services.lua`, `tests/features.lua`, `tests/network.lua` |
 | GL-COMMUNITY | Groups, events, sign-ups, polls and applications | `tests/features.lua`, `tests/services.lua`, `tests/suite-ui.lua` |
-| GL-TOOLS | Commands, diagnostics, chat tabs, recipes, map and invitations | `tests/alliance.lua`, `tests/alliance-ui.lua`, `tests/bootstrap.lua` |
+| GL-TOOLS | Commands, diagnostics, chat tabs, recipes, map and invitations | `tests/network.lua`, `tests/network-ui.lua`, `tests/bootstrap.lua` |
 | GL-SUITE | Hub actions, ownership and permissions | `tests/suite-ui.lua`, `tests/services.lua` |
 | GL-UI | English defaults, German clients, Classic and Modern styles, HUD and roster | `tests/ui.lua`, `tests/locale.lua`, `scripts/check-locales.mjs` |
 | GL-KEY | Key binding registration and main window toggle | `tests/bootstrap.lua`, `scripts/verify-release.mjs` and an in-game key binding check |

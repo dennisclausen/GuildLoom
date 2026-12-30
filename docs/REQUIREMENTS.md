@@ -19,7 +19,7 @@ The [review](REVIEW-1.0.0.md) covers the evidence and pending live checks.
 
 ## Version 0.7.0
 
-**GL-EMOJI** adds optional emoji to active alliance, group finder and trade chat. Provide a visual picker, text shortcuts and supported Unicode input. Keep the existing editor, permissions and explicit Enter action. Preserve native links, other channels and searchable history. Default to enabled on both new and existing installations. Store only the preference. The [chat guide](../README.md#chat-emoji) lists the supported codes.
+**GL-EMOJI** adds optional emoji to active network, group finder and trade chat. Provide a visual picker, text shortcuts and supported Unicode input. Keep the existing editor, permissions and explicit Enter action. Preserve native links, other channels and searchable history. Default to enabled on both new and existing installations. Store only the preference. The [chat guide](../README.md#chat-emoji) lists the supported codes.
 
 ## Version 0.6.0
 
@@ -27,9 +27,9 @@ The [review](REVIEW-1.0.0.md) covers the evidence and pending live checks.
 
 - **First login.** Open the guide automatically on the first unconfigured login for each local WoW account, realm and faction. Respect existing credentials, including those used by guildless alts. Choosing to continue later suppresses the automatic guide across character changes, `/reload` and restarts within that scope.
 - **Manual entry.** Open the guide with `/guildloom welcome`, `/guildloom setup` or `/guildloom hilfe`. Offer a welcome button in Settings. Keep `/guildloom access` available for direct access management. Replaying the guide must preserve active credentials, membership and permissions.
-- **Guided choices.** Introduce alliance chat, the online roster and hover HUD. Offer separate paths for joining an existing alliance and creating one. Let players select Classic or Modern and review data sharing before connecting. Apply the same English default and automatic German localization as the rest of the addon.
-- **Access and privacy.** Use the existing masked access forms and GL-ACCESS checks. Do not copy secrets into guide text, logs or guide preferences. A pending personal or guest invitation must wait for the issuer's confirmation. A failed or canceled request must never unlock alliance features. Offer the creator an optional first invitation step.
-- **After setup.** Provide shortcuts to the roster, chat, alliance hub and configuration. Honor role and guest restrictions. Opening chat leaves sending to the player. Keep controls reachable on small screens in both styles.
+- **Guided choices.** Introduce network chat, the online roster and hover HUD. Offer separate paths for joining an existing network and creating one. Let players select Classic or Modern and review data sharing before connecting. Apply the same English default and automatic German localization as the rest of the addon.
+- **Access and privacy.** Use the existing masked access forms and GL-ACCESS checks. Do not copy secrets into guide text, logs or guide preferences. A pending personal or guest invitation must wait for the issuer's confirmation. A failed or canceled request must never unlock network features. Offer the creator an optional first invitation step.
+- **After setup.** Provide shortcuts to the roster, chat, network hub and configuration. Honor role and guest restrictions. Opening chat leaves sending to the player. Keep controls reachable on small screens in both styles.
 
 The [first-login guide](../README.md#first-login) explains the player workflow. The [in-game checklist](IN-GAME-TESTS.md) covers setup, upgrades, role restrictions, language and replay.
 
@@ -37,13 +37,13 @@ The [first-login guide](../README.md#first-login) explains the player workflow. 
 
 GuildLoom uses English in its code, documentation and default interface. German WoW clients (`deDE`) automatically use the German interface. All other clients use English, including when a translation is missing. Both Classic and Modern follow the client language.
 
-- **GL-UI** covers the roster, hover HUD, settings, access management, alliance hub, messages and keybinding. Test both languages and both styles.
+- **GL-UI** covers the roster, hover HUD, settings, access management, network hub, messages and keybinding. Test both languages and both styles.
 - **GL-TOOLS** covers the English commands `/loom`, `/loomgroup`, `/loomtrade` and `/guildloom access`. Keep `/bund`, `/bundgruppe`, `/bundhandel` and `/guildloom zugang` available for existing users and macros. The offline key generator is `KeyGenerator.html`.
-- **GL-ACCESS** continues to apply across languages. Keep credentials, protocol values, saved identifiers and permissions independent of the client language. Preserve alliance and guild names, character names and player-written text.
+- **GL-ACCESS** continues to apply across languages. Keep credentials, protocol values, saved identifiers and permissions independent of the client language. Preserve network and guild names, character names and player-written text.
 
 ## Version 0.4.0
 
-The [access rules](ACCESS.md) and [user guide](../README.md) describe the closed alliance. **GL-ACCESS** retired automatic enrollment, public chat channels, GL1 profile imports, `GUILD` relays and forwarding on behalf of other authors. The [in-game checklist](IN-GAME-TESTS.md) covers members, alts and guests.
+The [access rules](ACCESS.md) and [user guide](../README.md) describe the invite-only guild network. **GL-ACCESS** retired automatic enrollment, public chat channels, GL1 profile imports, `GUILD` relays and forwarding on behalf of other authors. The [in-game checklist](IN-GAME-TESTS.md) covers members, alts and guests.
 
 ## Original requirements through 0.3
 
@@ -52,7 +52,7 @@ This archive records the design as of December 30, 2026. The first draft predate
 ### Confirmed decisions
 
 - Target WoW Forever 1.60.1, build **71619**, interface **16001**, as reported by the user through `GetBuildInfo()`.
-- Use a separate alliance chat through `/bund`. Never mirror `/g` automatically.
+- Use `/bund` for network chat. Never mirror `/g` automatically.
 - Name the addon **GuildLoom** and host it at `dennisclausen/guildloom`. The user initially requested a private repository and made it public on December 30, 2026 for guild feedback.
 - Send presence through `GUILD` and `WHISPER`. The reference review found that Forever’s public `CHANNEL` addon transport was unreliable. Use native WoW chat for public text.
 - Share the full roster of visible online members by default. Each guild needs one reachable reporter. Users can disable sharing and configure fallback contacts when scanning the channel roster misses a peer.
@@ -60,7 +60,7 @@ This archive records the design as of December 30, 2026. The first draft predate
 
 ### Purpose and limits
 
-Several independent guilds should be able to form a social alliance while keeping their WoW guilds intact. The initial configuration connects `stories` and `ZDF Fernsehgarten`. Users can choose the number of guilds, their names and the alliance name.
+Guilds should be able to form a network while keeping their WoW memberships and ranks. The initial configuration connects `stories` and `ZDF Fernsehgarten`. Users can choose the number of guilds, their names and the network name.
 
 The addon cannot merge guilds on the server, fetch arbitrary guild rosters or bypass chat, realm or faction rules. Players in other guilds need to report their own presence or have a trusted member of their guild report it. The connection status must make coverage and gaps visible.
 
@@ -68,11 +68,11 @@ The addon cannot merge guilds on the server, fetch arbitrary guild rosters or by
 
 The 0.2 expansion added more of the reference addon's features, an automatic Horde EU PvP preset, a Modern style matching the supplied charcoal UI, a configurable shortcut for the main window and a simple release process using Conventional Commits, SemVer and traceable requirements. The [feature matrix](FEATURE-MATRIX.md) lists the delivered features and gaps. Full parity remained out of scope for 0.2. The [Git workflow](GIT-WORKFLOW.md) maps requirement IDs to tests.
 
-1. **Alliance setup.** Configure the alliance name, shared channel and any number of guilds. Provide a preset for the two initial guilds. Keep guild-specific exceptions out of the protocol. All clients must agree on the configuration and account for realm and faction.
+1. **Guild network setup.** Configure the network name, shared channel and any number of guilds. Provide a preset for the two initial guilds. Keep guild-specific exceptions out of the protocol. All clients must agree on the configuration and account for realm and faction.
 2. **Shared chat.** Use a dedicated WoW channel with `/bund`, the native text box, chat links and familiar player interactions. Any future guild-chat relay would require explicit opt-in, loop prevention and clear disclosure to recipients.
 3. **Online roster.** Identify characters by name and realm. Show guild, level, class, zone and online, AFK or DND status. Merge local guild data with reports from other guilds. Expire stale presence and remove entries on offline or logout notifications. Show source and age so users can judge coverage.
-4. **Compact HUD.** Show the online count and connection status. Support dragging, locking, scaling and hiding. On hover, show a readable list with level, class, guild and zone. Left-click opens the alliance window and right-click opens settings. Preserve position and preferences across `/reload`.
-5. **Main window.** Provide a sensible sort order, search by name, guild or zone and a guild filter. Support whispers and invitations through allowed WoW actions. For large alliances, render a limited number of rows and allow scrolling.
+4. **Compact HUD.** Show the online count and connection status. Support dragging, locking, scaling and hiding. On hover, show a readable list with level, class, guild and zone. Left-click opens the roster window and right-click opens settings. Preserve position and preferences across `/reload`.
+5. **Main window.** Provide a sensible sort order, search by name, guild or zone and a guild filter. Support whispers and invitations through allowed WoW actions. For large guild networks, render a limited number of rows and allow scrolling.
 6. **Two visual styles.** Classic uses Blizzard fonts, tooltip or dialog frames and warm accents. Modern uses flat dark surfaces, clear typography, thin physical-pixel borders and precise scaling. Create original visuals. Apply the selected style consistently to the HUD, windows and settings.
 7. **WoW integration.** Include chat integration, slash-command help, a Blizzard Settings category and a practical default HUD position. Playing requires no companion app or external service.
 
@@ -81,7 +81,7 @@ The 0.2 expansion added more of the reference addon's features, an automatic Hor
 - Use a shared public custom channel for normal chat and an addon prefix on a suitable transport for presence, subject to Forever API support. Separate transport from presentation so client-specific code can change independently.
 - Version the protocol. Check packet sizes and contents, assign unique IDs, stagger initial heartbeats, expire stale data, rate-limit traffic and bound queues. Never execute incoming Lua or use `loadstring`.
 - The initial proposal covered self-reported presence only. The decision to share entire online guild rosters moved reporter election, optional sharing, bounded atomic transfers and visible freshness into 0.1. A stale report cannot establish complete coverage of a remote guild.
-- The sending client supplies guild affiliation. An allowlist and alliance ID help prevent accidental mixing. Neither proves membership. Channel passwords alone cannot reliably authorize a participant.
+- The sending client supplies guild affiliation. An allowlist and network ID help prevent accidental mixing. Neither proves membership. Channel passwords alone cannot reliably authorize a participant.
 - Players without the addon can use public channel chat and may appear in a native guild roster. Document that they cannot report their own presence through GuildLoom.
 - Reconnect after login, reload, channel loss and configuration changes. If WoW blocks traffic in an instance, show the restriction and let presence expire normally.
 - Avoid automatic guild invitations, unsolicited messages to unrelated players, global chat suppression and automatic forwarding of officer chat.
@@ -89,7 +89,7 @@ The 0.2 expansion added more of the reference addon's features, an automatic Hor
 ### Configuration and maintenance
 
 - Use account-wide SavedVariables with a schema version. Fill missing defaults conservatively. Never persist an online state across sessions.
-- Allow users to edit guilds, channel, alliance name, visual style, HUD lock and scale and reset the HUD. Validate the entire configuration before applying it.
+- Allow users to edit guilds, channel, network name, visual style, HUD lock and scale and reset the HUD. Validate the entire configuration before applying it.
 - Provide clear German copy and status messages, with a codebase ready for English. Avoid external runtime libraries.
 - Keep configuration, client compatibility, protocol, presence model, transport, chat and presentation modular. Track addon and protocol versions independently.
 - Use original names, assets, documentation and project history. Reuse reference code only where a license permits it and preserve all required notices. Implement features independently when licensing is unclear.

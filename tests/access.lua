@@ -114,12 +114,12 @@ local function login(name,guild,account,roster,fullUI,locale,faction,legacyMinor
         return {RegisterEvent=function() end,SetScript=function(_,ev,fn) if ev=="OnEvent" then c.event=fn end end}
     end
     local ns=c.ns
-    for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","ChatGuard","Emoji","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Alliance"}) do
+    for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","ChatGuard","Emoji","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Network"}) do
         local unavailable=legacyMinor and ((module=="OfficerAlerts" and legacyMinor<8) or (module=="Locale" and legacyMinor==4))
-        if not unavailable and (fullUI or module~="Emoji") then loadIn(module,e,ns) end
+        if not unavailable and (fullUI or module~="Emoji") then loadIn(legacyMinor and module=="Network" and "Alliance" or module,e,ns) end
     end
     if fullUI then
-        for _,module in ipairs({"UI","EmojiUI","SuiteUI","AllianceUI","MasterKeyUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
+        for _,module in ipairs({"UI","EmojiUI","SuiteUI","NetworkUI","MasterKeyUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
     else
         ns.UI={Create=function() end,Toggle=function() c.main=true end,Refresh=function() end}
         ns.AccessUI={Open=function() c.prompt=true end,Refresh=function() end}
@@ -279,7 +279,7 @@ client.click(client.ns.Welcome.done)
 world:Advance(10)
 check(client.ns.Access:Peer(main.full) and find(client,main.full),"real invite copy, join, handshake and roster")
 check(main.channel==client.channel and main.pw==client.pw and main.ns.db.label==client.ns.db.label,
-    "client locale is independent of alliance name and credentials")
+    "client locale is independent of network name and credentials")
 local note=assert(main.ns.Features:PostNotice("Schlüssel · Keep this text!"))
 world:Advance(10)
 check(client.ns.Features:Find(note.id).fields[1]=="Schlüssel · Keep this text!","shared player text is never translated")
@@ -319,7 +319,7 @@ do
     local stored=c:logout()
     local another=login("Other Faction","Guild B",stored,nil,false,nil,"Alliance")
     check(not another.ns.Access:Active(),"factions require separate memberships")
-    assert(another.ns.Access:Create("Other",{"Guild B"},crypto.SHA256("alliance profile")))
+    assert(another.ns.Access:Create("Other",{"Guild B"},crypto.SHA256("network profile")))
     check(#another.ns.db.contacts==0,"another network does not inherit contacts")
     local back=login("Privacy","stories",another:logout(),nil,true,nil,false)
     check(not back.ns.Access:Active() and not back.ns.AccessUI.window and not back.channel,"missing faction delays setup and all access")
@@ -448,4 +448,4 @@ do
         "world entry restores readiness without an automatic enrollment")
     late:logout()
 end
-print("Closed alliance: "..checks.." checks passed")
+print("Closed network: "..checks.." checks passed")

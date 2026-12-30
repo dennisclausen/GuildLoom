@@ -4,21 +4,28 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Modern and Classic on 1.2.0
+
+- [ ] With WoW closed, replace the old folder. On an existing profile check the name, access, chat command, shortcut, previously issued invitations and guildless alt after relogging.
+- [ ] In both languages check the roster, hover list, hub, network options, guide, generator and access forms. Confirm the full character name, guild name, level and zone align, including German umlauts. Keep all key values out of screenshots.
+- [ ] Toggle Modern and Classic while windows are open. Check the preview can be cancelled, indicators reset, the selected page stays usable and the sidebar disappears in Classic. Check UI scaling and a small display.
+- [ ] Try the sharing switches with a disposable profile. Check the active state, cancel, save and reconnect. Verify the controls reflect saved values.
+
 ## Forever setup on 1.1.1
 
-Use disposable test accounts and a test alliance. Keep all keys out of chat, screenshots and reports.
+Use disposable test accounts and a test guild network. Keep all keys out of chat, screenshots and reports.
 
-- [ ] On EU PvP Horde open `/guildloom access` and choose **Create alliance**. Test both a pasted key and **Generate in WoW**. Repeat in the guide.
+- [ ] On EU PvP Horde open `/guildloom access` and choose **Create network**. Test both a pasted key and **Generate in WoW**. Repeat in the guide.
 - [ ] With 64/64 characters, choose **Show key**. Check the selected text is readable and Ctrl+C copies all 64 characters. Check **Hide**, Escape, changing focus and closing the window clear the preview. Repeat for **Rotate key** without confirming a rotation. Test both styles.
-- [ ] Create the test alliance with a character in a listed guild. Check setup also works after waiting 25 seconds at login. If there is a delay, retry the same action once the character has entered the world. Record only the status text if blocked.
+- [ ] Create the test network with a character in a listed guild. Check setup also works after waiting 25 seconds at login. If there is a delay, retry the same action once the character has entered the world. Record only the status text if blocked.
 - [ ] Invite a second player by full name. Check two characters with the same first name appear separately. Confirm whispers, the HUD and chat work, then reconnect on a guildless alt. Check the guide stays closed and no new key is required.
 - [ ] Verify a different game mode or faction cannot reuse this membership. Check an existing membership on a named realm still loads in its original environment.
 
 ## Master key setup on 1.1.0
 
-- [ ] On a disposable alliance in both styles, open **Create alliance** and **Generate in WoW**. Confirm that nothing moves before Start, with a stationary pointer or outside the pad. Cancel and check the previous entry.
+- [ ] With a test network in each style, open **Create network** and **Generate in WoW**. Confirm that nothing moves before Start, with a stationary pointer or outside the pad. Cancel and check the previous entry.
 - [ ] Move in irregular loops. Apply the result and confirm it is masked. Check Show key, Ctrl+C, focus loss and Escape without recording secrets. Check that the ordinary external-key paste still works.
-- [ ] Create the alliance, join with a second account and test key rotation. Verify that generation alone never changes access and replacing an input resets any previous confirmation.
+- [ ] Create the network, join with a second account and test key rotation. Verify that generation alone never changes access and replacing an input resets any previous confirmation.
 
 ## First login on 1.0.1
 
@@ -28,7 +35,7 @@ Use disposable test accounts and a test alliance. Keep all keys out of chat, scr
 
 ## Start here for 1.0.0
 
-Use two accounts in different guilds and a disposable test alliance. Record timings and any errors without including keys or player lists.
+Use two accounts in different guilds and a temporary network. Record timings and any errors without including keys or player lists.
 
 - [ ] Install the release ZIP on a fresh client. Upgrade a second client with a saved membership. Check delayed login, `/guildloom help`, dismissal, a canceled invitation, one successful redemption and the first alt login.
 - [ ] Assign the main binding. Check **?** before the other guild reports, then verify both counts, filters, level, class, zone, hover scrolling and the saved HUD position on both screen sizes. Repeat with the usual UI addons.
@@ -54,24 +61,24 @@ Use the detailed checks below for follow-up. Unchecked items are pending, includ
 
 ## Welcome guide checks for 0.6.0 (GL-WELCOME)
 
-Use an isolated test alliance, disposable keys and at least two accounts. Keep real credentials and production SavedVariables out of these tests. The [first-login guide](../README.md#first-login) describes the expected player experience.
+Use an isolated test network, disposable keys and at least two accounts. Keep real credentials and production SavedVariables out of these tests. The [first-login guide](../README.md#first-login) describes the expected player experience.
 
-- [ ] Log in on a fresh account with no alliance configured. Confirm the guide opens once and introduces chat, the online roster and hover HUD. Before granting access, check that no alliance chat, roster sync or peer discovery starts. Changing style and sharing preferences alone must leave the account disconnected.
+- [ ] Log in on a fresh account with no network configured. Confirm the guide opens once and introduces chat, the online roster and hover HUD. Before granting access, check that no network chat, roster sync or peer discovery starts. Changing style and sharing preferences alone must leave the account disconnected.
 - [ ] Defer setup, run `/reload`, switch characters on the same realm and faction, then restart WoW. The guide should stay dismissed. Check a different unconfigured realm or faction and a separate local account. Each should have its own first login.
-- [ ] Reopen the guide with each of `/guildloom welcome`, `/guildloom setup` and `/guildloom hilfe` while signed out of the alliance. Verify that repeating the commands does not stack windows. Confirm that `/guildloom access` still opens access management directly.
+- [ ] Reopen the guide with each of `/guildloom welcome`, `/guildloom setup` and `/guildloom hilfe` while signed out of the network. Verify that repeating the commands does not stack windows. Confirm that `/guildloom access` still opens access management directly.
 - [ ] Choose to join, select a style and turn off sharing before entering a member key. Submit a malformed key and then a valid one on an eligible character. Check that the error is recoverable and only the valid submission grants access. Verify the chosen style and sharing state during the first connection and after `/reload`. Test with the other guild's client to distinguish your own outgoing reports from reports by other players.
-- [ ] Choose to create an alliance on a character in a listed guild. Check the name and guild list. Try an invalid master key, then create the alliance using a fresh key from `KeyGenerator.html`. Check the optional invitation step both ways in separate test setups. Skipping it should preserve the new alliance. Issuing an invitation should require a deliberate action.
+- [ ] Choose to create a network on a character in a listed guild. Check the name and guild list. Try an invalid master key, then create the network using a fresh key from `KeyGenerator.html`. Check the optional invitation step both ways in separate test setups. Skipping it should preserve the new network. Issuing an invitation should require a deliberate action.
 - [ ] Redeem personal and guest invitations with the issuer initially unavailable. Verify that waiting for confirmation never shows success or unlocks features. After a failed attempt, retry with the issuer online. A delayed valid reply should complete setup once. Check an expired invitation and the wrong character. Neither may activate access.
 - [ ] On a guest without roster or event permissions, open the final shortcuts and replay the guide. Confirm that no restricted roster, events, invitation tools or admin actions become available. Repeat with the optional guest permissions enabled. Switching to another character must not inherit guest access.
-- [ ] Test the final shortcuts with an authorized member. Verify the roster, native chat draft, alliance hub and configuration. Chat should only send after the player confirms. Replay the guide from Settings and from the three commands. Check that the same alliance, role, main character and credentials remain active, without a new key prompt.
+- [ ] Test the final shortcuts with an authorized member. Verify the roster, native chat draft, network hub and configuration. Chat should only send after the player confirms. Replay the guide from Settings and from the three commands. Check that the same network, role, main character and credentials remain active, without a new key prompt.
 - [ ] Upgrade a configured account from 0.5.0. Test the main and a guildless alt, including an alt as the first character after the update. Verify that neither is asked to set up an existing membership. Repeat after changing client language and after a full restart.
 - [ ] On English and `deDE` clients, inspect the introduction, path selection, sharing controls, access forms, pending and error states, invitation step and final shortcuts. Repeat in Classic and Modern at the usual UI scale and on a small viewport. Check label wrapping, input focus, navigation and access to every button without clipping or overlap.
 - [ ] With disposable keys, inspect the masked inputs, validation errors and transitions between the guide and access forms. Cancel or close, reopen and run `/reload`. Verify that keys stay out of guide summaries, chat, errors and guide preferences. Newly issued invitation text should appear only after explicit reveal. The [access guide](ACCESS.md) explains credential storage in SavedVariables. Do not attach raw settings files or unredacted screenshots to reports.
 
 ## Language checks for 0.5.0
 
-- [ ] Run one English and one German client on separate accounts. Record `GetLocale()` on each. Check that the addon description, access wizard, key binding, HUD, roster, settings, alliance options and hub use English on the English client and German on `deDE`. Check the English fallback on a third client locale when available.
-- [ ] Use **Access → Create alliance** on the English client and issue a test member key. Redeem it under **Zugang → Beitreten** on the German client. Verify that both see the same guild names, alliance name and player names. Check translated validation errors, roles, expiration dates, status messages and invitation controls in both styles.
+- [ ] Run one English and one German client on separate accounts. Record `GetLocale()` on each. Check that the addon description, access wizard, key binding, HUD, roster, settings, network options and hub use English on the English client and German on `deDE`. Check the English fallback on a third client locale when available.
+- [ ] Use **Access → Create network** on the English client and issue a test member key. Redeem it under **Zugang → Beitreten** on the German client. Verify that both see the same guild, network and player names. Check translated validation errors, roles, expiration dates, status messages and invitation controls in both styles.
 - [ ] Send a message using `/loom` on one client and `/bund` on the other. Check the pairs `/loomgroup` and `/bundgruppe`, `/loomtrade` and `/bundhandel`, and `/guildloom access` and `/guildloom zugang` on both clients. Each alias should open the same room or window as its counterpart.
 - [ ] Use a guildless alt and verify that the English roster shows **Alt** and the German roster shows **Twink**, both linked to the correct main. Send a group request and an event sign-up across languages. Verify that each client shows its own labels and keeps player-entered text intact.
 - [ ] Change the client language and restart using the same account, realm, faction and SavedVariables. Confirm that existing membership, custom labels, sharing settings and saved records survive. Repeat with an installation upgraded from 0.4.0.
@@ -80,22 +87,22 @@ Use an isolated test alliance, disposable keys and at least two accounts. Keep r
 ## Access checks introduced in 0.4.0
 
 - [ ] Test a fresh account and an upgrade from 0.3 with a public channel subscription. Without a key, only setup should open. Each character should leave its old subscriptions on login.
-- [ ] On the first account, open `KeyGenerator.html` locally and generate a new key. Use **Access → Create alliance**. Verify the spelling and spacing of both guild names. Use test keys only.
+- [ ] On the first account, open `KeyGenerator.html` locally and generate a new key. Use **Access → Create network**. Verify the spelling and spacing of both guild names. Use test keys only.
 - [ ] On a second account, enter a member key once. Check the connection, hover panel and full roster. Switch to a guildless alt on the same account. The other player should see the alt, main, level and shared zone. The alt must not report a guild roster.
 - [ ] Use an unauthorized test account to check roster isolation and the native password prompt for all three test rooms. Repeat after all participants have logged out. An open room or a passwordless join is a failure. Keep test chat free of private information.
 - [ ] Redeem a personal invitation on the named character with the issuer online. Try a different character, a second redemption and expired guest access. Each must fail. Check guest roster and event permissions independently.
 - [ ] As the administrator, appoint an officer and later revoke the role. As the officer, test invitations and blocks. Verify that members, alts and guests lack management permissions. Check that native guild permissions remain independent.
 - [ ] Pause sharing and resume it. Verify the selected peers and chat windows after instance restrictions, zone changes, chat window changes, a UI reload and another login.
-- [ ] Rotate the key only in the test alliance. Old credentials must not grant access to the new alliance. Both guilds should reconnect after entering new keys.
+- [ ] Rotate the key only in the test network. Old credentials must not grant access to the new network. Both guilds should reconnect after entering new keys.
 - [ ] Test both Classic and Modern on the target display. Check masking, copying, canceling, closing and reopening. Keys should stay hidden unless explicitly revealed.
 
 ## Earlier verification plans
 
-The following archive documents earlier behavior. Where a step conflicts with closed alliances, follow the [access rules introduced in 0.4.0](ACCESS.md). In particular, public joins, GL1 imports and relaying records through a third party belong to the older versions.
+The following archive documents earlier behavior. Where a step conflicts with invite-only guild networks, follow the [access rules introduced in 0.4.0](ACCESS.md). In particular, public joins, GL1 imports and relaying records through a third party belong to the older versions.
 
 ### Additional checks for 0.3.0
 
-- [ ] Check the channel list on two accounts using the same profile. Under **Chat & status**, select the guild tab on the right. Alliance messages should reach it after `/reload`, a lost connection and a successful rejoin. Other channels should remain unchanged. Test item links and press Enter to send a draft.
+- [ ] Check the channel list on two accounts using the same profile. Under **Chat & status**, select the guild tab on the right. Network messages should reach it after `/reload`, a lost connection and a successful rejoin. Other channels should remain unchanged. Test item links and press Enter to send a draft.
 - [ ] Set up a third guild with a code. Invalid input and an edited preview should never apply automatically. Chat tab preferences and notes stay local.
 - [ ] Disable zone and roster sharing independently for each guild and direction. The blocked fields should stay absent on the tested route after a reporter change. Use fictional applications, notes and ledger entries only. Older versions could redistribute previously received content, and other guild clients can report independently.
 - [ ] Check the other client before and after a relog. Applications, decisions, ledger entries, private notes, main associations and favorites must stay local. Keep group requests and polls within the permitted audience.
@@ -108,7 +115,7 @@ The following archive documents earlier behavior. Where a step conflicts with cl
 ### Basic setup
 
 - Use two actual clients on different accounts. Start with one character in `stories` and one in `ZDF Fernsehgarten`, on the same realm and faction.
-- Use the same GuildLoom build, alliance ID, guild list and channel on both clients.
+- Use the same GuildLoom build, network ID, guild list and channel on both clients.
 - Keep at least one additional player without GuildLoom online in each guild to test local roster reporting.
 - Enable Lua errors in the client's script error settings. Record exact errors and stack traces.
 - First disable other addons, then repeat with the UI configuration the players normally use.
@@ -118,13 +125,13 @@ The following archive documents earlier behavior. Where a step conflicts with cl
 - [ ] Check for Lua errors on login, logout and `/reload`.
 - [ ] With addon data exchange disabled, the normal `/bund` channel should remain usable. Sharing controls must make clear that its messages were public in this version.
 - [ ] Check that SavedVariables and the HUD position survive both a UI reload and a full restart.
-- [ ] On a fresh install and after upgrading the unchanged default alliance, check the full name “G‘schichten aus dem Fernsehgarten” on the HUD, hover panel, main window and alliance hub. The online count must remain separately readable at different HUD scales in Modern and Classic.
-- [ ] Under `/guildloom settings`, change only **Alliance name** and save. This client should update immediately and retain the new name after `/reload`. The second client should keep its own display name. Check that shared chat, presence and existing records are still available.
-- [ ] Verify that a custom name survives an update. Test changes to the channel, alliance ID, guild list, contacts and roster sharing.
+- [ ] On a fresh install and after upgrading the unchanged default network, check the full name “G‘schichten aus dem Fernsehgarten” on the HUD, hover panel, main window and network hub. The online count must remain separately readable at different HUD scales in Modern and Classic.
+- [ ] Under `/guildloom settings`, change only **Network name** and save. This client should update immediately and retain the new name after `/reload`. The second client should keep its own display name. Check that shared chat, presence and existing records are still available.
+- [ ] Verify that a custom name survives an update. Test changes to the channel, network ID, guild list, contacts and roster sharing.
 - [ ] Invalid input should show a clear message and leave the last valid configuration in place.
-- [ ] Switching guilds or alliance profiles should remove old remote data and pending transfers.
+- [ ] Switching guilds or network profiles should remove old remote data and pending transfers.
 
-### Native alliance chat
+### Native network chat
 
 - [ ] `/guildloom connect` joins the expected channel.
 - [ ] `/bund` opens native chat input for the current channel.
@@ -148,14 +155,14 @@ The following archive documents earlier behavior. Where a step conflicts with cl
 - [ ] Repeat reload or reconnect ten times. Check for duplicate characters, repeated messages or uncontrolled packet loops.
 - [ ] Test automatic discovery in the shared channel. Then test a connection without discovery, using reciprocal `Name-Realm` contacts.
 - [ ] An offline or unreachable contact should produce an understandable status. Normal whispers and their error messages should still work.
-- [ ] Messages from clients with another alliance ID or an unlisted guild should leave the roster unchanged.
+- [ ] Messages from clients with a different network ID or an unlisted guild should leave the roster unchanged.
 - [ ] Check that characters with Forever surnames, spaces and realm suffixes remain distinct and can receive whispers.
 
 ### HUD and styles
 
 - [ ] Check the online count and connection status on the HUD.
 - [ ] Hover to view names, levels and zones. Long lists should remain readable and close cleanly when the pointer leaves.
-- [ ] Left-click to open the alliance window, right-click for settings and press Escape to close the window.
+- [ ] Left-click to open the roster window, right-click for settings and press Escape to close the window.
 - [ ] Dragging should work only while unlocked. Test locking, scale, visibility and position reset.
 - [ ] Check for consistent Classic and Modern styles across the HUD, windows and settings.
 - [ ] Test at 100%, 80% and the player's usual UI scale. Look for clipped text and blurred Modern borders.
@@ -176,11 +183,11 @@ The following archive documents earlier behavior. Where a step conflicts with cl
 - [ ] Verify automatic login without configured contacts on Horde EU PvP with two guilds and a third client joining later.
 - [ ] Assign a key under **AddOns → GuildLoom**, toggle the main window and check that the binding survives a restart.
 - [ ] Compare Modern with existing charcoal windows. Check minimap docking, free positioning after dragging, scale and reset.
-- [ ] Use all 12 alliance hub sections in Classic and Modern. Check Offices, Chat rooms, Applications, Ledger, Map, Games, Notice board, Events, Crafting, Group finder, Requests and Polls. Also test the six alliance options for this version, Sharing, Chat & status, Invitation, Recipes, PvP & map and Activity. Keep draft input intact during background updates.
+- [ ] Use all 12 network hub sections in Classic and Modern. Check Offices, Chat rooms, Applications, Ledger, Map, Games, Notice board, Events, Crafting, Group finder, Requests and Polls. Also test the six network options for this version, Sharing, Chat & status, Invitation, Recipes, PvP & map and Activity. Keep draft input intact during background updates.
 - [ ] After losing rank or changing guilds, try editing or deleting roles and ledger entries for the former guild. These actions must fail.
 - [ ] Test an application, a deliberate decision and a separate native invitation. A status change must never trigger an invitation automatically.
 - [ ] Record known ledger amounts down to the last copper. Copy the CSV and check the displayed source. No gold should change hands.
-- [ ] Check topic rooms and native officer chat. Changing the alliance ID should leave the previous topic rooms.
+- [ ] Check topic rooms and native officer chat. After a network ID change, check that GuildLoom leaves the previous topic rooms.
 - [ ] Open a map for an unambiguous zone. Unknown or ambiguous zones should produce an error without opening a different zone's map.
 - [ ] Finish and restart a local game. Check the self-reported history. The game requires neither multiplayer nor stakes.
 - [ ] For this historical relay test, edit or delete a record explicitly shared with the public, take its author offline and have a late client catch up through a remaining gateway. Applications, decisions, ledger entries and personal data must stay local.

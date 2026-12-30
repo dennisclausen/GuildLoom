@@ -1,3 +1,11 @@
+# 1.2.0 test results
+
+Lua 5.1 passed 2,862 checks per locale in English and German from source and again using the extracted ZIP. Node tests, the offline generator and format checks for 863 translated strings passed. All 37 runtime files and license notices were packaged. The 18 named-realm upgrade cases covered alternating host roles from 0.4.0–0.8.0, 1.0.0, 1.0.1, 1.1.0 and 1.1.1.
+
+The EU PvP Horde simulation upgraded a 1.1.1 organizer and a member to 1.2.0 with empty realm strings. The organizer retained membership and administrative access. Both rosters synchronized during the mixed-version session. A guildless alt resumed the original membership. The previous invitation also worked for a new player.
+
+The offline frame renderer checked 37 views in both styles and both languages. The pass caught overlapping chat and connection actions, a missing HUD glyph and incorrect key generator coordinates. After fixes, all 148 views passed the approximate layout checks. These previews use mock clients. [Live verification](IN-GAME-TESTS.md#modern-and-classic-on-120) is pending.
+
 # 1.1.1 test results
 
 Lua 5.1 passed 2,802 checks per language in English and German, both from source and against the extracted ZIP. The Node suites, validation of 863 translation keys and offline generator tests passed. All 31 runtime files were packaged. The 16 mixed-version upgrade cases used named realms with alternating host roles from 0.4.0–0.8.0, 1.0.0, 1.0.1 and 1.1.0.
@@ -71,7 +79,7 @@ The local Lua 5.1 test runs several clients using GuildLoom's actual access, aut
 
 Each run of `lua5.1 scripts/closed-benchmark.lua` covered 300 simulated seconds. Once the rosters were complete, they stayed complete. At 75 seconds, the last player in the second guild changed zones. All timings start at the simulated game event. Network latency, throttling and the number of active addon clients can affect real-world results.
 
-`scripts/benchmark.lua` still tests the older transport in isolation. All results for closed alliances come from `scripts/closed-benchmark.lua`. [In-game testing](IN-GAME-TESTS.md) on build 71619 remains open.
+`scripts/benchmark.lua` still tests the older transport in isolation. All results for invite-only guild networks come from `scripts/closed-benchmark.lua`. [In-game testing](IN-GAME-TESTS.md) on build 71619 remains open.
 
 # 0.3.0 offline tests
 
@@ -114,7 +122,7 @@ On December 30, 2026, **599 checks and assertions passed** on Windows using Node
 | Startup, events and key bindings | 15 |
 | Feature logic, permissions, persistence, rooms, map and game | 184 |
 | Suite synchronization, paging and reconnection | 84 |
-| Alliance hub and forms | 46 |
+| Network hub and forms | 46 |
 
 Regression tests and follow-up checks closed the findings in [the 0.2 review](REVIEW-0.2.md). New cases covered permissions after switching guilds, corrupt schema values, history retention when the guild list changes, full room identity, error reporting for unknown maps, confirmed peers and every legal sequence of human moves in the local game.
 

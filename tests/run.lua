@@ -15,7 +15,7 @@ check(ns.db.guilds[1] == "stories" and ns.db.guilds[2] == "ZDF Fernsehgarten","s
 do
     local name = "G‘schichten aus dem Fernsehgarten"
     local previous = "Gschichten aus dem Fernsehgarten"
-    check(ns.db.label == name and GuildLoomDB.label == name,"fresh install has the alliance name")
+    check(ns.db.label == name and GuildLoomDB.label == name,"fresh install has the network name")
     check(name:sub(2,4)==string.char(226,128,152),"use U+2018 after G")
     local function upgrade(old)
         GuildLoomDB = old
@@ -48,7 +48,7 @@ do
     check(upgrade({schema=1,label="Gildenbund",channel="OtherChannel"})=="Gildenbund","preserve other channels")
     check(upgrade({schema=1,label="Gildenbund",network="other"})=="Gildenbund","preserve other networks")
     check(upgrade({schema=1,label="Gildenbund",guilds={"stories","Third"}})=="Gildenbund","preserve unrelated guilds")
-    check(upgrade({schema=1,guilds={"stories","ZDF Fernsehgarten","Third"}})==ns.L["Guild alliance"],"unnamed custom groups keep a generic label")
+    check(upgrade({schema=1,guilds={"stories","ZDF Fernsehgarten","Third"}})==ns.L["Guild Network"],"unnamed custom groups keep a generic label")
     check(upgrade({schema=1})==name,"missing label on the original preset")
     for _,bad in ipairs({"   ","Bad|text",string.rep("x",49)}) do
         local invalid=ns.Copy(ns.db);invalid.label=bad
@@ -137,7 +137,7 @@ dofile("tests/ui.lua")
 dofile("tests/bootstrap.lua")
 dofile("tests/features.lua")
 dofile("tests/services.lua")
-dofile("tests/alliance.lua")
+dofile("tests/network.lua")
 dofile("tests/suite-ui.lua")
 dofile("tests/chatguard.lua")
 dofile("tests/emoji.lua")

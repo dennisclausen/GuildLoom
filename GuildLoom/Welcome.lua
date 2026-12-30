@@ -93,6 +93,7 @@ function W:Go(step)
     v:InvalidateCode()
     for _,edit in ipairs(v.inputs) do edit:ClearFocus() end
     self.step = step
+    if step=="intro" then self.path=nil end
     v:Message(true,"")
     v:Refresh()
 end
@@ -106,7 +107,7 @@ end
 -- Optional reference. Each topic has a title and three short, actionable tips.
 local topics = {
     {L["Chat & channels"],
-        {L["Talk to the alliance"],L["Use /loom, /loomgroup or /loomtrade (with permission). Click the smiley to add emoji. Press Enter to send."]},
+        {L["Talk to the network"],L["Use /loom, /loomgroup or /loomtrade (with permission). Click the smiley to add emoji. Press Enter to send."]},
         {L["Keep guild chat separate"],L["GuildLoom never forwards /g. The officer room uses your own guild’s /o channel. WoW checks your guild rank there."]},
         {L["Missing a message?"],L["Open /guildloom diagnose to select a chat tab and check channel access. Use /guildloom connect to retry. Never post keys in chat."]}},
     {L["Roster & HUD"],
@@ -122,14 +123,14 @@ local topics = {
         {L["Map and PvP assistance"],L["Use /guildloom map to browse zones. Share a pin or call for help under /guildloom pvp. Pins expire after two minutes. Setting a waypoint replaces the old one."]},
         {L["Stats and games"],L["Compare guild activity with /guildloom stats. Play tic-tac-toe against the computer with /guildloom games. Game results follow your sharing settings."]}},
     {L["Access & privacy"],
-        {L["Membership and roles"],L["Admins and officers issue keys in /guildloom access. Guests have individual permissions. Alliance roles never grant WoW guild permissions."]},
+        {L["Membership and roles"],L["Admins and officers issue keys in /guildloom access. Guests have individual permissions. Network roles never grant WoW guild permissions."]},
         {L["Control your data"],L["Review sending and receiving per guild with /guildloom privacy. Applications, decisions and ledger entries stay local. The ledger never transfers gold."]},
         {L["Protect your keys"],L["Keep your master key, invitations and saved settings private. If a key leaks, the administrator should rotate it and issue new invitations."]}},
 }
 
 function W:Build(v,surface,label,button)
-    local f = v.window
-    self.pages,self.tints,self.strips = {},{},{}
+    local f = v.content
+    self.pages,self.tints,self.strips,self.features = {},{},{},{}
     local function panel(parent,x,y,width,height)
         local p=CreateFrame("Frame",nil,parent)
         p:SetSize(width,height)
@@ -161,13 +162,18 @@ function W:Build(v,surface,label,button)
     self.logo:SetSize(34,34)
     self.logo:SetPoint("TOPLEFT",22,-12)
     self.logo:SetTexture("Interface\\AddOns\\GuildLoom\\Media\\GuildLoom.tga")
-    caption(header,"GuildLoom",66,15,140,21,nil,"text")
-    caption(header,"v"..ns.VERSION,207,21,140,12,nil,"muted")
+    self.brand=caption(header,"GuildLoom",66,15,140,21,nil,"text")
+    self.version=caption(header,"v"..ns.VERSION,207,21,140,12,nil,"muted")
+    self.headline=caption(header,"",22,13,580,23,nil,"text")
     self.counter=caption(header,"",555,20,232,13,nil,"accent")
     self.counter:SetJustifyH("RIGHT")
     self.steps={}
     for i=1,5 do
-        self.steps[i]={text=caption(header,"",24,65,154,13),line=bar(header,24,91,154,3,"border")}
+        local item={text=caption(header,"",24,65,154,13),line=bar(header,24,91,154,3,"border")}
+        self.steps[i]=item
+        item.nav=button(header,"",0,0,180,function()
+            if item.destination then W:Go(item.destination) end
+        end)
     end
     local footer=panel(f,0,0,860,650)
     self.footer=footer
@@ -194,16 +200,18 @@ function W:Build(v,surface,label,button)
     end
 
     local intro=self.pages.intro
-    caption(intro,L["Welcome to GuildLoom"],24,0,810,28)
-    caption(intro,L["Connect guilds in your region, game mode and faction. Your guild and guild chat stay separate."],24,41,806,14,42,"muted")
-    local function feature(x,title,description)
-        bar(intro,x,99,3,57,"accent")
-        caption(intro,title,x+14,96,238,15,nil,"accent")
-        caption(intro,description,x+14,121,238,13,56)
+    intro.heading=caption(intro,L["Welcome to GuildLoom"],24,0,810,28)
+    intro.lead=caption(intro,L["Connect guilds in your region, game mode and faction. Your guild and guild chat stay separate."],24,41,806,14,42,"muted")
+    local function feature(icon,x,title,description)
+        local item={x=x,line=bar(intro,x,99,3,57,"accent")}
+        item.icon=ns.UI.Widgets.icon(intro,icon,21,"TOPLEFT",x,-94,ns.UI.Widgets.theme("modern").accent)
+        item.title=caption(intro,title,x+14,96,230,15,nil,"accent")
+        item.hint=caption(intro,description,x+14,121,238,13,56)
+        self.features[#self.features+1]=item
     end
-    feature(24,L["Alliance chat"],L["Use /loom to chat together. Press Enter to send."])
-    feature(300,L["Online roster"],L["Find players by guild, level, class or zone."])
-    feature(578,L["Hover HUD"],L["Hover by the minimap to see who is online."])
+    feature("chat",24,L["Network chat"],L["Use /loom to chat together. Press Enter to send."])
+    feature("roster",300,L["Online roster"],L["Find players by guild, level, class or zone."])
+    feature("online",578,L["Hover HUD"],L["Hover by the minimap to see who is online."])
     local function path(id,x,title,copy,action)
         local box=section(intro,x,189,396,185)
         caption(box,title,19,18,358,17,nil,"accent")
@@ -211,16 +219,16 @@ function W:Build(v,surface,label,button)
         W[id]=button(box,action,19,138,356,function() W.path=id;W:Go("options") end)
     end
     path("join",24,L["I have an invitation"],
-        L["Choose this if your guild already has an alliance. Ask an officer for a private invitation key if you need one."],
-        L["Join an alliance"])
-    path("create",440,L["I organize the alliance"],
-        L["Only one organizer should create the alliance. Choose the guilds, set a private master key and invite the others."],
-        L["Create alliance"])
+        L["Choose this if your guild already has a network. Ask an officer for a private invitation key if you need one."],
+        L["Join a network"])
+    path("create",440,L["I organize the network"],
+        L["Only one organizer should create the network. Choose the guilds, set a private master key and invite the others."],
+        L["Create network"])
     caption(intro,L["You can come back at any time with /guildloom welcome."],24,397,810,12,nil,"muted")
 
     local options=self.pages.options
-    caption(options,L["Make GuildLoom yours"],24,0,812,24)
-    caption(options,L["Preview a style and choose what to share. Your choices take effect only after setup succeeds."],24,38,807,14,43,"muted")
+    options.heading=caption(options,L["Make GuildLoom yours"],24,0,812,24)
+    options.lead=caption(options,L["Preview a style and choose what to share. Your choices take effect only after setup succeeds."],24,38,807,14,43,"muted")
     self.modern=button(options,L["Modern style"],24,93,191,function() W.style="modern";v:Refresh() end)
     self.classic=button(options,L["Classic style"],226,93,191,function() W.style="classic";v:Refresh() end)
     self.hud=button(options,"",24,143,393,function() W.showHUD=not W.showHUD;v:Refresh() end)
@@ -228,7 +236,8 @@ function W:Build(v,surface,label,button)
     local sample=section(options,442,90,394,131)
     caption(sample,L["HUD preview · sample data"],17,14,360,12,nil,"muted")
     self.example=caption(sample,"",17,40,287,15,38,"accent")
-    caption(sample,"2 ●",319,40,60,15,nil,"accent")
+    self.sampleCount=caption(sample,"2",319,40,60,15,nil,"accent")
+    self.sampleDot=ns.UI.Widgets.icon(sample,"thumb",10,"TOPLEFT",337,-45,ns.UI.Widgets.theme("modern").accent)
     for i,player in ipairs({{"60","Mira",L["Thunder Bluff"]},{"42","Toran","Orgrimmar"}}) do
         local y=57+i*22
         caption(sample,player[1],17,y,35,13,nil,"muted")
@@ -241,9 +250,7 @@ function W:Build(v,surface,label,button)
 
     local join=self.pages.join
     caption(join,L["Paste with Ctrl+V. Click Join below to verify your invitation."],20,176,801,13,nil,"accent")
-    caption(join,L["Which character should I use?"],20,276,804,15,nil,"accent")
-    caption(join,L["Use a character in a listed guild for a member key. A personal invitation also works for a guildless main. Start with your main so other players can recognize your alts. Guests only have access on the invited character."],20,305,808,13,83)
-    caption(self.pages.create,L["Create the alliance on your main in one of these guilds. Only give players the invitations you issue in the next step."],20,351,808,13,58,"muted")
+    caption(self.pages.create,L["Create the network on your main in one of these guilds. Only give players the invitations you issue in the next step."],20,351,808,13,58,"muted")
     local invite=self.pages.invite
     self.kinds=v.panels.invite.kinds
     self.issueHint=caption(invite,L["Issue a member key once, reveal it and copy it privately to your guild members. Choose a personal invitation above for individual access."],20,194,780,14,66,"muted")
@@ -251,6 +258,7 @@ function W:Build(v,surface,label,button)
 
     local finish=self.pages.finish
     self.heading=caption(finish,"",24,0,812,22,57,"accent")
+    finish.heading=self.heading
     self.membership=caption(finish,"",24,62,806,13,44)
     local function shortcut(id,y,title,help,callback)
         W[id]=button(finish,title,24,y,209,function() launch(callback) end)
@@ -259,10 +267,10 @@ function W:Build(v,surface,label,button)
     self.rosterHint=shortcut("roster",122,L["Open roster"],"",function()
         if ns.Access:Can("roster") and not ns.UI.window:IsShown() then ns.UI:Toggle() end
     end)
-    shortcut("chat",190,L["Alliance chat"],L["Type /loom and your message, then press Enter. Only your guild sees /g. This button opens the chat editor."],function()
+    shortcut("chat",190,L["Network chat"],L["Type /loom and your message, then press Enter. Only your guild sees /g. This button opens the chat editor."],function()
         ns.Transport:OpenChat("")
     end)
-    shortcut("hub",258,L["Alliance hub"],L["Use /guildloom suite to find groups. Your permissions determine which events, polls and crafting offers you can see."],function()
+    shortcut("hub",258,L["Network hub"],L["Use /guildloom suite to find groups. Your permissions determine which events, polls and crafting offers you can see."],function()
         ns.SuiteUI:Toggle("groups")
     end)
     shortcut("settings",326,L["Settings"],L["Right-click the HUD for settings. Assign a shortcut under Key Bindings → AddOns → GuildLoom. Use /guildloom privacy to review sharing."],function()
@@ -280,6 +288,7 @@ function W:Build(v,surface,label,button)
         end)
     end
     local notes=section(tour,257,0,579,420)
+    self.notes=notes
     self.tips={}
     for i=1,3 do
         local top=20+(i-1)*134
@@ -293,6 +302,10 @@ local function tint(text,color)
 end
 
 local function highlight(button,colors)
+    if W.style=="modern" then
+        ns.UI.Widgets.skin(button,"primary",true,W.style)
+        return
+    end
     local c=colors.accent
     button:SetBackdropColor(c[1]*.23,c[2]*.23,c[3]*.23,1)
     button:SetBackdropBorderColor(unpack(c))
@@ -300,8 +313,10 @@ local function highlight(button,colors)
 end
 
 function W:Progress(colors)
+    local v,widgets=ns.AccessUI,ns.UI.Widgets
+    local modern=self.style=="modern"
     local creating=self.path=="create"
-    local labels={L["Welcome"],L["Preferences"],creating and L["Create alliance"] or L["Join"],L["Quick start"]}
+    local labels={L["Welcome"],L["Preferences"],creating and L["Create network"] or L["Join"],L["Quick start"]}
     if self.step=="intro" then labels[3]=L["Access"] end
     if creating then table.insert(labels,4,L["Invite"]) end
     local current=({intro=1,options=2,join=3,create=3,invite=4,finish=#labels})[self.step]
@@ -313,20 +328,61 @@ function W:Progress(colors)
         labels,current={L["Feature guide"]},1
         self.counter:SetText(string.format(L["Topic %d of %d"],self.topic,#topics))
     end
-    local width=math.floor(820/#labels)
+    self.logo:SetShown(not modern)
+    self.brand:SetShown(not modern)
+    self.version:SetShown(not modern)
+    self.headline:SetShown(modern)
+    local page=self.pages[self.step]
+    for _,p in pairs(self.pages) do
+        anchor(p,0,modern and 96 or 120)
+        if p.heading then p.heading:SetShown(not modern) end
+        if p.lead then anchor(p.lead,24,modern and 5 or p==self.pages.intro and 41 or 38) end
+    end
+    anchor(self.membership,24,modern and 12 or 62)
+    if modern then
+        local title=page.heading or v.panels[self.step].heading
+        self.headline:SetText(self.topic and topics[self.topic][1] or self.step=="finish" and ns:SafeText(ns.db.label) or title:GetText())
+    end
+    anchor(self.counter,modern and 22 or 555,modern and 45 or 20)
+    self.counter:SetJustifyH(modern and "LEFT" or "RIGHT")
+    self.counter:SetWidth(modern and 155 or 232)
+    local width=math.floor((modern and 225 or 820)/#labels)
+    local icons={"help","settings",creating and "create" or "join","members"}
+    if creating then table.insert(icons,4,"invite") end
+    if #labels==1 then icons[1]=self.step=="invite" and "invite" or "members" end
+    if self.step=="intro" then icons[3]="access" end
     for i,element in ipairs(self.steps) do
-        element.text:SetShown(i<=#labels)
-        element.line:SetShown(i<=#labels)
+        element.text:SetShown(not modern and i<=#labels)
+        element.line:SetShown(i<=#labels and (not modern or #labels>1))
+        element.nav:SetShown(modern and not self.topic and i<=#labels)
+        element.destination=nil
         if i<=#labels then
-            local x=24+(i-1)*width
+            local x=(modern and 180 or 24)+(i-1)*width
             anchor(element.text,x,65)
-            anchor(element.line,x,91)
+            anchor(element.line,x,modern and 52 or 91)
             element.text:SetWidth(width-8)
             element.line:SetWidth(width-8)
             element.text:SetText(labels[i])
             tint(element.text,i==current and colors.accent or i<current and colors.text or colors.muted)
             element.line:SetColorTexture(unpack(i<=current and colors.accent or colors.border))
+            if modern and not self.topic then
+                -- Only steps already visited can be revisited. A player cannot
+                -- skip validation or start over while a claim is pending.
+                if i<current and not ns.Access:Active() and not ns.Access.pending then
+                    element.destination=i==1 and "intro" or "options"
+                end
+                element.nav.label:SetText(labels[i])
+                widgets.rail(element.nav,v.window,i,icons[i],i==current,self.style)
+                element.nav:EnableMouse(element.destination~=nil)
+            end
         end
+    end
+    for _,item in ipairs(self.features) do
+        local icon=modern and item.icon~=nil
+        if item.icon then item.icon:SetShown(modern) end
+        item.line:SetShown(not icon)
+        anchor(item.title,item.x+(icon and 30 or 14),96)
+        anchor(item.hint,item.x+(icon and 0 or 14),modern and 125 or 121)
     end
 end
 
@@ -343,6 +399,18 @@ function W:Refresh(colors)
     self.tour:SetShown(self.topic~=nil)
     self.explore:SetShown(not self.topic and (self.step=="intro" or self.step=="finish"))
     if self.topic then
+        local modern=self.style=="modern"
+        local icons={"chat","roster","groups","craft","access"}
+        anchor(self.notes,modern and 24 or 257,0)
+        self.notes:SetWidth(modern and 812 or 579)
+        for i,b in ipairs(self.tabs) do
+            if modern then
+                ns.UI.Widgets.rail(b,v.window,i,icons[i],i==self.topic,self.style)
+            else
+                anchor(b,24,9+(i-1)*60)
+                b:SetSize(213,26);b.label:SetWidth(203)
+            end
+        end
         self.back:Show()
         self.back:SetEnabled(true)
         self.later:Hide()
@@ -351,9 +419,11 @@ function W:Refresh(colors)
         self.next:Show()
         self.next.label:SetText(self.topic==#topics and L["Return"] or L["Next topic"])
         highlight(self.next,colors)
-        highlight(self.tabs[self.topic],colors)
+        if not modern then highlight(self.tabs[self.topic],colors) end
         for i,tip in ipairs(self.tips) do
             local copy=topics[self.topic][i+1]
+            tip.heading:SetWidth(modern and 766 or 537)
+            tip.body:SetWidth(modern and 766 or 537)
             tip.heading:SetText(copy[1])
             tip.body:SetText(copy[2])
         end
@@ -375,7 +445,17 @@ function W:Refresh(colors)
     highlight(primary,colors)
     if self.step=="options" then
         self.example:SetText(ns:SafeText(ns.db.label))
-        highlight(self.style=="modern" and self.modern or self.classic,colors)
+        if self.style=="modern" then
+            local skin=ns.UI.Widgets.skin
+            skin(self.modern,"tab",true,self.style)
+            skin(self.classic,"tab",false,self.style)
+            skin(self.hud,"toggle",self.showHUD,self.style)
+            skin(self.sharing,"toggle",self.share,self.style)
+        else
+            highlight(self.classic,colors)
+        end
+        if self.sampleDot then self.sampleDot:SetShown(self.style=="modern") end
+        self.sampleCount:SetText(self.style=="modern" and "2" or "2 ●")
         self.hud.label:SetText(self.showHUD and L["HUD visible"] or L["HUD hidden"])
         self.sharing.label:SetText(self.share and L["Data sharing on"] or L["Data sharing off · chat only"])
         self.disclosure:SetText(self.share and L["Authorized players can see your guild roster, including names, levels, classes, zones, online status and officer flags. Guildless alts share their main character. Published activities can also be shared."]
@@ -389,7 +469,7 @@ function W:Refresh(colors)
             v:Message(false,a:Status())
         end
     elseif self.step=="invite" then
-        highlight(self.kinds[v.kind],colors)
+        if self.style=="classic" then highlight(self.kinds[v.kind],colors) end
         self.issueHint:SetShown(v.kind=="member")
         anchor(v.panels.invite.tip,20,v.kind=="member" and 100 or 220)
     elseif self.step=="finish" then

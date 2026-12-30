@@ -118,7 +118,7 @@ check(#a.sounds==3,"a listener does not replay officers seen while muted")
 reverse.online=true
 publish(a)
 check(visible(b,reverse) and #b.sounds==4 and #a.sounds==4,"a named officer in the first guild reaches the second guild")
-check(not b.ns.Access:Can("invite") and not b.ns.Access:Can("manage"),"receiving officer flags grants no alliance permissions")
+check(not b.ns.Access:Can("invite") and not b.ns.Access:Can("manage"),"receiving officer flags grants no network permissions")
 check(#guest.sounds==0 and #guest.ns.Model:Rows()==0,"no officer alerts or roster entries for guests without roster permission")
 
 -- A guest with roster access can see online characters but should receive

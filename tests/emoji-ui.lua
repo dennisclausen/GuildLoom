@@ -32,7 +32,7 @@ for _,style in ipairs({"modern","classic"}) do
         b.scripts.OnLeave(b)
     end
     click(f.buttons[17])
-    check(draft==":heart:" and not f:IsShown(),style.." new alliance draft contains only text")
+    check(draft==":heart:" and not f:IsShown(),style.." new network draft contains only text")
     draft=nil
 end
 ns.db.style="modern"
@@ -103,7 +103,7 @@ click(e.picker.buttons[1])
 check(box:GetText()=="WTS:smile:","insert in the trade channel")
 active=nil
 click(e.picker.buttons[1])
-check(not draft and box:GetText()=="WTS:smile:","lost focus does not redirect into alliance chat")
+check(not draft and box:GetText()=="WTS:smile:","lost focus does not redirect into network chat")
 e:Close()
 allowed=false
 e:Toggle()

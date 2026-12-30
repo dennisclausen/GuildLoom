@@ -446,7 +446,7 @@ function S:Receive(packet, distribution, rawSender)
         local source=distribution=="GUILD" and same(record.guild,guild) and same(record.owner,sender) and "guild" or "reported"
         local accepted
         if record.kind=="HELP" then
-            accepted=ns.Alliance and ns.Alliance:ReceivePoint(record,sender)
+            accepted=ns.Network and ns.Network:ReceivePoint(record,sender)
         else
             accepted=ns.Features and ns.Features:Receive(record,source,sender)
         end
@@ -567,7 +567,7 @@ function S:Start()
     self:Reconfigure()
     if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
         local ok,result=pcall(C_ChatInfo.RegisterAddonMessagePrefix,self.PREFIX)
-        if not ok or (result~=0 and result~=true) then self.problem=L["Could not register the alliance hub message prefix"] end
+        if not ok or (result~=0 and result~=true) then self.problem=L["Could not register the network hub message prefix"] end
     end
     if C_Timer and C_Timer.NewTicker then self.ticker=C_Timer.NewTicker(0.25,function() S:Tick() end) end
 end

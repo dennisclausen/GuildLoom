@@ -1,14 +1,14 @@
 local ns, check = ...
--- Callbacks for the additional alliance panels share the frame fixture in ui.lua.
+-- Callbacks for the additional network panels share the frame fixture in ui.lua.
 local function click(b) assert(b.scripts.OnClick)(b) end
 local function load(name) assert(loadfile("GuildLoom/"..name..".lua"))("GuildLoom",ns) end
 ns.db=ns.Copy(ns.DEFAULTS)
 ns.Model:Reset()
 ns.Features={Reconfigure=function() end, Self=function() return "Player-ForeverPvE","stories" end,
     List=function() return {{owner="Team-ForeverPvE",guild="stories",fields={"Schmied","Dolch"}}} end}
-load("Alliance")
-load("AllianceUI")
-local v,a=ns.AllianceUI,ns.Alliance
+load("Network")
+load("NetworkUI")
+local v,a=ns.NetworkUI,ns.Network
 for _,style in ipairs({"modern","classic"}) do
     ns.db.style=style
     ns.UI:Refresh()
@@ -27,7 +27,7 @@ for _,style in ipairs({"modern","classic"}) do
     click(v.tabs.profile)
     local editor=v.panels.profile
     click(editor.copy)
-    check(editor.code:GetText()==a:Profile(),"copy exports active alliance only")
+    check(editor.code:GetText()==a:Profile(),"copy exports active network only")
     local new=ns.Copy(ns.db);new.label=style.." Verbund"
     editor.code:SetText(a:Profile(new));click(editor.apply)
     check(ns.db.label~=new.label and v.pending,"profile preview precedes applying")

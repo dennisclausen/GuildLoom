@@ -3,7 +3,7 @@
 This document records the 0.2 design for WoW Forever build 71619, Horde EU PvP. For current behavior, see the [implementation notes](IMPLEMENTATION.md) and [access guide](ACCESS.md).
 
 - Since 0.3, applications, decisions and ledger entries stay local.
-- Since 0.4, closed alliances require credentials and use direct communication with confirmed peers.
+- Since 0.4, invite-only guild networks require credentials and use direct communication with confirmed peers.
 - In 0.5.0, interface text defaults to English. German clients (`deDE`) select German automatically. Localizing the interface leaves record values, identifiers and player content intact.
 
 ## Module boundaries in 0.2
@@ -24,7 +24,7 @@ Each record used the following structure.
 }
 ```
 
-Record IDs used at most 64 ASCII characters. The owner was a `Name-Realm` character and the guild had to appear on the alliance allowlist. Each record held up to 12 string fields of at most 256 bytes each. The total record limit was 4,096 bytes. The store held up to 1,000 records per kind. Incoming records claiming the local player as owner were rejected.
+Record IDs used at most 64 ASCII characters. The owner was a `Name-Realm` character and the guild had to appear on the network's list of approved guilds. Each record held up to 12 string fields of at most 256 bytes each. The total record limit was 4,096 bytes. The store held up to 1,000 records per kind. Incoming records claiming the local player as owner were rejected.
 
 ### Record operations
 

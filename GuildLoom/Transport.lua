@@ -439,7 +439,7 @@ function T:Discover(request)
 end
 
 local function chatFrame()
-    return ns.Alliance and ns.Alliance:ChatFrame() or DEFAULT_CHAT_FRAME
+    return ns.Network and ns.Network:ChatFrame() or DEFAULT_CHAT_FRAME
 end
 local function attachChannel()
     local frame = chatFrame()
@@ -843,7 +843,7 @@ function T:Status()
     local channel = connectedChannel() and L["Chat connected"] or L["Chat disconnected"]
     if self.pendingChat then channel = channel .. L[" · Chat draft saved"] end
     if not ns.db.shareRoster then return channel .. L[" · Roster sharing disabled"] end
-    if not ownGuild() and not ns.Access then return channel .. L[" · Your guild is outside the alliance"] end
+    if not ownGuild() and not ns.Access then return channel .. L[" · Your guild is outside the network"] end
     if ns.Access and not ownGuild() then channel=channel.." · "..(ns.Access:Role()=="guest" and L["Guest"] or L["Alt"]) end
     if blocked() then return channel .. L[" · Sync paused by WoW"] end
     local problem = self.problem or self.sendProblem or self.queueProblem

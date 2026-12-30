@@ -49,7 +49,7 @@ local function worldNew()
             return p and type(category)=="string" and (not c.peerPermissions[p.name] or c.peerPermissions[p.name][category]~=false) or false
         end
         ns.Transport={peers={},guildPeers={}}
-        for _,module in ipairs({"Features","Community","Alliance","Services"}) do loadIn(module,e,ns) end
+        for _,module in ipairs({"Features","Community","Network","Services"}) do loadIn(module,e,ns) end
         assert(ns.Features:Start());ns.Services:Start()
         function c:Record(id,text,owner,guild)
             return {kind="NOTICE",id=id,owner=owner or self.full,guild=guild or self.home,
@@ -163,11 +163,11 @@ do
     check(host.ns.Features.isolated[ledger.id]~=nil and host.env.GuildLoomData==saved,"foreign local sensitive history is isolated without deletion")
     host.name="Host";host.full="Host-TestRealm";assert(host.ns.Features:Reconfigure())
     check(host.ns.Features:Find(ledger.id)~=nil and not host.ns.Features.isolated[ledger.id],"returning original character recovers its own isolated local history")
-    check(host.ns.Alliance:ReadProfile(host.ns.Alliance:Profile())==nil,"legacy GL1 import is rejected in closed mode")
+    check(host.ns.Network:ReadProfile(host.ns.Network:Profile())==nil,"legacy GL1 import is rejected in closed mode")
     host.permissions.craft=false
-    check(host.ns.Alliance:Scan()==nil and #host.ns.Alliance:RecipeRows("")==0,"craft APIs enforce current category permission")
+    check(host.ns.Network:Scan()==nil and #host.ns.Network:RecipeRows("")==0,"craft APIs enforce current category permission")
     host.permissions.pvp=false
-    check(host.ns.Alliance:SendPoint(true)==nil and #host.ns.Alliance:Points()==0,"PvP actions and cached points require current permission")
+    check(host.ns.Network:SendPoint(true)==nil and #host.ns.Network:Points()==0,"PvP actions and cached points require current permission")
 end
 
 do

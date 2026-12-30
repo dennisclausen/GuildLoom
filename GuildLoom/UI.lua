@@ -6,16 +6,25 @@ local UI = {}
 ns.UI = UI
 
 local ROWS, ROW_HEIGHT = 12, 24
+local MEDIA = "Interface\\AddOns\\GuildLoom\\Media\\"
+-- Keep the client font for locales outside the bundled Latin family.
+local locale = GetLocale and GetLocale() or "enUS"
+local latin = locale:match("^en") or locale:match("^de") or locale:match("^es")
+    or locale:match("^fr") or locale:match("^it") or locale:match("^pt")
+local defaultFont = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local palettes = {
     modern = {
-        bg = { 0.105, 0.113, 0.121, 0.96 }, border = { 0.02, 0.025, 0.03, 1 },
-        accent = { 0.24, 0.72, 0.95, 1 }, text = { 0.93, 0.94, 0.96, 1 },
-        muted = { 0.62, 0.65, 0.69, 1 }, font = "Fonts\\ARIALN.TTF",
+        bg = { .114,.143,.184, .995 }, border = { .226,.272,.326, 1 },
+        accent = { .215,.772,1,1 }, text = { .95,.963,.987,1 },
+        muted = { .652,.703,.77,1 }, gold = { 1,.778,.407,1 },
+        font = latin and MEDIA.."Outfit.ttf" or defaultFont,
+        heading = latin and MEDIA.."Outfit-SemiBold.ttf" or defaultFont,
     },
     classic = {
         bg = { 0.09, 0.07, 0.045, 0.98 }, border = { 0.68, 0.51, 0.24, 1 },
         accent = { 1, 0.82, 0.36, 1 }, text = { 1, 0.94, 0.81, 1 },
         muted = { 0.72, 0.66, 0.52, 1 }, font = "Fonts\\FRIZQT__.TTF",
+        heading = "Fonts\\FRIZQT__.TTF", gold = { 1,.82,.36,1 },
     },
 }
 
@@ -44,9 +53,9 @@ local function text(parent, size, anchor, x, y, width)
     return f
 end
 
-local function backdrop(frame, isTooltip)
-    local p = theme()
-    local classic = ns.db and ns.db.style == "classic"
+local function backdrop(frame, isTooltip, style)
+    local p = theme(style)
+    local classic = p == palettes.classic
     local scale = frame:GetEffectiveScale() or 1
     if frame.loomPalette==p and frame.loomScale==scale then return end
     frame.loomPalette,frame.loomScale=p,scale
@@ -55,7 +64,7 @@ local function backdrop(frame, isTooltip)
         bgFile = classic and "Interface\\Tooltips\\UI-Tooltip-Background" or "Interface\\Buttons\\WHITE8X8",
         edgeFile = classic and "Interface\\Tooltips\\UI-Tooltip-Border" or "Interface\\Buttons\\WHITE8X8",
         tile = classic, tileSize = 16, edgeSize = classic and 12 or (1 / math.max(scale, 0.1)),
-        insets = { left = classic and 3 or 1, right = classic and 3 or 1, top = classic and 3 or 1, bottom = classic and 3 or 1 },
+        insets = { left = classic and 3 or 0, right = classic and 3 or 0, top = classic and 3 or 0, bottom = classic and 3 or 0 },
     })
     frame:SetBackdropColor(unpack(p.bg))
     frame:SetBackdropBorderColor(unpack(p.border))
@@ -80,6 +89,210 @@ local function surface(kind, name, parent)
     return f
 end
 
+-- Shared window chrome. Decorations live on their owner and are reused when
+-- switching styles. They never intercept clicks or create update handlers.
+local modern = palettes.modern
+local tones = {
+    sidebar={.072,.095,.123,1}, card={.135,.169,.217,1}, input={.066,.089,.118,1},
+    button={.112,.141,.182,1}, active={.092,.218,.314,1}, hot={.136,.247,.337,1},
+    primary={.012,.471,.746,1}, primaryHot={.025,.559,.832,1}, edge={.094,.626,.903,1},
+    danger={.34,.137,.164,1}, red={1,.61,.59,1}, hidden={0,0,0,0},
+    row={.155,.193,.24,.68}, rowAlt={.129,.161,.204,.65}, dim={.409,.46,.527,1},
+}
+local iconIDs={
+    roster=0, members=0, community=1, settings=2, access=3, chat=4, join=5, create=6, invite=7,
+    rotate=8, leave=9, help=10, office=11, rooms=12, applications=13, ledger=14, map=15,
+    games=16, notice=17, events=18, craft=19, groups=20, requests=21, polls=22, privacy=23,
+    profile=24, pvp=25, stats=26, search=27, refresh=28, star=29, connect=30, close=31,
+    track=32, thumb=33, up=34, down=35, check=36, arrow=37, online=38, guide=10, diagnose=4,
+}
+local function glyph(tex,name,color)
+    local n=iconIDs[name] or 1
+    if tex.SetTexture and tex.SetTexCoord then
+        tex:SetTexture(MEDIA.."Icons.tga")
+        local u,v=n%8/8,math.floor(n/8)/8
+        tex:SetTexCoord(u,u+1/8,v,v+1/8)
+        tex:SetVertexColor(unpack(color or modern.text))
+    end
+end
+local function icon(parent,name,size,anchor,x,y,color)
+    if not parent.CreateTexture then return end
+    local tex=parent:CreateTexture(nil,"ARTWORK")
+    tex:SetSize(size,size);tex:SetPoint(anchor,x,y)
+    glyph(tex,name,color)
+    return tex
+end
+local function bar(parent,anchor,x,y,w,h,color)
+    local tex=parent:CreateTexture(nil,"ARTWORK")
+    tex:SetPoint(anchor,x,y);tex:SetSize(w,h)
+    tex:SetColorTexture(unpack(color))
+    return tex
+end
+local function move(o,anchor,parent,x,y)
+    o:ClearAllPoints()
+    o:SetPoint(anchor,parent,anchor,x,y)
+end
+local function paint(f)
+    local role,on,hot=f.loomRole,f.loomOn,f.loomHot
+    local p=f.loomPalette or theme()
+    local bg,edge,fg=p.bg,p.border,p.text
+    if p==modern then
+        if role=="rail" then
+            bg=hot and tones.hot or on and tones.active or tones.hidden
+            edge=tones.hidden
+            fg=on and p.accent or hot and p.text or p.muted
+        elseif role=="primary" then
+            bg=hot and tones.primaryHot or tones.primary
+            edge=hot and p.accent or tones.edge
+        elseif role=="danger" then
+            bg=hot and tones.danger or tones.input
+            edge=hot and tones.red or tones.danger
+            fg=tones.red
+        elseif role=="input" then
+            bg=tones.input
+            edge=on and tones.edge or p.border
+        elseif role=="card" or role=="toggle" then
+            bg=hot and tones.hot or tones.card
+        elseif role=="close" then
+            bg=hot and tones.danger or tones.input
+            edge=hot and tones.red or p.border
+        elseif role=="quiet" or role=="column" then
+            bg=hot and tones.hot or tones.hidden
+            edge=tones.hidden
+            fg=on and p.accent or hot and p.text or p.muted
+        elseif role=="button" or role=="tab" then
+            bg=hot and tones.hot or on and tones.active or tones.button
+            edge=(hot or on) and tones.edge or p.border
+            fg=on and p.accent or p.text
+        end
+        if f.IsEnabled and f:IsEnabled()==false then
+            bg,edge,fg=tones.input,p.border,tones.dim
+        end
+    elseif hot then edge=p.accent end
+    f:SetBackdropColor(unpack(bg));f:SetBackdropBorderColor(unpack(edge))
+    if f.label and f.label.SetTextColor then f.label:SetTextColor(unpack(fg)) end
+    if role=="rail" and f.loomIcon then f.loomIcon:SetVertexColor(unpack(fg)) end
+end
+local function enterControl(f) f.loomHot=true;paint(f) end
+local function leaveControl(f) f.loomHot=nil;paint(f) end
+local function skin(f,role,selected,style)
+    if not f then return end
+    local p=theme(style)
+    backdrop(f,false,style)
+    local rail=p==modern and role=="rail"
+    local toggle=p==modern and role=="toggle"
+    if f.loomIcon then
+        f.loomIcon:SetShown(rail);f.loomLine:SetShown(rail and selected or false)
+    end
+    if toggle and not f.loomTrack then
+        f.loomTrack=icon(f,"track",30,"RIGHT",-9,0)
+        f.loomThumb=icon(f,"thumb",14,"RIGHT",-11,0)
+    end
+    if f.loomTrack then
+        f.loomTrack:SetShown(toggle);f.loomThumb:SetShown(toggle)
+        if toggle then
+            f.loomTrack:SetVertexColor(unpack(selected and tones.edge or tones.dim))
+            move(f.loomThumb,"RIGHT",f,selected and -11 or -23,0)
+        end
+    end
+    if f.label and (toggle or rail or f.loomInset) then
+        if rail or toggle then
+            move(f.label,"LEFT",f,rail and 39 or 12,0)
+            f.label:SetJustifyH("LEFT")
+            f.label:SetWidth(math.max(1,f:GetWidth()-(rail and 44 or 57)))
+            f.label:SetFont(rail and selected and p.heading or p.font,rail and 13 or 12,"")
+            f.loomInset=true
+        else
+            move(f.label,"CENTER",f,0,0)
+            f.label:SetWidth(math.max(1,f:GetWidth()-10))
+            f.label:SetJustifyH("CENTER");f.label:SetFont(p.font,12,"")
+            f.loomInset=nil
+        end
+    end
+    if f.label and f.label.SetFont and not rail and not toggle then
+        local size=(role=="close" and p==modern) and 19 or 12
+        if f.loomFace~=p.font or f.loomSize~=size then
+            f.label:SetFont(p.font,size,"")
+            f.loomFace,f.loomSize=p.font,size
+        end
+    end
+    f.loomRole,f.loomOn=role,selected
+    paint(f)
+end
+local function rail(b,window,index,name,selected,style)
+    if theme(style)~=modern then return end
+    b:ClearAllPoints();b:SetPoint("TOPLEFT",window,"TOPLEFT",9,-92-(index-1)*39)
+    b:SetSize(184,36)
+    if not b.loomIcon then
+        b.loomIcon=icon(b,name,18,"LEFT",12,0)
+        b.loomLine=bar(b,"LEFT",0,0,3,36,modern.accent)
+    elseif name~=b.loomGlyph then glyph(b.loomIcon,name) end
+    b.loomGlyph=name
+    skin(b,"rail",selected,style)
+end
+local function stripe(row,index,selected,style)
+    if theme(style)~=modern then
+        if row.loomStripe then row.loomStripe:Hide() end
+        return
+    end
+    if not row.loomStripe then
+        row.loomStripe=row:CreateTexture(nil,"BACKGROUND")
+        row.loomStripe:SetAllPoints()
+    end
+    row.loomStripe:SetColorTexture(unpack(selected and tones.active or index%2==0 and tones.row or tones.rowAlt))
+    row.loomStripe:Show()
+end
+local function shellArtwork(frame,width,height)
+    local art={}
+    local function add(o) art[#art+1]=o;return o end
+    local function title(value,anchor,x,y,size,color,face)
+        local t=add(frame:CreateFontString(nil,"OVERLAY"))
+        t:SetPoint(anchor,x,y);t:SetFont(face or modern.font,size,"")
+        t:SetText(value);t:SetTextColor(unpack(color))
+        return t
+    end
+    add(bar(frame,"TOPLEFT",1,-1,201,height+22,tones.sidebar))
+    add(bar(frame,"TOPLEFT",201,-1,1,height+22,modern.border))
+    add(bar(frame,"TOPLEFT",14,-76,174,1,modern.border))
+    add(bar(frame,"BOTTOMLEFT",14,42,174,1,modern.border))
+    local logo=add(frame:CreateTexture(nil,"ARTWORK"))
+    logo:SetSize(44,44);logo:SetPoint("TOPLEFT",16,-17)
+    if logo.SetTexture then logo:SetTexture(MEDIA.."GuildLoom.tga") end
+    title("GuildLoom","TOPLEFT",69,-17,21,modern.text,modern.heading)
+    title("F O R E V E R","TOPLEFT",70,-44,10,modern.gold,modern.heading)
+    title("v"..tostring(ns.VERSION or ""),"BOTTOMLEFT",21,15,11,modern.muted)
+    local banner=add(frame:CreateTexture(nil,"ARTWORK"))
+    banner:SetPoint("TOPRIGHT",-1,-1);banner:SetSize(368,92)
+    if banner.SetTexture then banner:SetTexture(MEDIA.."Horizon.tga") end
+    add(bar(frame,"TOPLEFT",202,-93,width-1,1,modern.border))
+    add(bar(frame,"TOPLEFT",222,-93,46,2,modern.accent))
+    art.mark=add(icon(frame,"roster",15,"TOPLEFT",222,-13,modern.gold))
+    art.caption=title("","TOPLEFT",244,-13,12,modern.muted)
+    return art
+end
+local function shell(frame,content,width,height,name,caption,style)
+    local active=theme(style)==modern
+    if frame.loomModern~=active or frame.loomContent~=content
+        or frame.loomWidth~=width or frame.loomHeight~=height then
+        frame.loomModern,frame.loomContent=active,content
+        frame.loomWidth,frame.loomHeight=width,height
+        frame:SetSize(width+(active and 202 or 0),height+(active and 24 or 0))
+        if content then
+            content:SetSize(width,height)
+            move(content,"TOPLEFT",frame,active and 202 or 0,active and -24 or 0)
+        end
+        if active and not frame.loomArt then frame.loomArt=shellArtwork(frame,width,height) end
+        for _,obj in ipairs(frame.loomArt or {}) do obj:SetShown(active) end
+    end
+    local art=frame.loomArt
+    if active and art then
+        if art.name~=name then glyph(art.mark,name,modern.gold);art.name=name end
+        art.caption:SetText(caption or "")
+    end
+    fit(frame)
+    skin(frame,"window",false,style)
+end
+
 local function button(parent, caption, width, x, y, callback)
     local b = surface("Button", nil, parent)
     b:SetSize(width, 26)
@@ -88,8 +301,12 @@ local function button(parent, caption, width, x, y, callback)
     b.label:SetJustifyH("CENTER")
     b.label:SetText(caption)
     b:SetScript("OnClick", callback)
-    b:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(unpack(theme().accent)) end)
-    b:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(unpack(theme().border)) end)
+    b:SetScript("OnEnter", enterControl)
+    b:SetScript("OnLeave", leaveControl)
+    b:SetScript("OnHide", leaveControl)
+    b:SetScript("OnEnable",paint)
+    b:SetScript("OnDisable",leaveControl)
+    skin(b,caption=="×" and "close" or "button")
     return b
 end
 
@@ -116,7 +333,8 @@ local function makeMovable(frame)
     end)
 end
 
-UI.Widgets={surface=surface,text=text,button=button,movable=makeMovable,theme=theme,fit=fit}
+UI.Widgets={surface=surface,text=text,button=button,movable=makeMovable,theme=theme,fit=fit,
+    shell=shell,skin=skin,rail=rail,stripe=stripe,icon=icon}
 
 local function whisper(name)
     if not name then return end
@@ -196,6 +414,7 @@ function UI:ShowHover(summary)
             self.hover.rows[i] = row
         end
         self.hover.footer = text(self.hover, 11, "BOTTOMLEFT", 14, 12, 580)
+        self.hover.rule=bar(self.hover,"TOPLEFT",14,-49,472,1,theme("modern").border)
     end
     local rows,total,offset
     local pinned=self.hover:IsMouseOver() or (self.playerMenu and self.playerMenu:IsShown())
@@ -216,6 +435,19 @@ function UI:ShowHover(summary)
     self.hover:SetHeight(count==0 and 130 or 108 + count * 21)
     local modern=ns.db.style=="modern"
     self.hover:SetWidth(modern and 500 or 610)
+    if self.hover.modern~=modern then
+        self.hover.modern=modern
+        self.hover.rule:SetShown(modern)
+        self.hover.title:SetFont(theme().heading,14,"")
+        for i,row in ipairs(self.hover.rows) do
+            stripe(row,i,false)
+            if row.loomStripe then
+                row.loomStripe:ClearAllPoints()
+                row.loomStripe:SetPoint("TOPLEFT",-5,4)
+                row.loomStripe:SetPoint("BOTTOMRIGHT",5,4)
+            end
+        end
+    end
     fit(self.hover)
     self.hover:ClearAllPoints()
     local scale=self.hud.GetScale and self.hud:GetScale() or 1
@@ -231,7 +463,7 @@ function UI:ShowHover(summary)
     self.hover.title:SetText(safe(ns.db.label) .. "  ·  " .. string.format(L["%d online"], summary.online))
     self.hover.subtitle:SetText(guildSummary(summary))
     self.hover.subtitle:SetTextColor(unpack(theme().muted))
-    for _, header in ipairs(self.hover.headers) do header:SetTextColor(unpack(theme().muted)) end
+    for _, header in ipairs(self.hover.headers) do header:SetTextColor(unpack(modern and theme().accent or theme().muted)) end
     for i, row in ipairs(self.hover.rows) do
         row:SetWidth(modern and 472 or 580)
         local original = rows[i]
@@ -280,6 +512,8 @@ local function createHUD()
     hud.label = text(hud, 12, "LEFT", 12, 0, 124)
     hud.count = text(hud, 14, "RIGHT", -12, 0, 52)
     hud.count:SetJustifyH("RIGHT")
+    hud.symbol=icon(hud,"roster",17,"LEFT",10,0,modern.accent)
+    hud.rule=bar(hud,"RIGHT",-63,0,1,17,modern.border)
     hud.measure = hud:CreateFontString(nil, "BACKGROUND")
     hud.measure:Hide()
     hud.label:SetWordWrap(true)
@@ -294,7 +528,9 @@ local function createHUD()
     hud:RegisterEvent("DISPLAY_SIZE_CHANGED")
     hud:SetScript("OnEvent", function()
         fit(UI.window);fit(UI.settingsFallback);fit(UI.personalEditor);fit(UI.playerMenu)
-        fit(ns.AllianceUI and ns.AllianceUI.window)
+        fit(ns.NetworkUI and ns.NetworkUI.window)
+        fit(ns.AccessUI and ns.AccessUI.window)
+        fit(ns.SuiteUI and ns.SuiteUI.window)
         fit(ns.Emoji and ns.Emoji.picker)
         UI.parentScale=nil
         UI.hud.lastWidth=nil
@@ -323,11 +559,15 @@ local function sizeHUD(hud)
     local countWidth = math.max(52, math.ceil(width()) + 2)
     measure:SetFont(theme().font, 12, "")
     measure:SetText(hud.label:GetText())
-    local desired = math.max(202, math.ceil(width()) + countWidth + 34)
+    local inset=theme()==modern and 57 or 34
+    local desired = math.max(202, math.ceil(width()) + countWidth + inset)
     local maximum = parentWidth and parentWidth > 24 and (parentWidth - 24) / (ns.db.scale or 1) or desired
     local hudWidth = math.min(desired, math.floor(maximum))
     countWidth = math.min(countWidth, math.max(1, hudWidth - 58))
-    local labelWidth = math.max(1, hudWidth - countWidth - 34)
+    local labelWidth = math.max(1, hudWidth - countWidth - inset)
+    hud.symbol:SetShown(theme()==modern);hud.rule:SetShown(theme()==modern)
+    move(hud.label,"LEFT",hud,inset-22,0)
+    move(hud.rule,"RIGHT",hud,-countWidth-7,0)
     measure:SetWidth(labelWidth)
     measure:SetWordWrap(true)
     if measure.SetNonSpaceWrap then measure:SetNonSpaceWrap(true) end
@@ -342,7 +582,7 @@ function UI:PlayerTooltip(owner,item)
     if not item or not GameTooltip then return end
     GameTooltip:SetOwner(owner,"ANCHOR_RIGHT");GameTooltip:SetText(safe(item.name))
     GameTooltip:AddLine(safe(item.guild),1,.82,.36)
-    if item.affiliation then GameTooltip:AddLine(string.format(L["Alliance role · %s"],safe(item.affiliation)),.8,.85,.9,true) end
+    if item.affiliation then GameTooltip:AddLine(string.format(L["Network role · %s"],safe(item.affiliation)),.8,.85,.9,true) end
     if item.obsolete then GameTooltip:AddLine(L["No recent online status."],1,.65,.3) end
     GameTooltip:AddLine(ageLabel(item.age),.7,.7,.7)
     local note=ns.Model:Note(item.name);local main=ns.Model:Main(item.name)
@@ -411,13 +651,14 @@ function UI:OpenPlayerMenu(name,owner)
     f.favorite.label:SetText(ns.Model:IsFavorite(target) and L["Remove from favorites"] or L["Add to favorites"])
     fit(f);f:ClearAllPoints();f:SetPoint("TOPLEFT",owner or self.hud,"BOTTOMLEFT",0,-3);f:Show()
 end
-local function openAllianceOptions()
-    if ns.AllianceUI and ns.AllianceUI.Toggle then ns.AllianceUI:Toggle() else ns:Print(L["Alliance options are not available yet."]) end
+local function openNetworkOptions()
+    if ns.NetworkUI and ns.NetworkUI.Toggle then ns.NetworkUI:Toggle() else ns:Print(L["Network options are not available yet."]) end
 end
 
 local function createMain()
     local f = surface("Frame", "GuildLoomWindow", UIParent)
     UI.window = f
+    f.content=CreateFrame("Frame",nil,f)
     f:SetSize(760, 582)
     fit(f)
     f:SetPoint("CENTER")
@@ -426,8 +667,10 @@ local function createMain()
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "GuildLoomWindow" end
     f.title = text(f, 20, "TOPLEFT", 20, -17, 570)
     f.caption = text(f, 11, "TOPLEFT", 20, -43, 675)
-    button(f, "×", 28, 716, -14, function() f:Hide() end)
+    f.close=button(f, "×", 28, 716, -14, function() f:Hide() end)
     local searchBG = surface("Frame", nil, f)
+    f.searchBG=searchBG
+    f.glass=icon(searchBG,"search",15,"LEFT",10,0,modern.muted)
     searchBG:SetSize(383, 29)
     searchBG:SetPoint("TOPLEFT", 20, -68)
     f.search = CreateFrame("EditBox", nil, searchBG)
@@ -448,7 +691,7 @@ local function createMain()
         UI.allowReorder=true
         UI:RefreshRows()
     end)
-    button(f, L["Refresh"], 112, 628, -68, function() ns.Transport:RequestRefresh() end)
+    f.update=button(f, L["Refresh"], 112, 628, -68, function() ns.Transport:RequestRefresh() end)
     local function filterChanged() UI.offset=0;UI.allowReorder=true;UI:RefreshRows() end
     local classOrder={false,"WARRIOR","PALADIN","HUNTER","ROGUE","PRIEST","SHAMAN","MAGE","WARLOCK","DRUID","DEATHKNIGHT","MONK","DEMONHUNTER","EVOKER"}
     f.classFilter=button(f,L["All classes"],110,20,-107,function()
@@ -458,15 +701,16 @@ local function createMain()
     f.favoriteFilter=button(f,L["Favorites"],90,240,-107,function() UI.onlyFavorites=not UI.onlyFavorites;filterChanged() end)
     f.altFilter=button(f,L["Group alts"],122,336,-107,function() UI.collapseAlts=not UI.collapseAlts;filterChanged() end)
     local levelLabel=text(f,11,"TOPLEFT",466,-114,42);levelLabel:SetText(L["Level"])
+    f.levelLabel=levelLabel
     local function levelInput(x)
         local bg=surface("Frame",nil,f);bg:SetSize(42,26);bg:SetPoint("TOPLEFT",x,-107)
-        local edit=CreateFrame("EditBox",nil,bg);edit:SetPoint("TOPLEFT",6,-5);edit:SetPoint("BOTTOMRIGHT",-6,5)
+        local edit=CreateFrame("EditBox",nil,bg);edit.container=bg;edit:SetPoint("TOPLEFT",6,-5);edit:SetPoint("BOTTOMRIGHT",-6,5)
         edit:SetFont(theme().font,12,"");edit:SetAutoFocus(false);edit:SetMaxLetters(3)
         if edit.SetNumeric then edit:SetNumeric(true) end
         edit:SetScript("OnTextChanged",filterChanged);edit:SetScript("OnEscapePressed",function(self) self:ClearFocus() end);return edit
     end
-    f.minLevel=levelInput(508);local dash=text(f,12,"TOPLEFT",554,-113,12);dash:SetText("–");f.maxLevel=levelInput(566)
-    button(f,L["Reset filters"],124,616,-107,function()
+    f.minLevel=levelInput(508);local dash=text(f,12,"TOPLEFT",554,-113,12);dash:SetText("–");f.maxLevel=levelInput(566);f.dash=dash
+    f.reset=button(f,L["Reset filters"],124,616,-107,function()
         UI:ResetFilters()
     end)
     local headers = { { L["PLAYER"], 22, 234,"name" }, { "LVL", 263, 49,"level" }, { L["GUILD"], 322, 184,"guild" }, { L["ZONE"], 512, 198,"zone" } }
@@ -492,10 +736,12 @@ local function createMain()
         row.zone = text(row, 12, "LEFT", 492, 0, 203)
         row:SetScript("OnEnter", function(self)
             self.highlight:SetColorTexture(1, 1, 1, 0.09)
+            if theme()==modern then stripe(self,i,true) end
             UI:PlayerTooltip(self,self.item)
         end)
         row:SetScript("OnLeave", function(self)
-            self.highlight:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.035 or 0)
+            self.highlight:SetColorTexture(1, 1, 1, theme()~=modern and i % 2 == 0 and 0.035 or 0)
+            stripe(self,i,false)
             if GameTooltip then GameTooltip:Hide() end
             if UI.pendingRosterRefresh then UI:RefreshRows() end
         end)
@@ -535,19 +781,97 @@ local function createMain()
     f.guildSummary = text(f, 12, "TOPLEFT", 22, -489, 713)
     f.guildSummary:SetHeight(35)
     f.guildSummary:SetWordWrap(true)
-    button(f, L["Alliance chat"], 122, 20, -534, function() ns.Transport:OpenChat("") end)
+    f.roster=button(f,L["Network roster"],184,9,-92,function() UI:ResetFilters() end)
+    f.chat=button(f, L["Network chat"], 122, 20, -534, function() ns.Transport:OpenChat("") end)
     if ns.Emoji then f.emoji=ns.Emoji:Button(f,148,-534) end
-    button(f, L["Connect"], 112, 190, -534, function() ns.Transport:Connect() end)
-    button(f, L["Settings"], 122, 312, -534, function() UI:OpenSettings() end)
-    button(f, L["Alliance hub"], 138, 444, -534, function() if ns.SuiteUI then ns.SuiteUI:Toggle() end end)
-    button(f,L["Alliance options"],148,592,-534,openAllianceOptions)
-    if ns.Access then button(f,L["Access"],110,594,-17,function() if ns.AccessUI then ns.AccessUI:Open() end end) end
+    f.connect=button(f, L["Connect"], 112, 190, -534, function() ns.Transport:Connect() end)
+    f.settings=button(f, L["Settings"], 122, 312, -534, function() UI:OpenSettings() end)
+    f.hub=button(f, L["Network hub"], 138, 444, -534, function() if ns.SuiteUI then ns.SuiteUI:Toggle() end end)
+    f.options=button(f,L["Network options"],148,592,-534,openNetworkOptions)
+    if ns.Access then f.access=button(f,L["Access"],110,594,-17,function() if ns.AccessUI then ns.AccessUI:Open() end end) end
     f.brand = text(f, 11, "TOPRIGHT", -20, -507, 180)
     f.brand:SetJustifyH("RIGHT")
     f.brand:SetText("GuildLoom " .. tostring(ns.VERSION or ""))
     f.brand:ClearAllPoints();f.brand:SetPoint("BOTTOMRIGHT",f,"BOTTOMRIGHT",-20,4)
     f:SetScript("OnShow", function() UI.allowReorder=true;UI:Refresh() end)
     f:Hide()
+end
+
+local function layoutRoster(f)
+    local p=theme()
+    local wide=p==modern
+    local body=f.content
+    shell(f,body,760,wide and 636 or 582,"roster",L["Network roster"])
+    local function at(o,x,y) move(o,"TOPLEFT",body,x,-y) end
+    local function action(b,index,name,x,y,width)
+        if not b then return end
+        if wide then rail(b,f,index,name,index==1)
+        else b:SetSize(width,26);at(b,x,y);skin(b,"button") end
+    end
+    f.roster:SetShown(wide)
+    if wide then rail(f.roster,f,1,"roster",true) end
+    action(f.hub,2,"community",444,534,138)
+    action(f.options,3,"privacy",592,534,148)
+    action(f.access,4,"access",594,17,110)
+    action(f.settings,5,"settings",312,534,122)
+    action(f.connect,11,"connect",190,534,112)
+    f.brand:SetShown(not wide)
+    if wide then
+        move(f.chat,"TOPLEFT",f,15,-553);f.chat:SetSize(134,31)
+        if f.emoji then move(f.emoji,"TOPLEFT",f,154,-553);f.emoji:SetHeight(31) end
+    else
+        at(f.chat,20,534);f.chat:SetSize(122,26)
+        if f.emoji then at(f.emoji,148,534);f.emoji:SetHeight(26) end
+    end
+    f.chat.label:SetWidth(f.chat:GetWidth()-10)
+    skin(f.chat,wide and "primary" or "button")
+    at(f.close,716,14);skin(f.close,"close")
+    at(f.title,20,wide and 12 or 17)
+    f.title:SetFont(p.heading,wide and 22 or 20,"")
+    f.title:SetWidth(wide and 668 or 570)
+    at(f.caption,20,wide and 41 or 43)
+    local top=wide and 86 or 68
+    at(f.searchBG,20,top)
+    f.glass:SetShown(wide)
+    f.search:ClearAllPoints()
+    f.search:SetPoint("TOPLEFT",wide and 33 or 9,-4);f.search:SetPoint("BOTTOMRIGHT",-9,4)
+    move(f.searchHint,"LEFT",f.searchBG,wide and 33 or 9,0)
+    f.searchHint:SetWidth(wide and 341 or 355)
+    for _,field in ipairs({f.search,f.minLevel,f.maxLevel}) do
+        field.container=field.container or f.searchBG
+        skin(field.container,"input")
+        field:SetScript("OnEditFocusGained",function(e) skin(e.container,"input",true) end)
+        field:SetScript("OnEditFocusLost",function(e) skin(e.container,"input",false) end)
+    end
+    at(f.filter,413,top);at(f.update,628,top)
+    f.filter:SetHeight(wide and 29 or 26);f.update:SetHeight(wide and 29 or 26)
+    local y=top+39
+    at(f.classFilter,20,y);at(f.zoneFilter,136,y)
+    at(f.favoriteFilter,240,y);at(f.altFilter,336,y)
+    at(f.levelLabel,466,y+7);at(f.minLevel.container,508,y)
+    at(f.dash,554,y+6);at(f.maxLevel.container,566,y)
+    at(f.reset,616,y)
+    skin(f.reset,wide and "quiet" or "button")
+    for key,x in pairs({name=22,level=263,guild=322,zone=512}) do
+        local b=f.headers[key];at(b,x,wide and 161 or 141)
+        move(b.label,wide and "LEFT" or "CENTER",b,wide and 2 or 0,0)
+        b.label:SetJustifyH(wide and "LEFT" or "CENTER")
+        skin(b,wide and "column" or "button",key==(UI.sortKey or "name"))
+    end
+    local start,height=wide and 190 or 170,wide and 30 or ROW_HEIGHT
+    for i,row in ipairs(f.rows) do
+        at(row,20,start+(i-1)*height)
+        row:SetHeight(height)
+        row.highlight:SetColorTexture(1,1,1,not wide and i%2==0 and .035 or 0)
+        stripe(row,i,false)
+        row.name:SetFont(p.heading,13,"")
+        row.level:SetTextColor(unpack(wide and p.gold or p.text))
+        row.guild:SetTextColor(unpack(wide and p.muted or p.text))
+    end
+    at(f.scroll,729,start);f.scroll:SetHeight(ROWS*height)
+    at(f.empty,24,start+18)
+    at(f.page,22,wide and 562 or 466)
+    at(f.guildSummary,22,wide and 587 or 489)
 end
 
 function UI:ResetFilters()
@@ -587,7 +911,16 @@ function UI:RefreshRows()
     f.altFilter.label:SetText(L["Group alts"]);f.altFilter.label:SetTextColor(unpack(self.collapseAlts and theme().accent or theme().text))
     for key,header in pairs(f.headers) do
         local title=({name=L["PLAYER"],level="LVL",guild=L["GUILD"],zone=L["ZONE"]})[key]
-        header.label:SetText(title..((self.sortKey or "name")==key and (self.sortDescending and "↓" or "↑") or ""))
+        local sorted=(self.sortKey or "name")==key
+        header.label:SetText(title..(sorted and (self.sortDescending and " ↓" or " ↑") or ""))
+        if theme()==modern then skin(header,"column",sorted) end
+    end
+    if theme()==modern then
+        skin(f.filter,"button",guild~=nil)
+        skin(f.classFilter,"button",self.classToken~=nil)
+        skin(f.zoneFilter,"button",self.myZone)
+        skin(f.favoriteFilter,"button",self.onlyFavorites)
+        skin(f.altFilter,"button",self.collapseAlts)
     end
     self.maxOffset = math.max(0, #rows - ROWS)
     self.offset = math.max(0, math.min(self.offset or 0, self.maxOffset))
@@ -607,7 +940,7 @@ function UI:RefreshRows()
             local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[item.class]
             row.name:SetTextColor(color and color.r or theme().text[1], color and color.g or theme().text[2], color and color.b or theme().text[3])
             row.level:SetText(tostring(item.level or "?"))
-            row.guild:SetText(safe(item.affiliation or (ns.db.style=="modern" and ns.Model:GuildTag(item.guild) or item.guild)))
+            row.guild:SetText(safe(item.affiliation or item.guild))
             row.zone:SetText(safe(item.zone ~= "" and item.zone or L["Unknown"]))
             row.zone:SetTextColor(unpack(item.sameZone and theme().accent or theme().text))
         end
@@ -615,7 +948,7 @@ function UI:RefreshRows()
     f.empty:SetShown(#rows == 0)
     local filtered=search~="" or guild or self.classToken or minLevel or maxLevel or self.myZone or self.onlyFavorites
     f.empty:SetText(invalid and L["Check the level range. Use 1–255 and keep the minimum at or below the maximum."]
-        or filtered and L["No players match. Check your filters and alliance connection."]
+        or filtered and L["No players match. Check your filters and network connection."]
         or not ns.db.shareRoster and L["Data sharing is off. Enable it in Settings to see other guilds in the roster."]
         or L["No roster data yet. Connect to a GuildLoom user in each partner guild."])
     f.page:SetText(#rows == 0 and L["0 players"] or string.format(L["%d–%d of %d players · Use the mouse wheel to scroll · Click to whisper"], self.offset + 1, math.min(#rows, self.offset + ROWS), #rows))
@@ -698,6 +1031,25 @@ local function checkbox(parent, title, x, y)
     check:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
     check.label = text(check, 12, "LEFT", 28, 0, 270)
     check.label:SetText(title)
+    check.track=icon(check,"track",30,"LEFT",0,0)
+    check.thumb=icon(check,"thumb",14,"LEFT",2,0)
+    function check:Restyle()
+        local enabled=self:GetChecked()
+        local wide=theme()==modern
+        self.track:SetShown(wide);self.thumb:SetShown(wide)
+        if wide then
+            self.track:SetVertexColor(unpack(enabled and tones.edge or tones.dim))
+            move(self.thumb,"LEFT",self,enabled and 14 or 2,0)
+            self:SetBackdropColor(0,0,0,0);self:SetBackdropBorderColor(0,0,0,0)
+        end
+        if self.GetCheckedTexture then
+            local mark=self:GetCheckedTexture()
+            if mark and mark.SetAlpha then mark:SetAlpha(wide and 0 or 1) end
+        end
+        move(self.label,"LEFT",self,wide and 38 or 28,0)
+        self.label:SetWidth(wide and 260 or 270)
+    end
+    check:SetScript("OnClick",check.Restyle)
     return check
 end
 
@@ -718,13 +1070,13 @@ local function createSettings()
     local intro = text(c, 12, "TOPLEFT", 18, -48, 590)
     intro:SetWordWrap(true)
     intro:SetText(ns.Access and L["Your local display name and appearance are independent of your access settings. Manage membership and keys under Access. Never paste keys into chat."]
-        or L["Your local display name (up to 48 bytes) is independent of the connection. All guilds must use the same alliance ID, channel and guild list."])
+        or L["Your local display name (up to 48 bytes) is independent of the connection. All guilds must use the same network ID, channel and guild list."])
     intro:SetHeight(36)
     panel.fields = {}
     local fields = panel.fields
-    fields.label = input(c, L["Alliance name"], 18, -96, 290, 28)
+    fields.label = input(c, L["Network name"], 18, -96, 290, 28)
     fields.label:SetMaxLetters(48)
-    fields.network = input(c, L["Alliance ID (e.g. stories-zdf)"], 326, -96, 290, 28)
+    fields.network = input(c, L["Network ID (e.g. stories-zdf)"], 326, -96, 290, 28)
     fields.channel = input(c, L["Shared WoW channel"], 18, -158, 598, 28)
     fields.guilds = input(c, L["Guilds – one name per line"], 18, -220, 290, 78, true)
     fields.contacts = input(c, L["Contacts – one full name per line"], 326, ns.Access and -238 or -220, 290, ns.Access and 62 or 78, true)
@@ -733,7 +1085,7 @@ local function createSettings()
         accessEntry=button(c,L["Manage access"],290,326,-116,function() if ns.AccessUI then ns.AccessUI:Open() end end)
         local contactsHint=text(c,11,"TOPLEFT",18,-238,290)
         contactsHint:SetWordWrap(true);contactsHint:SetHeight(82)
-        contactsHint:SetText(L["Optional fallback if discovery fails. Add an online alliance member from each missing guild. Both players should add each other."])
+        contactsHint:SetText(L["Optional fallback if discovery fails. Add an online network member from each missing guild. Both players should add each other."])
         local accessHint=text(c,11,"TOPLEFT",18,-150,598)
         accessHint:SetWordWrap(true);accessHint:SetHeight(84)
         accessHint:SetText(L["Your invitation sets up the guilds and chat channels automatically. Use Manage access for invitations and membership.\n\nMissing a guild? Open Chat & status below to check the connection and the age of each roster."])
@@ -750,7 +1102,7 @@ local function createSettings()
     fields.scale = input(c, L["HUD scale (0.60–2.00)"], 326, -367, 290, 28)
     fields.hud = checkbox(c, L["Show HUD"], 18, -423)
     fields.locked = checkbox(c, L["Lock HUD position"], 326, -423)
-    fields.shareRoster = checkbox(c, L["Enable alliance data sharing"], 18, -453)
+    fields.shareRoster = checkbox(c, L["Enable network data sharing"], 18, -453)
     fields.hudDock = checkbox(c, L["Dock HUD by the minimap"], 326, -453)
     fields.chatEmoji = checkbox(c, L["Show emoji in GuildLoom chat"], 18, -483)
     fields.officerSound = checkbox(c, L["Play “Achtung!” on officer login"], 18, -513)
@@ -765,16 +1117,16 @@ local function createSettings()
     end)
     local soundHint = text(c, 11, "TOPLEFT", 18, -541, 598)
     soundHint:SetWordWrap(true)
-    soundHint:SetText(L["The alert covers guild leaders and officers across the alliance. You can preview it even when alerts are off."])
+    soundHint:SetText(L["The alert covers guild leaders and officers across the network. You can preview it even when alerts are off."])
     soundHint:SetHeight(30)
     local explanation = text(c, 11, "TOPLEFT", 18, -574, 598)
     explanation:SetWordWrap(true)
-    explanation:SetText(L["Turning off data sharing pauses roster and hub updates. Alliance chat still works. Other members can still report your guild roster. Choose guilds and categories in Alliance options."])
+    explanation:SetText(L["Turning off data sharing pauses roster and hub updates. Network chat still works. Other members can still report your guild roster. Choose guilds and categories in Network options."])
     explanation:SetHeight(48)
     panel.error = text(c, 12, "TOPLEFT", 18, -625, 598)
     panel.error:SetWordWrap(true)
     panel.error:SetHeight(34)
-    button(c, L["Save"], 194, 18, -663, function()
+    local save=button(c, L["Save"], 194, 18, -663, function()
         local candidate = copyConfig(ns.db)
         candidate.label = fields.label:GetText()
         if not ns.Access then
@@ -798,7 +1150,7 @@ local function createSettings()
             panel.error:SetTextColor(1, 0.35, 0.3)
             return
         end
-        panel.error:SetText(connectionChanged and L["Saved. Updating the alliance connection."]
+        panel.error:SetText(connectionChanged and L["Saved. Updating the network connection."]
             or L["Saved. Local display updated."])
         panel.error:SetTextColor(unpack(theme().accent))
     end)
@@ -806,16 +1158,17 @@ local function createSettings()
         ns.db.position = ns.Copy(ns.DEFAULTS.position)
         ns.db.hudAnchor,ns.db.scale,ns.db.hud = "minimap",1,true
         fields.hudDock:SetChecked(true);fields.scale:SetText("1.00");fields.hud:SetChecked(true)
+        fields.hudDock:Restyle();fields.hud:Restyle()
         UI:Refresh()
         panel.error:SetText(L["HUD position reset."])
         panel.error:SetTextColor(unpack(theme().accent))
     end)
-    button(c, L["Alliance roster"], 166, 402, -663, function() UI:Toggle() end)
-    button(c,L["Alliance options"],194,18,-701,openAllianceOptions)
-    if ns.AllianceUI then
+    button(c, L["Network roster"], 166, 402, -663, function() UI:Toggle() end)
+    button(c,L["Network options"],194,18,-701,openNetworkOptions)
+    if ns.NetworkUI then
         panel.diagnose=button(c,L["Chat & status"],190,426,-701,function()
             if UI.settingsFallback then UI.settingsFallback:Hide() end
-            ns.AllianceUI:Open("diagnose")
+            ns.NetworkUI:Open("diagnose")
         end)
     end
     if ns.Welcome then
@@ -823,6 +1176,34 @@ local function createSettings()
             if UI.settingsFallback then UI.settingsFallback:Hide() end
             ns.Welcome:Open()
         end)
+    end
+    local logo=c:CreateTexture(nil,"ARTWORK")
+    logo:SetSize(28,28);logo:SetPoint("TOPLEFT",18,-12)
+    if logo.SetTexture then logo:SetTexture(MEDIA.."GuildLoom.tga") end
+    local dividers={}
+    for _,y in ipairs({89,363,616}) do
+        dividers[#dividers+1]=bar(c,"TOPLEFT",18,-y,598,1,modern.border)
+    end
+    function panel:Restyle()
+        local p=theme()
+        local wide=p==modern
+        logo:SetShown(wide)
+        for _,rule in ipairs(dividers) do rule:SetShown(wide) end
+        move(title,"TOPLEFT",c,wide and 54 or 18,-16)
+        title:SetText(wide and "GuildLoom  /  "..L["Settings"] or "GuildLoom")
+        title:SetFont(p.heading,wide and 19 or 22,"")
+        for _,label in ipairs({intro,hint,soundHint,explanation}) do
+            label:SetTextColor(unpack(wide and p.muted or p.text))
+        end
+        for _,field in pairs(fields) do
+            if field.Restyle then field:Restyle() end
+            if field.container then
+                skin(field.container,"input")
+                field.caption:SetTextColor(unpack(wide and p.accent or p.text))
+            end
+        end
+        skin(save,"primary")
+        if accessEntry then skin(accessEntry,"tab",wide) end
     end
     function panel:LoadSettings()
         if not ns.db then return end
@@ -844,6 +1225,7 @@ local function createSettings()
         panel.pendingStyle = ns.db.style
         fields.style.label:SetText(ns.db.style == "classic" and L["Classic style"] or L["Modern style"])
         panel.error:SetText("")
+        panel:Restyle()
     end
     panel:SetScript("OnShow", panel.LoadSettings)
     if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory and Settings.OpenToCategory then
@@ -900,7 +1282,12 @@ function UI:Refresh()
             item.object:SetTextColor(unpack(p.text))
         end
         self.hud:SetScale(ns.db.scale or 1)
-        for _, frame in ipairs(self.surfaces or {}) do backdrop(frame) end
+        for _, frame in ipairs(self.surfaces or {}) do
+            backdrop(frame)
+            if frame.loomRole then paint(frame) end
+        end
+        layoutRoster(self.window)
+        self.settings:Restyle()
         self.window.search:SetFont(p.font, 13, "")
         self.window.minLevel:SetFont(p.font,12,"");self.window.maxLevel:SetFont(p.font,12,"")
         if self.personalEditor then self.personalEditor.edit:SetFont(p.font,12,"") end
@@ -931,13 +1318,14 @@ function UI:Refresh()
     if not self.hud:IsShown() and not self.window:IsShown() then return end
     local summary = ns.Model:Summary(now())
     self.hud.label:SetText(safe(ns.db.label))
-    self.hud.count:SetText(tostring(summary.online) .. (summary.fresh == summary.total and " ●" or " ?"))
+    local marker=summary.fresh~=summary.total and " ?" or (p==modern and "" or " ●")
+    self.hud.count:SetText(tostring(summary.online)..marker)
     sizeHUD(self.hud)
     self.hud.count:SetTextColor(unpack(summary.fresh == summary.total and p.accent or p.muted))
     if self.hover and self.hover:IsShown() then self:ShowHover(summary) end
     if not self.window:IsShown() then return end
     self.window.title:SetText(safe(ns.db.label) .. "  ·  " .. string.format(L["%d online"], summary.online))
-    self.window.title:SetTextColor(unpack(p.accent))
+    self.window.title:SetTextColor(unpack(p==modern and p.text or p.accent))
     self.window.caption:SetText(safe(ns:Status()))
     self.window.caption:SetTextColor(unpack(p.muted))
     self.window.guildSummary:SetText(guildSummary(summary) .. (summary.fresh < summary.total and "\n"..L["? = no recent update. The roster is incomplete."] or ""))

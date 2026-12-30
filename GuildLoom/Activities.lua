@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 local L = ns.L
 local A={history={},joined={},rooms={
-    {id="all",label=L["Alliance"],description=L["Shared WoW channel with an alliance password."]},
+    {id="all",label=L["Network"],description=L["Shared WoW channel with a network password."]},
     {id="group",label=L["Group finder"],description=L["Password-protected channel for groups and activities."]},
     {id="trade",label=L["Trade and professions"],description=L["Password-protected channel for trading and crafting."]},
     {id="officer",label=L["Officers · Your guild"],description=L["Your guild’s officer chat. WoW checks your permissions."]}}}
@@ -21,20 +21,20 @@ local function officerAllowed()
     if not ns.Access then return select(2,ns.Features:Self()) end
     local guild=GetGuildInfo and GetGuildInfo("player")
     if not plain(guild) or not ns:IsMemberGuild(guild) then return false end
-    -- Alliance roles and a guest's logical home grant no native privileges.
+    -- Network roles and a guest's logical home grant no native privileges.
     -- WoW remains authoritative for custom guild ranks and the /o action.
     return true
 end
 function A:OpenRoom(room,value)
     value=value or ""
     if ns.ChatGuard and not ns.Access then return nil,L["Access checks are unavailable."] end
-    if ns.Access and not ns.Access:Active() then return nil,L["No active alliance membership."] end
+    if ns.Access and not ns.Access:Active() then return nil,L["No active network membership."] end
     if (ns.ChatGuard and ns.ChatGuard:IsLocked()) or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()) then
         return nil,L["WoW has paused chat."]
     end
     if room=="all" then return ns.Transport:OpenChat(value) end
     local prefix,target
-    local frame=ns.Alliance and ns.Alliance:ChatFrame() or DEFAULT_CHAT_FRAME
+    local frame=ns.Network and ns.Network:ChatFrame() or DEFAULT_CHAT_FRAME
     if room=="officer" then
         if not officerAllowed() then return nil,L["Officer chat is for your own guild. WoW checks your permissions."] end
         prefix="/o "

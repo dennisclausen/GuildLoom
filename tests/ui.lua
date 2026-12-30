@@ -86,6 +86,8 @@ function Methods:SetThumbTexture() self.thumb=object("Texture",self) end
 function Methods:GetThumbTexture() return self.thumb end
 function Methods:SetColorTexture(...) self.color={...} end
 function Methods:SetVertexColor(...) self.color={...} end
+function Methods:SetTexture(path) self.texture=path end
+function Methods:SetTexCoord(...) self.coords={...} end
 function Methods:SetCheckedTexture() end
 function Methods:SetChecked(value) self.checked=value end
 function Methods:GetChecked() return self.checked end
@@ -146,7 +148,7 @@ local ns={}
 assert(loadfile("GuildLoom/Locale.lua"))("GuildLoom",ns); assert(loadfile("GuildLoom/Core.lua"))("GuildLoom",ns)
 assert(loadfile("GuildLoom/Model.lua"))("GuildLoom",ns)
 assert(ns:Initialize())
-ns.Transport={Status=function() return "Alliance ready" end,
+ns.Transport={Status=function() return "Network ready" end,
     Connect=function() connects=connects+1 end,
     OpenChat=function() chats=chats+1 end,
     Reconfigure=function(self) self:Connect() end,RequestRefresh=function() end}
@@ -162,11 +164,25 @@ Minimap=object("Frame",UIParent)
 ui:Refresh()
 check(ui.hud.point[2]==Minimap and ui.hud.point[1]=="BOTTOMRIGHT","HUD docks next to the native minimap")
 check(ui.hud.backdrop.edgeSize==1/ui.hud:GetEffectiveScale(),"modern border is one physical pixel")
+local window=ui.window
+local art=window.loomArt
+check(art and art.mark.texture:find("Icons.tga",1,true) and #art.mark.coords==4,"modern header uses a cropped icon")
+check(window.content.point[4]==202 and window.content.point[5]==-24,"modern content clears the sidebar and breadcrumb")
+check(window.roster.loomLine:IsShown() and window.hub.loomIcon:IsShown() and not window.hub.loomLine:IsShown(),"sidebar marks the active section")
+check(-window.connect.point[5]+window.connect.height+6<=-window.chat.point[5],"connection and chat controls do not overlap")
+check(ui.hud.symbol:IsShown() and window.rows[1].height==30 and window.rows[1].loomStripe:IsShown(),"modern HUD and roster styling")
+local totalObjects=#objects
+for _=1,5 do ui:Refresh() end
+check(#objects==totalObjects,"no new controls or textures on periodic refresh")
 local initialLabel=ns.db.label
-local allianceName="G‘schichten aus dem Fernsehgarten"
+local networkName="G‘schichten aus dem Fernsehgarten"
 for _,style in ipairs({"modern","classic"}) do
-    ns.db.style=style;ns.db.label=allianceName;ui:Refresh()
-    check(ui.hud.label:GetText()==allianceName and ui.hud.label.width>=ui.hud.label:GetUnboundedStringWidth(),style.." HUD displays full alliance name")
+    ns.db.style=style;ns.db.label=networkName;ui:Refresh()
+    local wide=style=="modern"
+    check(art==window.loomArt and art.mark:IsShown()==wide and window.hub.loomIcon:IsShown()==wide,style.." switches decorations in place")
+    check(window.width==(wide and 962 or 760) and window.content.point[4]==(wide and 202 or 0),style.." restores the matching layout")
+    check(window.roster:IsShown()==wide and ui.settings.fields.hud.thumb:IsShown()==wide,style.." toggles navigation and switches")
+    check(ui.hud.label:GetText()==networkName and ui.hud.label.width>=ui.hud.label:GetUnboundedStringWidth(),style.." HUD displays full network name")
     check(12+ui.hud.label.width<=ui.hud.width-12-ui.hud.count.width-8,style.." name and count have a visible gap")
     check(ui.hud.width>202 and ui.hud.height==36,style.." full name uses compact one-line HUD")
     ns.db.label="Bund";ui:Refresh()
@@ -177,7 +193,7 @@ for _,style in ipairs({"modern","classic"}) do
     check(12+ui.hud.label.width<=ui.hud.width-12-ui.hud.count.width-8,style.." narrow HUD retains counter separation")
     UIParent:SetWidth(1920);ns.db.scale=1
 end
-ns.db.style="modern";ns.db.label=allianceName
+ns.db.style="modern";ns.db.label=networkName
 local realWidthMethod=ui.hud.measure.GetUnboundedStringWidth
 ui.hud.measure.GetUnboundedStringWidth=false
 ui.hud.measure:SetWidth(1)
@@ -217,7 +233,7 @@ ns.Model.Summary=function(self,...)
 end
 ui:Refresh()
 check(ui.hud.count.width>=ui.hud.count:GetUnboundedStringWidth(),"wide online counter is measured independently")
-check(12+ui.hud.label.width<=ui.hud.width-12-ui.hud.count.width-8,"large count does not overlap alliance name")
+check(12+ui.hud.label.width<=ui.hud.width-12-ui.hud.count.width-8,"large count does not overlap network name")
 ns.Model.Summary=realSummary;ui:Refresh()
 ui:Toggle()
 check(ui.window:IsShown() and ui.maxOffset==19,"virtual roster bounds")
@@ -228,7 +244,7 @@ check(ui.offset==0 and ui.window.rows[1].item.name=="Player01-ForeverPvE" and no
 ui.window.rows[1].scripts.OnClick(ui.window.rows[1])
 check(whispered=="Player01-ForeverPvE","roster click uses native whisper")
 ui.window.search:SetText("no such player")
-check(ui.window.empty:IsShown() and ui.window.empty:GetText():find(ns.L["No players match. Check your filters and alliance connection."],1,true),"empty search state")
+check(ui.window.empty:IsShown() and ui.window.empty:GetText():find(ns.L["No players match. Check your filters and network connection."],1,true),"empty search state")
 ui.window.search:SetText("")
 do
     local prior,passes=ns.Model.RosterRows,0
@@ -237,8 +253,8 @@ do
     check(passes==1,"a fresh hover builds the roster only once")
     ns.Model.RosterRows=prior
 end
-check(ui.window.title:GetText()==allianceName.."  ·  31 online" and ui.hover.title:GetText()==ui.window.title:GetText(),
-    "hover and roster share the full alliance name and current count")
+check(ui.window.title:GetText()==networkName.."  ·  31 online" and ui.hover.title:GetText()==ui.window.title:GetText(),
+    "hover and roster share the full network name and current count")
 check(#ui.hover.rows==14 and ui.hover.footer:GetText():find(string.format(ns.L["%d more · Scroll for more players · Right-click for actions"],17),1,true),"hover preview is bounded")
 check(ui.hover.headers[2].point[4]==199 and ui.hover.rows[1].level.point[4]==185,"hover headers use explicit column anchors")
 ui.hud.scripts.OnDragStart(ui.hud)
@@ -274,17 +290,17 @@ do
     for _,obj in ipairs(objects) do
         if obj.parent==save.parent and obj.label then
             if obj.label:GetText()==ns.L["Welcome guide"] then welcome=obj end
-            if obj.label:GetText()==ns.L["Alliance options"] then options=obj end
+            if obj.label:GetText()==ns.L["Network options"] then options=obj end
         end
     end
     check(welcome and options and -welcome.point[5]+welcome.height<save.parent.height and
         save.point[5]-save.height>welcome.point[5] and options.point[4]+options.width<welcome.point[4],
-        "settings scroll area keeps the welcome guide and alliance options below Save")
+        "settings scroll area keeps the welcome guide and network options below Save")
     click(welcome)
     check(welcomeOpened,"welcome guide remains accessible")
     for _,style in ipairs({"classic","modern"}) do
         ns.db.style=style;ui:Refresh();reopen()
-        check(preview.label.font==(style=="classic" and "Fonts\\FRIZQT__.TTF" or "Fonts\\ARIALN.TTF"),
+        check(preview.label.font==(style=="classic" and "Fonts\\FRIZQT__.TTF" or "Interface\\AddOns\\GuildLoom\\Media\\Outfit.ttf"),
             style.." alert preview uses the active font")
         local saved,priorCalls=ns.db.officerSound,calls
         sound:SetChecked(false);click(preview)
@@ -314,10 +330,10 @@ do
 end
 local labelCaption,localHint=false,false
 for _,obj in ipairs(objects) do
-    if obj.kind=="FontString" and obj:GetText()==ns.L["Alliance name"] then labelCaption=true end
-    if obj.kind=="FontString" and obj:GetText()==ns.L["Your local display name (up to 48 bytes) is independent of the connection. All guilds must use the same alliance ID, channel and guild list."] then localHint=true end
+    if obj.kind=="FontString" and obj:GetText()==ns.L["Network name"] then labelCaption=true end
+    if obj.kind=="FontString" and obj:GetText()==ns.L["Your local display name (up to 48 bytes) is independent of the connection. All guilds must use the same network ID, channel and guild list."] then localHint=true end
 end
-check(labelCaption and localHint,"alliance name field explains independent local display name")
+check(labelCaption and localHint,"network name field explains independent local display name")
 local priorNetwork,priorChannel,priorGuilds=ns.db.network,ns.db.channel,table.concat(ns.db.guilds,";")
 local priorRows=#ns.Model:Rows(nil,nil,currentTime)
 local beforeRenameConnects=connects
@@ -328,15 +344,15 @@ ui.settings:Hide();ui.settings:Show()
 check(not ui.settings.fields.chatEmoji:GetChecked(),"emoji setting preserved")
 ui.settings.fields.chatEmoji:SetChecked(true)
 ns.db.label="Bisheriger Name"
-ui.settings.fields.label:SetText(allianceName)
+ui.settings.fields.label:SetText(networkName)
 save.scripts.OnClick(save)
-check(ns.db.label==allianceName and ui.hud.label:GetText()==allianceName,"alliance rename updates saved name and HUD")
+check(ns.db.label==networkName and ui.hud.label:GetText()==networkName,"network rename updates saved name and HUD")
 check(connects==beforeRenameConnects and #ns.Model:Rows(nil,nil,currentTime)==priorRows,"local rename neither connects nor discards roster")
 check(ns.db.network==priorNetwork and ns.db.channel==priorChannel and table.concat(ns.db.guilds,";")==priorGuilds,"local rename preserves network channel and guilds")
 ui.settings.fields.label:SetText(string.rep("W",49))
 save.scripts.OnClick(save)
-check(ns.db.label==allianceName and connects==beforeRenameConnects,"oversized display name rejected without connecting")
-ui.settings.fields.label:SetText(allianceName)
+check(ns.db.label==networkName and connects==beforeRenameConnects,"oversized display name rejected without connecting")
+ui.settings.fields.label:SetText(networkName)
 ui.settings.fields.style.scripts.OnClick(ui.settings.fields.style)
 ui.settings.fields.scale:SetText("1,25")
 ui.settings.fields.hud:SetChecked(false)
@@ -431,7 +447,7 @@ ui:OpenPlayerMenu(target,ui.hud);click(ui.playerMenu.actions[5]);ui.personalEdit
 click(findButton(ui.personalEditor,ns.L["Save"]));check(model:Main(target)=="Lokaler Main-OtherRealm","main editor preserves full cross-realm identity")
 check(not model:SetMain("Lokaler Main-OtherRealm",target),"cyclic main mapping is rejected")
 local network=ns.db.network;ns.db.network="another-network"
-check(model:Note(target)=="" and not model:IsFavorite(target),"private annotations are isolated by alliance network")
+check(model:Note(target)=="" and not model:IsFavorite(target),"private annotations are isolated by network network")
 ns.db.network=network
 check(model:Note(target)=="Privat: kann tanken","private annotations survive returning to original scope")
 UnitFactionGroup=function() return "Alliance" end
@@ -489,19 +505,19 @@ do
     ui:ShowHover()
     check(ui.hover.footer:GetText()==ns.L["Data sharing is off. Enable it in Settings to see other guilds in the roster."] and
         ui.hover.footer:GetStringHeight()<=ui.hover.footer.height,"empty hover explains disabled sharing in the available space")
-    ui:EditPersonal("Player01","note");ui.window.search:SetText("previous alliance")
+    ui:EditPersonal("Player01","note");ui.window.search:SetText("previous network")
     ui.settings:Show();ui.settings.fields.contacts:SetText("Previous Contact-Test")
-    ns.db.network="new-alliance";ui:Refresh()
+    ns.db.network="new-network";ui:Refresh()
     check(not ui.hover:IsShown() and not ui.personalEditor:IsShown() and ui.window.search:GetText()=="" and
-        ui.settings.fields.contacts:GetText()=="","alliance switch discards hover targets, personal editors, filters and stale contact drafts")
+        ui.settings.fields.contacts:GetText()=="","network switch discards hover targets, personal editors, filters and stale contact drafts")
     ui.settings:Hide();ns.db.network=network;ui:Refresh()
 end
-local optionOpens=0;ns.AllianceUI={Toggle=function() optionOpens=optionOpens+1 end}
-click(findButton(ui.window,ns.L["Alliance options"]))
+local optionOpens=0;ns.NetworkUI={Toggle=function() optionOpens=optionOpens+1 end}
+click(findButton(ui.window,ns.L["Network options"]))
 local settingsOptions
-for _,obj in ipairs(objects) do if obj.label and obj.label:GetText()==ns.L["Alliance options"] and obj.parent~=ui.window then settingsOptions=obj end end
-click(settingsOptions);check(optionOpens==2,"alliance options reachable from roster and settings")
-ns.AllianceUI=nil
+for _,obj in ipairs(objects) do if obj.label and obj.label:GetText()==ns.L["Network options"] and obj.parent~=ui.window then settingsOptions=obj end end
+click(settingsOptions);check(optionOpens==2,"network options reachable from roster and settings")
+ns.NetworkUI=nil
 Settings=nil
 ns.UI=nil
 assert(loadfile("GuildLoom/UI.lua"))("GuildLoom",ns)
@@ -510,6 +526,6 @@ check(ns.UI.settingsFallback:IsShown() and ns.UI.settings.fields.label:GetText()
 UIParent:SetSize(720,550);ns.UI.hud.scripts.OnEvent(ns.UI.hud,"DISPLAY_SIZE_CHANGED")
 check(ns.UI.settingsFallback.height*ns.UI.settingsFallback.scale<=526.01,"fallback settings keep Save reachable on small screens")
 UIParent:SetSize(1920,1080);ns.UI.hud.scripts.OnEvent(ns.UI.hud,"DISPLAY_SIZE_CHANGED")
-assert(loadfile("tests/alliance-ui.lua"))(ns,check)
+assert(loadfile("tests/network-ui.lua"))(ns,check)
 for _,key in ipairs(globals) do _G[key]=original[key] end
 print("UI behavior: "..checks.." checks passed (mock; real-client rendering still required)")

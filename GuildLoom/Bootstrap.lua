@@ -13,9 +13,9 @@ function ns:AccessChanged(active)
     if not active then
         if ns.Transport.started then ns.Transport:Reconfigure() end
         if ns.Services then ns.Services:Reconfigure() end
-        if ns.Alliance then ns.Alliance:Reset() end
+        if ns.Network then ns.Network:Reset() end
         if ns.Activities then ns.Activities:Reconfigure() end
-        for _,module in pairs({ns.UI,ns.SuiteUI,ns.AllianceUI}) do
+        for _,module in pairs({ns.UI,ns.SuiteUI,ns.NetworkUI}) do
             if module.window then module.window:Hide() end
             if module.copy then module.copy:Hide() end
         end
@@ -29,17 +29,17 @@ function ns:AccessChanged(active)
         if ns.Features then ns.Features:Reconfigure() end
         ns.Transport:Reconfigure()
         if ns.Services then ns.Services:Reconfigure() end
-        if ns.Alliance then ns.Alliance:Reset() end
+        if ns.Network then ns.Network:Reset() end
         if ns.Activities then ns.Activities:Reconfigure() end
         ns:Changed()
         ns.AccessUI:Refresh()
         return
     end
     live=true
-    if ns.Features and not ns.Features:Start() then ns:Print(ns.Features.problem or L["Could not load alliance hub data."]) end
+    if ns.Features and not ns.Features:Start() then ns:Print(ns.Features.problem or L["Could not load network hub data."]) end
     ns.UI:Create()
     ns.Transport:Start()
-    if ns.Alliance then ns.Alliance:Start() end
+    if ns.Network then ns.Network:Start() end
     if ns.Services and ns.Features and ns.Features.started then ns.Services:Start() end
     ns.AccessUI:Refresh()
 end
@@ -72,7 +72,7 @@ frame:SetScript("OnEvent",function(_,event,...)
         for _, name in ipairs(events) do pcall(frame.RegisterEvent,frame,name) end
         pcall(frame.RegisterEvent,frame,"CHAT_MSG_CHANNEL_NOTICE_USER")
         pcall(frame.RegisterEvent,frame,"CHANNEL_PASSWORD_REQUEST")
-        if ns.Alliance then
+        if ns.Network then
             for _, name in ipairs({"TRADE_SKILL_SHOW","TRADE_SKILL_LIST_UPDATE","TRADE_SKILL_UPDATE",
                 "TRADE_SKILL_CLOSE","CRAFT_SHOW","CRAFT_UPDATE","CRAFT_CLOSE","UPDATE_CHAT_WINDOWS"}) do
                 pcall(frame.RegisterEvent,frame,name)
@@ -95,7 +95,7 @@ frame:SetScript("OnEvent",function(_,event,...)
             ns.Access:OnEvent(event,...)
             if not ns.Access:Active() then return end
             ns.Transport:OnEvent(event,...)
-            if ns.Alliance then ns.Alliance:OnEvent(event,...) end
+            if ns.Network then ns.Network:OnEvent(event,...) end
             if event=="PLAYER_GUILD_UPDATE" and ((...)==nil or (...)=="player") then
                 if ns.Features then ns.Features:Reconfigure() end
                 if ns.Activities then ns.Activities:Reconfigure(ns.db) end
@@ -134,9 +134,9 @@ SlashCmdList.GUILDLOOM = function(text)
     if command == "" or command == "show" then ns.UI:Toggle()
     elseif (command == "emoji" or command == "emojis") and ns.Emoji then ns.Emoji:Toggle()
     elseif command == "settings" or command == "config" then ns.UI:OpenSettings()
-    elseif ns.AllianceUI and (command=="options" or command=="privacy"
+    elseif ns.NetworkUI and (command=="options" or command=="privacy"
         or command=="craft" or command=="stats" or command=="pvp" or command=="diagnose") then
-        ns.AllianceUI:Toggle(command=="options" and "privacy" or command)
+        ns.NetworkUI:Toggle(command=="options" and "privacy" or command)
     elseif command == "connect" then ns.Transport:Connect(); ns:Print(ns:Status())
     elseif command == "refresh" then ns.Transport:RequestRefresh(); ns:Print(ns:Status())
     elseif command == "suite" then if ns.SuiteUI then ns.SuiteUI:Toggle() end

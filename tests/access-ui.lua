@@ -105,7 +105,7 @@ local function fixture(style)
         Can=function(_,cap) return state.active and (cap=="invite" and (state.role=="admin" or state.role=="officer") or cap=="manage" and state.role=="admin" or (cap=="roster" or cap=="events") and state.role~="guest") end,
         Members=function() state.reads=(state.reads or 0)+1;return ns.Copy(state.members) end}
     local function count(name,...) state.calls[name]=state.calls[name] or {};state.calls[name][#state.calls[name]+1]={...} end
-    function ns.Access:Create(...) count("Create",...);state.active=true;state.role="admin";return true,"Alliance created." end
+    function ns.Access:Create(...) count("Create",...);state.active=true;state.role="admin";return true,"Network created." end
     function ns.Access:Join(code) count("Join",code);if code=="invalid" then return nil,"Invalid key." end;if not state.pending then state.active=true;state.role="member" end;return true,state.pending and "Waiting for the issuer." or "Joined." end
     function ns.Access:Rotate(key) count("Rotate",key);return true,"Rotated." end
     function ns.Access:Leave() count("Leave");state.active=false;state.role=nil;return true,"Left." end
@@ -154,7 +154,7 @@ for _,style in ipairs({"modern","classic"}) do
     V:Open()
     check(V.window:IsShown() and V.page=="join" and V.panels.join:IsShown(),style.." locked access opens join wizard")
     check(V.panels.join.code.password and V.panels.create.master.password and V.panels.rotate.master.password,style.." incoming keys and masters are masked")
-    check(V.panels.create.name:GetText()==ns.db.label and V.panels.create.guilds:GetText()==table.concat(ns.db.guilds,"\n"),style.." create wizard uses configured alliance defaults")
+    check(V.panels.create.name:GetText()==ns.db.label and V.panels.create.guilds:GetText()==table.concat(ns.db.guilds,"\n"),style.." create wizard uses configured network defaults")
     check(V.window.backdrop.edgeFile==(style=="classic" and "Interface\\Tooltips\\UI-Tooltip-Border" or "Interface\\Buttons\\WHITE8X8"),style.." access window follows native theme")
     click(V.panels.join.join);check(not state.calls.Join and V.status:GetText()~="",style.." empty join shows a real validation error")
     V.panels.join.code:SetText("GL1/4/1:x/1:y/1:z/1:q");click(V.panels.join.join)
@@ -264,7 +264,7 @@ do
     check(not ns.UI.hud:IsShown() and (not ns.UI.hover or not ns.UI.hover:IsShown()),"guest without list permission cannot open cached roster hover")
     ns.UI:OpenSettings();local settings=ns.UI.settings
     for _,key in ipairs({"network","channel","guilds"}) do check(not settings.fields[key].container:IsShown(),"production connection field is hidden") end
-    check(settings.fields.contacts.container:IsShown(),"fallback contacts are editable in the closed alliance")
+    check(settings.fields.contacts.container:IsShown(),"fallback contacts are editable in the closed network")
     settings.fields.contacts:SetText("Friend Name-TestRealm")
     local network,channel=ns.db.network,ns.db.channel
     settings.fields.network:SetText("tampered");settings.fields.channel:SetText("TamperedChannel");settings.fields.guilds:SetText("Unwanted Guild")
@@ -283,11 +283,11 @@ do
     check(V.panels.members.rows[1].cells[5]:GetText()==ns.L["Blocked"] and V.panels.members.rows[1].cells[4]:GetText()==ns.L["Never"],"member list displays blocked state and permanent lifetime")
     ns.db.style="classic";V:Refresh()
     check(V.window.backdrop.edgeFile=="Interface\\Tooltips\\UI-Tooltip-Border" and V.title.font=="Fonts\\FRIZQT__.TTF","open access window updates both border and typography after style change")
-    ns.Alliance={recipes={}};loadIn("AllianceUI",env,ns)
-    ns.AllianceUI:Open("privacy")
-    check(ns.AllianceUI.tabs.profile.label:GetText()==ns.L["Access"] and not ns.AllianceUI.panels.profile.code,"production profile tab exposes access instead of public profile editor")
-    ns.AllianceUI:Open("profile")
-    check(V.window:IsShown() and not ns.AllianceUI.window:IsShown(),"profile navigation redirects directly to access management")
+    ns.Network={recipes={}};loadIn("NetworkUI",env,ns)
+    ns.NetworkUI:Open("privacy")
+    check(ns.NetworkUI.tabs.profile.label:GetText()==ns.L["Access"] and not ns.NetworkUI.panels.profile.code,"production profile tab exposes access instead of public profile editor")
+    ns.NetworkUI:Open("profile")
+    check(V.window:IsShown() and not ns.NetworkUI.window:IsShown(),"profile navigation redirects directly to access management")
     V.panels.members.search:SetText("")
     V.panels.members.rows[1].hovered=true
     state.role="member";state.members={state.members[2]};V:Refresh()
