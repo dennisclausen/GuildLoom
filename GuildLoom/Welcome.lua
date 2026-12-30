@@ -157,13 +157,10 @@ function W:Build(v,surface,label,button)
     end
     local header=panel(f,0,0,795,110)
     self.header=header
-    -- Interwoven shield. All strips share the header's palette.
-    for y,row in ipairs({"AAAAAAAAA","A.......A","A.W...W.A","A..W.W..A","A...A...A","A..A.W..A",".AA...WA.","..AA.AA..","...AAA...","....A...."}) do
-        for x=1,#row do
-            local pixel=row:sub(x,x)
-            if pixel~="." then bar(header,21+x*3,11+y*3,3,3,pixel=="A" and "accent" or "text") end
-        end
-    end
+    self.logo=header:CreateTexture(nil,"ARTWORK")
+    self.logo:SetSize(34,34)
+    self.logo:SetPoint("TOPLEFT",22,-12)
+    self.logo:SetTexture("Interface\\AddOns\\GuildLoom\\Media\\GuildLoom.tga")
     caption(header,"GuildLoom",66,15,140,21,nil,"text")
     caption(header,"v"..ns.VERSION,207,21,140,12,nil,"muted")
     self.counter=caption(header,"",555,20,232,13,nil,"accent")

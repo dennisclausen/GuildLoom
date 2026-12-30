@@ -23,6 +23,10 @@ if ($bytes.Length -lt 64 -or [Text.Encoding]::ASCII.GetString($bytes, 0, 4) -cne
 if (-not (Test-Path -LiteralPath (Join-Path $addonRoot 'Media/Emoji.tga') -PathType Leaf)) {
     throw 'The GuildLoom chat emoji texture is missing.'
 }
+if ($toc -cnotcontains '## IconTexture: Interface\AddOns\GuildLoom\Media\GuildLoom.tga' -or
+    -not (Test-Path -LiteralPath (Join-Path $addonRoot 'Media/GuildLoom.tga') -PathType Leaf)) {
+    throw 'The GuildLoom icon or its manifest entry is missing.'
+}
 if (-not (Test-Path -LiteralPath (Join-Path $addonRoot 'Bindings.xml') -PathType Leaf)) {
     throw 'The dedicated WoW keybinding file is missing.'
 }
@@ -31,7 +35,7 @@ if (-not $versionLine -or $versionLine -notmatch '^## Version:\s*([A-Za-z0-9._-]
     throw 'Manifest must contain a safe version identifier.'
 }
 $addonVersion = $Matches[1]
-$files = @('GuildLoom.toc', 'Bindings.xml', 'KeyGenerator.html', 'LICENSE', 'Media/Achtung.ogg', 'Media/Emoji.tga')
+$files = @('GuildLoom.toc', 'Bindings.xml', 'KeyGenerator.html', 'LICENSE', 'Media/Achtung.ogg', 'Media/Emoji.tga', 'Media/GuildLoom.tga')
 foreach ($line in $toc) {
     $entry = $line.Trim()
     if ($entry -and -not $entry.StartsWith('#')) {

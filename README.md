@@ -1,4 +1,5 @@
-# GuildLoom
+<p align="center"><img src="docs/guildloom.svg" width="96" height="96" alt="GuildLoom logo"></p>
+<h1 align="center">GuildLoom</h1>
 
 GuildLoom connects guilds on the same realm and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default alliance **G‘schichten aus dem Fernsehgarten** includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 

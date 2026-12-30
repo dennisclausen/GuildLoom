@@ -61,6 +61,7 @@ local function fixture(style)
     function M:SetThumbTexture() self.thumb=object("Texture",self) end
     function M:GetThumbTexture() return self.thumb end
     function M:SetColorTexture(...) self.color={...} end
+    function M:SetTexture(path) self.texture=path end
     function M:SetVertexColor(...) self.color={...} end
     function M:SetCheckedTexture() end
     function M:SetChecked(v) self.checked=v end

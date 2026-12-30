@@ -1,5 +1,6 @@
 ## Interface: 16001
 ## Title: GuildLoom
+## IconTexture: Interface\AddOns\GuildLoom\Media\GuildLoom.tga
 ## Notes: Shared chat, online roster and hover HUD for guild alliances.
 ## Notes-deDE: Gemeinsamer Gildenchat, Online-Übersicht und Hover-HUD für Gildenverbünde.
 ## Author: Dennis Clausen

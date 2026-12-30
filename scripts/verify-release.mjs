@@ -22,6 +22,11 @@ const order=groups.flatMap(m=>JSON.parse('['+m[1]+']')).concat('Bootstrap');
 if(order.map(s=>s+'.lua').join('|')!==modules.join('|')) throw Error('Complete login fixture must follow the actual TOC order');
 if(!/^## SavedVariables:.*\bGuildLoomAccess\b/m.test(toc) || !fs.existsSync('GuildLoom/KeyGenerator.html')) throw Error('Account storage or offline key generator missing');
 const cue=fs.readFileSync('GuildLoom/Media/Achtung.ogg');
+const icon=fs.readFileSync('GuildLoom/Media/GuildLoom.tga');
+if(!toc.split(/\r?\n/).includes('## IconTexture: Interface\\AddOns\\GuildLoom\\Media\\GuildLoom.tga')
+    || icon.length!==18+128*128*4 || icon[2]!==2 || icon.readUInt16LE(12)!==128
+    || icon.readUInt16LE(14)!==128 || icon[16]!==32 || icon[17]!==8)
+  throw Error('Expected the addon list icon as an uncompressed 128 x 128 BGRA texture.');
 if(cue.length<64 || cue.toString('ascii',0,4)!=='OggS' || cue.toString('ascii',29,35)!=='vorbis') throw Error('Invalid officer login sound');
 if(!bindings.includes('name="GUILDLOOM_TOGGLE"') || !bindings.includes('GuildLoom_ToggleMain();')) throw Error('Main window keybinding missing');
 if(process.env.GITHUB_REF?.startsWith('refs/tags/') && process.env.GITHUB_REF!==`refs/tags/v${version}`) throw Error('Tag and addon version disagree');

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+  <title>GuildLoom</title>
+  <desc>A golden ribbon and a blue ribbon interlock to form a shield.</desc>
+  <defs>
+    <linearGradient id="frame" x2="0.35" y2="1">
+      <stop stop-color="#657790"/><stop offset=".42" stop-color="#24354a"/><stop offset="1" stop-color="#080e18"/>
+    </linearGradient>
+    <radialGradient id="field" cy="0.32" r=".72">
+      <stop stop-color="#173453"/><stop offset=".7" stop-color="#091727"/><stop offset="1" stop-color="#050b16"/>
+    </radialGradient>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="30" y1="8" x2="78" y2="78">
+      <stop stop-color="#ffc15a"/><stop offset=".34" stop-color="#fff3ac"/>
+      <stop offset=".66" stop-color="#ffc146"/><stop offset="1" stop-color="#ef8323"/>
+    </linearGradient>
+    <linearGradient id="blue" gradientUnits="userSpaceOnUse" x1="30" y1="52" x2="70" y2="117">
+      <stop stop-color="#b1fbff"/><stop offset=".32" stop-color="#46e6ff"/>
+      <stop offset=".68" stop-color="#27acfa"/><stop offset="1" stop-color="#4f76fa"/>
+    </linearGradient>
+    <clipPath id="upper">
+      <path clip-rule="evenodd" d="M0 0H128V128H0Z M62 54.2 92 80.6 108 66.8 78 40.3Z"/>
+    </clipPath>
+    <clipPath id="lower">
+      <path clip-rule="evenodd" d="M20 56.4 50 83.5 66 69.6 36 42.5Z M0 0H128V128H0Z"/>
+    </clipPath>
+  </defs>
+  <rect x="1" y="1" width="126" height="126" rx="23" fill="url(#field)" stroke="url(#frame)" stroke-width="2"/>
+  <g fill="none" stroke-width="13" stroke-linejoin="miter">
+    <path d="M64 16 106 32V44L64 82 22 44V32Z" clip-path="url(#upper)" stroke="url(#gold)"/>
+    <path d="M64 42 106 79 64 112 22 79Z" clip-path="url(#lower)" stroke="url(#blue)"/>
+  </g>
+</svg>
