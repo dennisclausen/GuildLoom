@@ -25,6 +25,7 @@ end
 function F:Self()
     local name,realm
     if UnitFullName then name,realm=UnitFullName("player") end
+    if not plain(name) or not plain(realm) then return nil end
     if not name and UnitName then name,realm=UnitName("player") end
     local guild
     if ns.Access then guild=ns.Access:Active() and ns.Access:Home() or nil
@@ -77,16 +78,19 @@ function F:Validate(r,stored)
         or not integer(r.created,0,4102444800) or not integer(r.updated,r.created,4102444800)
         or r.updated>epoch()+300 or not integer(r.revision,1,1000000000)
         or type(r.fields)~="table" or #r.fields>12 or (r.deleted~=nil and type(r.deleted)~="boolean") then return nil,L["Invalid record."] end
-    if not validFields(r,stored) then return nil,L["Invalid content."] end
     local bytes=#r.owner+#r.guild+#r.id+80
+    local count=0
     for k,v in pairs(r.fields) do
-        if type(k)~="number" or k<1 or k>#r.fields or k~=math.floor(k) then return nil,L["Invalid fields."] end
+        if not integer(k,1,#r.fields) or type(v)~="string" then return nil,L["Invalid fields."] end
+        count=count+1
         bytes=bytes+#v
     end
+    if count~=#r.fields or not validFields(r,stored) then return nil,L["Invalid content."] end
+    if r.audience~=nil and (type(r.audience)~="string" or #r.audience>2200) then return nil,L["Invalid record."] end
     if bytes>4096 then return nil,L["Record too large."] end
     return {kind=r.kind,id=r.id,owner=r.owner,guild=ns:GuildName(r.guild) or r.guild,created=r.created,
         updated=r.updated,revision=r.revision,fields=ns.Copy(r.fields),deleted=r.deleted==true,
-        audience=type(r.audience)=="string" and #r.audience<=2200 and r.audience or nil}
+        audience=r.audience}
 end
 function F:Start()
     if self.started then return true end
@@ -104,6 +108,7 @@ function F:Reconfigure()
     local saved=GuildLoomData.networks[self.scope]
     if type(saved)~="table" then saved={records={}};GuildLoomData.networks[self.scope]=saved end
     self.store={};self.isolated=type(saved.isolated)=="table" and saved.isolated or {};local counts={}
+    self.counts=counts
     local name=self:Self()
     for _,r in pairs(type(saved.records)=="table" and saved.records or {}) do
         local valid=self:Validate(r,true)
@@ -122,7 +127,7 @@ function F:Reconfigure()
     if ns.Access and name then
         for id,r in pairs(self.isolated) do
             local valid=self:Validate(r,true)
-            if valid and r.source=="local" and localKinds[valid.kind] and same(valid.owner,name) and not self.store[id]
+            if valid and valid.id==id and r.source=="local" and localKinds[valid.kind] and same(valid.owner,name) and not self.store[id]
                 and (counts[valid.kind] or 0)<self.MAX_PER_KIND then
                 valid.source=r.source=="local" and "local" or "reported"
                 self.store[id]=valid;self.isolated[id]=nil;counts[valid.kind]=(counts[valid.kind] or 0)+1
@@ -159,45 +164,52 @@ function F:Receive(r,source,sender)
     if old and (old.owner:lower()~=valid.owner:lower() or old.kind~=valid.kind or old.guild~=valid.guild
         or old.created~=valid.created or old.revision>=valid.revision or old.updated>valid.updated) then return false,L["Duplicate or conflicting record."] end
     if not old then
-        local count=0;for _,record in pairs(self.store) do if record.kind==valid.kind then count=count+1 end end
+        local count=self.counts[valid.kind] or 0
         if count>=self.MAX_PER_KIND then return nil,string.format(L["Storage limit reached for %s. Existing data is intact."],valid.kind) end
+        self.counts[valid.kind]=count+1
     end
     valid.source=source=="local" and "local" or source=="guild" and "guild" or "reported"
-    self.store[valid.id]=valid;self.changeSerial=(self.changeSerial or 0)+1;ns:Changed();return true
+    self.store[valid.id]=valid;self.changeSerial=(self.changeSerial or 0)+1
+    if source=="local" then ns:Changed() else ns:DataChanged() end
+    return true
 end
-function F:AllRecords()
+-- Narrow before authorization, allocation and sorting. Never cache permission
+-- checks between queries: an invitation can expire without a record change.
+local function selectRecords(self,kind,ownOnly,search)
     local result={}
-    local name=self:Self()
+    local name,home=self:Self()
+    if ownOnly and not name then return result end
     for _,r in pairs(self.store or {}) do
-        local mine=(not ns.Access and r.source=="local") or (name and r.owner:lower()==name:lower())
-        local visible=not localKinds[r.kind] or mine
-        if ns.Access and not self:Visible(r) then visible=false end
-        local category=ns.RecordCategory and ns:RecordCategory(r.kind)
-        if visible and not mine and category and ns.Allows and not ns:Allows(r.guild,category,"receive") then visible=false end
-        if visible and ns:IsMemberGuild(r.guild) then result[#result+1]=ns.Copy(r) end
+        if (not kind or (r.kind==kind and not r.deleted)) and (not ownOnly or same(r.owner,name)) then
+            local visible
+            if ns.Access then
+                visible=self:Visible(r,name,home)
+            else
+                local mine=r.source=="local" or same(r.owner,name)
+                local category=ns:RecordCategory(r.kind)
+                visible=mine or (not localKinds[r.kind] and (not category or ns:Allows(r.guild,category,"receive")))
+            end
+            if visible and ns:IsMemberGuild(r.guild) and (not search or search==""
+                or (r.owner.." "..r.guild.." "..table.concat(r.fields," ")):lower():find(search,1,true)) then
+                result[#result+1]=ns.Copy(r)
+            end
+        end
     end
     table.sort(result,function(a,b) if a.updated~=b.updated then return a.updated>b.updated end return a.id<b.id end)
     return result
 end
+function F:AllRecords() return selectRecords(self) end
 function F:OwnRecords()
-    local name=self:Self();local result={}
-    for _,r in ipairs(self:AllRecords()) do if name and r.owner:lower()==name:lower() then result[#result+1]=r end end
-    return result
+    return selectRecords(self,nil,true)
 end
 function F:List(kind,search)
-    local rows={};search=ns.Trim(search):lower()
-    for _,r in ipairs(self:AllRecords()) do
-        if r.kind==kind and not r.deleted then
-            local haystack=r.owner.." "..r.guild.." "..table.concat(r.fields," ")
-            if search=="" or haystack:lower():find(search,1,true) then rows[#rows+1]=r end
-        end
-    end
-    return rows
+    if not kinds[kind] then return {} end
+    return selectRecords(self,kind,false,ns.Trim(search):lower())
 end
-function F:Visible(r)
+function F:Visible(r,name,home)
     if not ns.Access then return true end
     if not r or not self:CanUse(r.kind) then return false end
-    local name,home=self:Self()
+    if not name then name,home=self:Self() end
     if same(r.owner,name) then return same(r.guild,home) and (not localKinds[r.kind] or r.source=="local") end
     if localKinds[r.kind] then return false end
     local peer=ns.Access:Peer(r.owner)
@@ -289,8 +301,8 @@ function F:Invite(name)
     if InCombatLockdown and InCombatLockdown() then return nil,L["Leave combat before sending an invitation."] end
     local invite=C_GuildInfo and C_GuildInfo.Invite or GuildInvite
     if not invite then return nil,L["The invitation API is unavailable."] end
-    local ok=pcall(invite,name)
-    if not ok then return nil,L["WoW blocked the invitation."] end
+    local ok,result=pcall(invite,name)
+    if not ok or result==false then return nil,L["WoW blocked the invitation."] end
     return true
 end
 function F:ParseMoney(value)

@@ -68,7 +68,8 @@ local function owned(kind,predicate)
 end
 local function upsert(kind,fields,predicate)
     local previous=owned(kind,predicate)
-    return previous and F:Update(previous.id,fields) or F:Create(kind,fields)
+    if previous then return F:Update(previous.id,fields) end
+    return F:Create(kind,fields)
 end
 function F:PostGroup(mode,activity,role,slots,minutes,note)
     local count,ttl=tonumber(slots),tonumber(minutes)
@@ -115,12 +116,10 @@ function C:RequestIndex()
     end
     return self.requestCache
 end
-function F:RequestState(requestID)
-    local r=self:Find(requestID);if not r or r.kind~="REQUEST" or r.deleted or r.fields[2]~="pending" then return "missing" end
-    local g=self:Find(r.fields[1]);if not g or g.kind~="GROUP" or g.deleted then return "missing" end
+local function requestState(r,g,index)
     if tonumber(g.fields[5])<=now() then return "expired" end
     local response
-    for _,item in ipairs(C:RequestIndex().responses[r.id] or {}) do
+    for _,item in ipairs(index.responses[r.id] or {}) do
         if item.fields[5]==r.id and item.fields[1]==g.id then
             if item.fields[2]=="withdrawn" and same(item.owner,r.owner) then return "withdrawn",item end
             if (item.fields[2]=="accepted" or item.fields[2]=="declined") and same(item.owner,g.owner) and later(item,response) then response=item end
@@ -128,18 +127,26 @@ function F:RequestState(requestID)
     end
     return response and response.fields[2] or "pending",response
 end
+function F:RequestState(requestID)
+    local r=self:Find(requestID);if not r or r.kind~="REQUEST" or r.deleted or r.fields[2]~="pending" then return "missing" end
+    local g=self:Find(r.fields[1]);if not g or g.kind~="GROUP" or g.deleted then return "missing" end
+    return requestState(r,g,C:RequestIndex())
+end
 function F:GroupRequests(groupID,search)
     local rows,latest={},{};local me=self:Self()
     local query=ns.Trim(search):lower()
-    for _,r in ipairs(C:RequestIndex().originals) do
-        local g=self:Find(r.fields[1])
+    local index,groups=C:RequestIndex(),{}
+    for _,r in ipairs(index.originals) do
+        local id=r.fields[1]
+        if (not groupID or id==groupID) and groups[id]==nil then groups[id]=self:Find(id) or false end
+        local g=groups[id]
         local matches=query=="" or (r.owner.." "..r.guild.." "..table.concat(r.fields," ")):lower():find(query,1,true)
         if matches and (not groupID or r.fields[1]==groupID) and g and g.kind=="GROUP" and not g.deleted and (groupID or same(g.owner,me) or same(r.owner,me)) then
             local key=r.fields[1]..":"..r.owner:lower()
             if later(r,latest[key]) then latest[key]=ns.Copy(r) end
         end
     end
-    for _,r in pairs(latest) do r.state=self:RequestState(r.id);rows[#rows+1]=r end
+    for _,r in pairs(latest) do r.state=requestState(r,groups[r.fields[1]],index);rows[#rows+1]=r end
     table.sort(rows,function(a,b) return a.owner:lower()<b.owner:lower() end)
     return rows
 end
@@ -263,7 +270,15 @@ function F:ApplicationState(applicationID)
     return result and result.fields[2] or "pending",result
 end
 function F:Applications(search,state)
-    local rows={};for _,r in ipairs(self:List("APPLICATION",search)) do r.state=self:ApplicationState(r.id);if not state or state=="all" or state==r.state then rows[#rows+1]=r end end;return rows
+    local rows,decisions={},{}
+    for _,r in ipairs(self:List("DECISION")) do
+        if later(r,decisions[r.fields[1]]) then decisions[r.fields[1]]=r end
+    end
+    for _,r in ipairs(self:List("APPLICATION",search)) do
+        r.state=decisions[r.id] and decisions[r.id].fields[2] or "pending"
+        if not state or state=="all" or state==r.state then rows[#rows+1]=r end
+    end
+    return rows
 end
 function C:FormatRecord(r)
     local f=r.fields

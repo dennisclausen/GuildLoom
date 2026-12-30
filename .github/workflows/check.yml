@@ -33,6 +33,8 @@ jobs:
         run: lua5.1 scripts/benchmark.lua
       - name: Check authenticated roster and alt sessions
         run: lua5.1 scripts/closed-benchmark.lua
+      - name: Check alliance hub scan budgets and revocation
+        run: lua5.1 scripts/hub-benchmark.lua
       - name: Test offline key generator
         run: node scripts/test-generator.mjs
       - name: Build addon ZIP

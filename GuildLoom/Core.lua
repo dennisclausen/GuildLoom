@@ -49,16 +49,13 @@ function ns:CanonicalName(value)
     return name .. "-" .. realm
 end
 function ns:IsMemberGuild(guild)
-    if type(guild) ~= "string" or not self.db then return false end
-    for _, allowed in ipairs(self.db.guilds) do
-        if trim(guild):lower() == allowed:lower() then return true end
-    end
-    return false
+    return self:GuildName(guild)~=nil
 end
 function ns:GuildName(guild)
     if type(guild) ~= "string" or not self.db then return nil end
+    local key = trim(guild):lower()
     for _, allowed in ipairs(self.db.guilds) do
-        if trim(guild):lower() == allowed:lower() then return allowed end
+        if key == allowed:lower() then return allowed end
     end
 end
 
@@ -185,9 +182,21 @@ function ns:Print(text)
     if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cff69d8c6GuildLoom|r " .. self:SafeText(text)) end
 end
 function ns:Changed()
+    self.refreshPending=nil
     if self.UI and self.UI.Refresh then self.UI:Refresh() end
     if self.SuiteUI and self.SuiteUI.window then self.SuiteUI:Refresh() end
     if self.AllianceUI then self.AllianceUI:Refresh() end
+end
+-- A burst of remote records should cost one redraw. Local actions and
+-- permission changes still redraw immediately and consume any pending work.
+function ns:DataChanged()
+    if not C_Timer or not C_Timer.After then return self:Changed() end
+    if self.refreshPending then return end
+    local function flush()
+        if self.refreshPending==flush then self:Changed() end
+    end
+    self.refreshPending=flush
+    C_Timer.After(0.1,flush)
 end
 function ns:Status()
     return self.Transport and self.Transport:Status() or L["Starting"]
@@ -197,6 +206,7 @@ function ns:ApplyConfig(candidate)
     if not checked then return nil, err end
     if self.Access and not self.Access:Matches(checked) then return nil,L["Use Access to switch alliances."] end
     if self.Access then self.Access.account.label=checked.label end
+    if self.Access and self.Access.SavePreferences then self.Access:SavePreferences(checked) end
     local old = self.db
     self.db = checked
     GuildLoomDB = checked
@@ -232,10 +242,12 @@ local function isStartAlliance(config)
 end
 
 function ns:Initialize()
+    self.recoveredSettings=nil
     local damaged = GuildLoomDB ~= nil and type(GuildLoomDB) ~= "table" and GuildLoomDB ~= false
     local saved = type(GuildLoomDB) == "table" and GuildLoomDB or {}
     if saved.schema~=nil and (type(saved.schema)~="number" or saved.schema~=saved.schema or saved.schema~=math.floor(saved.schema) or saved.schema<1) then
         GuildLoomRecovery=copy(saved)
+        self.recoveredSettings=true
         self:Print(L["GuildLoom backed up the invalid settings and will load the defaults."])
         saved={shareRoster=false}
     end
@@ -246,6 +258,7 @@ function ns:Initialize()
     local merged = copy(self.DEFAULTS)
     if damaged then
         GuildLoomRecovery=GuildLoomDB
+        self.recoveredSettings=true
         merged.shareRoster=false
         self:Print(L["Your settings are damaged. Review them before turning sharing back on."])
     end
@@ -255,6 +268,7 @@ function ns:Initialize()
     if not checked then
         -- Preserve the original table for recovery instead of silently destroying it.
         GuildLoomRecovery = copy(saved)
+        self.recoveredSettings=true
         checked = copy(self.DEFAULTS)
         checked.shareRoster = false
         self:Print(string.format(L["GuildLoom repaired your settings. %s A backup is saved in GuildLoomRecovery."],err))
