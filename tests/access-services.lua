@@ -184,6 +184,26 @@ do
     check(not b.ns.Features.store[inject.id],"expired identity cannot ingest a new transfer")
 end
 
+-- Local filtering must neither store forbidden data nor block the next page.
+do
+    local w=worldNew();local a=w:Add("Crafter","stories","stories");local b=w:Add("Reader","ZDF Fernsehgarten","ZDF Fernsehgarten")
+    b.ns.db.sharing.stories={send={},receive={craft=false}}
+    for i=1,10 do assert(a.ns.Features:OfferCraft("Tailoring","Pattern "..i)) end
+    local note=assert(a.ns.Features:PostNotice("Second page"))
+    a.ns.Services.replayDirty=false
+    w:Link(a,b);w:Advance(40)
+    check(b.ns.Features:Find(note.id),"a muted first page cannot stall the next permitted category")
+    for _,r in pairs(b.ns.Features.store) do check(r.kind~="CRAFT","muted records never persist") end
+    local queue=b.ns.Services.queue
+    b.ns.Services:OnEvent("PLAYER_GUILD_UPDATE","target")
+    check(queue==b.ns.Services.queue,"another player's guild event preserves service transfers")
+    local job={token="page",received={}}
+    b.ns.Services.requests["WHISPER:"..a.full:lower()]=job
+    for i=1,30 do b.ns.Services:PageProgress(a.full,"WHISPER","page",a:Record("N"..i)) end
+    local n=0;for _ in pairs(job.received) do n=n+1 end
+    check(n==10,"page receipts stay bounded at a single page")
+end
+
 -- Exercise access-aware UI entry points and stale callbacks in both themes.
 do
     local w=worldNew();local a=w:Add("UI Author","stories","stories");local b=w:Add("UI Reader","ZDF Fernsehgarten","ZDF Fernsehgarten")
