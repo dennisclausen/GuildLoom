@@ -6,6 +6,20 @@ Die Startgilden spielen auf Horde EU PvP. Der Zielclient ist Forever 1.60.1, Bui
 
 ## Vorbereitung
 
+### Zusätzliche Abnahme für 0.3.0
+
+- [ ] Auf zwei Accounts mit demselben Profil die Kanalliste prüfen. Unter **Chat & Status** den rechten Gilden-Tab wählen. Nach `/reload`, Kanalverlust und Wiederbeitritt kommt der Verbundchat dort an. Andere Channels bleiben unverändert. Itemlinks und Entwurf mit Enter testen.
+- [ ] Eine dritte Gilde per Code einrichten. Ungültige Eingaben und eine bearbeitete Vorschau dürfen nichts automatisch übernehmen. Chat-Tab und Notizen bleiben lokal.
+- [ ] Pro Richtung und Gilde getrennt Gebiet und Online-Liste deaktivieren. Auch nach Reporterwechsel bleiben die gesperrten Angaben auf dem getesteten Übertragungsweg aus. Für Bewerbungen, Notizen und Kasse ausschließlich fiktive Testinhalte verwenden. Eine alte Version kann früher empfangene Inhalte erneut verteilen; die Einstellung eines Clients verhindert keine unabhängige Meldung durch andere Gildenclients.
+- [ ] Bewerbungen, Entscheidungen, Kassenbuchungen, private Notizen, Main-Zuordnung und Favoriten beim Partner vor und nach einem Relog ausschließen. Gruppenanfragen und Umfragen nur im freigegebenen Kreis prüfen.
+- [ ] Bei 20 + 20 und 2 + 20 Online-Spielern die ersten 14 Hover-Zeilen in Classic und Modern prüfen. Es sollen 7 + 7 und 2 + 12 erscheinen. Bis zu 14 aktive Gilden erhalten jeweils einen Platz; bei mehr Gilden alle per Mausrad erreichen. Favoriten, eigenes Gebiet, Forever-Nachnamen und fremde Realms sowie kombinierte Filter prüfen. Zeile unter dem Mauszeiger und geöffnetes Rechtsklickmenü dürfen bei Aktualisierung keinen anderen Spieler ansprechen. Die Gruppeneinladung aus dem Roster-Menü ist ein `/invite`-Entwurf, den erst Enter sendet.
+- [ ] Bei „Ich suche“ und „Wir brauchen“ Anfragen senden, bestätigen, ablehnen und zurückziehen. Eine Bestätigung lädt niemanden automatisch ein; die berechtigte Seite muss zusätzlich die Einladung auslösen. Ablauf und freie Plätze prüfen. Raid in UTC mit Dauer anlegen, zwei Clients mit unterschiedlichen Rollen anmelden, Zusage ändern und Übersicht prüfen. Umfrage mit Stimmenänderung und Ablauf testen; Stimmen und Notizen sind keine anonymen Daten.
+- [ ] Eigenes Berufsfenster öffnen, gelernte, ungelernte und ausgeblendete Rezepte mit der lokalen Vorschau vergleichen. Je nach Schnittstelle können auch ausgeblendete gelernte Rezepte erfasst werden. Eine bisher nicht veröffentlichte Liste darf vor Bestätigung beim zweiten Client nicht erscheinen. Erst **Liste teilen → Bestätigen** veröffentlicht sie. Fremde verknüpfte Berufsfenster ablehnen; bei fehlender API bleibt die manuelle Handwerkssuche nutzbar.
+- [ ] Einen Kartenpunkt und einen PvP-Hilferuf bestätigen. Weder Empfang noch Abbruch darf einen Wegpunkt setzen. Nur Klick setzt ihn. Nach 120 Sekunden verschwindet die Meldung. Gebietssperre und Chat-Lockdown beachten.
+- [ ] Bei großen Listen Übertragungsabbruch, verspätete Updates und Wechsel des Reporters simulieren. Unvollständige Daten dürfen den letzten gültigen Stand nicht ersetzen. Alter und Partnerstatus mit **Chat & Status** vergleichen.
+
+### Grundaufbau
+
 - Zwei reale Clients mit verschiedenen Accounts, einer in `stories`, einer in `ZDF Fernsehgarten`; zuerst gleiche Fraktion und gleicher Realm.
 - Auf beiden Clients denselben GuildLoom-Build und identische Verbundkennung, Gildenliste und Channel konfigurieren.
 - Je Gilde mindestens ein weiteres Mitglied ohne GuildLoom online haben, damit die Weitergabe des lokalen Rosters überprüft wird.
@@ -15,6 +29,7 @@ Die Startgilden spielen auf Horde EU PvP. Der Zielclient ist Forever 1.60.1, Bui
 ## Laden und Konfiguration
 
 - [ ] Keine Lua-Fehler bei Login, Logout und `/reload`.
+- [ ] Bei ausgeschaltetem Addon-Datenaustausch bleibt der normale `/bund`-Channel bedienbar; Freigaben dürfen seine öffentlichen Nachrichten nicht als privat ausgeben.
 - [ ] SavedVariables und HUD-Position bleiben nach Reload und vollständigem Neustart erhalten.
 - [ ] Bei einer Neuinstallation sowie nach einem Update des unveränderten Startverbunds erscheint „G‘schichten aus dem Fernsehgarten“ vollständig in HUD, Hover, Hauptfenster und Verbundzentrale. In Modern und Classic mit unterschiedlich skaliertem HUD bleibt die Online-Zahl separat lesbar.
 - [ ] Unter `/guildloom settings` nur „Name der Gildenallianz“ ändern und speichern. Der Name aktualisiert sich sofort auf diesem Client und bleibt nach `/reload` erhalten. Der zweite Client behält seinen Anzeigenamen. Der gemeinsame Chat, Online-Daten und bestehende Einträge bleiben verfügbar.
@@ -69,21 +84,21 @@ Die Startgilden spielen auf Horde EU PvP. Der Zielclient ist Forever 1.60.1, Bui
 - [ ] Abweichende Realms/Fraktionen nur in einem zusätzlichen Test bewerten und Ergebnis dokumentieren; keine Unterstützung aus dem Test auf gleicher Fraktion/Realm ableiten.
 - [ ] Mit der tatsächlich genutzten modernen UI und Classic-UI-Addons nachprüfen, insbesondere Chat-Overrides, UI-Skalierung und Settings.
 
-## Ergebnisprotokoll
-
-### Zusätzliche Abnahme 0.2
+## Werkzeuge und Veröffentlichung
 
 - [ ] Automatischer Login ohne Kontaktkonfiguration auf Horde EU PvP mit zwei Gilden und später beitretendem dritten Client.
 - [ ] Tastenbelegung unter AddOns → GuildLoom setzen, Hauptfenster umschalten und Belegung nach Neustart prüfen.
 - [ ] Modern neben vorhandenen anthrazitfarbenen Fenstern prüfen; Minimap-Dock, freie Position nach Drag, Skalierung und Reset.
-- [ ] Alle neun Bereiche der Verbundzentrale in Classic und Modern bedienen; Eingaben bleiben bei Hintergrundaktualisierung erhalten.
+- [ ] Alle zwölf Bereiche der Verbundzentrale in Classic und Modern bedienen: Ämter, Räume, Bewerbungen, Kasse, Karte, Spiele, Pinnwand, Termine, Handwerk, Gruppensuche, Anfragen und Umfragen. Zusätzlich die sechs Verbundoptionen Freigaben, Chat & Status, Einladung, Rezepte, PvP & Karte und Aktivität prüfen. Eingaben bleiben bei Hintergrundaktualisierung erhalten.
 - [ ] Rollen und Buchungen nach Rangverlust oder Gildenwechsel nicht für die frühere Gilde ändern/löschen können.
 - [ ] Bewerbung, bewusste Entscheidung und separate native Einladung prüfen; keine automatische Einladung durch Statusänderung.
 - [ ] Bekannte Buchungen kupfergenau erfassen, CSV kopieren und Quellenanzeige prüfen; kein echter Goldtransfer.
 - [ ] Themenräume und nativen Offizierschat prüfen. Bei Änderung der Verbundkennung alte Themenräume verlassen.
 - [ ] Eindeutig auflösbare Gebietskarte öffnen; unbekannte/mehrdeutige Gebiete zeigen eine Fehlermeldung statt einer falschen Karte.
 - [ ] Lokale Partie beenden/neustarten und selbst gemeldeten Verlauf prüfen; kein Mehrspielerspiel oder Einsatz vorausgesetzt.
-- [ ] Eintrag ändern/löschen, Ersteller offline nehmen und späteren Client über einen verbleibenden Gateway vollständig aufholen lassen.
-- [ ] Private Repository-Sichtbarkeit, Release-Tag, ZIP-Version und tatsächlich zugehörigen CI-Lauf prüfen.
+- [ ] Einen ausdrücklich freigegebenen öffentlichen Eintrag ändern/löschen, Ersteller offline nehmen und späteren Client über einen verbleibenden Gateway aufholen lassen. Lokale Bewerbungen, Entscheidungen, Kassenbuchungen und persönliche Daten dürfen dabei nicht beim Partner erscheinen.
+- [ ] Öffentliches Repository, Release-Tag, ZIP-Version und tatsächlich zugehörigen CI-Lauf prüfen. Solange 0.3.0 „Unreleased“ ist, einen älteren Download nicht als diesen Entwicklungsstand abnehmen. Veröffentlichte ZIPs und Prüfberichte enthalten keine privaten Spielerlisten, Notizen, Kontaktkonfigurationen oder Zugangsdaten.
+
+## Ergebnisprotokoll
 
 Pro Lauf festhalten: Datum, Addon-Commit/Version, Client-Build, Realm/Fraktion beider Clients, aktivierte andere Addons, beobachtete Verzögerungen, bestandene Punkte und genaue Fehlermeldungen. Fehlerfälle bleiben offen, bis sie erneut mit beiden realen Clients geprüft wurden. Keine privaten Charakterlisten oder Zugangsdaten ohne Zustimmung in öffentliche Issues übernehmen.

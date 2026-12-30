@@ -112,6 +112,10 @@ M:Reset()
 check(M:Summary(311).total==2 and M:Summary(311).fresh==0,"unknown guilds preserved")
 GuildLoomDB = { schema=2, marker="keep" }
 check(not ns:Initialize() and GuildLoomDB.marker=="keep","newer schema never overwritten")
+GuildLoomDB = { schema="damaged",shareRoster=false }
+check(ns:Initialize() and not ns.db.shareRoster and GuildLoomRecovery.schema=="damaged","damaged schema cannot reopen private data")
+GuildLoomDB = "damaged"
+check(ns:Initialize() and not ns.db.shareRoster and GuildLoomRecovery=="damaged","bad settings type cannot enable sharing")
 GuildLoomDB = { schema=1, scale=99 }
 check(ns:Initialize() and GuildLoomRecovery.scale==99 and ns.db.scale==1,"bad config backed up")
 local resets,reconnects=0,0
@@ -132,4 +136,5 @@ dofile("tests/ui.lua")
 dofile("tests/bootstrap.lua")
 dofile("tests/features.lua")
 dofile("tests/services.lua")
+dofile("tests/alliance.lua")
 dofile("tests/suite-ui.lua")

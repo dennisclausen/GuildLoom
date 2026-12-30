@@ -5,7 +5,7 @@ local unpack = unpack or table.unpack
 local function check(value, label) checks=checks+1; assert(value, label) end
 local globals = { "CreateFrame", "UIParent", "Minimap", "UISpecialFrames", "Settings", "C_Timer",
     "ChatFrameUtil", "ChatFrame_SendTell", "ChatFrame_OpenChat", "GameTooltip", "RAID_CLASS_COLORS",
-    "GuildLoomDB", "GetTime", "GetNormalizedRealmName" }
+    "GuildLoomDB", "GuildLoomPersonal", "GetTime", "GetNormalizedRealmName", "GetRealZoneText", "GetZoneText", "UnitFactionGroup", "LOCALIZED_CLASS_NAMES_MALE", "C_GuildInfo" }
 local original = {}
 for _, key in ipairs(globals) do original[key] = _G[key] end
 local objects, Methods = {}, {}
@@ -126,6 +126,10 @@ local currentTime=100
 GetTime=function() return currentTime end
 GetNormalizedRealmName=function() return "ForeverPvE" end
 GuildLoomDB=nil
+GuildLoomPersonal=nil
+GetRealZoneText=function() return "Westfall" end
+UnitFactionGroup=function() return "Horde" end
+LOCALIZED_CLASS_NAMES_MALE={MAGE="Magier",WARRIOR="Krieger"}
 local settingsOpened, whispered, connects, chats=0,nil,0,0
 Settings={
     RegisterCanvasLayoutCategory=function(panel,name) return {GetID=function() return 7 end,panel=panel,name=name} end,
@@ -254,10 +258,118 @@ currentTime=281
 ns.Model:Expire(currentTime)
 check(ui.window.guildSummary:GetText():find("unvollständig",1,true) and not ui.window.rows[1]:IsShown(),"stale roster excluded with visible coverage warning")
 -- The standalone fallback must also create and populate its settings panel.
+local model=ns.Model
+local savedGuilds=ns.Copy(ns.db.guilds)
+ns.db.hud=true;ns.db.scale=1;ns.db.style="modern"
+local function fixture(prefix,count)
+    local rows={};for i=1,count do rows[i]={name=string.format("%s Player %02d",prefix,i),level=10+i,class=i%2==0 and "MAGE" or "WARRIOR",zone=i%3==0 and "Westfall" or "Durotar",status="ONLINE"} end;return rows
+end
+local function populate(a,b)
+    if ui.hover then ui.hover:Hide() end
+    model:Reset();assert(model:Replace("stories",fixture("S",a),"Reporter",currentTime,"local"))
+    assert(model:Replace("ZDF Fernsehgarten",fixture("Z",b),"Partner",currentTime,"remote"));ui:Refresh()
+end
+local function shownGuilds()
+    local counts={};for _,row in ipairs(ui.hover.rows) do if row:IsShown() then counts[row.item.guild]=(counts[row.item.guild] or 0)+1 end end;return counts
+end
+local function click(b,mouse) assert(b and b.scripts.OnClick);b.scripts.OnClick(b,mouse) end
+local function findButton(parent,caption)
+    for _,obj in ipairs(objects) do if obj.parent==parent and obj.label and obj.label:GetText()==caption then return obj end end
+    error("Button not found: "..caption)
+end
+for _,style in ipairs({"modern","classic"}) do
+    ns.db.style=style;populate(20,20);ui:ShowHover();local counts=shownGuilds()
+    check(counts.stories==7 and counts["ZDF Fernsehgarten"]==7,style.." hover gives both full guilds seven slots")
+    ui.hover:Hide();populate(2,20);ui:ShowHover();counts=shownGuilds()
+    check(counts.stories==2 and counts["ZDF Fernsehgarten"]==12,style.." spare hover slots go to remaining guild")
+    populate(20,20);assert(model:SetFavorite("S Player 20",true));ui.hover:Hide();ui:ShowHover()
+    check(ui.hover.rows[1].item.name=="S Player 20-ForeverPvE" and ui.hover.rows[3].item.name=="S Player 03-ForeverPvE",style.." favorite precedes same-zone players within guild")
+    if style=="modern" then check(ui.hover.rows[1].name:GetText():find("ForeverPvE",1,true)==nil and ui.hover.rows[1].guild:GetText()=="S","modern hover uses short guild tag and hides own realm") end
+    local oldName=ui.hover.rows[1].playerName
+    ui.hover.rows[1].mouseOver=true
+    assert(model:Replace("stories",fixture("Replacement",1),"Reporter",currentTime,"local"))
+    check(ui.hover.rows[1].playerName==oldName and ui.hover.rows[1].item.obsolete,style.." refresh never retargets a visible hover slot")
+    click(ui.hover.rows[1],"LeftButton");check(whispered==oldName,style.." hover action retains full captured character")
+    ui.hover.rows[1].mouseOver=false
+end
+ns.db.style="modern";populate(20,0);ui:ShowHover()
+assert(model:Replace("ZDF Fernsehgarten",fixture("Z",20),"Partner",currentTime,"remote"))
+check(shownGuilds().stories==7 and shownGuilds()["ZDF Fernsehgarten"]==7,"newly arriving partner gains fair hover slots when pointer is outside list")
+populate(20,20);ui.hover:Hide();ui:ShowHover()
+ui.hover.scripts.OnMouseWheel(ui.hover,-100)
+check(ui.hoverOffset==26 and shownGuilds().stories==7,"hover wheel reaches remaining balanced rows")
+local target=ui.hover.rows[1].playerName
+click(ui.hover.rows[1],"RightButton");check(ui.playerMenu.target==target,"right-click menu captures full identity")
+assert(model:Replace("stories",fixture("Changed",3),"Reporter",currentTime,"local"))
+click(ui.playerMenu.actions[1]);check(whispered==target,"open menu action keeps target across incoming roster change")
+local invitationDraft,guildInvites=nil,0
+ChatFrameUtil.OpenChat=function(text) invitationDraft=text end
+C_GuildInfo={Invite=function() guildInvites=guildInvites+1 end}
+ui:OpenPlayerMenu(target,ui.hud);click(ui.playerMenu.actions[2])
+check(invitationDraft=="/invite "..target and guildInvites==0,"party invitation is a manual native draft and never a guild invite")
+ui:OpenPlayerMenu(target,ui.hud);local previousFavorite=model:IsFavorite(target);click(ui.playerMenu.actions[3])
+check(model:IsFavorite(target)~=previousFavorite,"favorite menu action persists local preference")
+ui:OpenPlayerMenu(target,ui.hud);click(ui.playerMenu.actions[4]);ui.personalEditor.edit:SetText("Privat: kann tanken")
+click(findButton(ui.personalEditor,"Speichern"));check(model:Note(target)=="Privat: kann tanken","note editor stores actual local annotation")
+ui:OpenPlayerMenu(target,ui.hud);click(ui.playerMenu.actions[5]);ui.personalEditor.edit:SetText("Lokaler Main-OtherRealm")
+click(findButton(ui.personalEditor,"Speichern"));check(model:Main(target)=="Lokaler Main-OtherRealm","main editor preserves full cross-realm identity")
+check(not model:SetMain("Lokaler Main-OtherRealm",target),"cyclic main mapping is rejected")
+local network=ns.db.network;ns.db.network="another-network"
+check(model:Note(target)=="" and not model:IsFavorite(target),"private annotations are isolated by alliance network")
+ns.db.network=network
+check(model:Note(target)=="Privat: kann tanken","private annotations survive returning to original scope")
+UnitFactionGroup=function() return "Alliance" end
+check(model:Note(target)=="" and model:Main(target)==target,"personal annotations do not cross faction scope")
+UnitFactionGroup=function() return "Horde" end
+local previousRealm=GetNormalizedRealmName
+GetNormalizedRealmName=function() return "AnotherRealm" end
+check(model:Note(target)=="","personal annotations do not cross realm scope")
+GetNormalizedRealmName=previousRealm
+check(not model:SetNote(target,string.rep("x",257)) and model:Note(target)=="Privat: kann tanken","invalid note cannot overwrite prior personal annotation")
+check(model:DisplayName("First Surname-ForeverPvE")=="First Surname" and model:DisplayName("First Surname-OtherRealm")=="First Surname-OtherRealm","short display preserves surnames and foreign realm")
+-- Additional roster filtering and navigation checks follow.
+populate(20,20)
+check(model.snapshots.stories.rows[1].note==nil and model.snapshots.stories.rows[1].favorite==nil,"personal data never enters shared snapshot rows")
+assert(model:SetNote("S Player 04","Privater Suchbegriff"));assert(model:SetMain("S Player 02","S Player 01"))
+ui.window.search:SetText("Suchbegriff")
+check(ui.window.rows[1].item.name=="S Player 04-ForeverPvE" and not ui.window.rows[2]:IsShown(),"roster search includes private notes")
+click(findButton(ui.window,"Filter zurück"))
+for _=1,14 do if ui.classToken=="MAGE" then break end;click(ui.window.classFilter) end
+click(ui.window.zoneFilter);ui.window.minLevel:SetText("15");ui.window.maxLevel:SetText("18")
+local filtered=0
+for _,row in ipairs(ui.window.rows) do if row:IsShown() then filtered=filtered+1;check(row.item.class=="MAGE" and row.item.zone=="Westfall" and row.item.level>=15 and row.item.level<=18,"class level zone filters combine") end end
+check(filtered>0,"combined roster filters leave expected matching players")
+ui.window.minLevel:SetText("40");check(ui.window.empty:IsShown() and ui.window.empty:GetText():find("Stufenbereich",1,true),"inverted level range gives clear feedback")
+click(findButton(ui.window,"Filter zurück"));click(ui.window.favoriteFilter)
+for _,row in ipairs(ui.window.rows) do if row:IsShown() then check(model:IsFavorite(row.item.name),"favorites filter includes only personal favorites") end end
+click(findButton(ui.window,"Filter zurück"));click(ui.window.headers.level);check(ui.window.rows[1].item.level==11,"level column sorts ascending")
+click(ui.window.headers.level);check(ui.window.rows[1].item.level==30,"repeated column click reverses sorting")
+click(ui.window.altFilter);check(#model:RosterRows({collapseAlts=true},currentTime)==39,"local main/twink mapping collapses only requested display")
+click(findButton(ui.window,"Filter zurück"))
+local hovered=ui.window.rows[1];hovered.mouseOver=true;local fixedName=hovered.item.name
+assert(model:Replace("stories",fixture("AAA",1),"Reporter",currentTime,"local"))
+check(hovered.item.name==fixedName and ui.pendingRosterRefresh,"roster row under pointer remains stable during refresh")
+hovered.mouseOver=false;hovered.scripts.OnLeave(hovered);check(not ui.pendingRosterRefresh,"deferred roster refresh applies after leaving row")
+if ui.hover then ui.hover:Hide() end
+ns.db.guilds={};for i=1,17 do ns.db.guilds[i]=string.format("Guild %02d",i) end
+model:Reset();for i,guild in ipairs(ns.db.guilds) do assert(model:Replace(guild,fixture("G"..i,1),"Reporter",currentTime,"remote")) end
+ui:ShowHover();local seen={};for guild in pairs(shownGuilds()) do seen[guild]=true end
+ui.hover.scripts.OnMouseWheel(ui.hover,-100);for guild in pairs(shownGuilds()) do seen[guild]=true end
+local total=0;for _ in pairs(seen) do total=total+1 end
+check(total==17,"more than fourteen active guilds are all reachable by hover scrolling")
+local tags={};for _,guild in ipairs(ns.db.guilds) do local tag=model:GuildTag(guild);check(not tags[tag],"generic guild tags stay distinct");tags[tag]=true end
+ui.hover:Hide();ns.db.guilds=savedGuilds;model:Reset()
+local optionOpens=0;ns.AllianceUI={Toggle=function() optionOpens=optionOpens+1 end}
+click(findButton(ui.window,"Verbundoptionen"))
+local settingsOptions
+for _,obj in ipairs(objects) do if obj.label and obj.label:GetText()=="Verbundoptionen" and obj.parent~=ui.window then settingsOptions=obj end end
+click(settingsOptions);check(optionOpens==2,"alliance options reachable from roster and settings")
+ns.AllianceUI=nil
 Settings=nil
 ns.UI=nil
 assert(loadfile("GuildLoom/UI.lua"))("GuildLoom",ns)
 ns.UI:Create(); ns.UI:OpenSettings()
 check(ns.UI.settingsFallback:IsShown() and ns.UI.settings.fields.label:GetText()==ns.db.label,"standalone settings fallback")
+assert(loadfile("tests/alliance-ui.lua"))(ns,check)
 for _,key in ipairs(globals) do _G[key]=original[key] end
 print("UI behavior: "..checks.." checks passed (mock; real-client rendering still required)")

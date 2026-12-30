@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 – 2026-12-30
+
+- **GL-AUTO** – Die Online-Listen nutzen mit aktuellen Partnern kompakte Meldungen und Änderungen. Die Diagnose zeigt Kanal, Verbindungspartner und Alter der letzten Liste getrennt.
+- **GL-PRIVACY** – Senden und Empfangen sind je Gilde und Datenart einstellbar. Bewerbungen, Entscheidungen, Kassenbuchungen und persönliche Notizen bleiben lokal. Frühere Empfänger können alte Kopien besitzen.
+- **GL-UI** – Der scrollbare Hover verteilt Plätze auf alle Gilden. Favoriten, persönliche Notizen, Main-/Twink-Zuordnungen, sortierbare Spalten, Klassen-, Gebiets- und Stufenfilter ergänzen die Online-Liste. Für `/bund` ist ein vorhandenes Chatfenster wählbar.
+- **GL-COMMUNITY** – Gruppengesuche und Anfragen, Raidtermine mit Anmeldungen, Umfragen, Bewerbungsstatus, Aktivitätsübersicht und kopierbare Verbundprofile.
+- **GL-TOOLS** – Lokaler Rezeptscan mit bestätigter Freigabe und zeitlich begrenzte, freiwillige Standortmeldungen und PvP-Hilferufe mit Wegpunkt.
+
 ## 0.2.2 – 2026-12-30
 
 - **GL-UI** – Die voreingestellte Allianz von stories und ZDF Fernsehgarten heißt „G‘schichten aus dem Fernsehgarten“. Beim Update von 0.2.1 erhält der bisherige Standardname das Zeichen „‘“ nach dem G. Abweichende Namen bleiben erhalten.

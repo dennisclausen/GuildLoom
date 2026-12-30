@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 local P = { MAX_PACKET = 240, MAX_FIELDS = 12 }
 ns.Protocol = P
-local kinds = { H=true, B=true, R=true, E=true }
+local kinds = { H=true, B=true, R=true, E=true, D=true, Q=true }
 local function escape(value)
     return tostring(value):gsub("[%%|%c]", function(c) return string.format("%%%02X", string.byte(c)) end)
 end

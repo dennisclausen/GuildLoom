@@ -1,4 +1,6 @@
-# Suite contract 0.2
+# Suite contract 0.2 (historical)
+
+For version 0.3, see [Implementation](IMPLEMENTATION.md). Applications, decisions and ledger entries are now local-only. Older references to their transmission or shared visibility describe version 0.2 exclusively.
 
 Independent modules; Forever71619,Horde EU PvP. Load: Core,Protocol,Model,Transport,Features,Activities,Services,UI,SuiteUI,Bootstrap. Separate SavedVariable GuildLoomData schema1/per-network. Root owns Features/Activities/Core/Bootstrap/UI links. Agents own Services or SuiteUI exclusively. No remote claim grants authority; native own guild only. No automatic invitations/money transfers/public timer chat.
 

@@ -103,6 +103,8 @@ local function makeMovable(frame)
     end)
 end
 
+UI.Widgets={surface=surface,text=text,button=button,movable=makeMovable,theme=theme}
+
 local function whisper(name)
     if not name then return end
     if ChatFrameUtil and ChatFrameUtil.SendTell then
@@ -148,6 +150,11 @@ function UI:ShowHover()
         self.hover:SetClampedToScreen(true)
         self.hover:SetFrameStrata("TOOLTIP")
         self.hover:EnableMouse(true)
+        self.hover:EnableMouseWheel(true)
+        self.hover:SetScript("OnMouseWheel",function(_,delta)
+            UI.hoverOffset=(UI.hoverOffset or 0)-delta*3;UI.hoverSnapshot=nil;UI:ShowHover()
+        end)
+        self.hover:SetScript("OnHide",function() UI.hoverSnapshot=nil;UI.hoverOffset=0 end)
         self.hover:SetScript("OnLeave", function() UI:HideHoverLater() end)
         self.hover.title = text(self.hover, 14, "TOPLEFT", 14, -13, 580)
         self.hover.subtitle = text(self.hover, 11, "TOPLEFT", 14, -34, 580)
@@ -166,36 +173,69 @@ function UI:ShowHover()
             row.level = text(row, 12, "TOPLEFT", 185, 0, 38)
             row.guild = text(row, 11, "TOPLEFT", 230, 0, 165)
             row.zone = text(row, 11, "TOPLEFT", 402, 0, 178)
-            row:SetScript("OnClick", function(self) whisper(self.playerName) end)
+            row:RegisterForClicks("LeftButtonUp","RightButtonUp")
+            row:SetScript("OnClick",function(self,mouseButton)
+                if mouseButton=="RightButton" then UI:OpenPlayerMenu(self.playerName,self) else whisper(self.playerName) end
+            end)
+            row:SetScript("OnEnter",function(self) UI:PlayerTooltip(self,self.item) end)
+            row:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end UI:HideHoverLater() end)
             self.hover.rows[i] = row
         end
         self.hover.footer = text(self.hover, 11, "BOTTOMLEFT", 14, 12, 580)
     end
-    local rows = ns.Model:Rows(nil, nil, now()) or {}
+    local rows,total,offset
+    local pinned=self.hover:IsMouseOver() or (self.playerMenu and self.playerMenu:IsShown())
+    for _,row in ipairs(self.hover.rows) do if row:IsMouseOver() then pinned=true;break end end
+    if not pinned then self.hoverSnapshot=nil end
+    if self.hoverSnapshot then rows,total,offset=self.hoverSnapshot,self.hoverTotal,self.hoverOffset
+    else rows,total,offset=ns.Model:HoverRows(14,self.hoverOffset,now());self.hoverSnapshot=rows;self.hoverTotal=total;self.hoverOffset=offset end
     local summary = ns.Model:Summary(now())
+    local fresh={};for _,entry in ipairs(ns.Model:RosterRows({},now())) do fresh[entry.name:lower()]=entry end
     local count = math.min(#rows, #self.hover.rows)
     self.hover:SetHeight(108 + count * 21)
+    local modern=ns.db.style=="modern"
+    self.hover:SetWidth(modern and 500 or 610)
     self.hover:ClearAllPoints()
-    self.hover:SetPoint("BOTTOMLEFT", self.hud, "TOPLEFT", 0, 5)
+    local scale=self.hud.GetScale and self.hud:GetScale() or 1
+    local top=self.hud.GetTop and self.hud:GetTop()
+    local right=self.hud.GetRight and self.hud:GetRight()
+    local below=top and UIParent:GetHeight()-top*scale<self.hover:GetHeight()+5
+    local side=right and right*scale>UIParent:GetWidth()/2 and "RIGHT" or "LEFT"
+    self.hover:SetPoint((below and "TOP" or "BOTTOM")..side,self.hud,
+        (below and "BOTTOM" or "TOP")..side,0,below and -3 or 3)
+    self.hover.title:SetWidth(modern and 472 or 580)
+    self.hover.headers[3]:SetWidth(modern and 74 or 165)
+    self.hover.headers[4]:SetWidth(modern and 158 or 178)
     self.hover.title:SetText(safe(ns.db.label) .. "  ·  " .. summary.online .. " online")
     self.hover.subtitle:SetText(guildSummary(summary))
     self.hover.subtitle:SetTextColor(unpack(theme().muted))
     for _, header in ipairs(self.hover.headers) do header:SetTextColor(unpack(theme().muted)) end
     for i, row in ipairs(self.hover.rows) do
-        local item = rows[i]
+        row:SetWidth(modern and 472 or 580)
+        local original = rows[i]
+        local item=original and ns.Copy(fresh[original.name:lower()] or original)
+        if item then item.obsolete=fresh[item.name:lower()]==nil end
         row:SetShown(item ~= nil)
         if item then
+            row.item=item
             row.playerName = item.name
-            row.name:SetText(safe(item.name) .. (item.status == "AFK" and " [AFK]" or item.status == "DND" and " [DND]" or ""))
+            row.name:SetText((item.favorite and "* " or "")..safe(modern and ns.Model:DisplayName(item.name) or item.name)
+                ..(item.obsolete and " [?]" or item.status == "AFK" and " [AFK]" or item.status == "DND" and " [DND]" or ""))
             local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[item.class]
             row.name:SetTextColor(color and color.r or theme().text[1], color and color.g or theme().text[2], color and color.b or theme().text[3])
             row.level:SetText(tostring(item.level or "?"))
-            row.guild:SetText(safe(item.guild))
+            row.guild:SetWidth(modern and 74 or 165)
+            row.guild:SetText(safe(modern and ns.Model:GuildTag(item.guild) or item.guild))
+            row.zone:ClearAllPoints();row.zone:SetPoint("TOPLEFT",modern and 312 or 402,0)
+            row.zone:SetWidth(modern and 158 or 178)
             row.zone:SetText(safe(item.zone ~= "" and item.zone or "Unbekannt"))
+            row.zone:SetTextColor(unpack(item.sameZone and theme().accent or theme().text))
         end
     end
-    self.hover.footer:SetText(#rows > count and string.format("+ %d weitere im Verbundfenster · Klick auf Spieler: flüstern", #rows - count)
-        or "Klick auf Spieler: flüstern · HUD-Klick: Verbundfenster")
+    self.hover.headers[4]:ClearAllPoints();self.hover.headers[4]:SetPoint("TOPLEFT",modern and 326 or 416,-56)
+    self.hover.subtitle:SetWidth(modern and 472 or 580);self.hover.footer:SetWidth(modern and 472 or 580)
+    self.hover.footer:SetText(total>count and string.format("%d weitere · Mausrad: blättern · Rechtsklick: Aktionen",total-count)
+        or "Linksklick: flüstern · Rechtsklick: Aktionen")
     self.hover.footer:SetTextColor(unpack(theme().muted))
     backdrop(self.hover, true)
     self.hover:Show()
@@ -256,10 +296,86 @@ local function sizeHUD(hud)
     hud:SetSize(hudWidth, math.max(36, labelHeight + 16))
 end
 
+function UI:PlayerTooltip(owner,item)
+    if not item or not GameTooltip then return end
+    GameTooltip:SetOwner(owner,"ANCHOR_RIGHT");GameTooltip:SetText(safe(item.name))
+    GameTooltip:AddLine(safe(item.guild),1,.82,.36)
+    if item.obsolete then GameTooltip:AddLine("Keine aktuelle Onlinemeldung.",1,.65,.3) end
+    GameTooltip:AddLine("Aktualisiert "..ageLabel(item.age),.7,.7,.7)
+    local note=ns.Model:Note(item.name);local main=ns.Model:Main(item.name)
+    if note~="" then GameTooltip:AddLine("Private Notiz: "..safe(note),.8,.85,.9,true) end
+    if main and main~=item.name then GameTooltip:AddLine("Lokaler Main: "..safe(main),.8,.85,.9,true) end
+    for _,alt in ipairs(item.alts or {}) do GameTooltip:AddLine("Weiterer Charakter: "..safe(alt),.8,.85,.9,true) end
+    GameTooltip:AddLine("Linksklick: flüstern · Rechtsklick: Aktionen",.36,.88,.74);GameTooltip:Show()
+end
+function UI:InvitePlayer(name)
+    local full=ns:CanonicalName(name);if not full then return end
+    local open=ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
+    if not open then ns:Print("Native Chateingabe nicht verfügbar.");return end
+    open("/invite "..full,DEFAULT_CHAT_FRAME)
+    ns:Print("Gruppeneinladung vorbereitet. Enter sendet sie.")
+end
+function UI:EditPersonal(name,kind)
+    if not self.personalEditor then
+        local f=surface("Frame","GuildLoomPersonalEditor",UIParent);self.personalEditor=f
+        f:SetSize(420,190);f:SetPoint("CENTER");f:SetFrameStrata("DIALOG");f:EnableMouse(true)
+        f.title=text(f,15,"TOPLEFT",15,-15,390)
+        f.caption=text(f,11,"TOPLEFT",15,-42,390);f.caption:SetWordWrap(true);f.caption:SetHeight(32)
+        local bg=surface("Frame",nil,f);bg:SetSize(390,28);bg:SetPoint("TOPLEFT",15,-84)
+        f.edit=CreateFrame("EditBox",nil,bg);f.edit:SetPoint("TOPLEFT",8,-5);f.edit:SetPoint("BOTTOMRIGHT",-8,5)
+        f.edit:SetFont(theme().font,12);f.edit:SetAutoFocus(false);f.edit:SetMaxLetters(256)
+        f.edit:SetScript("OnEscapePressed",function() f:Hide() end)
+        f.error=text(f,11,"TOPLEFT",15,-120,390)
+        button(f,"Speichern",120,15,-151,function()
+            local ok,err
+            if f.kind=="note" then ok,err=ns.Model:SetNote(f.target,f.edit:GetText()) else ok,err=ns.Model:SetMain(f.target,f.edit:GetText()) end
+            if ok then f:Hide() else f.error:SetText(safe(err));f.error:SetTextColor(1,.35,.3) end
+        end)
+        button(f,"Entfernen",120,145,-151,function()
+            if f.kind=="note" then ns.Model:SetNote(f.target,"") else ns.Model:SetMain(f.target,"") end;f:Hide()
+        end)
+        button(f,"Schließen",120,275,-151,function() f:Hide() end)
+        f:Hide();if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomPersonalEditor" end
+    end
+    local f=self.personalEditor;f.target=name;f.kind=kind
+    f.title:SetText(kind=="note" and "Private Notiz" or "Main / Twink zuordnen")
+    f.caption:SetText(safe(name).."\nNur lokal. "..(kind=="note" and "Maximal 256 Bytes." or "Main als vollständigen Name-Realm angeben."))
+    f.edit:SetText(kind=="note" and ns.Model:Note(name) or ((ns.Model:Main(name)~=name and ns.Model:Main(name)) or ""))
+    f.error:SetText("");f:Show()
+end
+function UI:OpenPlayerMenu(name,owner)
+    local target=ns:CanonicalName(name);if not target then return end
+    if not self.playerMenu then
+        local f=surface("Frame","GuildLoomPlayerMenu",UIParent);self.playerMenu=f
+        f:SetSize(310,270);f:SetFrameStrata("DIALOG");f:SetClampedToScreen(true);f:EnableMouse(true)
+        f.title=text(f,12,"TOPLEFT",12,-12,285)
+        f.title:SetWordWrap(true);f.title:SetHeight(48)
+        if f.title.SetNonSpaceWrap then f.title:SetNonSpaceWrap(true) end
+        f.actions={}
+        local function action(caption,fn)
+            local b=button(f,caption,286,12,-70-#f.actions*31,function() local captured=f.target;f:Hide();fn(captured) end)
+            f.actions[#f.actions+1]=b;return b
+        end
+        action("Flüstern",whisper)
+        action("Zur Gruppe einladen",function(full) UI:InvitePlayer(full) end)
+        f.favorite=action("Favorit setzen",function(full) local ok,err=ns.Model:SetFavorite(full,not ns.Model:IsFavorite(full));if not ok then ns:Print(err) end end)
+        action("Private Notiz",function(full) UI:EditPersonal(full,"note") end)
+        action("Main / Twink zuordnen",function(full) UI:EditPersonal(full,"main") end)
+        action("Schließen",function() end)
+        f:Hide();if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomPlayerMenu" end
+    end
+    local f=self.playerMenu;f.target=target;f.title:SetText(safe(target))
+    f.favorite.label:SetText(ns.Model:IsFavorite(target) and "Favorit entfernen" or "Favorit setzen")
+    f:ClearAllPoints();f:SetPoint("TOPLEFT",owner or self.hud,"BOTTOMLEFT",0,-3);f:Show()
+end
+local function openAllianceOptions()
+    if ns.AllianceUI and ns.AllianceUI.Toggle then ns.AllianceUI:Toggle() else ns:Print("Verbundoptionen sind noch nicht verfügbar.") end
+end
+
 local function createMain()
     local f = surface("Frame", "GuildLoomWindow", UIParent)
     UI.window = f
-    f:SetSize(760, 540)
+    f:SetSize(760, 582)
     f:SetPoint("CENTER")
     f:SetFrameStrata("HIGH")
     makeMovable(f)
@@ -277,7 +393,7 @@ local function createMain()
     f.search:SetFont(theme().font, 13)
     f.search:SetMaxLetters(80)
     f.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    f.search:SetScript("OnTextChanged", function() UI.offset = 0 UI:RefreshRows() end)
+    f.search:SetScript("OnTextChanged", function() UI.offset = 0;UI.allowReorder=true;UI:RefreshRows() end)
     f.searchHint = text(searchBG, 12, "LEFT", 9, 0, 355)
     f.searchHint:SetText("Suchen: Spieler, Gilde oder Gebiet")
     f.searchHint:SetTextColor(unpack(theme().muted))
@@ -285,18 +401,44 @@ local function createMain()
         local guilds = ns.db.guilds
         UI.filterIndex = ((UI.filterIndex or 0) + 1) % (#guilds + 1)
         UI.offset = 0
+        UI.allowReorder=true
         UI:RefreshRows()
     end)
     button(f, "Aktualisieren", 112, 628, -68, function() ns.Transport:RequestRefresh() end)
-    local headers = { { "SPIELER", 22, 234 }, { "STUFE", 263, 49 }, { "GILDE", 322, 184 }, { "GEBIET", 512, 198 } }
+    local function filterChanged() UI.offset=0;UI.allowReorder=true;UI:RefreshRows() end
+    local classOrder={false,"WARRIOR","PALADIN","HUNTER","ROGUE","PRIEST","SHAMAN","MAGE","WARLOCK","DRUID","DEATHKNIGHT","MONK","DEMONHUNTER","EVOKER"}
+    f.classFilter=button(f,"Alle Klassen",100,20,-107,function()
+        UI.classIndex=((UI.classIndex or 1)%#classOrder)+1;UI.classToken=classOrder[UI.classIndex] or nil;filterChanged()
+    end)
+    f.zoneFilter=button(f,"Mein Gebiet",104,130,-107,function() UI.myZone=not UI.myZone;filterChanged() end)
+    f.favoriteFilter=button(f,"Favoriten",94,244,-107,function() UI.onlyFavorites=not UI.onlyFavorites;filterChanged() end)
+    f.altFilter=button(f,"Twinks bündeln",118,348,-107,function() UI.collapseAlts=not UI.collapseAlts;filterChanged() end)
+    local levelLabel=text(f,11,"TOPLEFT",478,-114,42);levelLabel:SetText("Stufe")
+    local function levelInput(x)
+        local bg=surface("Frame",nil,f);bg:SetSize(48,26);bg:SetPoint("TOPLEFT",x,-107)
+        local edit=CreateFrame("EditBox",nil,bg);edit:SetPoint("TOPLEFT",6,-5);edit:SetPoint("BOTTOMRIGHT",-6,5)
+        edit:SetFont(theme().font,12);edit:SetAutoFocus(false);edit:SetMaxLetters(3)
+        if edit.SetNumeric then edit:SetNumeric(true) end
+        edit:SetScript("OnTextChanged",filterChanged);edit:SetScript("OnEscapePressed",function(self) self:ClearFocus() end);return edit
+    end
+    f.minLevel=levelInput(520);local dash=text(f,12,"TOPLEFT",578,-113,12);dash:SetText("–");f.maxLevel=levelInput(598)
+    button(f,"Filter zurück",84,656,-107,function()
+        UI.classIndex=1;UI.classToken=nil;UI.myZone=false;UI.onlyFavorites=false;UI.collapseAlts=false
+        f.minLevel:SetText("");f.maxLevel:SetText("");f.search:SetText("");filterChanged()
+    end)
+    local headers = { { "SPIELER", 22, 234,"name" }, { "LVL", 263, 49,"level" }, { "GILDE", 322, 184,"guild" }, { "GEBIET", 512, 198,"zone" } }
+    f.headers={}
     for _, h in ipairs(headers) do
-        local label = text(f, 11, "TOPLEFT", h[2], -112, h[3])
-        label:SetText(h[1])
+        local key=h[4]
+        f.headers[key]=button(f,h[1],h[3],h[2],-141,function()
+            if UI.sortKey==key then UI.sortDescending=not UI.sortDescending else UI.sortKey=key;UI.sortDescending=false end
+            filterChanged()
+        end)
     end
     f.rows = {}
     for i = 1, ROWS do
         local row = CreateFrame("Button", nil, f)
-        row:SetPoint("TOPLEFT", 20, -134 - (i - 1) * ROW_HEIGHT)
+        row:SetPoint("TOPLEFT", 20, -170 - (i - 1) * ROW_HEIGHT)
         row:SetSize(702, ROW_HEIGHT)
         row.highlight = row:CreateTexture(nil, "BACKGROUND")
         row.highlight:SetAllPoints()
@@ -307,25 +449,22 @@ local function createMain()
         row.zone = text(row, 12, "LEFT", 492, 0, 203)
         row:SetScript("OnEnter", function(self)
             self.highlight:SetColorTexture(1, 1, 1, 0.09)
-            if not self.item or not GameTooltip then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(safe(self.item.name))
-            GameTooltip:AddLine(safe(self.item.guild), 1, 0.82, 0.36)
-            GameTooltip:AddLine("Quelle: " .. (self.item.source == "local" and "eigener Gildenroster" or "Verbund-Reporter"), 0.7, 0.7, 0.7)
-            if self.item.reporter then GameTooltip:AddLine("Reporter: " .. safe(self.item.reporter), 0.7, 0.7, 0.7) end
-            GameTooltip:AddLine("Aktualisiert " .. ageLabel(self.item.age), 0.7, 0.7, 0.7)
-            GameTooltip:AddLine("Klicken zum Flüstern", 0.36, 0.88, 0.74)
-            GameTooltip:Show()
+            UI:PlayerTooltip(self,self.item)
         end)
         row:SetScript("OnLeave", function(self)
             self.highlight:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.035 or 0)
             if GameTooltip then GameTooltip:Hide() end
+            if UI.pendingRosterRefresh then UI:RefreshRows() end
         end)
-        row:SetScript("OnClick", function(self) if self.item then whisper(self.item.name) end end)
+        row:RegisterForClicks("LeftButtonUp","RightButtonUp")
+        row:SetScript("OnClick",function(self,mouseButton)
+            if not self.item then return end
+            if mouseButton=="RightButton" then UI:OpenPlayerMenu(self.item.name,self) else whisper(self.item.name) end
+        end)
         f.rows[i] = row
     end
     f.scroll = CreateFrame("Slider", nil, f, "BackdropTemplate")
-    f.scroll:SetPoint("TOPLEFT", 729, -134)
+    f.scroll:SetPoint("TOPLEFT", 729, -170)
     f.scroll:SetSize(10, ROWS * ROW_HEIGHT)
     f.scroll:SetOrientation("VERTICAL")
     f.scroll:SetMinMaxValues(0, 0)
@@ -337,26 +476,30 @@ local function createMain()
     f.scroll:SetScript("OnValueChanged", function(_, value)
         if UI.refreshingRows then return end
         UI.offset = math.floor(value + 0.5)
+        UI.allowReorder=true
         UI:RefreshRows()
     end)
     f:EnableMouseWheel(true)
     f:SetScript("OnMouseWheel", function(_, delta)
         UI.offset = math.max(0, math.min(UI.maxOffset or 0, (UI.offset or 0) - delta * 3))
+        UI.allowReorder=true
         UI:RefreshRows()
     end)
-    f.empty = text(f, 13, "TOPLEFT", 24, -152, 680)
+    f.empty = text(f, 13, "TOPLEFT", 24, -188, 680)
     f.empty:SetText("Noch keine Online-Daten. Verbinden und einen Reporter je Partnergilde erreichen.")
-    f.page = text(f, 11, "TOPLEFT", 22, -430, 690)
-    f.guildSummary = text(f, 12, "TOPLEFT", 22, -453, 713)
+    f.page = text(f, 11, "TOPLEFT", 22, -466, 690)
+    f.guildSummary = text(f, 12, "TOPLEFT", 22, -489, 713)
     f.guildSummary:SetHeight(35)
     f.guildSummary:SetWordWrap(true)
-    button(f, "Verbundchat", 122, 20, -498, function() ns.Transport:OpenChat("") end)
-    button(f, "Verbinden", 112, 152, -498, function() ns.Transport:Connect() end)
-    button(f, "Einstellungen", 122, 274, -498, function() UI:OpenSettings() end)
-    button(f, "Verbund-Zentrale", 138, 406, -498, function() if ns.SuiteUI then ns.SuiteUI:Toggle() end end)
+    button(f, "Verbundchat", 122, 20, -534, function() ns.Transport:OpenChat("") end)
+    button(f, "Verbinden", 112, 152, -534, function() ns.Transport:Connect() end)
+    button(f, "Einstellungen", 122, 274, -534, function() UI:OpenSettings() end)
+    button(f, "Verbund-Zentrale", 138, 406, -534, function() if ns.SuiteUI then ns.SuiteUI:Toggle() end end)
+    button(f,"Verbundoptionen",138,554,-534,openAllianceOptions)
     f.brand = text(f, 11, "TOPRIGHT", -20, -507, 180)
     f.brand:SetJustifyH("RIGHT")
     f.brand:SetText("GuildLoom " .. tostring(ns.VERSION or ""))
+    f.brand:ClearAllPoints();f.brand:SetPoint("BOTTOMRIGHT",f,"BOTTOMRIGHT",-20,4)
     f:SetScript("OnShow", function() UI:Refresh() end)
     f:Hide()
 end
@@ -364,13 +507,31 @@ end
 function UI:RefreshRows()
     if not self.window or not ns.db then return end
     local f = self.window
+    if not self.allowReorder then
+        for _,row in ipairs(f.rows) do if row:IsMouseOver() then self.pendingRosterRefresh=true;return end end
+    end
+    self.allowReorder=nil;self.pendingRosterRefresh=nil
     local index = self.filterIndex or 0
     if index > #ns.db.guilds then index = 0 self.filterIndex = 0 end
     local guild = index > 0 and ns.db.guilds[index] or nil
     local search = f.search:GetText() or ""
     f.searchHint:SetShown(search == "")
     f.filter.label:SetText(guild and safe(guild) or "Alle Gilden")
-    local rows = ns.Model:Rows(search, guild, now()) or {}
+    local minText,maxText=f.minLevel:GetText() or "",f.maxLevel:GetText() or ""
+    local minLevel,maxLevel=tonumber(minText),tonumber(maxText)
+    local invalid=(minText~="" and (not minLevel or minLevel<1 or minLevel>255 or minLevel~=math.floor(minLevel)))
+        or (maxText~="" and (not maxLevel or maxLevel<1 or maxLevel>255 or maxLevel~=math.floor(maxLevel))) or (minLevel and maxLevel and minLevel>maxLevel)
+    local rows=invalid and {} or ns.Model:RosterRows({search=search,guild=guild,class=self.classToken,
+        minLevel=minLevel,maxLevel=maxLevel,myZone=self.myZone,favorites=self.onlyFavorites,collapseAlts=self.collapseAlts,
+        sort=self.sortKey or "name",descending=self.sortDescending},now())
+    f.classFilter.label:SetText(self.classToken and ((LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[self.classToken]) or self.classToken) or "Alle Klassen")
+    f.zoneFilter.label:SetText("Mein Gebiet");f.zoneFilter.label:SetTextColor(unpack(self.myZone and theme().accent or theme().text))
+    f.favoriteFilter.label:SetText("Favoriten");f.favoriteFilter.label:SetTextColor(unpack(self.onlyFavorites and theme().accent or theme().text))
+    f.altFilter.label:SetText("Twinks bündeln");f.altFilter.label:SetTextColor(unpack(self.collapseAlts and theme().accent or theme().text))
+    for key,header in pairs(f.headers) do
+        local title=({name="SPIELER",level="LVL",guild="GILDE",zone="GEBIET"})[key]
+        header.label:SetText(title..((self.sortKey or "name")==key and (self.sortDescending and "↓" or "↑") or ""))
+    end
     self.maxOffset = math.max(0, #rows - ROWS)
     self.offset = math.max(0, math.min(self.offset or 0, self.maxOffset))
     self.refreshingRows = true
@@ -384,16 +545,18 @@ function UI:RefreshRows()
         row:SetShown(item ~= nil)
         if item then
             local suffix = item.status == "AFK" and " [AFK]" or item.status == "DND" and " [DND]" or ""
-            row.name:SetText(safe(item.name) .. suffix)
+            row.name:SetText((item.favorite and "* " or "")..safe(ns.db.style=="modern" and ns.Model:DisplayName(item.name) or item.name)
+                ..suffix..(item.alts and #item.alts>0 and (" (+"..#item.alts..")") or ""))
             local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[item.class]
             row.name:SetTextColor(color and color.r or theme().text[1], color and color.g or theme().text[2], color and color.b or theme().text[3])
             row.level:SetText(tostring(item.level or "?"))
-            row.guild:SetText(safe(item.guild))
+            row.guild:SetText(safe(ns.db.style=="modern" and ns.Model:GuildTag(item.guild) or item.guild))
             row.zone:SetText(safe(item.zone ~= "" and item.zone or "Unbekannt"))
+            row.zone:SetTextColor(unpack(item.sameZone and theme().accent or theme().text))
         end
     end
     f.empty:SetShown(#rows == 0)
-    f.empty:SetText(search ~= "" and "Keine Spieler für diese Suche gefunden." or "Noch keine Online-Daten. Verbinden und einen Reporter je Partnergilde erreichen.")
+    f.empty:SetText(invalid and "Stufenbereich prüfen: 1–255, von höchstens bis." or "Keine passenden aktuellen Spieler. Filter oder Verbundverbindung prüfen.")
     f.page:SetText(#rows == 0 and "0 Spieler" or string.format("%d–%d von %d Spielern · Mausrad zum Scrollen · Klick zum Flüstern", self.offset + 1, math.min(#rows, self.offset + ROWS), #rows))
     f.page:SetTextColor(unpack(theme().muted))
 end
@@ -485,7 +648,7 @@ local function createSettings()
     scroll:SetPoint("TOPLEFT", 0, 0)
     scroll:SetPoint("BOTTOMRIGHT", -28, 0)
     local c = CreateFrame("Frame", nil, scroll)
-    c:SetSize(640, 690)
+    c:SetSize(640, 730)
     scroll:SetScrollChild(c)
     local title = text(c, 22, "TOPLEFT", 18, -16, 590)
     title:SetText("GuildLoom")
@@ -516,7 +679,7 @@ local function createSettings()
     fields.hudDock = checkbox(c, "HUD neben der Minimap", 326, -475)
     local explanation = text(c, 11, "TOPLEFT", 18, -510, 598)
     explanation:SetWordWrap(true)
-    explanation:SetText("Teilen meldet Namen, Stufe, Klasse, Gebiet und Status an die Allianz. Auch Einträge der Verbundzentrale wie Bewerbungen, Entscheidungen und Buchungen sind für andere Mitglieder sichtbar. /g bleibt in deiner Gilde.")
+    explanation:SetText("Der Online-Roster meldet Namen, Stufe, Klasse, Gebiet und Status. Bewerbungen, Entscheidungen und Kasse bleiben lokal. Weitere Freigaben stellst du unter Verbundoptionen ein. /g bleibt in deiner Gilde.")
     explanation:SetHeight(48)
     panel.error = text(c, 12, "TOPLEFT", 18, -570, 598)
     panel.error:SetWordWrap(true)
@@ -552,6 +715,7 @@ local function createSettings()
         panel.error:SetText("HUD-Position zurückgesetzt.")
     end)
     button(c, "Verbundfenster", 166, 402, -620, function() UI:Toggle() end)
+    button(c,"Verbundoptionen",194,18,-658,openAllianceOptions)
     panel:SetScript("OnShow", function()
         if not ns.db then return end
         fields.label:SetText(ns.db.label)
@@ -601,17 +765,21 @@ end
 function UI:Refresh()
     if not self.hud or not ns.db then return end
     local p = theme()
-    for _, item in ipairs(self.fonts or {}) do
-        item.object:SetFont(p.font, item.size)
-        item.object:SetTextColor(unpack(p.text))
+    local scale = UIParent:GetEffectiveScale()
+    if self.appliedTheme~=p or self.appliedScale~=ns.db.scale or self.parentScale~=scale then
+        self.appliedTheme,self.appliedScale,self.parentScale=p,ns.db.scale,scale
+        for _, item in ipairs(self.fonts or {}) do
+            item.object:SetFont(p.font, item.size)
+            item.object:SetTextColor(unpack(p.text))
+        end
+        self.hud:SetScale(ns.db.scale or 1)
+        for _, frame in ipairs(self.surfaces or {}) do backdrop(frame) end
+        self.window.search:SetFont(p.font, 13)
+        for _, field in pairs(self.settings.fields) do
+            if field.GetObjectType and field:GetObjectType() == "EditBox" then field:SetFont(p.font, 13) end
+        end
+        self.window.scroll:GetThumbTexture():SetVertexColor(unpack(p.accent))
     end
-    self.hud:SetScale(ns.db.scale or 1)
-    for _, frame in ipairs(self.surfaces or {}) do backdrop(frame) end
-    self.window.search:SetFont(p.font, 13)
-    for _, field in pairs(self.settings.fields) do
-        if field.GetObjectType and field:GetObjectType() == "EditBox" then field:SetFont(p.font, 13) end
-    end
-    self.window.scroll:GetThumbTexture():SetVertexColor(unpack(p.accent))
     if not self.hud.moving then
         local pos = ns.db.position or ns.DEFAULTS.position
         self.hud:ClearAllPoints()
@@ -633,7 +801,7 @@ function UI:Refresh()
     self.window.guildSummary:SetTextColor(unpack(p.muted))
     self.window.brand:SetTextColor(unpack(p.muted))
     self.window.searchHint:SetTextColor(unpack(p.muted))
-    self:RefreshRows()
+    if self.window:IsShown() then self:RefreshRows() end
     if self.hover and self.hover:IsShown() then self:ShowHover() end
 end
 

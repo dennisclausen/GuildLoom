@@ -125,7 +125,7 @@ local function worldNew(discovery)
         ns.db = ns.Copy(ns.DEFAULTS)
         ns.db.contacts = contacts or {}
         for key, value in pairs(overrides or {}) do ns.db[key] = value end
-        for _, module in ipairs({ "Protocol", "Model", "Transport" }) do
+        for _, module in ipairs({ "Protocol", "Model", "RosterSync", "Transport" }) do
             loadIn("GuildLoom/" .. module .. ".lua", env, ns)
         end
         self.clients[#self.clients + 1] = client
@@ -154,6 +154,8 @@ local function receive(client, sender, kind, fields, network, distribution)
     end
     client.ns.Transport:Receive(packet(client, kind, fields, network), distribution or "WHISPER", sender.full)
 end
+
+if ...=="benchmark" then return worldNew,row end
 
 -- End-to-end discovery: each roster includes a character with no addon client.
 do
@@ -211,7 +213,7 @@ do
     local forwarded = false
     for _, sent in ipairs(world.sent) do
         local decoded = z.ns.Protocol.Decode(sent.packet)
-        if sent.from == z and sent.distribution == "GUILD" and decoded and decoded.kind == "E"
+        if sent.from == z and sent.distribution == "GUILD" and decoded and (decoded.kind == "E" or decoded.kind == "D")
             and decoded.fields[1] == b.guild then forwarded = true end
     end
     check(forwarded, "foreign snapshot must reach the elected reporter over the contact endpoint's GUILD relay")
@@ -582,4 +584,100 @@ do
     for endpoint in pairs(expected) do check(advertised[endpoint], "trimming long route pairs must not starve later endpoints") end
 end
 
+-- A lost fragment must not partially commit, including on an immediate delta.
+-- A receiver with a different baseline asks for a full repair.
+do
+    local w=worldNew(true)
+    local list={row("B")}
+    for i=2,25 do list[i]=row("Mitglied "..i) end
+    local a=w:Add("A","stories",{row("A")})
+    local b=w:Add("B","ZDF Fernsehgarten",list)
+    w:Start()
+    w:Advance(10)
+    check(modelCount(a,b.guild)==25,"initial compact roster")
+    local before=a.ns.Model.snapshots[b.guild:lower()]
+    local dropped,repairs=false,0
+    w.drop=function(msg)
+        local m=a.ns.Protocol.Decode(msg.packet)
+        if msg.from==a and m.kind=="Q" then repairs=repairs+1 end
+        if not dropped and msg.from==b and m.kind=="D" and m.fields[5]=="2" then
+            dropped=true
+            return true
+        end
+    end
+    for i,r in ipairs(list) do r.level=40;r.zone="Höhle~Mitte; 20% der Größe" end
+    b.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    w:Advance(5)
+    check(dropped and a.ns.Model.snapshots[b.guild:lower()]==before,"partial compact roster does not commit")
+    list[2].online=false
+    list[3].status=1
+    b.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    w:Advance(10)
+    check(repairs==1 and modelCount(a,b.guild)==24,"missing delta repaired by one full request")
+    for _,r in ipairs(a.ns.Model:Rows(nil,b.guild,w.now)) do
+        check(r.zone==list[1].zone and r.level==40 and r.name~="Mitglied 2-TestRealm","escaped zones and deletes restored")
+    end
+    local s=a.ns.Model.snapshots[b.guild:lower()]
+    local epoch=tostring(a.env.GetServerTime())
+    receive(a,b,"D",{b.guild,"987:1",s.syncID,epoch,2,2,";60;MAGE;1;D"})
+    receive(a,b,"D",{b.guild,"987:1",s.syncID,epoch,2,2,";60;MAGE;1;D"})
+    check(s==a.ns.Model.snapshots[b.guild:lower()],"duplicate fragment cannot complete an update")
+    receive(a,b,"D",{b.guild,"987:1",s.syncID,epoch,1,2,"ZBerlin~+C-TestRealm"})
+    local fresh=a.ns.Model.snapshots[b.guild:lower()]
+    check(fresh.syncID=="987:1" and #fresh.rows==25,"out-of-order compact delta applied once")
+    receive(a,b,"D",{b.guild,"987:2","0",epoch,1,1,"ZTown~+X;99;FAKE;1;O"})
+    receive(a,b,"D",{b.guild,"987:3","0",epoch,1,1,"ZTown~+X;99;MAGE;1;O~+x;99;MAGE;1;O"})
+    receive(a,b,"D",{b.guild,"987:4","0",epoch,1,1,"ZTown~+X;99;MAGE;2;O"})
+    receive(a,b,"D",{b.guild,"987:5","0",tonumber(epoch)-181,1,1,""})
+    receive(a,b,"D",{b.guild,"987:6","0",tonumber(epoch)-1,1,1,""})
+    check(a.ns.Model.snapshots[b.guild:lower()]==fresh,"invalid or old frames never replace valid data")
+end
+
+-- Both wire formats enforce directional permissions and never put a suppressed
+-- zone in a packet to a partner or into a forwarded local guild update.
+for _,legacy in ipairs({false,true}) do
+    local w=worldNew(true)
+    local a=w:Add("A","stories",{row("A",30,"MAGE","HiddenArea")})
+    local b=w:Add("B","ZDF Fernsehgarten",{row("B",30,"DRUID","SecretArea")})
+    if legacy then a.ns.VERSION="0.2.2";b.ns.VERSION="0.2.2" end
+    a.ns.db.sharing[b.guild:lower()]={send={zone=false},receive={zone=false}}
+    w:Start()
+    w:Advance(12)
+    local sentFormat=false
+    for _,msg in ipairs(w.sent) do
+        if msg.from==a then
+            local m=a.ns.Protocol.Decode(msg.packet)
+            if m.kind==(legacy and "R" or "D") then sentFormat=true end
+            check(not msg.packet:find("HiddenArea") and not msg.packet:find("SecretArea"),"never leak a suppressed zone")
+        end
+    end
+    check(sentFormat and a.ns.Model:Rows(nil,b.guild,w.now)[1].zone=="" and b.ns.Model:Rows(nil,a.guild,w.now)[1].zone=="","directional zone policy")
+    local config=a.ns.Copy(a.ns.db)
+    config.sharing[b.guild:lower()]={send={roster=false}}
+    check(a.ns:ApplyConfig(config),"turn off outbound roster")
+    b.ns.Model:Reset()
+    w:Advance(65)
+    check(modelCount(a,b.guild)==1 and modelCount(b,a.guild)==0,"outbound disabled without disabling inbound")
+    config.sharing[b.guild:lower()]={receive={roster=false}}
+    check(a.ns:ApplyConfig(config),"turn off inbound roster")
+    w:Advance(65)
+    check(modelCount(a,b.guild)==0 and modelCount(b,a.guild)==1,"inbound disabled without disabling outbound")
+end
+
+-- An incoming permission never overrides a local ban on forwarding zones.
+for _,legacy in ipairs({false,true}) do
+    local w=worldNew(false)
+    local a=w:Add("A","stories",{row("A"),row("C")},{"B"})
+    local b=w:Add("B","ZDF Fernsehgarten",{row("B",31,"DRUID","DoNotRelay")},{"A"})
+    local c=w:Add("C","stories",a.roster)
+    if legacy then a.ns.VERSION="0.2.2";b.ns.VERSION="0.2.2" end
+    a.ns.db.sharing.stories={send={zone=false}}
+    w.drop=function(msg) return msg.distribution=="WHISPER" and (msg.target==c.full or msg.from==c) end
+    w:Start()
+    w:Advance(15)
+    local received=a.ns.Model:Rows(nil,b.guild,w.now)
+    local relayed=c.ns.Model:Rows(nil,b.guild,w.now)
+    check(received[1] and received[1].zone=="DoNotRelay","direct recipient may see zone")
+    check(relayed[1] and relayed[1].zone=="","local guild relay must remove restricted zone")
+end
 print("Transport integration: " .. checks .. " assertions passed")

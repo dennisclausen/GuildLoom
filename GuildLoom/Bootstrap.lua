@@ -11,6 +11,7 @@ local function start()
     if ns.Features and not ns.Features:Start() then ns:Print(ns.Features.problem or "Suite-Daten konnten nicht geladen werden.") end
     ns.UI:Create()
     ns.Transport:Start()
+    if ns.Alliance then ns.Alliance:Start() end
     if ns.Services and ns.Features and ns.Features.started then ns.Services:Start() end
     local _, build, _, interface = GetBuildInfo()
     if tonumber(interface) ~= 16001 then
@@ -26,11 +27,18 @@ frame:SetScript("OnEvent",function(_,event,...)
         initialized = ns:Initialize()
         if not initialized then return end
         for _, name in ipairs(events) do frame:RegisterEvent(name) end
+        if ns.Alliance then
+            for _, name in ipairs({"TRADE_SKILL_SHOW","TRADE_SKILL_LIST_UPDATE","TRADE_SKILL_UPDATE",
+                "TRADE_SKILL_CLOSE","CRAFT_SHOW","CRAFT_UPDATE","CRAFT_CLOSE","UPDATE_CHAT_WINDOWS"}) do
+                pcall(frame.RegisterEvent,frame,name)
+            end
+        end
         if IsLoggedIn and IsLoggedIn() then start() end
     elseif initialized then
         if event == "PLAYER_LOGIN" then start() end
         if started then
             ns.Transport:OnEvent(event,...)
+            if ns.Alliance then ns.Alliance:OnEvent(event,...) end
             if event=="PLAYER_GUILD_UPDATE" and ((...)==nil or (...)=="player") then
                 if ns.Features then ns.Features:Reconfigure() end
                 if ns.Activities then ns.Activities:Reconfigure(ns.db) end
@@ -60,6 +68,9 @@ SlashCmdList.GUILDLOOM = function(text)
     local command = ns.Trim(text):lower()
     if command == "" or command == "show" then ns.UI:Toggle()
     elseif command == "settings" or command == "config" then ns.UI:OpenSettings()
+    elseif ns.AllianceUI and (command=="options" or command=="privacy" or command=="profile"
+        or command=="craft" or command=="stats" or command=="pvp" or command=="diagnose") then
+        ns.AllianceUI:Toggle(command=="options" and "privacy" or command)
     elseif command == "connect" then ns.Transport:Connect(); ns:Print(ns:Status())
     elseif command == "refresh" then ns.Transport:RequestRefresh(); ns:Print(ns:Status())
     elseif command == "suite" then if ns.SuiteUI then ns.SuiteUI:Toggle() end
@@ -71,7 +82,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print("HUD-Position und Größe zurückgesetzt.")
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print("/bund [Text] – Verbundchat (Enter sendet). /guildloom [show|suite|rooms|games|map|settings|connect|refresh|status|reset]")
+        ns:Print("/bund [Text] – Enter sendet. /guildloom [show|suite|rooms|games|map|settings|privacy|profile|craft|stats|pvp|diagnose|connect|refresh|status|reset]")
     end
 end
 SLASH_GUILDLOOMGROUP1="/bundgruppe"

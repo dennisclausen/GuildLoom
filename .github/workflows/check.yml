@@ -23,6 +23,8 @@ jobs:
         run: node scripts/verify-release.mjs
       - name: Run offline tests
         run: lua5.1 tests/run.lua
+      - name: Simulate large alliance rosters
+        run: lua5.1 scripts/benchmark.lua
       - name: Build addon ZIP
         shell: pwsh
         run: ./scripts/package.ps1

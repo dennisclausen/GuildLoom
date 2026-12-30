@@ -19,7 +19,7 @@ local function scenario(options)
     options = options or {}
     local c = { name=options.name or "Alice Story", guild=options.guild or "stories",
         rank=options.rank or 3, canInvite=options.canInvite == true, realm=options.realm or "TestRealm",
-        faction=options.faction or "Alliance", now=1000000, channels={}, logs={}, drafts={}, invitations={}, leaves={}, tickers={} }
+        faction=options.faction or "Alliance", now=1000000, channels={}, logs={}, drafts={}, invitations={}, partyInvitations={}, leaves={}, tickers={} }
     local env=setmetatable({}, {__index=_G}); c.env=env; env._G=env
     -- WoW's Lua5.1 uses doubles. Fengari's Lua5.3 has32-bit integers; convert
     -- numeric input to floating point so copper multiplication models WoW and
@@ -30,7 +30,7 @@ local function scenario(options)
     end
     env.GuildLoomData=options.data
     env.GetTime=function() return c.now-999900 end
-    env.GetServerTime=function() return c.now end
+    env.GetServerTime=function() return math.floor(c.now) end
     env.GetNormalizedRealmName=function() return c.realm end
     env.GetRealmName=env.GetNormalizedRealmName
     env.UnitFullName=function() return c.name,c.realm end
@@ -38,6 +38,10 @@ local function scenario(options)
     env.UnitFactionGroup=function() return c.faction end
     env.GetGuildInfo=function() return c.guild,"Rank"..c.rank,c.rank end
     env.CanGuildInvite=function() return c.canInvite end
+    env.IsInGroup=function() return c.inGroup==true end
+    env.UnitIsGroupLeader=function() return c.groupLeader==true end
+    env.UnitIsGroupAssistant=function() return c.groupAssistant==true end
+    env.C_PartyInfo={InviteUnit=function(name) if c.rejectPartyInvite then error("party invite blocked") end;c.partyInvitations[#c.partyInvitations+1]=name end}
     env.InCombatLockdown=function() return c.combat == true end
     env.issecretvalue=function(value) return type(value)=="table" and value.secret == true end
     env.GetNumGuildMembers=function() return 1 end
@@ -68,7 +72,7 @@ local function scenario(options)
     env.SendChatMessage=env.C_ChatInfo.SendChatMessage
     env.C_Timer={NewTicker=function(_,fn) c.tickers[#c.tickers+1]=fn; return {Cancel=function() end} end}
     local ns={}; c.ns=ns
-    for _,module in ipairs({"Core","Protocol","Model","Transport","Features","Activities","Services"}) do
+    for _,module in ipairs({"Core","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services"}) do
         loadIn(module,env,ns)
     end
     ns.db=ns.Copy(ns.DEFAULTS)
@@ -482,6 +486,156 @@ do
     check(restored.wins==persisted.wins and restored.losses==persisted.losses and restored.draws==persisted.draws,"game statistics must survive reload within their scoped feature store")
     RA:NewGame(); assert(RA:Play(5))
     check(not RA:Play(5) and not RA:Play(0) and not RA:Play(1.5),"occupied and invalid tic-tac-toe cells must be rejected")
+end
+
+-- Sensitive records remain local, including old remotely cached copies.
+do
+    local c,F=scenario({rank=0,canInvite=true});local published={}
+    c.ns.Services={Publish=function(_,r) published[#published+1]=r.kind end,Reconfigure=function() end}
+    local app=assert(F:Apply("stories","Internal note","Tank"));assert(F:Decide(app.id,"accepted","Internal decision"));local ledger=assert(F:Book(100,"Private receipt"))
+    check(#published==0 and F:Find(ledger.id)~=nil,"applications, decisions and ledger never enter Services Publish")
+    local foreign={
+        record(c,"APPLICATION","old:application",{"Prospect-TestRealm","stories","Confidential","Tank"}),
+        record(c,"DECISION","old:decision",{"old:application","accepted","Confidential"}),
+        record(c,"LEDGER","old:ledger",{"100","Confidential receipt","Private ref"}),
+    }
+    for _,r in ipairs(foreign) do
+        check(not F:Receive(r,"reported") and not F:Receive(r,"guild"),"sensitive remote kind rejected at the Features boundary: "..r.kind)
+        r.source="reported";F.saved.records[r.id]=r
+    end
+    F:Reconfigure()
+    check(size(F.isolated)==3 and F:Find("old:application")==nil and F:Find("old:ledger")==nil,"legacy sensitive foreign records move to isolated storage")
+    check(#F:List("APPLICATION")==1 and #F:List("LEDGER")==1 and F:Find(ledger.id).source=="local","own sensitive records survive isolation")
+    check(#F:Applications("Internal","accepted")==1 and #F:Applications("Internal","pending")==0,"local recruitment filters combine notes and decision status")
+    local notice=assert(F:PostNotice("Public notice"));check(#published==1 and published[1]=="NOTICE","shared kinds retain their publication path")
+    local received=c.ns.Copy(notice);received.id="remote:audience";received.owner="Other-TestRealm";received.guild="ZDF Fernsehgarten";received.audience="stories"
+    check(F:Receive(received,"reported") and F:Find(received.id).audience=="stories","validated records preserve bounded audience metadata")
+end
+
+-- Group lifecycle: offer, request, explicit confirmation, manual native invite,
+-- withdrawal, renewed request, full capacity and current native permissions.
+do
+    local host,H=scenario({name="Host Story"});local guest,G=scenario({name="Guest Garden",guild="ZDF Fernsehgarten"})
+    local group=assert(H:PostGroup("need","Wailing Caverns","Heiler",1,30,"Evening run"))
+    check(#host.partyInvitations==0 and H:GroupState(group.id).free==1,"group listing never invites and advertises the chosen capacity")
+    assert(G:Receive(group,"reported"));local request=assert(G:RequestGroup(group.id,"Heiler","Ready"));assert(H:Receive(request,"reported"))
+    check(H:RequestState(request.id)=="pending" and not H:InviteGroup(request.id),"a pending group request is not an invitation authorization")
+    local accepted=assert(H:RespondGroup(request.id,true,"Come along"));assert(G:Receive(accepted,"reported"))
+    check(H:GroupState(group.id).free==0 and G:RequestState(request.id)=="accepted" and #host.partyInvitations==0,"confirmation reserves capacity without inviting automatically")
+    check(H:InviteGroup(request.id) and host.partyInvitations[1]=="Guest Garden-TestRealm","explicit confirmed group invitation reaches the native party API")
+    check(not G:InviteGroup(request.id),"the joining side cannot act as the group's inviter")
+    host.inGroup=true;host.groupLeader=false
+    check(not H:InviteGroup(request.id),"current native group leadership is rechecked on every invitation")
+    host.groupAssistant=true;check(H:InviteGroup(request.id),"native raid assistants may explicitly invite")
+    host.combat=true;check(not H:InviteGroup(request.id),"party invitation is blocked during combat");host.combat=false
+    local withdrawn=assert(G:WithdrawGroup(request.id));assert(H:Receive(withdrawn,"reported"))
+    check(H:RequestState(request.id)=="withdrawn" and H:GroupState(group.id).free==1,"withdrawal releases the advertised place")
+    check(not H:RespondGroup(request.id,true,"Too late"),"a withdrawn request cannot be approved retroactively")
+    local renewed=assert(G:RequestGroup(group.id,"Heiler","Again"));assert(H:Receive(renewed,"reported"))
+    check(renewed.id~=request.id and #H:GroupRequests(group.id)==1,"renewed requests replace prior history in the active request overview")
+    local sameRequest=assert(G:RequestGroup(group.id,"Heiler","Updated note"))
+    check(sameRequest.id==renewed.id and sameRequest.revision>renewed.revision,"editing a pending request does not create duplicates")
+    host.now=host.now+1801;check(#H:Groups()==0 and H:GroupState(group.id).expired,"group listings expire without needing a network event")
+    check(not H:RespondGroup(renewed.id,true,"Expired"),"expired listings cannot approve new requests")
+    check(not H:PostGroup("need","Bad","",0,30,"") and not H:PostGroup("need","Bad","",41,30,"") and not H:PostGroup("need","Bad","",1,0,""),"group places and lifetime are bounded")
+    local notice=assert(H:PostNotice("Not a group"))
+    local malformed=record(host,"REQUEST","bad:groupref",{notice.id,"pending","Tank","Wrong kind",""})
+    assert(H:Receive(malformed,"reported"))
+    local safe,requests=pcall(H.GroupRequests,H,nil,"")
+    check(safe and #requests==1 and H:RequestState(malformed.id)=="missing","an unrelated remote parent reference cannot crash or enter the request view")
+end
+
+-- An 'I am looking' request is an offer from a group leader to that player.
+do
+    local seeker,S=scenario({name="Seeker Story"});local lead,L=scenario({name="Leader Garden",guild="ZDF Fernsehgarten"})
+    local listing=assert(S:PostGroup("looking","Dungeon","Tank",1,15,"Available"));assert(L:Receive(listing,"reported"))
+    local offer=assert(L:RequestGroup(listing.id,"Tank","Our group has room"));assert(S:Receive(offer,"reported"))
+    local accepted=assert(S:RespondGroup(offer.id,true,"Thanks"));assert(L:Receive(accepted,"reported"))
+    check(L:InviteGroup(offer.id) and lead.partyInvitations[1]=="Seeker Story-TestRealm","looking-mode confirmation lets the offering leader invite the seeker")
+    check(not S:InviteGroup(offer.id),"the seeker does not accidentally invite the offering leader")
+end
+
+-- UTC raid planning and mutable character RSVPs on both new and legacy events.
+do
+    local c,F=scenario({name="Raid Leader"});local guest,G=scenario({name="Healer Garden",guild="ZDF Fernsehgarten"})
+    check(c.ns.Community.ParseUTC("1970-01-01 00:00 UTC")==0 and c.ns.Community.ParseUTC("2000-02-29 12:00 UTC")~=nil,"UTC parser uses Gregorian dates without client timezone assumptions")
+    check(not c.ns.Community.ParseUTC("2027-02-29 20:00") and not c.ns.Community.ParseUTC("2027-13-01 20:00"),"invalid UTC calendar dates are rejected")
+    local late=assert(F:AddRaidEvent("Late raid","2027-01-10 20:00 UTC","Orgrimmar",180))
+    local early=assert(F:AddRaidEvent("Early raid","2027-01-01 20:00","Orgrimmar",120))
+    local legacy=assert(F:AddEvent("Legacy event","Freitag 20:00 CET","Meeting point"))
+    check(F:Events()[1].id==early.id and F:Events()[2].id==late.id and F:Events()[3].id==legacy.id,"structured raids sort chronologically before explicitly unparsed legacy text")
+    assert(G:Receive(early,"reported"));local signup=assert(G:RespondEvent(early.id,"yes","Heiler","Ready"));assert(F:Receive(signup,"reported"))
+    local attendance=F:EventRoster(early.id)
+    check(attendance.yes==1 and attendance.roles.Heiler==1 and #attendance.players==1,"raid overview includes per-character attendance and declared roles")
+    local edit=assert(F:UpdateEvent(early.id,"Early raid updated","2027-01-01 20:30 UTC","Thunder Bluff"))
+    check(edit.id==early.id and #edit.fields==5 and F:EventRoster(early.id).yes==1,"editing a scheduled raid preserves its structured time and existing signups")
+    early=edit
+    check(not F:UpdateEvent(early.id,"Invalid date","Next Friday","Somewhere"),"editing cannot silently turn a structured raid into an ambiguous text date")
+    check(F:InviteEvent(early.id,"Healer Garden") and #c.partyInvitations==1,"organizer can consciously invite a confirmed attendee")
+    local change=assert(G:RespondEvent(early.id,"no","Heiler","Unavailable"));assert(F:Receive(change,"reported"))
+    check(change.id==signup.id and F:EventRoster(early.id).yes==0 and F:EventRoster(early.id).no==1,"RSVP changes replace the character's previous answer")
+    check(not F:InviteEvent(early.id,"Healer Garden"),"a declined RSVP cannot be group-invited through the event action")
+    local maybe=assert(F:RespondEvent(legacy.id,"maybe","Flex","Depends"));check(F:EventRoster(legacy.id).maybe==1 and maybe.kind=="RSVP","existing text-only events gain the same signup flow")
+    c.now=tonumber(early.fields[4])+tonumber(early.fields[5])*60+1
+    check(not F:RespondEvent(early.id,"yes","Tank","") and #F:Events()==2,"finished UTC events reject new signups and leave the upcoming calendar")
+end
+
+-- Polls count the latest valid vote per character; choices freeze after votes.
+do
+    local c,F=scenario();local guest,G=scenario({name="Voter Garden",guild="ZDF Fernsehgarten"})
+    local poll=assert(F:CreatePoll("Raid day?",{"Friday","Saturday"},30));assert(G:Receive(poll,"reported"))
+    local vote=assert(G:CastVote(poll.id,1));assert(F:Receive(vote,"reported"))
+    check(F:PollResults(poll.id).total==1 and F:PollResults(poll.id).options[1].count==1,"poll reports the known character vote distribution")
+    local changed=assert(G:CastVote(poll.id,2));assert(F:Receive(changed,"reported"))
+    check(changed.id==vote.id and F:PollResults(poll.id).total==1 and F:PollResults(poll.id).options[2].count==1,"changing a vote cannot count a character twice")
+    check(not F:Update(poll.id,{"Changed?",poll.fields[2],"Other","Labels"}),"poll options cannot be rewritten after a vote")
+    check(not G:CastVote(poll.id,3) and not G:CastVote(poll.id,1.5),"out-of-range and fractional choices are rejected")
+    check(not F:CreatePoll("Duplicate",{"same","same"},30) and not F:CreatePoll("Too few",{"one"},30),"polls require2–8 distinct answers")
+    guest.now=guest.now+1801;c.now=c.now+1801
+    check(not G:CastVote(poll.id,1) and F:PollResults(poll.id).closed,"expired polls reject voting while retaining results")
+end
+
+-- Real Services exchange carries public group/organization records while all
+-- sensitive records remain absent from the recipient's normal and raw store.
+do
+    local host,H=scenario({name="Host Story",rank=0,canInvite=true});local guest,G=scenario({name="Guest Garden",guild="ZDF Fernsehgarten"})
+    local hn,gn=H:Self(),G:Self()
+    host.ns.Transport.peers[gn]={guild=guest.guild,last=host.env.GetTime(),confirmed=true}
+    guest.ns.Transport.peers[hn]={guild=host.guild,last=guest.env.GetTime(),confirmed=true}
+    host.ns.Services:Start();guest.ns.Services:Start()
+    local cursor={[host]=0,[guest]=0}
+    local function exchange(seconds)
+        for _=1,seconds*4 do
+            host.now=host.now+.25;guest.now=guest.now+.25
+            host.ns.Transport.peers[gn].last=host.env.GetTime();guest.ns.Transport.peers[hn].last=guest.env.GetTime()
+            host.ns.Services:Tick();guest.ns.Services:Tick()
+            for _,sender in ipairs({host,guest}) do
+                local receiver=sender==host and guest or host
+                for i=cursor[sender]+1,#(sender.sent or {}) do
+                    local m=sender.sent[i]
+                    if m.prefix=="GLMS1" and m.distribution=="WHISPER" then receiver.ns.Services:OnEvent("CHAT_MSG_ADDON",m.prefix,m.packet,m.distribution,sender==host and hn or gn) end
+                end
+                cursor[sender]=#(sender.sent or {})
+            end
+        end
+    end
+    local private=assert(H:Apply("stories","Internal applicant note","Heiler"));assert(H:Decide(private.id,"accepted","Internal decision"));local ledger=assert(H:Book(100,"Internal money note"))
+    local listing=assert(H:PostGroup("need","Network dungeon","Heiler",1,30,"Public"));exchange(30)
+    check(G:Find(listing.id)~=nil,"public group listing crosses the actual service codec and recipient rules")
+    check(#G:List("APPLICATION")==0 and #G:List("DECISION")==0 and G:Find(ledger.id)==nil,"service synchronization never delivers local recruitment or ledger content")
+    local request=assert(G:RequestGroup(listing.id,"Heiler","Available"));exchange(20)
+    local confirmation=assert(H:RespondGroup(request.id,true,"Accepted"));exchange(20)
+    check(G:RequestState(request.id)=="accepted" and G:Find(confirmation.id)~=nil and #host.partyInvitations==0,"confirmed group state synchronizes without automatic social actions")
+    check(H:InviteGroup(request.id) and host.partyInvitations[1]==gn,"network-confirmed group request still requires an explicit native invite action")
+    local event=assert(H:AddEvent("Network raid","Friday 20:00 UTC","Orgrimmar"));local poll=assert(H:CreatePoll("Start?",{"20:00","21:00"},30));exchange(30)
+    local signup=assert(G:RespondEvent(event.id,"yes","Heiler","Public signup"));local vote=assert(G:CastVote(poll.id,2));exchange(25)
+    check(H:Find(signup.id) and H:EventRoster(event.id).roles.Heiler==1,"raid role signups survive real service exchange")
+    check(H:Find(vote.id) and H:PollResults(poll.id).options[2].count==1,"poll votes survive real service exchange")
+    host.ns.db.shareRoster=false
+    local muted=assert(H:PostGroup("need","Created while private","Tank",1,30,"Stay local"))
+    check(type(H:Find(muted.id).audience)=="string" and not H:Find(muted.id).audience:find("zdf",1,true),"even a muted public-kind mutation captures its empty original audience through real Services Publish")
+    host.ns.db.shareRoster=true;host.ns.Services:Reconfigure();exchange(30)
+    check(G:Find(muted.id)==nil,"re-enabling sharing and replay cannot retroactively expose an originally local group listing")
 end
 
 if #failures>0 then

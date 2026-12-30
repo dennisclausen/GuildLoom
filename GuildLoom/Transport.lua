@@ -245,15 +245,18 @@ function T:ScanRoster()
     end
     local stamp = now()
     if not ns.Model:Replace(guild, rows, ownName(), stamp, "local") then return false end
+    if ns.RosterSync:Changed(self.localRows,rows) then
+        self.nextPublish = math.min(self.nextPublish or 0, stamp + 1)
+    end
     self.localRows, self.localGuild, self.lastScan = rows, guild, stamp
     return true
 end
 
-function T:MakeSnapshot(guild, rows, reporter, id)
+function T:MakeSnapshot(guild, rows, reporter, id, observation)
     self.sequence = (self.sequence or 0) + 1
     id = id or ((self.session or "0") .. ":" .. self.sequence)
     if not GetServerTime then self.problem = "Serverzeit fuer Rosteraustausch fehlt"; return end
-    local generated = GetServerTime() - math.max(0, math.floor(now() - (self.lastScan or now())))
+    local generated = observation or GetServerTime() - math.max(0, math.floor(now() - (self.lastScan or now())))
     local packets = {}
     local function add(kind, fields)
         local packet, err = ns.Protocol.Encode(ns.db.network, kind, fields)
@@ -279,12 +282,13 @@ function T:Publish(force, target)
     end
     local reporter = ownName()
     if not reporter then return end
-    local packets = self:MakeSnapshot(self.localGuild, self.localRows, reporter)
-    if not packets then return end
+    if not GetServerTime then self.problem = "Serverzeit fuer Rosteraustausch fehlt"; return end
+    local generated = GetServerTime() - math.max(0, math.floor(now() - self.lastScan))
     self.problem = nil
     local destinations = {}
     for name, peer in pairs(self.peers) do
-        if peer.confirmed and (not target or target == name) and now() - peer.last <= PEER_TTL and peer.guild ~= self.localGuild then
+        if peer.confirmed and (not target or target == name) and now() - peer.last <= PEER_TTL and peer.guild ~= self.localGuild
+            and ns:Allows(peer.guild,"roster","send") then
             local previous = destinations[peer.guild]
             if not previous or (configured(name) and not configured(previous)) or (configured(name) == configured(previous) and name < previous) then destinations[peer.guild] = name end
         end
@@ -299,9 +303,15 @@ function T:Publish(force, target)
         local key = "snapshot:" .. self.localGuild .. ":" .. guild
         local exists = false
         for _, batch in ipairs(self.queue) do if batch.key == key then exists = true; break end end
-        if not exists and not self:QueuePackets(packets, "WHISPER", destinations[guild], key) then
-            if not target then self.publishCursor = index end
-            return
+        if exists then
+            self.nextPublish=math.min(self.nextPublish or 0,now()+3)
+        else
+            local name,rows = destinations[guild],self.localRows
+            if not ns:Allows(guild,"zone","send") then rows=ns.RosterSync:WithoutZones(rows) end
+            if not ns.RosterSync:Send(self.localGuild,rows,generated,name,key,not ns.RosterSync:Compatible(self.peers[name].version),reporter) then
+                if not target then self.publishCursor = index end
+                return
+            end
         end
         if not target then self.publishCursor = index % #guilds + 1 end
     end
@@ -362,15 +372,24 @@ function T:Discover(request)
     self:ChannelMembers(request)
 end
 
+local function chatFrame()
+    return ns.Alliance and ns.Alliance:ChatFrame() or DEFAULT_CHAT_FRAME
+end
+local function attachChannel()
+    local frame = chatFrame()
+    if frame and frame.AddChannel then frame:AddChannel(ns.db.channel) end
+end
+
 function T:JoinChannel()
     if connectedChannel() then
-        if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddChannel then DEFAULT_CHAT_FRAME:AddChannel(ns.db.channel) end
+        attachChannel()
         return true
     end
     if now() - (self.lastJoin or -100) < 30 then return false end
     self.lastJoin = now()
     if JoinPermanentChannel then
-        local frameID = DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.GetID and DEFAULT_CHAT_FRAME:GetID() or 1
+        local frame = chatFrame()
+        local frameID = frame and frame.GetID and frame:GetID() or 1
         local ok = pcall(JoinPermanentChannel, ns.db.channel, "", frameID, 1)
         if not ok then self.problem = "Chatkanal konnte nicht verbunden werden" end
         return ok
@@ -405,9 +424,9 @@ function T:FlushChat()
     if not draft or not id or draft.channel ~= ns.db.channel then return false end
     local initial = "/" .. id .. " " .. draft.text
     if ChatFrameUtil and ChatFrameUtil.OpenChat then
-        ChatFrameUtil.OpenChat(initial, DEFAULT_CHAT_FRAME)
+        ChatFrameUtil.OpenChat(initial, chatFrame())
     elseif ChatFrame_OpenChat then
-        ChatFrame_OpenChat(initial, DEFAULT_CHAT_FRAME)
+        ChatFrame_OpenChat(initial, chatFrame())
     else ns:Print("Die native Chateingabe ist nicht verfuegbar. Der Entwurf bleibt erhalten."); return false end
     self.pendingChat = nil
     return true
@@ -460,7 +479,7 @@ function T:Receive(packet, distribution, rawSender)
                 if not routeGuild or routeGuild == guild or not endpoint then return end
                 routes[#routes + 1] = { guild = routeGuild, name = endpoint }
             end
-            if self.guildPeers[sender] or count(self.guildPeers) < 1000 then self.guildPeers[sender] = { last = stamp, gateway = fields[3] == "1" } end
+            if self.guildPeers[sender] or count(self.guildPeers) < 1000 then self.guildPeers[sender] = { last = stamp, gateway = fields[3] == "1", version = fields[2] } end
             for _, route in ipairs(routes) do
                 self:RememberCandidate(route.name, stamp)
                 if self:IsScout() then self:Hello(route.name) end
@@ -502,11 +521,17 @@ function T:Receive(packet, distribution, rawSender)
         return
     end
     local peer = self.peers[sender]
-    if distribution == "WHISPER" and (not peer or peer.guild ~= sourceGuild or stamp - peer.last > PEER_TTL) then return end
+    if kind == "Q" then
+        if #fields == 2 and fields[2] == ownName() then ns.RosterSync:Respond(sourceGuild,sender,distribution,stamp,guild) end
+        return
+    end
+    if not ns:Allows(sourceGuild,"roster","receive") then return end
+    if distribution == "WHISPER" and (not peer or not peer.confirmed or peer.guild ~= sourceGuild or stamp - peer.last > PEER_TTL) then return end
     if distribution == "GUILD" and sourceGuild == guild then return end
     if peer then peer.last = stamp end
     local id = fields[2]
     if type(id) ~= "string" or #id == 0 or #id > 48 then return end
+    if kind == "D" then ns.RosterSync:Receive(fields,sourceGuild,sender,distribution,stamp,guild); return end
     local key = sender .. "\031" .. sourceGuild .. "\031" .. id
     if kind == "B" then
         if #fields ~= 5 or not GetServerTime then return end
@@ -530,6 +555,11 @@ function T:Receive(packet, distribution, rawSender)
         if not index or not level or not name or #fields[6] > 24 or #fields[7] > 160 then self.pending[key] = nil; return end
         if fields[8] ~= "ONLINE" and fields[8] ~= "AFK" and fields[8] ~= "DND" then self.pending[key] = nil; return end
         if pending.rows[index] then return end
+        if not ns:Allows(sourceGuild,"zone","receive") then
+            fields[7]=""
+            packet=ns.Protocol.Encode(ns.db.network,"R",fields)
+            if not packet then self.pending[key]=nil; return end
+        end
         pending.rows[index] = { name = name, level = level, class = fields[6], zone = fields[7], status = fields[8] }
         pending.received = pending.received + 1
         pending.packets[#pending.packets + 1] = packet
@@ -543,15 +573,23 @@ function T:Receive(packet, distribution, rawSender)
         if age < -5 or age >= 180 then return end
         age = math.max(0, age)
         for i = 1, pending.expected do if not pending.rows[i] then return end end
+        local existing = ns.Model.snapshots[pending.guild:lower()]
+        if existing and existing.generated and existing.generated > pending.generated then return end
         if not ns.Model:Replace(pending.guild, pending.rows, pending.reporter, stamp - age, "remote") then return end
+        ns.Model.snapshots[pending.guild:lower()].generated = pending.generated
         if count(self.seen) >= 512 then
             local oldestKey, oldestTime
             for seenKey, time in pairs(self.seen) do if not oldestTime or time < oldestTime then oldestKey, oldestTime = seenKey, time end end
             if oldestKey then self.seen[oldestKey] = nil end
         end
         self.seen[pending.seenKey] = stamp
-        if distribution == "WHISPER" then
-            pending.packets[#pending.packets + 1] = packet
+        if distribution == "WHISPER" and ns:Allows(guild,"roster","send") then
+            if not ns:Allows(guild,"zone","send") then
+                pending.packets=self:MakeSnapshot(pending.guild,ns.RosterSync:WithoutZones(pending.rows),pending.reporter,pending.id,pending.generated)
+                if not pending.packets then return end
+            else
+                pending.packets[#pending.packets + 1] = packet
+            end
             self:QueuePackets(pending.packets, "GUILD", nil, "relay:" .. pending.seenKey)
         end
     end
@@ -566,6 +604,7 @@ function T:Tick()
         -- A paused transfer can outlive its observation. Restart complete fresh
         -- transactions on recovery instead of replaying an obsolete queue.
         self.queue, self.pending, self.queuedFrames = {}, {}, 0
+        ns.RosterSync:Reset()
     elseif not restricted and self.wasBlocked then
         self.wasBlocked = false
         self.localRows, self.lastRequest = nil, nil
@@ -580,6 +619,7 @@ function T:Tick()
     self:Pump(stamp)
     if stamp < (self.nextMaintenance or 0) then return end
     self.nextMaintenance = stamp + 1
+    ns.RosterSync:Expire(stamp)
     for name, peer in pairs(self.peers) do if stamp - peer.last > PEER_TTL then self.peers[name] = nil end end
     for name, peer in pairs(self.guildPeers) do if stamp - peer.last > PEER_TTL then self.guildPeers[name] = nil end end
     for name, time in pairs(self.candidates) do if stamp - time > PEER_TTL then self.candidates[name] = nil end end
@@ -626,6 +666,7 @@ function T:Start()
 end
 
 function T:Reconfigure(old)
+    ns.RosterSync:Reset()
     if old and old.channel ~= ns.db.channel and LeaveChannelByName then LeaveChannelByName(old.channel) end
     self.peers, self.candidates, self.guildPeers, self.pending, self.seen, self.awaiting = {}, {}, {}, {}, {}, {}
     self.queue, self.probes, self.inbound, self.queuedFrames = {}, {}, {}, 0
@@ -672,7 +713,7 @@ function T:OnEvent(event, ...)
         local id = connectedChannel() or self.lastChannelID
         if id and plain(channelID) and channelID == id and plain(notice) then
             if notice == "YOU_CHANGED" then
-                if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddChannel then DEFAULT_CHAT_FRAME:AddChannel(ns.db.channel) end
+                attachChannel()
                 self.nextChannelScan, self.nextDiscovery = 0, 0
             elseif notice == "YOU_LEFT" then
                 self.lastChannelID, self.requestedDisplay = nil, nil

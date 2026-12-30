@@ -9,6 +9,9 @@
 | Anforderung | Commit-SHA / Link | Passende Tests / beobachteter Lauf |
 | --- | --- | --- |
 | GL-AUTO | | |
+| GL-PRIVACY | | |
+| GL-COMMUNITY | | |
+| GL-TOOLS | | |
 | GL-SUITE | | |
 | GL-UI | | |
 | GL-KEY | | |
@@ -29,6 +32,6 @@
 
 ## Release
 
-<!-- Ein Featurebranch → dieser geprüfte PR → main → ein Tag v0.2.0 + ein GuildLoom-0.2.0.zip. Keine bestehende History oder Tags umschreiben. Changelog bis zum Release-Commit als Unreleased führen. -->
+<!-- Ein Featurebranch → dieser geprüfte PR → main → ein SemVer-Tag und ein Addon-ZIP. Keine bestehende History oder Tags umschreiben. Changelog bis zum Release-Commit als Unreleased führen. -->
 
 Offene Einschränkungen für die Releasehinweise:

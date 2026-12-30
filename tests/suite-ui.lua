@@ -2,7 +2,7 @@
 local checks=0
 local unpack=unpack or table.unpack
 local function check(v,label) checks=checks+1;assert(v,label) end
-local keys={"CreateFrame","UIParent","UISpecialFrames","GuildLoomDB","GuildLoomData","GetTime","GetServerTime","GetNormalizedRealmName","UnitFullName","UnitName","UnitFactionGroup","GetGuildInfo","CanGuildInvite","C_GuildInfo","InCombatLockdown","issecretvalue","C_Map","WorldMapFrame","ChatFrameUtil","C_ChatInfo","GetChannelName","JoinPermanentChannel","DEFAULT_CHAT_FRAME","GetRealZoneText","GetZoneText"}
+local keys={"CreateFrame","UIParent","UISpecialFrames","GuildLoomDB","GuildLoomData","GetTime","GetServerTime","GetNormalizedRealmName","UnitFullName","UnitName","UnitFactionGroup","GetGuildInfo","CanGuildInvite","C_GuildInfo","C_PartyInfo","IsInGroup","UnitIsGroupLeader","UnitIsGroupAssistant","InCombatLockdown","issecretvalue","C_Map","WorldMapFrame","ChatFrameUtil","C_ChatInfo","GetChannelName","JoinPermanentChannel","DEFAULT_CHAT_FRAME","GetRealZoneText","GetZoneText"}
 local saved={};for _,k in ipairs(keys) do saved[k]=_G[k] end
 local objects,M={},{}
 local function object(kind,parent)
@@ -60,7 +60,8 @@ UnitFactionGroup=function() return "Horde" end
 GetGuildInfo=function() return "stories","Guild Master",rank end
 CanGuildInvite=function() return inviteAllowed end
 InCombatLockdown=function() return false end;issecretvalue=function() return false end
-local invited,chatOpened,mapOpened=nil,nil,nil
+local invited,chatOpened,mapOpened,partyInvited=nil,nil,nil,nil
+C_PartyInfo={InviteUnit=function(name) partyInvited=name end};IsInGroup=function() return false end
 C_GuildInfo={Invite=function(name) invited=name end}
 C_Map={GetBestMapForUnit=function() return 12 end,GetMapInfo=function(id) return {name="Orgrimmar",mapID=id,parentMapID=0} end,
     GetMapChildrenInfo=function() return {{name="Orgrimmar",mapID=12}} end}
@@ -71,16 +72,16 @@ DEFAULT_CHAT_FRAME={GetID=function() return 1 end,AddChannel=function() end,SetC
 ChatFrameUtil={OpenChat=function(text) chatOpened=text end}
 C_ChatInfo={InChatMessagingLockdown=function() return false end}
 local ns={};local function load(name) assert(loadfile("GuildLoom/"..name..".lua"))("GuildLoom",ns) end
-load("Core");load("Model");assert(ns:Initialize());load("Features");assert(ns.Features:Start())
+load("Core");load("Model");assert(ns:Initialize());load("Features");load("Community");assert(ns.Features:Start())
 ns.Transport={OpenChat=function(_,text) chatOpened=text;return true end,Status=function() return "Verbunden" end}
 load("Activities");load("SuiteUI")
 ns.Services={Status=function() return "2 Gilden · Datenaustausch aktiv" end,Publish=function() end}
 local F,A,S=ns.Features,ns.Activities,ns.SuiteUI
 S:Create()
 check(not S.window:IsShown() and S.window:GetWidth()==900,"suite is lazy hidden workspace")
-check(S.window.scale<1 and S.window:GetWidth()*S.window.scale<=UIParent:GetWidth()-24,"workspace fits small display")
+check(S.window.scale<1 and S.window:GetWidth()*S.window.scale<=UIParent:GetWidth()-24 and S.window:GetHeight()*S.window.scale<=UIParent:GetHeight()-24,"workspace fits small display")
 check(S.window.bg[1]==.105 and S.window.border[1]==.02,"modern screenshot palette")
-local tabCount=0;for _ in pairs(S.window.tabs) do tabCount=tabCount+1 end;check(tabCount==9,"all nine modules reachable")
+local tabCount=0;for _ in pairs(S.window.tabs) do tabCount=tabCount+1 end;check(tabCount==12,"all twelve modules reachable")
 local function action(caption,allowDisabled)
     for _,b in ipairs(S.window.actions) do if b:IsShown() and b.label:GetText()==caption then
         if not allowDisabled then check(b:IsEnabled(),caption.." enabled");b.scripts.OnClick(b) end;return b
@@ -125,6 +126,7 @@ check(not action("Änderungen sichern",true):IsEnabled() and not action("Eigenen
 check(S.window.detailSource:GetText():find("gemeldet",1,true),"reported record provenance is visible")
 S:ShowTab("rooms");S.window.rows[1].scripts.OnClick(S.window.rows[1]);value(1,"Hallo Verbund");action("Raum öffnen")
 check(chatOpened=="Hallo Verbund","room action opens native input with message")
+check(S.window.sharing:GetText():find("Öffentlicher WoW-Channel",1,true),"native chat message form must never be mislabeled as local-only")
 local rows={{name="Test Captain",level=60,class="WARRIOR",zone="Orgrimmar",status="ONLINE"}}
 assert(ns.Model:Replace("stories",rows,"Test Captain",clock,"local"))
 S:ShowTab("map");S.window.rows[1].scripts.OnClick(S.window.rows[1]);action("Spielerliste")
@@ -137,5 +139,47 @@ ns.db.style="classic";S:Refresh();check(S.window.backdrop.edgeFile=="Interface\\
 S:ShowCopy("Test","one\ntwo");local marked=false
 for _,o in ipairs(objects) do if o.label and o.label:GetText()=="Alles markieren" then o.scripts.OnClick(o);marked=S.copy.edit.highlighted end end
 check(marked and S.copy.edit.focused,"copy dialog supports select all")
+-- Every new workflow is exercised through the actual themed action callbacks.
+for _,style in ipairs({"modern","classic"}) do
+    ns.db.style=style;S:ShowTab("applications")
+    check(S.window.sharing:GetText()=="Nur lokal",style.." recruitment form explicitly identifies local-only data")
+    S:ShowTab("ledger");check(S.window.sharing:GetText()=="Nur lokal",style.." ledger form explicitly identifies local-only data")
+    S:ShowTab("groups");value(1,"Dungeon "..style);value(2,"Heiler");value(3,"1");value(4,"30");value(5,"Ready")
+    action("Wir brauchen")
+    local group
+    for _,r in ipairs(F:Groups()) do if r.fields[2]=="Dungeon "..style then group=r end end
+    check(group and group.fields[1]=="need",style.." group form publishes an expiring need listing")
+    check(S.window.sharing:GetText():find("Freigabe",1,true)~=nil,style.." public group form displays its recipients")
+    local applicant="Candidate "..style.."-ForeverPvP"
+    local request={kind="REQUEST",id="request:"..style,owner=applicant,guild="ZDF Fernsehgarten",created=clock,updated=clock,revision=1,fields={group.id,"pending","Heiler","Available",""}}
+    assert(F:Receive(request,"reported"));S:ShowTab("requests");S.selected.requests=request.id;S:Refresh()
+    local beforeInvite=partyInvited;action("Bestätigen")
+    check(F:RequestState(request.id)=="accepted" and partyInvited==beforeInvite,style.." confirmation must not automatically invite")
+    action("Gruppe einladen");check(partyInvited==applicant,style.." confirmed request requires a separate native invite click")
+    S:ShowTab("events");value(1,"Raid "..style);value(2,"2027-01-01 20:00 UTC");value(3,"Orgrimmar");action("Raid in UTC planen")
+    local event
+    for _,r in ipairs(F:Events()) do if r.fields[1]=="Raid "..style then event=r end end
+    check(event and #event.fields==5,style.." raid form creates an explicit UTC schedule")
+    S.selected.events=event.id;S:Refresh();value(4,"Heiler");value(5,"Ready");action("Zusagen")
+    check(F:EventRoster(event.id).yes==1 and F:EventRoster(event.id).roles.Heiler==1,style.." RSVP callback records role and attendance")
+    action("Absagen");check(F:EventRoster(event.id).yes==0 and F:EventRoster(event.id).no==1,style.." RSVP can change without double counting")
+    action("Vielleicht");check(F:EventRoster(event.id).maybe==1,style.." tentative RSVP is represented")
+    check(S.window.formChild:GetHeight()>=6*42 and S.controls[6].bg.parent==S.window.formChild,style.." sixth raid field belongs to its scroll child")
+    check(S.window.formScroll:GetHeight()==136 and S.window.formScroll.point[5]==-190,style.." scrolling form ends before the action buttons")
+    action("Anmeldungen kopieren");check(S.copy.edit:GetText():find("Heiler",1,true),style.." attendance export contains the declared role")
+    S:LoadFields(F:Find(event.id));value(3,"Thunder Bluff");action("Änderungen sichern")
+    check(#F:Find(event.id).fields==5 and F:Find(event.id).fields[3]=="Thunder Bluff" and F:EventRoster(event.id).maybe==1,style.." editing raid form preserves schedule and RSVP data")
+    S:ShowTab("polls");value(1,"Raid day "..style.."?");value(2,"Friday; Saturday");value(3,"30");action("Umfrage erstellen")
+    local poll
+    for _,r in ipairs(F:List("POLL")) do if r.fields[1]=="Raid day "..style.."?" then poll=r end end
+    check(poll~=nil,style.." poll form creates a real shared record")
+    S.selected.polls=poll.id;S:Refresh();value(4,"2");action("Abstimmen")
+    check(F:PollResults(poll.id).options[2].count==1,style.." poll action casts a valid character vote")
+    action("Ergebnis kopieren");check(S.copy.edit:GetText():find("Saturday: 1",1,true),style.." poll result export uses actual counted votes")
+    check(S.window.tabs.polls.point[5]==-109 and S.window.tabs.polls.width==139,style.." all tools fit into two tab rows")
+end
+S:ShowTab("polls");local expiring=assert(F:CreatePoll("Short vote",{"Yes","No"},1));S.selected.polls=expiring.id;S:Refresh()
+clock=clock+61;S.window.scripts.OnUpdate(S.window,1)
+check(not action("Abstimmen",true):IsEnabled() and S.window.detailSource:GetText():find("beendet",1,true),"visible polls expire and disable voting without receiving another network event")
 for _,key in ipairs(keys) do _G[key]=saved[key] end
 print("Suite UI: "..checks.." checks passed (mock; real-client rendering required)")

@@ -7,6 +7,7 @@ local tabs={
     {id="applications",label="Bewerbungen",kind="APPLICATION"},{id="ledger",label="Kasse",kind="LEDGER"},
     {id="map",label="Karte"},{id="games",label="Spiele",kind="GAME"},
     {id="notice",label="Pinnwand",kind="NOTICE"},{id="events",label="Termine",kind="EVENT"},{id="craft",label="Handwerk",kind="CRAFT"},
+    {id="groups",label="Gruppensuche",kind="GROUP"},{id="requests",label="Anfragen",kind="REQUEST"},{id="polls",label="Umfragen",kind="POLL"},
 }
 local byID={}; for _,t in ipairs(tabs) do byID[t.id]=t end
 local palettes={
@@ -48,8 +49,8 @@ local function button(parent,title,width,x,y,callback)
     return b
 end
 local function field(parent,index)
-    local t=label(parent,11,14,-151-(index-1)*42,272)
-    local bg=surface("Frame",parent); bg:SetPoint("TOPLEFT",14,-166-(index-1)*42); bg:SetSize(274,24)
+    local t=label(parent,11,0,-(index-1)*42,252)
+    local bg=surface("Frame",parent); bg:SetPoint("TOPLEFT",0,-15-(index-1)*42); bg:SetSize(254,24)
     local e=CreateFrame("EditBox",nil,bg); e:SetPoint("TOPLEFT",7,-3); e:SetPoint("BOTTOMRIGHT",-7,3)
     e:SetFont(palette().font,12); e:SetAutoFocus(false); e:SetMaxLetters(256)
     e:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
@@ -57,7 +58,7 @@ local function field(parent,index)
     return {title=t,bg=bg,edit=e}
 end
 local function screenFit(frame)
-    frame:SetScale(math.min(1,math.max(.25,(UIParent:GetWidth()-24)/900),math.max(.25,(UIParent:GetHeight()-24)/650)))
+    frame:SetScale(math.min(1,math.max(.25,(UIParent:GetWidth()-24)/900),math.max(.25,(UIParent:GetHeight()-24)/720)))
 end
 local function makeMovable(frame)
     frame:SetMovable(true); frame:SetClampedToScreen(true); frame:EnableMouse(true); frame:RegisterForDrag("LeftButton")
@@ -102,12 +103,15 @@ end
 local definitions={
     office={fields={"Spieler (Name-Realm)","Amt / Titel"},hint="Ämter sind Verbundangaben. Vergeben darf sie nur der native Gildenmeister der eigenen Gilde."},
     rooms={fields={"Nachricht (optional)"},hint="Offizierschat bleibt auf die eigene Gilde begrenzt. Gruppen- und Handelsraum sind normale WoW-Channels."},
-    applications={fields={"Zielgilde","Notiz","Wunschrolle","Kandidat (für Erfassung)"},hint="Annahme, Ablehnung und Einladung benötigen native Rechte in der Zielgilde. Annahme lädt niemanden automatisch ein."},
-    ledger={fields={"Betrag (+/- Gold oder g/s/c)","Grund","Referenz (optional)"},hint="Gemeldetes Verbundbuch, kein Bankkontostand. Nur eigene Gildenränge 0/1 buchen. Korrekturen als Gegenbuchung."},
+    applications={fields={"Zielgilde","Interne Notiz","Wunschrolle","Kandidat (für Erfassung)"},hint="Nur lokal: Bewerbungen und Entscheidungen werden nicht geteilt. Native Einladungsrechte bleiben erforderlich."},
+    ledger={fields={"Betrag (+/- Gold oder g/s/c)","Grund","Referenz (optional)"},hint="Nur lokales Kassenbuch. Kein Bankkontostand oder Goldtransfer. Native Ränge 0/1 buchen; Korrekturen als Gegenbuchung."},
     map={fields={},hint="Gebiete aus aktuellen Online-Meldungen. Native Karte nur für verfügbare Karten; keine erfundenen Positionen oder Layer."},
     games={fields={},hint=""},notice={fields={"Mitteilung"},hint="Öffentliche Verbund-Pinnwand. Eigene Einträge lassen sich bearbeiten und löschen."},
-    events={fields={"Titel","Zeitpunkt (Freitext mit Zeitzone)","Treffpunkt"},hint="Gemeinsame Terminliste, Zeitpunkt als Freitext. Keine automatischen Kalendereinladungen oder Erinnerungen."},
+    events={fields={"Titel","UTC: YYYY-MM-DD HH:MM","Treffpunkt","Meine Rolle (Tank/Heiler/DD/Flex)","Öffentliche Anmeldenotiz","Einzuladender Charakter"},hint="UTC-Termine werden chronologisch angezeigt. Rollen und Zusagen werden nach Freigabe geteilt. Einladung nur per Klick."},
     craft={fields={"Beruf","Angebot / Gesuch"},hint="Öffentliche Angebote und Gesuche im Verbund. Kontaktaufnahme im normalen WoW-Chat."},
+    groups={fields={"Aktivität / Dungeon / Raid","Rolle (Tank/Heiler/DD/Flex)","Freie Plätze (1–40)","Ablauf in Minuten (1–1440)","Öffentliche Notiz"},hint="Gesuche und Angebote laufen automatisch ab. Anfrage und Bestätigung sind getrennt von der Gruppeneinladung."},
+    requests={fields={"Öffentliche Antwortnotiz"},hint="Der Eintragsverfasser bestätigt. Danach lädt die einladende Seite bewusst per Klick ein. Kein automatischer Beitritt."},
+    polls={fields={"Frage","2–8 Antworten, getrennt mit ;","Laufzeit in Minuten","Meine Antwortnummer"},hint="Eine veränderbare Stimme je Charakter. Keine anonyme Abstimmung. Ergebnisse zählen bekannte Meldungen, keine eindeutigen Personen."},
 }
 function S:Values()
     local values={}; for i,control in ipairs(self.controls) do values[i]=control.edit:GetText() or "" end; return values
@@ -116,6 +120,10 @@ function S:LoadFields(record)
     if not record or not record.fields then return end
     local fields=record.fields
     if self.tab=="applications" then fields={fields[2] or "",fields[3] or "",fields[4] or "",fields[1] or ""} end
+    if self.tab=="groups" then fields={fields[2],fields[3],fields[4],tostring(math.max(1,math.ceil((tonumber(fields[5])-(GetServerTime and GetServerTime() or 0))/60))),fields[6]} end
+    if self.tab=="requests" then fields={""} end
+    if self.tab=="polls" then local options={};for i=3,#fields do options[#options+1]=fields[i] end;fields={fields[1],table.concat(options,"; "),"30",""} end
+    if self.tab=="events" then fields={fields[1],fields[2],fields[3],"","",""} end
     for i,control in ipairs(self.controls) do control.edit:SetText(fields[i] or "") end
 end
 function S:ShowTab(id)
@@ -127,6 +135,10 @@ function S:ShowTab(id)
         control.title:SetText(title or ""); control.edit:SetText("")
     end
     if id=="applications" then self.controls[1].edit:SetText(guild or ns.db.guilds[1] or "") end
+    if id=="groups" then self.controls[3].edit:SetText("1");self.controls[4].edit:SetText("30") end
+    if id=="polls" then self.controls[3].edit:SetText("30") end
+    self.window.formChild:SetHeight(math.max(130,#definition.fields*42));self.window.formScroll:SetVerticalScroll(0)
+    self.window.formScroll:SetShown(#definition.fields>0);self.window.sharing:SetShown(#definition.fields>0)
     self.window.hint:SetText(definition.hint); self:Message(""); self:Refresh()
 end
 function S:GetItems()
@@ -142,6 +154,10 @@ function S:GetItems()
             if query=="" or (tostring(title).." "..tostring(detail)):lower():find(query:lower(),1,true) then items[#items+1]=record end
         end; return items
     end
+    if self.tab=="groups" then return ns.Features:Groups(query) end
+    if self.tab=="requests" then return ns.Features:GroupRequests(nil,query) end
+    if self.tab=="applications" then return ns.Features:Applications(query,self.applicationFilter or "all") end
+    if self.tab=="events" then return ns.Features:Events(query) end
     return ns.Features:List(byID[self.tab].kind,query)
 end
 function S:Selection()
@@ -167,7 +183,7 @@ function S:SetActions(actions)
     end
     local hintTop=top+math.ceil(#actions/2)*29+5
     self.window.hint:ClearAllPoints(); self.window.hint:SetPoint("TOPLEFT",14,-hintTop)
-    self.window.hint:SetHeight(math.max(1,483-hintTop-7))
+    self.window.hint:SetHeight(math.max(1,520-hintTop-7))
 end
 function S:RefreshDetails()
     local f=self.window; local selected=self:Selection(); local values=function() return self:Values() end
@@ -175,6 +191,8 @@ function S:RefreshDetails()
     local function add(caption,callback,allowed) actions[#actions+1]={caption,callback,allowed} end
     f.detailTitle:SetText("Noch kein Eintrag ausgewählt"); f.detailOwner:SetText(""); f.detailSource:SetText("")
     f.detailText:SetText("Wähle links einen Eintrag oder nutze das Formular."); f.detailChild:SetHeight(68)
+    local recordKind=byID[self.tab].kind
+    f.sharing:SetText(ns.SharingLabel and ns:SharingLabel(recordKind) or ((recordKind=="APPLICATION" or recordKind=="LEDGER") and "Nur lokal" or "Freigabe nach deinen Verbundoptionen"))
     local detailKey=self.tab..":"..tostring(selected and (selected.id or selected.zone) or "")
     if detailKey~=self.detailKey then f.detailScroll:SetVerticalScroll(0); self.detailKey=detailKey end
     for _,b in ipairs(f.gameCells) do b:Hide() end
@@ -183,6 +201,7 @@ function S:RefreshDetails()
         add("Amt vergeben",function() local v=values(); S:Action(function() return ns.Features:AssignOffice(v[1],v[2]) end,"Amt vergeben.") end,ns.Features:CanManage(guild))
     elseif self.tab=="rooms" then
         local room=selected
+        f.sharing:SetText(room and room.id=="officer" and "Nativer Offizierschat deiner eigenen Gilde" or "Öffentlicher WoW-Channel · keine Teilnehmerbeschränkung")
         f.detailTitle:SetText(room and display(room.label) or "Chatraum auswählen"); f.detailOwner:SetText("Normale WoW-Chatbedienung")
         f.detailSource:SetText(room and room.id=="officer" and "Offizierschat: eigene Gilde" or "Sichtbarer Channel, keine Vertraulichkeitsgarantie")
         f.detailText:SetText(room and display(room.description) or "Wähle einen Raum links.")
@@ -193,13 +212,17 @@ function S:RefreshDetails()
             S:ShowCopy(room.label.." – lokaler Verlauf",table.concat(out,"\n"))
         end,room~=nil)
     elseif self.tab=="applications" then
-        add("Selbst bewerben",function() local v=values(); S:Action(function() return ns.Features:Apply(v[1],v[2],v[3]) end,"Bewerbung veröffentlicht.") end)
-        add("Kandidat erfassen",function() local v=values(); S:Action(function() return ns.Features:AddCandidate(v[4],v[1],v[2],v[3]) end,"Kandidat erfasst.") end,ns.Features:CanInvite(guild))
+        add("Selbst bewerben",function() local v=values(); S:Action(function() return ns.Features:Apply(v[1],v[2],v[3]) end,"Bewerbung lokal gespeichert. Sie wird nicht übertragen.") end)
+        add("Kandidat erfassen",function() local v=values(); S:Action(function() return ns.Features:AddCandidate(v[4],v[1],v[2],v[3]) end,"Kandidat lokal gespeichert.") end,ns.Features:CanInvite(guild))
         local target=selected and selected.fields[2]; local mayDecide=selected~=nil and ns.Features:CanInvite(target)
         add("Annehmen",function() if selected then S:Action(function() return ns.Features:Decide(selected.id,"accepted",values()[2]) end,"Bewerbung angenommen. Einladung bleibt eine eigene Aktion.") end end,mayDecide)
         add("Ablehnen",function() if selected then S:Action(function() return ns.Features:Decide(selected.id,"rejected",values()[2]) end,"Bewerbung abgelehnt.") end end,mayDecide)
         add("Zurückziehen",function() if selected then S:Action(function() return ns.Features:Decide(selected.id,"withdrawn",values()[2]) end,"Bewerbung zurückgezogen.") end end,own(selected) or false)
         add("Spieler einladen",function() if selected then S:Action(function() return ns.Features:Invite(selected.fields[1]) end,"Gildeneinladung angefordert.") end end,mayDecide)
+        add("Status: "..({all="alle",pending="offen",accepted="angenommen",rejected="abgelehnt",withdrawn="zurückgezogen"})[self.applicationFilter or "all"],function()
+            local states={"all","pending","accepted","rejected","withdrawn"};local index=1;for i,state in ipairs(states) do if state==S.applicationFilter then index=i end end
+            S.applicationFilter=states[index%#states+1];S.offset=0;S:Refresh()
+        end)
         if selected then for _,decision in ipairs(ns.Features:List("DECISION","")) do if decision.fields[1]==selected.id then
             local state=({accepted="angenommen",rejected="abgelehnt",withdrawn="zurückgezogen"})[decision.fields[2]] or decision.fields[2]
             f.detailSource:SetText("Entscheidung: "..single(state).." · "..source(decision.source)); break
@@ -231,14 +254,55 @@ function S:RefreshDetails()
         end
         add("Neues Spiel",function() S:Action(function() return ns.Activities:NewGame() end,"Neues lokales Spiel gestartet.") end)
         add("Bilanz kopieren",function() S:ShowCopy("Drei gewinnt – selbst gemeldeter Verlauf",ns.Features:ExportCSV("GAME")) end)
-    elseif self.tab=="notice" then add("Mitteilung posten",function() S:Action(function() return ns.Features:PostNotice(values()[1]) end,"Mitteilung veröffentlicht.") end)
-    elseif self.tab=="events" then add("Termin erstellen",function() local v=values(); S:Action(function() return ns.Features:AddEvent(v[1],v[2],v[3]) end,"Termin veröffentlicht.") end)
-    elseif self.tab=="craft" then add("Angebot posten",function() local v=values(); S:Action(function() return ns.Features:OfferCraft(v[1],v[2]) end,"Handwerkseintrag veröffentlicht.") end) end
+    elseif self.tab=="notice" then add("Mitteilung posten",function() S:Action(function() return ns.Features:PostNotice(values()[1]) end,"Mitteilung gespeichert; Weitergabe gemäß Formularfreigabe.") end)
+    elseif self.tab=="events" then add("Termin erstellen",function() local v=values(); S:Action(function() return ns.Features:AddEvent(v[1],v[2],v[3]) end,"Termin gespeichert; Weitergabe gemäß Formularfreigabe.") end)
+        add("Raid in UTC planen",function() local v=values();S:Action(function() return ns.Features:AddRaidEvent(v[1],v[2],v[3],180) end,"Raidtermin chronologisch eingeplant (UTC, 180 Minuten).") end)
+        if selected then
+            local attendance=ns.Features:EventRoster(selected.id);local lines={}
+            for _,r in ipairs(attendance.players) do lines[#lines+1]=r.owner.." · "..r.fields[2].." · "..r.fields[3]..(r.fields[4]~="" and " · "..r.fields[4] or "") end
+            f.detailSource:SetText(string.format("Bekannt: %d Zusagen · %d Absagen · %d vielleicht",attendance.yes,attendance.no,attendance.maybe))
+            local _,base=ns.Features:FormatRecord(selected);f.detailText:SetText(display(base.."\n"..table.concat(lines,"\n")));f.detailChild:SetHeight(math.max(68,f.detailText:GetStringHeight()+8))
+        end
+        for _,entry in ipairs({{"Zusagen","yes"},{"Absagen","no"},{"Vielleicht","maybe"}}) do local status=entry[2]
+            add(entry[1],function() if selected then local v=values();S:Action(function() return ns.Features:RespondEvent(selected.id,status,v[4],v[5]) end,"Anmeldung gespeichert.") end end,selected~=nil)
+        end
+        add("Teilnehmer einladen",function() if selected then S:Action(function() return ns.Features:InviteEvent(selected.id,values()[6]) end,"Gruppeneinladung angefordert.") end end,own(selected) and ns.Features:CanLeadGroup())
+        add("Anmeldungen kopieren",function() if selected then local out={};for _,r in ipairs(ns.Features:EventRoster(selected.id).players) do out[#out+1]=r.owner..";"..r.fields[2]..";"..r.fields[3]..";"..r.fields[4] end;S:ShowCopy("Termin – bekannte Anmeldungen",table.concat(out,"\n")) end end,selected~=nil)
+    elseif self.tab=="groups" then
+        for _,entry in ipairs({{"Ich suche","looking"},{"Wir brauchen","need"}}) do local mode=entry[2]
+            add(entry[1],function() local v=values();S:Action(function() return ns.Features:PostGroup(mode,v[1],v[2],v[3],v[4],v[5]) end,"Gruppeneintrag gespeichert.") end)
+        end
+        add("Anfrage senden",function() if selected then local v=values();S:Action(function() return ns.Features:RequestGroup(selected.id,v[2],v[5]) end,"Anfrage gespeichert; Freigabe wie angezeigt. Niemand wurde eingeladen.") end end,selected~=nil and not own(selected))
+        add("Meine Anfragen",function() S:ShowTab("requests") end)
+        add("Eintrag schließen",function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,"Gruppeneintrag geschlossen.") end end,own(selected) or false)
+    elseif self.tab=="requests" then
+        local group=selected and ns.Features:Find(selected.fields[1]);local mayRespond=selected~=nil and own(group)
+        add("Bestätigen",function() if selected then S:Action(function() return ns.Features:RespondGroup(selected.id,true,values()[1]) end,"Anfrage bestätigt. Einladung bleibt eine eigene Aktion.") end end,mayRespond)
+        add("Ablehnen",function() if selected then S:Action(function() return ns.Features:RespondGroup(selected.id,false,values()[1]) end,"Anfrage abgelehnt.") end end,mayRespond)
+        add("Zurückziehen",function() if selected then S:Action(function() return ns.Features:WithdrawGroup(selected.id) end,"Eigene Anfrage zurückgezogen.") end end,own(selected) or false)
+        local me=ns.Features:Self();local mayInvite=selected and group and ns.Features:RequestState(selected.id)=="accepted" and ((group.fields[1]=="need" and own(group)) or (group.fields[1]=="looking" and selected.owner==me))
+        add("Gruppe einladen",function() if selected then S:Action(function() return ns.Features:InviteGroup(selected.id) end,"Native Gruppeneinladung angefordert.") end end,mayInvite and ns.Features:CanLeadGroup())
+    elseif self.tab=="polls" then
+        if selected then
+            local result=ns.Features:PollResults(selected.id);local lines={}
+            for i,option in ipairs(result.options) do lines[#lines+1]=string.format("%d. %s · %d Stimmen",i,option.label,option.count) end
+            f.detailSource:SetText(result.total.." bekannte Charakterstimmen · "..(result.closed and "beendet" or "offen"));f.detailText:SetText(display(table.concat(lines,"\n")));f.detailChild:SetHeight(math.max(68,f.detailText:GetStringHeight()+8))
+        end
+        add("Umfrage erstellen",function() local v=values();local options={};for option in (v[2]..";"):gmatch("(.-);") do options[#options+1]=ns.Trim(option) end;S:Action(function() return ns.Features:CreatePoll(v[1],options,v[3]) end,"Umfrage erstellt.") end)
+        add("Abstimmen",function() if selected then S:Action(function() return ns.Features:CastVote(selected.id,values()[4]) end,"Stimme gespeichert.") end end,selected~=nil and not ns.Features:PollResults(selected.id).closed)
+        add("Ergebnis kopieren",function() if selected then local result=ns.Features:PollResults(selected.id);local out={selected.fields[1],result.total.." bekannte Stimmen"};for _,option in ipairs(result.options) do out[#out+1]=option.label..": "..option.count end;S:ShowCopy("Umfrage",table.concat(out,"\n")) end end,selected~=nil)
+        add("Umfrage entfernen",function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,"Eigene Umfrage entfernt.") end end,own(selected) or false)
+    elseif self.tab=="craft" then add("Angebot posten",function() local v=values(); S:Action(function() return ns.Features:OfferCraft(v[1],v[2]) end,"Handwerkseintrag gespeichert; Weitergabe gemäß Formularfreigabe.") end)
+        add("Rezepte & Scan",function() if ns.AllianceUI then ns.AllianceUI:Toggle("craft") end end)
+    end
     local editable=self.tab=="office" or self.tab=="notice" or self.tab=="events" or self.tab=="craft"
     if editable then
         add("Änderungen sichern",function()
             if not selected then return end local fields={}; local v=values(); for i=1,#definitions[S.tab].fields do fields[i]=v[i] end
-            S:Action(function() return ns.Features:Update(selected.id,fields) end,"Eintrag aktualisiert.")
+            S:Action(function()
+                if S.tab=="events" then return ns.Features:UpdateEvent(selected.id,v[1],v[2],v[3]) end
+                return ns.Features:Update(selected.id,fields)
+            end,"Eintrag aktualisiert.")
         end,own(selected) or false)
         add("Eigenen löschen",function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,"Eigener Eintrag gelöscht.") end end,own(selected) or false)
     end
@@ -286,13 +350,13 @@ function S:Create()
     if self.window or not ns.db or not ns.Features or not ns.Activities then return end
     local f=CreateFrame("Frame","GuildLoomSuiteWindow",UIParent,"BackdropTemplate")
     self.window=f; self.surfaces={f}; self.fonts={}; style(f)
-    f:SetSize(900,650); f:SetPoint("CENTER"); f:SetFrameStrata("HIGH"); makeMovable(f); screenFit(f)
+    f:SetSize(900,720); f:SetPoint("CENTER"); f:SetFrameStrata("HIGH"); makeMovable(f); screenFit(f)
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomSuiteWindow" end
-    f.title=label(f,22,18,-18,805); f.status=label(f,11,20,-49,850)
+    f.title=label(f,22,18,-18,805); f.status=label(f,11,20,-49,700)
     button(f,"×",26,856,-15,function() f:Hide(); if S.copy then S.copy:Hide() end end)
-    f.tabs={}; for i,tab in ipairs(tabs) do local id=tab.id; f.tabs[id]=button(f,tab.label,89,18+(i-1)*95,-78,function() S:ShowTab(id) end) end
-    f.left=surface("Frame",f); f.left:SetPoint("TOPLEFT",18,-115); f.left:SetSize(548,483)
-    f.right=surface("Frame",f); f.right:SetPoint("TOPLEFT",580,-115); f.right:SetSize(302,483)
+    f.tabs={}; for i,tab in ipairs(tabs) do local id=tab.id; f.tabs[id]=button(f,tab.label,139,18+((i-1)%6)*143,-78-math.floor((i-1)/6)*31,function() S:ShowTab(id) end) end
+    f.left=surface("Frame",f); f.left:SetPoint("TOPLEFT",18,-146); f.left:SetSize(548,520)
+    f.right=surface("Frame",f); f.right:SetPoint("TOPLEFT",580,-146); f.right:SetSize(302,520)
     local searchBG=surface("Frame",f.left); searchBG:SetPoint("TOPLEFT",14,-14); searchBG:SetSize(520,28)
     f.search=CreateFrame("EditBox",nil,searchBG); f.search:SetPoint("TOPLEFT",8,-5); f.search:SetPoint("BOTTOMRIGHT",-8,5)
     f.search:SetAutoFocus(false); f.search:SetMaxLetters(100); f.search:SetFont(palette().font,12)
@@ -313,21 +377,31 @@ function S:Create()
     f.scroll:SetScript("OnValueChanged",function(_,value) if not S.refreshing then S.offset=math.floor(value+.5); S:Refresh() end end)
     f.left:EnableMouseWheel(true); f.left:SetScript("OnMouseWheel",function(_,delta) S.offset=math.max(0,math.min(S.maxOffset or 0,S.offset-delta*3)); S:Refresh() end)
     f.empty=label(f.left,12,20,-106,490,true); f.empty:SetText("Noch keine passenden Einträge. Neue Daten können mit dem Formular rechts erstellt werden.")
-    f.count=label(f.left,11,14,-465,515); f.detailTitle=label(f.right,15,14,-15,274)
+    f.count=label(f.left,11,14,-502,515); f.detailTitle=label(f.right,15,14,-15,274)
     f.detailOwner=label(f.right,10,14,-38,274); f.detailSource=label(f.right,10,14,-54,274)
     f.detailScroll=CreateFrame("ScrollFrame",nil,f.right); f.detailScroll:SetPoint("TOPLEFT",14,-75); f.detailScroll:SetSize(274,68)
     f.detailChild=CreateFrame("Frame",nil,f.detailScroll); f.detailChild:SetSize(270,68); f.detailScroll:SetScrollChild(f.detailChild)
     f.detailText=label(f.detailChild,11,0,0,267,true)
     f.detailScroll:EnableMouseWheel(true); f.detailScroll:SetScript("OnMouseWheel",function(self,delta) self:SetVerticalScroll(math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-delta*20))) end)
-    self.controls={}; for i=1,4 do self.controls[i]=field(f.right,i) end
-    f.actions={}; for i=1,8 do local b=button(f.right,"",134,14,-336,function(self) if self.callback then self.callback() end end); b:Hide(); f.actions[i]=b end
+    f.sharing=label(f.right,11,14,-147,274,true);f.sharing:SetHeight(36)
+    f.formScroll=CreateFrame("ScrollFrame",nil,f.right,"UIPanelScrollFrameTemplate");f.formScroll:SetPoint("TOPLEFT",14,-190);f.formScroll:SetSize(258,136)
+    f.formChild=CreateFrame("Frame",nil,f.formScroll);f.formChild:SetSize(254,252);f.formScroll:SetScrollChild(f.formChild)
+    self.controls={}; for i=1,6 do self.controls[i]=field(f.formChild,i) end
+    f.actions={}; for i=1,12 do local b=button(f.right,"",134,14,-336,function(self) if self.callback then self.callback() end end); b:Hide(); f.actions[i]=b end
     f.hint=label(f.right,10,14,-456,274,true); f.hint:SetHeight(25)
     f.gameCells={}; for i=1,9 do local cell=i
         local b=button(f.right,"",82,22+((i-1)%3)*88,-170-math.floor((i-1)/3)*88,function() S:Action(function() return ns.Activities:Play(cell) end,"") end)
         b:SetHeight(82); b.label:ClearAllPoints(); b.label:SetPoint("CENTER"); self.fonts[#self.fonts].size=28; b.label:SetFont(palette().font,28); b:Hide(); f.gameCells[i]=b
     end
-    f.message=label(f,12,20,-613,860,true); f.message:SetHeight(30)
+    f.message=label(f,12,20,-681,860,true); f.message:SetHeight(30)
+    button(f,"Freigaben",90,740,-42,function() if ns.AllianceUI then ns.AllianceUI:Toggle("privacy") end end)
     f:RegisterEvent("UI_SCALE_CHANGED"); f:RegisterEvent("DISPLAY_SIZE_CHANGED"); f:SetScript("OnEvent",function() screenFit(f); S:Refresh() end)
+    local elapsed=0
+    f:SetScript("OnUpdate",function(_,dt)
+        if S.tab=="groups" or S.tab=="requests" or S.tab=="polls" or S.tab=="events" then
+            elapsed=elapsed+dt;if elapsed>=1 then elapsed=0;S:Refresh() end
+        end
+    end)
     f:SetScript("OnShow",function() screenFit(f); S:Refresh() end)
     f:SetScript("OnHide",function() if S.copy then S.copy:Hide() end end)
     f:Hide(); self:ShowTab(self.tab)

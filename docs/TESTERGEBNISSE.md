@@ -1,3 +1,32 @@
+# Offline-Prüfstand 0.3.0
+
+Am 30.12.2026 liefen die lokalen Prüfungen in Lua 5.1 und mit Node.js/Fengari. Die Online-Listen wurden zusätzlich in getrennten Client-Umgebungen simuliert. Für die Vergleichsmessung wurde der gleiche Versuchsaufbau mit dem Stand [v0.2.2](https://github.com/dennisclausen/guildloom/tree/v0.2.2) ausgeführt. Die Prüfläufe für den finalen Commit sind im zugehörigen Pull Request verlinkt.
+
+## Online-Listen im Vergleich
+
+Ein Client je Gilde meldet alle online sichtbaren Mitglieder. Die Messung dauert 300 simulierte Sekunden, die Auswertung erfolgt einmal pro Sekunde. „Vollständig“ bedeutet, dass jeder Client für jede Gilde eine frische Liste mit der erwarteten Zeilenzahl hat. Ein Ausfall zählt jeden Wechsel von vollständig zu unvollständig.
+
+| Gilden × Mitglieder | Erstmals vollständig 0.2.2 | Erstmals vollständig 0.3.0 | Ausfälle 0.2.2 → 0.3.0 | Pakete 0.2.2 → 0.3.0 |
+| --- | ---: | ---: | ---: | ---: |
+| 2 × 20 | 6 s | 4 s | 0 → 0 | 1458 → 106 |
+| 2 × 100 | 16 s | 7 s | 0 → 0 | 4130 → 232 |
+| 2 × 250 | 35 s | 12 s | 0 → 0 | 4770 → 486 |
+| 2 × 400 | 54 s | 17 s | 1 → 0 | 4770 → 732 |
+| 2 × 500 | 66 s | 20 s | 2 → 0 | 4770 → 894 |
+| 3 × 100 | 29 s | 11 s | 0 → 0 | 7153 → 674 |
+| 3 × 250 | 67 s | 21 s | 2 → 0 | 7153 → 1433 |
+
+Vier separate Versuche melden nach 75 Sekunden den Gebietswechsel des letzten Spielers der ersten Gilde. Bei 20, 100, 250 und 400 Spielern je Gilde betrug die Verzögerung bis zur Anzeige beim Partner in 0.2.2 jeweils 18, 29, 87 und 181 Sekunden. In 0.3.0 waren es in allen vier Fällen 2 Sekunden.
+
+Zwei weitere 0.3.0-Szenarien simulierten drei Addon-Clients je Gilde und einen Gebietswechsel alle 18 Sekunden. Bei 2 × 400 war die Liste nach 31 Sekunden, bei 3 × 250 nach 49 Sekunden vollständig. In beiden Läufen blieb sie anschließend aktuell.
+
+## Reproduktion und Grenzen
+
+- `lua5.1 tests/run.lua` prüft unter anderem die Wiederherstellung nach Paketverlust, doppelte und vertauschte Teile, ältere Partner, Richtungsfreigaben, lokal gehaltene vertrauliche Einträge, später beitretende Clients und die UI-Callbacks.
+- `lua5.1 scripts/benchmark.lua` nutzt die simulierten Clients aus tests/transport.lua mit einem Takt von 125 ms. Die Größenprüfungen erwarten den ersten vollständigen Stand innerhalb einer Minute und danach keinen Ausfall. Die vier Einzeländerungen sollen innerhalb von fünf Sekunden eintreffen.
+- Die Szenarien nutzen synthetische Namen und identische Startgebiete. Die Simulation enthält keine zusätzliche Serverdrosselung, Latenz oder Spielaktivität. Gemessen wird ab dem simulierten Roster-Ereignis. Die Zeit bis WoW die Änderung meldet kommt im Spiel hinzu.
+- Es liegt noch kein Live-Ergebnis für Forever-Build 71619 vor. Die offenen Prüfungen stehen in der [Client-Prüfliste](IN-GAME-TESTS.md).
+
 # Offline-Prüfstand 0.2.0
 
 Geprüft am 30.12.2026 unter Windows mit Node.js/Fengari und separater Lua-5.1-Syntaxprüfung: **599 Prüfungen/Assertions bestanden**.

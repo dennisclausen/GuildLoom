@@ -62,14 +62,147 @@ function M:Rows(search, guildFilter, now)
 end
 function M:Summary(now)
     now = nowValue(now)
-    local result = { online=#self:Rows(nil,nil,now), guilds={}, fresh=0, total=#ns.db.guilds, oldestAge=0 }
+    -- The HUD needs a unique count, not a copied and sorted roster.
+    local seen = {}
+    local result = { online=0, guilds={}, fresh=0, total=#ns.db.guilds, oldestAge=0 }
     for _, guild in ipairs(ns.db.guilds) do
         local s = self.snapshots[guild:lower()]
         local age = s and math.max(0,now-s.time) or nil
         local fresh = s ~= nil and age < self.TTL
         result.guilds[#result.guilds+1] = { name=guild,count=s and #s.rows or 0,
             fresh=fresh,age=age,source=s and s.source or nil }
-        if fresh then result.fresh = result.fresh+1; result.oldestAge = math.max(result.oldestAge,age) end
+        if fresh then
+            result.fresh = result.fresh+1
+            result.oldestAge = math.max(result.oldestAge,age)
+            for _,row in ipairs(s.rows) do
+                local key=row.name:lower()
+                if not seen[key] then seen[key]=true; result.online=result.online+1 end
+            end
+        end
     end
     return result
+end
+
+-- Personal annotations are deliberately separate from shared roster snapshots.
+function M:Personal()
+    if type(GuildLoomPersonal)~="table" then GuildLoomPersonal={schema=1,scopes={}} end
+    if type(GuildLoomPersonal.scopes)~="table" then GuildLoomPersonal.scopes={} end
+    local realm=GetNormalizedRealmName and GetNormalizedRealmName() or "Realm"
+    local faction=UnitFactionGroup and UnitFactionGroup("player") or "Faction"
+    local key=tostring(realm)..":"..tostring(faction)..":"..ns.db.network
+    local p=GuildLoomPersonal.scopes[key]
+    if type(p)~="table" then p={};GuildLoomPersonal.scopes[key]=p end
+    for _,field in ipairs({"favorites","notes","mains"}) do if type(p[field])~="table" then p[field]={} end end
+    return p
+end
+function M:IsFavorite(name) local full=ns:CanonicalName(name);return full and self:Personal().favorites[full:lower()]==true or false end
+function M:SetFavorite(name,value)
+    local full=ns:CanonicalName(name);if not full then return nil,"Ungültiger Charaktername." end
+    local favorites=self:Personal().favorites
+    if value and not favorites[full:lower()] then local n=0;for _ in pairs(favorites) do n=n+1 end;if n>=1000 then return nil,"Maximal 1000 Favoriten je Verbund." end end
+    self:Personal().favorites[full:lower()]=value and true or nil;ns:Changed();return true
+end
+function M:Note(name) local full=ns:CanonicalName(name);local value=full and self:Personal().notes[full:lower()];return type(value)=="string" and value or "" end
+function M:SetNote(name,value)
+    local full=ns:CanonicalName(name)
+    if not full or type(value)~="string" or #value>256 or value:find("[%c]") then return nil,"Notiz: maximal 256 Bytes ohne Steuerzeichen." end
+    local notes=self:Personal().notes
+    if value~="" and not notes[full:lower()] then local n=0;for _ in pairs(notes) do n=n+1 end;if n>=1000 then return nil,"Maximal 1000 private Notizen je Verbund." end end
+    notes[full:lower()]=value~="" and value or nil;ns:Changed();return true
+end
+function M:Main(name)
+    local full=ns:CanonicalName(name);if not full then return nil end
+    local mains=self:Personal().mains;local seen={}
+    for _=1,32 do
+        if seen[full:lower()] then return nil end;seen[full:lower()]=true
+        local target=mains[full:lower()]
+        if type(target)~="string" then return full end
+        full=ns:CanonicalName(target);if not full then return nil end
+    end
+end
+function M:SetMain(name,value)
+    local full=ns:CanonicalName(name);if not full or type(value)~="string" then return nil,"Ungültiger Charaktername." end
+    local mains=self:Personal().mains;local target=value~="" and ns:CanonicalName(value) or nil
+    if value~="" and not target then return nil,"Main als Name-Realm angeben." end
+    if target then
+        local cursor=target;local seen={}
+        for depth=1,32 do
+            if cursor:lower()==full:lower() or seen[cursor:lower()] then return nil,"Die Zuordnung würde einen Kreis erzeugen." end
+            seen[cursor:lower()]=true
+            local nextName=mains[cursor:lower()];if not nextName then break end
+            if depth==32 then return nil,"Die Main-Zuordnung ist zu lang." end
+            cursor=ns:CanonicalName(nextName);if not cursor then return nil,"Ungültige vorhandene Zuordnung." end
+        end
+    end
+    if target and not mains[full:lower()] then local n=0;for _ in pairs(mains) do n=n+1 end;if n>=1000 then return nil,"Maximal 1000 Main-Zuordnungen je Verbund." end end
+    mains[full:lower()]=target;ns:Changed();return true
+end
+function M:DisplayName(name)
+    local full=ns:CanonicalName(name);if not full then return tostring(name or "") end
+    local player,realm=full:match("^(.+)%-(.+)$")
+    local ownRealm=GetNormalizedRealmName and GetNormalizedRealmName() or ""
+    return realm and realm:lower()==ownRealm:gsub("%s",""):lower() and player or full
+end
+function M:GuildTag(guild)
+    local used={}
+    for i,name in ipairs(ns.db.guilds) do
+        local tag=name:match("^([A-Z][A-Z]+)%s") or name:match("^([A-Z][A-Z]+)$") or ""
+        tag=tag:sub(1,6)
+        if tag=="" then for word in name:gmatch("[%w]+") do tag=tag..word:sub(1,1):upper() end;tag=tag:sub(1,6) end
+        if tag=="" then tag="G"..i end
+        local base,n=tag,1;while used[tag] do n=n+1;tag=base..n end;used[tag]=true
+        if name==guild then return tag end
+    end
+    return "?"
+end
+local function currentZone()
+    local zone=GetRealZoneText and GetRealZoneText() or GetZoneText and GetZoneText()
+    if issecretvalue and issecretvalue(zone) then return nil end
+    return type(zone)=="string" and zone or nil
+end
+function M:RosterRows(options,now)
+    local o=options or {};local result={};local zone=currentZone();local query=tostring(o.search or ""):lower()
+    for _,row in ipairs(self:Rows(nil,o.guild,now)) do
+        row.favorite,row.note,row.main=self:IsFavorite(row.name),self:Note(row.name),self:Main(row.name)
+        row.sameZone=zone~=nil and zone~="" and row.zone==zone
+        local localized=LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[row.class] or row.class
+        local haystack=table.concat({row.name,row.guild,row.zone,row.class,localized,row.note,row.main or ""}," "):lower()
+        if (query=="" or haystack:find(query,1,true)) and (not o.class or o.class==row.class)
+            and (not o.minLevel or row.level>=o.minLevel) and (not o.maxLevel or row.level<=o.maxLevel)
+            and (not o.myZone or row.sameZone) and (not o.favorites or row.favorite) then result[#result+1]=row end
+    end
+    local key=o.sort or "name"
+    table.sort(result,function(a,b)
+        local av,bv=a[key],b[key];if type(av)=="string" then av,bv=av:lower(),bv:lower() end
+        if av~=nil and bv~=nil and av~=bv then if o.descending then return av>bv else return av<bv end end
+        return a.name:lower()<b.name:lower()
+    end)
+    if o.collapseAlts then
+        local groups,collapsed={},{}
+        for _,row in ipairs(result) do local identity=(row.main or row.name):lower()
+            local group=groups[identity]
+            if not group then row.alts={};groups[identity]=row;collapsed[#collapsed+1]=row
+            else group.alts[#group.alts+1]=row.name end
+        end;result=collapsed
+    end
+    return result
+end
+function M:HoverRows(limit,offset,now)
+    limit=limit or 14;offset=math.max(0,offset or 0)
+    local groups={};for _,guild in ipairs(ns.db.guilds) do groups[guild]={} end
+    for _,row in ipairs(self:RosterRows({},now)) do local group=groups[row.guild];if group then group[#group+1]=row end end
+    for _,group in pairs(groups) do table.sort(group,function(a,b)
+        if a.favorite~=b.favorite then return a.favorite end
+        if a.sameZone~=b.sameZone then return a.sameZone end
+        return a.name:lower()<b.name:lower()
+    end) end
+    local order,index={},1
+    while true do
+        local added=false
+        for _,guild in ipairs(ns.db.guilds) do local row=groups[guild][index];if row then order[#order+1]=row;added=true end end
+        if not added then break end;index=index+1
+    end
+    offset=math.min(offset,math.max(0,#order-limit));local result={}
+    for i=offset+1,math.min(#order,offset+limit) do result[#result+1]=order[i] end
+    return result,#order,offset
 end
