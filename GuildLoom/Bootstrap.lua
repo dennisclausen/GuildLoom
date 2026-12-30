@@ -7,7 +7,9 @@ local events = { "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "GUIL
     "CHANNEL_ROSTER_UPDATE", "CHANNEL_COUNT_UPDATE", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED",
     "PLAYER_LEVEL_UP", "PLAYER_FLAGS_CHANGED", "PLAYER_REGEN_ENABLED" }
 local live=false
+local pendingSlash
 function ns:AccessChanged(active)
+    pendingSlash=nil
     if ns.Emoji then ns.Emoji:Close() end
     if ns.Model then ns.Model:Reset() end
     if not active then
@@ -82,7 +84,10 @@ frame:SetScript("OnEvent",function(_,event,...)
     elseif initialized then
         if event == "PLAYER_LOGIN" then start() end
         if started then
-            if event=="PLAYER_LOGOUT" and ns.AccessUI.ClearSecrets then ns.AccessUI:ClearSecrets() end
+            if event=="PLAYER_LOGOUT" then
+                pendingSlash=nil
+                if ns.AccessUI.ClearSecrets then ns.AccessUI:ClearSecrets() end
+            end
             if event=="PLAYER_GUILD_UPDATE" or event=="PLAYER_FLAGS_CHANGED" then
                 local unit=...
                 if (issecretvalue and issecretvalue(unit)) or (unit and unit~="player") then return end
@@ -118,11 +123,33 @@ BINDING_NAME_GUILDLOOM_TOGGLE = L["Toggle the GuildLoom main window"]
 function GuildLoom_ToggleMain()
     if ready() then ns.UI:Toggle() end
 end
+-- Forever clears the native edit box after the slash callback returns.
+-- Wait until that cleanup finishes before asking WoW to open a new draft.
+local function chatCommand(room,text)
+    if not ready() then return end
+    local request={network=ns.db.network,channel=ns.db.channel}
+    pendingSlash=request
+    local delayed=C_Timer and C_Timer.After
+    local function open()
+        if pendingSlash~=request then return end
+        pendingSlash=nil
+        if not ns.Access:Active() or ns.db.network~=request.network or ns.db.channel~=request.channel then return end
+        if room=="all" then
+            ns.Transport:OpenChat(text or "",delayed~=nil)
+        elseif ns.Activities then
+            if delayed and not ns.Transport:EditorFree() then
+                ns:Print(L["Another chat is open. Close it and retry the room command."])
+                return
+            end
+            local ok,err=ns.Activities:OpenRoom(room,text)
+            if not ok and err then ns:Print(err) end
+        end
+    end
+    if delayed then delayed(0,open) else open() end
+end
 SLASH_GUILDLOOMCHAT1 = "/loom"
 SLASH_GUILDLOOMCHAT2 = "/bund"
-SlashCmdList.GUILDLOOMCHAT = function(text)
-    if ready() then ns.Transport:OpenChat(text or "") end
-end
+SlashCmdList.GUILDLOOMCHAT = function(text) chatCommand("all",text) end
 SLASH_GUILDLOOM1 = "/guildloom"
 SlashCmdList.GUILDLOOM = function(text)
     local command = ns.Trim(text):lower()
@@ -153,7 +180,7 @@ SlashCmdList.GUILDLOOM = function(text)
 end
 SLASH_GUILDLOOMGROUP1="/loomgroup"
 SLASH_GUILDLOOMGROUP2="/bundgruppe"
-SlashCmdList.GUILDLOOMGROUP=function(text) if ready() and ns.Activities then local ok,err=ns.Activities:OpenRoom("group",text);if not ok and err then ns:Print(err) end end end
+SlashCmdList.GUILDLOOMGROUP=function(text) chatCommand("group",text) end
 SLASH_GUILDLOOMTRADE1="/loomtrade"
 SLASH_GUILDLOOMTRADE2="/bundhandel"
-SlashCmdList.GUILDLOOMTRADE=function(text) if ready() and ns.Activities then local ok,err=ns.Activities:OpenRoom("trade",text);if not ok and err then ns:Print(err) end end end
+SlashCmdList.GUILDLOOMTRADE=function(text) chatCommand("trade",text) end

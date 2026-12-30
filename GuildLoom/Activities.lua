@@ -61,7 +61,8 @@ function A:OpenRoom(room,value)
         end
         prefix="/"..id.." "
         target=id
-        if frame and frame.AddChannel then pcall(frame.AddChannel,frame,channel) end
+        if ns.Network and ns.Network.AttachChat then ns.Network:AttachChat()
+        elseif frame and frame.AddChannel then pcall(frame.AddChannel,frame,channel) end
     end
     local open=ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
     if not open then return nil,L["The WoW chat input is unavailable."] end

@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Native chat and tooltips on 1.2.1
+
+- [ ] With **Chat connected** and zero peers, type `/bund Test` and press Enter. Check the native editor stays open with the network channel and **Test**. Escape cancels. Repeat with `/loom` and both WoW chat styles.
+- [ ] With a second member online, press Enter again to send. Check both players receive one message in their chosen chat tabs, and the message does not appear in guild chat. Repeat after reloading the UI and changing tabs. Check the roster chat button, group and trade commands.
+- [ ] While a draft is waiting for a channel, start a whisper. Confirm it remains intact and recover the original draft with `/bund` once the whisper is closed.
+- [ ] Hover over characters with a surname in the roster, hover list, member list and activity view in Classic and Modern. Check names, guilds, notes and alt details render without a Lua error. Check the tooltip hides on mouse leave.
+
 ## Modern and Classic on 1.2.0
 
 - [ ] With WoW closed, replace the old folder. On an existing profile check the name, access, chat command, shortcut, previously issued invitations and guildless alt after relogging.

@@ -63,22 +63,36 @@ function A:ChatFrame(config)
     end
     return DEFAULT_CHAT_FRAME
 end
+-- AddChannel appends to the native frame's list. A channel can already be
+-- present after a join, or disappear when WoW rebuilds the same chat tab.
+local function subscribed(frame,channel)
+    if type(frame.channelList)=="table" then
+        for _,value in pairs(frame.channelList) do
+            if plain(value) and same(value,channel) then return true end
+        end
+    elseif frame.ContainsChannel then
+        local ok,found=pcall(frame.ContainsChannel,frame,channel)
+        if ok and plain(found) then return found end
+    end
+    return false
+end
 function A:AttachChat()
-    if ns.Access and (not ns.Access:Active() or not ns.ChatGuard or not ns.ChatGuard:Ready("all")) then return end
+    if ns.Access and (not ns.Access:Active() or not ns.ChatGuard) then return end
     local frame=self:ChatFrame()
     if not frame or not frame.AddChannel or self.attaching then return end
-    self.attaching=true
-    local channels={ns.db.channel}
+    local channels={}
     if ns.ChatGuard then
-        for _,id in ipairs({"group","trade"}) do
+        for _,id in ipairs({"all","group","trade"}) do
             if ns.ChatGuard:Ready(id) then channels[#channels+1]=ns.ChatGuard:Channel(id) end
         end
-    end
+    else channels[1]=ns.db.channel end
+    if not channels[1] then return end
+    self.attaching=true
     for _,channel in ipairs(channels) do
         if self.lastFrame and self.lastFrame~=frame and self.lastFrame.RemoveChannel then
             pcall(self.lastFrame.RemoveChannel,self.lastFrame,channel)
         end
-        pcall(frame.AddChannel,frame,channel)
+        if not subscribed(frame,channel) then pcall(frame.AddChannel,frame,channel) end
     end
     self.lastFrame=frame
     self.attaching=nil
@@ -382,8 +396,9 @@ function A:Reset()
 end
 function A:OnEvent(event,unit)
     if event=="PLAYER_GUILD_UPDATE" and (unit==nil or unit=="player") then self:Reset()
-    elseif event=="UPDATE_CHAT_WINDOWS" then
-        if self.lastFrame~=self:ChatFrame() then self:AttachChat() end
+    elseif event=="UPDATE_CHAT_WINDOWS" or event=="CHAT_MSG_CHANNEL_NOTICE"
+        or event=="CHANNEL_ROSTER_UPDATE" or event=="CHANNEL_COUNT_UPDATE" then
+        self:AttachChat()
     elseif event:find("^TRADE_SKILL_") or event:find("^CRAFT_") then
         self.scanTicket=(self.scanTicket or 0)+1
         if event:find("CLOSE$") then return end
@@ -400,9 +415,10 @@ function A:Start()
         self.timer=C_Timer.NewTicker(5,function()
             if next(A.points) then A:Points() end
             if ns.NetworkUI then ns.NetworkUI:Refresh(true) end
-            -- The transport already repairs absent channels and retries peers.
-            -- Restore this channel only when the chosen window disappears.
-            if A.lastFrame~=A:ChatFrame() then A:AttachChat() end
+            -- A late owner check can finish without a second channel notice.
+            local frame=A:ChatFrame()
+            if A.lastFrame~=frame or (frame and (frame.channelList or frame.ContainsChannel)
+                and not subscribed(frame,ns.db.channel)) then A:AttachChat() end
         end)
     end
 end

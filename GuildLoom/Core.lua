@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 local L = ns.L
-ns.VERSION = "1.2.0"
+ns.VERSION = "1.2.1"
 ns.PREFIX = "GLM4"
 ns.TARGET_BUILD = 71619
 -- Version 0.4 uses this literal to identify generated recipe batches on the
@@ -33,7 +33,9 @@ local function clean(value, max)
         and not value:find("[%c|]")
 end
 function ns:SafeText(value)
-    return tostring(value or ""):gsub("[%c]", " "):gsub("|", "||")
+    -- Discard gsub's match count. As the last argument to GameTooltip:SetText
+    -- it would otherwise be interpreted as the start of an RGB color.
+    return (tostring(value or ""):gsub("[%c]", " "):gsub("|", "||"))
 end
 -- Forever uses region-wide character names. Realm strings can remain empty
 -- for the whole login, and the second UnitName return is a surname.

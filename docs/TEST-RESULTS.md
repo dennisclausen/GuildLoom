@@ -1,3 +1,9 @@
+# 1.2.1 test results
+
+The [tooltip checks](../tests/ui.lua) reproduce the extra argument to `GameTooltip:SetText` in 1.2.0. The [native editor fixture](../tests/chat-input.lua) models the [slash callback and cleanup in build 71619](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_ChatFrameBase/Shared/ChatFrameEditBox.lua#L267-L274) and [deferred editor text](https://github.com/Gethe/wow-ui-source/blob/2b3f09328bec9bc7ccc08aa3a15090d0307d86ac/Interface/AddOns/Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua#L488-L506). The old editor disappeared on command cleanup. The patched version opens one draft with zero peers, keeps a new whisper intact and cancels stale callbacks. A second simulated client receives the message after a manual delivery event.
+
+Lua 5.1 passed 2,932 checks per language from source and again using the extracted ZIP. Node tests, the offline key generator, 864 translation keys and 20 mixed-version upgrade cases passed. The package contains 37 runtime files. [Live verification](IN-GAME-TESTS.md#native-chat-and-tooltips-on-121) remains pending.
+
 # 1.2.0 test results
 
 Lua 5.1 passed 2,862 checks per locale in English and German from source and again using the extracted ZIP. Node tests, the offline generator and format checks for 863 translated strings passed. All 37 runtime files and license notices were packaged. The 18 named-realm upgrade cases covered alternating host roles from 0.4.0–0.8.0, 1.0.0, 1.0.1, 1.1.0 and 1.1.1.

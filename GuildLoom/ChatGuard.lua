@@ -113,27 +113,35 @@ end
 
 -- C_ChatInfo expects the display index, which need not equal /<channel>.
 -- Avoid changing the channel selection while the user is browsing it.
-local function isOwner(id)
+local function isOwner(id,state)
     if not GetNumDisplayChannels or not GetChannelDisplayInfo then return end
     local me=ownName()
     for i=1,math.min(200,GetNumDisplayChannels() or 0) do
         local _,header,_,number,members,active=GetChannelDisplayInfo(i)
         if plain(header) and plain(active) and plain(number) and plain(members) and not header and active~=false and number==id then
             if C_ChatInfo and C_ChatInfo.GetChannelRosterInfo and me then
+                local playerGUID=UnitGUID and UnitGUID("player")
                 for j=1,math.min(1000,members or 0) do
-                    local name,owner=C_ChatInfo.GetChannelRosterInfo(i,j)
-                    if plain(name) and plain(owner) and type(name)=="string" then
+                    local name,owner,_,guid=C_ChatInfo.GetChannelRosterInfo(i,j)
+                    if plain(playerGUID) and plain(guid) and playerGUID and playerGUID~="" and guid and guid~="" then
+                        if playerGUID==guid and plain(owner) and type(owner)=="boolean" then return owner end
+                    elseif plain(name) and plain(owner) and type(name)=="string" then
                         local full=ns:CanonicalName(name)
                         if full and full:lower()==me:lower() and type(owner)=="boolean" then return owner end
                     end
                 end
             end
-            if IsDisplayChannelOwner and GetSelectedDisplayChannel and GetSelectedDisplayChannel()==i then
-                return IsDisplayChannelOwner()==true
+            if IsDisplayChannelOwner and GetSelectedDisplayChannel and GetSelectedDisplayChannel()==i
+                and members and members>0 then
+                local owner=IsDisplayChannelOwner()
+                if plain(owner) and type(owner)=="boolean" then return owner end
             end
             if members==1 then return true end
-            if SetSelectedDisplayChannel and (not GetSelectedDisplayChannel or not GetSelectedDisplayChannel())
+            -- The roster can remain empty until its display index is selected.
+            -- Zero and a stale previous index both occur on login.
+            if SetSelectedDisplayChannel and now()>=(state.requestAt or 0)
                 and not (ChannelFrame and ChannelFrame.IsShown and ChannelFrame:IsShown()) then
+                state.requestAt=now()+10
                 SetSelectedDisplayChannel(i)
             end
             return
@@ -161,7 +169,7 @@ function G:Ready(room)
     -- newly created channel, also establish the server-side join requirement.
     if not state.secured and now()>=(state.checkAt or 0) then
         state.checkAt=now()+2
-        local ok,owner=pcall(isOwner,id)
+        local ok,owner=pcall(isOwner,id,state)
         if ok and owner==false then state.checkAt=now()+45;state.knownOwner=true end
         if ok and owner then
             local key=password(room)

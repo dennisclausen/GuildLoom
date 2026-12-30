@@ -395,7 +395,8 @@ function T:ChannelMembers(request)
             if not plain(members) or not plain(active) then return end
             self.displayIndex = displayIndex
             local refresh = self.missingChannelRows and stamp - (self.requestedAt or -100) >= 10
-            if (request or self.requestedDisplay ~= displayIndex or refresh) and SetSelectedDisplayChannel then
+            if (request or self.requestedDisplay ~= displayIndex or refresh) and SetSelectedDisplayChannel
+                and not (ChannelFrame and ChannelFrame.IsShown and ChannelFrame:IsShown()) then
                 SetSelectedDisplayChannel(displayIndex)
                 self.requestedDisplay, self.requestedAt = displayIndex, stamp
             end
@@ -442,6 +443,7 @@ local function chatFrame()
     return ns.Network and ns.Network:ChatFrame() or DEFAULT_CHAT_FRAME
 end
 local function attachChannel()
+    if ns.Network and ns.Network.AttachChat then return ns.Network:AttachChat() end
     local frame = chatFrame()
     if frame and frame.AddChannel then pcall(frame.AddChannel,frame,ns.db.channel) end
 end
@@ -493,26 +495,24 @@ function T:RequestRefresh()
     return true
 end
 
+function T:EditorFree()
+    local get=ChatFrameUtil and ChatFrameUtil.GetActiveWindow or ChatEdit_GetActiveWindow
+    if not get then return not ACTIVE_CHAT_EDIT_BOX end
+    local ok,box=pcall(get)
+    return ok and plain(box) and not box
+end
+
 function T:FlushChat(automatic)
     local draft, id = self.pendingChat, connectedChannel()
     if not draft or not id or draft.channel ~= ns.db.channel then return false end
-    if automatic then
-        -- Rejoining can take long enough for the player to start a whisper.
-        -- Leave that editor untouched and offer manual recovery instead.
-        local get=ChatFrameUtil and ChatFrameUtil.GetActiveWindow or ChatEdit_GetActiveWindow
-        local active=ACTIVE_CHAT_EDIT_BOX
-        if get then
-            local ok,box=pcall(get)
-            if not ok then return false end
-            active=box
-        end
-        if active then
-            draft.expired=true
-            ns:Print(L["Your draft has been saved. Use /loom to open it once connected."])
-            return false
-        end
+    -- A new whisper may have taken focus during a slash command or reconnect.
+    if automatic and not self:EditorFree() then
+        draft.expired=true
+        ns:Print(L["Your draft has been saved. Use /loom to open it once connected."])
+        return false
     end
     local prefix = "/" .. id .. " "
+    attachChannel()
     local initial = prefix .. (ns.Emoji and ns.Emoji:Encode(draft.text, 255 - #prefix) or draft.text)
     local open = ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
     local ok,editor=pcall(open,initial,chatFrame())
@@ -526,7 +526,7 @@ function T:FlushChat(automatic)
     return true
 end
 
-function T:OpenChat(text)
+function T:OpenChat(text,delayed)
     if ns.Access and not ns.Access:Can("chat") then return false end
     text = text or ""
     if text == "" and self.pendingChat and self.pendingChat.channel == ns.db.channel then text = self.pendingChat.text end
@@ -534,13 +534,14 @@ function T:OpenChat(text)
     local id = connectedChannel()
     if not id then
         self:Connect(true)
-        if self:FlushChat() then return true end
+        if self:FlushChat(delayed) then return true end
+        if self.pendingChat and self.pendingChat.expired then return false end
         ns:Print(L["Joining chat. Your draft will open in WoW chat once connected. Press Enter to send."])
         return false -- The draft is retained, but no editor or delivery is claimed.
     end
     -- The user's Enter key sends through Blizzard's native edit box. No chat
     -- message, hidden or visible, is sent by this method or by a timer.
-    return self:FlushChat()
+    return self:FlushChat(delayed)
 end
 
 function T:AcceptRate(sender, stamp)

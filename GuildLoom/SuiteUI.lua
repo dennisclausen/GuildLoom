@@ -21,7 +21,7 @@ function S:AllowedTab(id)
     return not ns.Access or (ns.Access:Active() and ns.Access:Can(self:TabCategory(id)))
 end
 local function palette() return W.theme() end
-local function display(value) return tostring(value or ""):gsub("|","||"):gsub("[%z\1-\9\11-\31\127]"," ") end
+local function display(value) return (tostring(value or ""):gsub("|","||"):gsub("[%z\1-\9\11-\31\127]"," ")) end
 local function single(value) return ns:SafeText(value) end
 local function source(value) return value=="local" and L["local"] or value=="guild" and L["your guild"] or L["reported"] end
 local applicationStates = {all=L["all"], pending=L["pending"], accepted=L["accepted"], rejected=L["rejected"], withdrawn=L["withdrawn"]}
