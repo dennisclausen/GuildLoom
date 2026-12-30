@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 – 2026-12-30
+
+- **GL-UI, GL-TOOLS, GL-SUITE** – Modern now has a shared sidebar, illustrated header, icons, clearer filters, switches and full guild names in the roster. Classic keeps its compact controls. No extra addon is required.
+- **GL-WELCOME, GL-ACCESS, GL-PRIVACY** – Update the welcome guide, access forms and sharing controls. Correct the key generator's button positions in both styles.
+- **GL-UI, GL-KEY** – The group of connected guilds is now called a **Guild Network** in English and a **Gildenverbund** in German. Names, memberships, invitations, saved settings, key bindings, `/loom` and `/bund` stay the same. Replace the old addon folder when updating because two internal Lua files have new names.
+
 ## 1.1.1 – 2026-12-30
 
 - **GL-ACCESS, GL-WELCOME, GL-PRIVACY, GL-UI** – Fix **Show key** leaving the master key masked. The selected copy appears in a separate field that clears when hidden, closed or unfocused.

@@ -1,3 +1,11 @@
+# 1.2.0 test results
+
+Lua 5.1 passed 2,862 checks per locale in English and German from source and again using the extracted ZIP. Node tests, the offline generator and format checks for 863 translated strings passed. All 37 runtime files and license notices were packaged. The 18 named-realm upgrade cases covered alternating host roles from 0.4.0–0.8.0, 1.0.0, 1.0.1, 1.1.0 and 1.1.1.
+
+The EU PvP Horde simulation upgraded a 1.1.1 organizer and a member to 1.2.0 with empty realm strings. The organizer retained membership and administrative access. Both rosters synchronized during the mixed-version session. A guildless alt resumed the original membership. The previous invitation also worked for a new player.
+
+The offline frame renderer checked 37 views in both styles and both languages. The pass caught overlapping chat and connection actions, a missing HUD glyph and incorrect key generator coordinates. After fixes, all 148 views passed the approximate layout checks. These previews use mock clients. [Live verification](IN-GAME-TESTS.md#modern-and-classic-on-120) is pending.
+
 # 1.1.1 test results
 
 Lua 5.1 passed 2,802 checks per language in English and German, both from source and against the extracted ZIP. The Node suites, validation of 863 translation keys and offline generator tests passed. All 31 runtime files were packaged. The 16 mixed-version upgrade cases used named realms with alternating host roles from 0.4.0–0.8.0, 1.0.0, 1.0.1 and 1.1.0.

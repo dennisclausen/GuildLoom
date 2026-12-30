@@ -3,16 +3,22 @@
 
 GuildLoom connects guilds in the same region, game mode and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default guild network, **G‘schichten aus dem Fernsehgarten**, includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 
-[Download GuildLoom 1.1.1](https://github.com/dennisclausen/guildloom/releases/download/v1.1.1/GuildLoom-1.1.1.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
+[Download GuildLoom 1.2.0](https://github.com/dennisclausen/guildloom/releases/download/v1.2.0/GuildLoom-1.2.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.1.1** targets WoW Forever 1.60.1, build 71619, interface 16001. This patch fixes **Show key** and network setup when Forever returns empty realm names. [Live verification](docs/IN-GAME-TESTS.md#forever-setup-on-111) is pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
+**Version 1.2.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Modern now includes sidebar navigation, illustrated headers and shared controls. Your guild network is called a **Gildenverbund** in German. [Live verification](docs/IN-GAME-TESTS.md#modern-and-classic-on-120) is pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
+
+![Modern roster with the navigation sidebar and two guilds](docs/modern-roster.png)
+
+The roster and [welcome guide](docs/modern-guide.png) are offline previews with sample characters. WoW renders text and spacing on your own display.
 
 ## Install or update
 
-1. Download **GuildLoom-1.1.1.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
+1. Download **GuildLoom-1.2.0.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
-3. **Updating from 0.4 through 1.1.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
+3. **Updating from 0.4 through 1.1.1** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up an invite-only network. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
+
+Two internal Lua modules have new filenames in 1.2.0. Replace the whole addon folder. Your network keeps its name, keys and members. If you have already joined, skip setup.
 
 ## Start playing
 
@@ -167,3 +173,7 @@ Treat local SavedVariables, backups and invitations as sensitive. Anyone who obt
 Only the addon folder is needed to play. For local checks, run `npm ci`, `npm run check` and `npm test`. The latter runs English and German suites and tests the offline key generator. For native Lua 5.1 use `lua5.1 tests/run.lua` and `lua5.1 tests/run-de.lua`. Run `lua5.1 scripts/closed-benchmark.lua` for invite-only networks and `lua5.1 scripts/benchmark.lua` for the legacy transport comparison. Build the installable ZIP with PowerShell using `./scripts/package.ps1`.
 
 See the [requirements](docs/REQUIREMENTS.md), [implementation notes](docs/IMPLEMENTATION.md), [release workflow](docs/GIT-WORKFLOW.md), [test results](docs/TEST-RESULTS.md), [in-game checklist](docs/IN-GAME-TESTS.md) and [feature matrix](docs/FEATURE-MATRIX.md).
+
+## Modern artwork and credits
+
+The sidebar uses the GuildLoom mark. The mountain pass and watchtowers are drawn by [the media script](scripts/modern-media.mjs). The addon bundles [Outfit Regular and SemiBold](https://github.com/Outfitio/Outfit-Fonts/tree/902773808eb372f70fb34e8946dd1ffe604efc79) under the [SIL Open Font License](GuildLoom/Media/OFL-Outfit.txt) and a rasterized subset of [Lucide](https://lucide.dev/license) with its [license notices](GuildLoom/Media/LICENSE-Lucide.txt). No extra UI addon is required.

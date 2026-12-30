@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Modern and Classic on 1.2.0
+
+- [ ] With WoW closed, replace the old folder. On an existing profile check the name, access, chat command, shortcut, previously issued invitations and guildless alt after relogging.
+- [ ] In both languages check the roster, hover list, hub, network options, guide, generator and access forms. Confirm the full character name, guild name, level and zone align, including German umlauts. Keep all key values out of screenshots.
+- [ ] Toggle Modern and Classic while windows are open. Check the preview can be cancelled, indicators reset, the selected page stays usable and the sidebar disappears in Classic. Check UI scaling and a small display.
+- [ ] Try the sharing switches with a disposable profile. Check the active state, cancel, save and reconnect. Verify the controls reflect saved values.
+
 ## Forever setup on 1.1.1
 
 Use disposable test accounts and a test guild network. Keep all keys out of chat, screenshots and reports.
