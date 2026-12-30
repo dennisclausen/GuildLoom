@@ -16,7 +16,7 @@ Die Startgilden spielen auf Horde EU PvP. Der Zielclient ist Forever 1.60.1, Bui
 
 - [ ] Keine Lua-Fehler bei Login, Logout und `/reload`.
 - [ ] SavedVariables und HUD-Position bleiben nach Reload und vollständigem Neustart erhalten.
-- [ ] Bei einer Neuinstallation sowie nach einem Update des unveränderten Startverbunds erscheint „Gschichten aus dem Fernsehgarten“ vollständig in HUD, Hover, Hauptfenster und Verbundzentrale. In Modern und Classic mit unterschiedlich skaliertem HUD bleibt die Online-Zahl separat lesbar.
+- [ ] Bei einer Neuinstallation sowie nach einem Update des unveränderten Startverbunds erscheint „G‘schichten aus dem Fernsehgarten“ vollständig in HUD, Hover, Hauptfenster und Verbundzentrale. In Modern und Classic mit unterschiedlich skaliertem HUD bleibt die Online-Zahl separat lesbar.
 - [ ] Unter `/guildloom settings` nur „Name der Gildenallianz“ ändern und speichern. Der Name aktualisiert sich sofort auf diesem Client und bleibt nach `/reload` erhalten. Der zweite Client behält seinen Anzeigenamen. Der gemeinsame Chat, Online-Daten und bestehende Einträge bleiben verfügbar.
 - [ ] Eine Installation mit eigenem Namen behält diesen beim Update. Änderungen von Channel, Kennung, Gildenliste, Kontakten und Roster-Freigabe funktionieren.
 - [ ] Ungültige Eingaben zeigen eine verständliche Meldung; die vorherige gültige Konfiguration bleibt aktiv.

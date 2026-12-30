@@ -1,10 +1,10 @@
 local ADDON, ns = ...
-ns.VERSION = "0.2.1"
+ns.VERSION = "0.2.2"
 ns.PREFIX = "GLM1"
 ns.TARGET_BUILD = 71619
 ns.DEFAULTS = {
     schema = 1, network = "stories-zdf",
-    label = "Gschichten aus dem Fernsehgarten", labelVersion = 1,
+    label = "G‘schichten aus dem Fernsehgarten", labelVersion = 2,
     channel = "GuildLoomStoriesZDF", guilds = { "stories", "ZDF Fernsehgarten" },
     contacts = {}, style = "modern", locked = true, scale = 1, hud = true,
     shareRoster = true, hudAnchor = "minimap",
@@ -175,6 +175,9 @@ function ns:Initialize()
     elseif saved.labelVersion == nil and (saved.label == nil or checked.label == "Gildenbund") then
         -- Migrate the former placeholder once. A later explicit "Gildenbund" must stick.
         checked.label = isStartAlliance(checked) and self.DEFAULTS.label or "Gildenbund"
+    elseif saved.labelVersion == 1 and checked.label == "Gschichten aus dem Fernsehgarten"
+        and isStartAlliance(checked) then
+        checked.label = self.DEFAULTS.label
     end
     self.db, GuildLoomDB = checked, checked
     return true

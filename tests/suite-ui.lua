@@ -89,7 +89,7 @@ end
 local function value(i,text) S.controls[i].edit:SetText(text) end
 S:Toggle("office");value(1,"Guild Friend");value(2,"Organisator");action("Amt vergeben")
 check(#F:List("OFFICE")==1,"office form creates real record")
-check(S.window.title:GetText()=="Gschichten aus dem Fernsehgarten · Verbundzentrale","alliance name in suite title")
+check(S.window.title:GetText()=="G‘schichten aus dem Fernsehgarten · Verbundzentrale","alliance name in suite title")
 local renamed=ns.Copy(ns.db); renamed.label="Andere Allianz"
 local previousStore=F.store
 check(ns:ApplyConfig(renamed) and S.window.title:GetText()=="Andere Allianz · Verbundzentrale"
