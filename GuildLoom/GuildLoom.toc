@@ -13,3 +13,4 @@ Model.lua
 Transport.lua
 UI.lua
 Bootstrap.lua
+Bindings.xml

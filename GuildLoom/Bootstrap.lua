@@ -34,6 +34,11 @@ local function ready()
     if not started then ns:Print("Wird gestartet. Bitte nach dem Login erneut versuchen."); return false end
     return true
 end
+BINDING_HEADER_GUILDLOOM = "GuildLoom"
+BINDING_NAME_GUILDLOOM_TOGGLE = "GuildLoom-Hauptfenster öffnen / schließen"
+function GuildLoom_ToggleMain()
+    if ready() then ns.UI:Toggle() end
+end
 SLASH_GUILDLOOMCHAT1 = "/bund"
 SlashCmdList.GUILDLOOMCHAT = function(text)
     if ready() then ns.Transport:OpenChat(text or "") end
