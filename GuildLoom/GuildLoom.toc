@@ -26,4 +26,5 @@ UI.lua
 SuiteUI.lua
 AllianceUI.lua
 AccessUI.lua
+Welcome.lua
 Bootstrap.lua

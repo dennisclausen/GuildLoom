@@ -4,6 +4,22 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Welcome guide checks for 0.6.0 (GL-WELCOME)
+
+Use an isolated test alliance, disposable keys and at least two accounts. Keep real credentials and production SavedVariables out of these tests. The [first-login guide](../README.md#first-login) describes the expected player experience.
+
+- [ ] Log in on a fresh account with no alliance configured. Confirm the guide opens once and introduces chat, the online roster and hover HUD. Before granting access, check that no alliance chat, roster sync or peer discovery starts. Changing style and sharing preferences alone must leave the account disconnected.
+- [ ] Defer setup, run `/reload`, switch characters on the same realm and faction, then restart WoW. The guide should stay dismissed. Check a different unconfigured realm or faction and a separate local account. Each should have its own first login.
+- [ ] Reopen the guide with each of `/guildloom welcome`, `/guildloom setup` and `/guildloom hilfe` while signed out of the alliance. Verify that repeating the commands does not stack windows. Confirm that `/guildloom access` still opens access management directly.
+- [ ] Choose to join, select a style and turn off sharing before entering a member key. Submit a malformed key and then a valid one on an eligible character. Check that the error is recoverable and only the valid submission grants access. Verify the chosen style and sharing state during the first connection and after `/reload`. Test with the other guild's client to distinguish your own outgoing reports from reports by other players.
+- [ ] Choose to create an alliance on a character in a listed guild. Check the name and guild list. Try an invalid master key, then create the alliance using a fresh key from `KeyGenerator.html`. Check the optional invitation step both ways in separate test setups. Skipping it should preserve the new alliance. Issuing an invitation should require a deliberate action.
+- [ ] Redeem personal and guest invitations with the issuer initially unavailable. Verify that waiting for confirmation never shows success or unlocks features. After a failed attempt, retry with the issuer online. A delayed valid reply should complete setup once. Check an expired invitation and the wrong character. Neither may activate access.
+- [ ] On a guest without roster or event permissions, open the final shortcuts and replay the guide. Confirm that no restricted roster, events, invitation tools or admin actions become available. Repeat with the optional guest permissions enabled. Switching to another character must not inherit guest access.
+- [ ] Test the final shortcuts with an authorized member. Verify the roster, native chat draft, alliance hub and configuration. Chat should only send after the player confirms. Replay the guide from Settings and from the three commands. Check that the same alliance, role, main character and credentials remain active, without a new key prompt.
+- [ ] Upgrade a configured account from 0.5.0. Test the main and a guildless alt, including an alt as the first character after the update. Verify that neither is asked to set up an existing membership. Repeat after changing client language and after a full restart.
+- [ ] On English and `deDE` clients, inspect the introduction, path selection, sharing controls, access forms, pending and error states, invitation step and final shortcuts. Repeat in Classic and Modern at the usual UI scale and on a small viewport. Check label wrapping, input focus, navigation and access to every button without clipping or overlap.
+- [ ] With disposable keys, inspect the masked inputs, validation errors and transitions between the guide and access forms. Cancel or close, reopen and run `/reload`. Verify that keys stay out of guide summaries, chat, errors and guide preferences. Newly issued invitation text should appear only after explicit reveal. The [access guide](ACCESS.md) explains credential storage in SavedVariables. Do not attach raw settings files or unredacted screenshots to reports.
+
 ## Language checks for 0.5.0
 
 - [ ] Run one English and one German client on separate accounts. Record `GetLocale()` on each. Check that the addon description, access wizard, key binding, HUD, roster, settings, alliance options and hub use English on the English client and German on `deDE`. Check the English fallback on a third client locale when available.

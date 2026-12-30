@@ -4,23 +4,38 @@ GuildLoom connects guilds on the same realm and faction through a shared WoW cha
 
 [Download the latest release](https://github.com/dennisclausen/guildloom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 0.5.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Testing on live clients is still pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild names, alliance names, chat and player-written content stay as entered. A zone or recipe name supplied by another player's client may appear in that player's language.
+**Version 0.6.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Testing on live clients is still pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild names, alliance names, chat and player-written content stay as entered. A zone or recipe name supplied by another player's client may appear in that player's language.
 
 ## Install or update
 
-1. Download **GuildLoom-0.5.0.zip** from the release. With WoW closed, replace the `GuildLoom` folder under `World of Warcraft/_forever_/Interface/AddOns/`. Check that `GuildLoom/GuildLoom.toc` is directly inside `AddOns`.
+1. Download **GuildLoom-0.6.0.zip** from the release. With WoW closed, replace the `GuildLoom` folder under `World of Warcraft/_forever_/Interface/AddOns/`. Check that `GuildLoom/GuildLoom.toc` is directly inside `AddOns`.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
-3. **Updating from 0.4.0** keeps your existing membership, settings and data. Skip setup if you already have access. The offline helper is now called `KeyGenerator.html`.
-4. **New users and players on 0.3 or earlier** start at the access window. All players should update together. Old GL1 profiles cannot join a closed alliance. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
+3. **Updating from 0.4 or 0.5** keeps your membership, settings and data. If you already have access, your main and eligible alts skip the welcome guide. Since 0.5, the offline key generator is named `KeyGenerator.html`.
+4. **Coming from 0.3 or earlier?** Update together and use the guide to set up a closed alliance. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
 
-## Set up an alliance
+## First login
+
+If you haven't set up GuildLoom yet, the welcome guide opens on your first login for this local WoW account, realm and faction. It introduces alliance chat, the online roster and the hover HUD. Choose whether to join or create an alliance, pick **Classic** or **Modern** and decide [what GuildLoom can share](#activities-and-sharing) before you enter a key.
+
+Select **Explore features** to browse the five optional topics covering chat, the HUD, groups and raids, crafting and tools, and access and privacy. You can return to setup at any time.
+
+If you close the guide or select **Set up later**, it stops opening automatically for that account, realm and faction. Reopen it with `/guildloom welcome`, `/guildloom setup` or `/guildloom hilfe`. You can also go straight to the access window with `/guildloom access`. Opening the guide alone never grants access.
+
+### Join an existing alliance
+
+Ask the organizer for an invitation. In the guide, choose to join and paste the complete invitation into the masked field. For a personal or guest invitation, use the named character and keep the guide open for up to one minute while the issuer confirms. Closing the guide cancels the local request. If the issuer is offline, arrange to try again together. Ask for a replacement if the issuer has already marked the invitation as used.
+
+Once you redeem a member key or personal invitation, guildless alts on the same local WoW account, realm and faction appear automatically with their main character, level and shared zone. Setting up a different computer without those SavedVariables requires a new sign-in.
+
+### Create an alliance
 
 **Only one person creates the alliance.** Everyone else joins by invitation.
 
-1. As the organizer, open `KeyGenerator.html` in the addon folder in a browser. Generate a random private master key and save it in a password manager. The page runs offline. Keep the master key private.
-2. On a character in one of the guilds, enter `/guildloom access` and select **Create alliance**. Check the name and guild list, paste your master key and confirm.
-3. Select **Invite**, choose the invitation type and click **Issue key → Reveal key**. Send the full invitation privately. Keep keys out of WoW chat, screenshots and public bug reports.
-4. As a member, open **Join** and paste the invitation once. On the same local WoW account, realm and faction, guildless alts now appear automatically with their main character, level and shared zone. Setting up a different computer without those SavedVariables requires a new sign-in.
+1. Open `KeyGenerator.html` in the addon folder in a browser. Generate a random private master key and save it in a password manager. The page runs offline. Keep the master key private.
+2. Log in on a character in one of the guilds and choose to create an alliance. Check the alliance name and guild list, paste the master key into the masked field and confirm.
+3. Issue your first invitations now or return later with `/guildloom access`. Choose an invitation type, issue a key and reveal it when you are ready to copy it. Send only the invitation privately. Keep keys out of WoW chat, screenshots and public bug reports.
+
+### Invitation types
 
 | Invitation | First use | Scope |
 | --- | --- | --- |
@@ -29,6 +44,10 @@ GuildLoom connects guilds on the same realm and faction through a shared WoW cha
 | Guest invitation | Bound to one character. The issuer must be online to redeem | 24 hours, seven days or unlimited. Chat and group finder, with optional roster and events. No alt access |
 
 The creator is the administrator and can promote confirmed members to officers. Officers may issue invitations and block members. Alts and guests have no administrative privileges. Alliance roles do not change WoW guild permissions.
+
+### After setup
+
+Use the shortcuts at the end of the guide to open the roster, start a chat draft, explore the alliance hub or adjust your settings. Your permissions still apply. You can replay the guide from the welcome button in Settings or with `/guildloom welcome` without re-entering your key or replacing your membership.
 
 ## Chat and commands
 
@@ -39,6 +58,7 @@ Enter `/loom` followed by your message. GuildLoom opens the native chat editor. 
 | `/loom` | `/bund` | Alliance chat |
 | `/loomgroup` | `/bundgruppe` | Group finder chat |
 | `/loomtrade` | `/bundhandel` | Trade and profession chat, subject to access |
+| `/guildloom welcome` | `/guildloom setup`, `/guildloom hilfe` | Open or replay the welcome guide |
 | `/guildloom access` | `/guildloom zugang` | Join, create, invite, manage members, rotate keys or leave |
 
 Use `/guildloom` alone to toggle the roster. Add one of these subcommands after it.

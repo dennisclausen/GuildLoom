@@ -2,9 +2,9 @@
 
 ## Getting access
 
-Open `/guildloom access` to create or join an alliance, issue invitations or manage members. GuildLoom 0.5.0 uses English by default. German clients (`deDE`) automatically show the German interface. Both `/guildloom zugang` and `/guildloom access` open the same window.
+New players can use the [welcome guide](../README.md#first-login) or open `/guildloom access` to create or join an alliance, issue invitations or manage members. GuildLoom uses English by default. German clients (`deDE`) automatically show the German interface. Both `/guildloom zugang` and `/guildloom access` open the same window.
 
-Without valid local credentials, `Bootstrap.lua` opens only the setup screen. It does not start peer discovery, join alliance chat or request a roster. To redeem a personal invitation, the locked client can send a confirmation request directly to the issuer. It leaves any old public channels as each affected character logs in.
+Without valid local credentials, GuildLoom does not start peer discovery, join alliance chat or request a roster. To redeem a personal invitation, the locked client can send a confirmation request directly to the issuer. Closing the guide while waiting invalidates the local request. This cannot undo a redemption already recorded by the issuer. GuildLoom leaves any old public channels as each affected character logs in.
 
 WoW saves `GuildLoomAccess` for the local account. GuildLoom selects the entry for the normalized realm name and faction. The character that first redeems a member key or personal invitation becomes the main. A guildless alt on the same account, realm and faction can then log in without entering another code. On a different computer without those SavedVariables, set up access again.
 

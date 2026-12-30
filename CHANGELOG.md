@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 – Unreleased
+
+- **GL-WELCOME** – Added a first-login guide with separate paths for joining and creating an alliance. Members can defer setup and reopen it with `/guildloom welcome`, `/guildloom setup` or `/guildloom hilfe`. Existing members and eligible alts skip the automatic welcome.
+- **GL-UI, GL-PRIVACY** – Preview Classic or Modern and choose HUD visibility and data sharing before connecting. The optional five-topic tour and quick start are available in English and German.
+- **GL-ACCESS** – The guide reuses the masked access forms. Personal and guest invitations wait for issuer confirmation. Organizers can issue the first invitation during setup. Only fields relevant to the selected invitation type appear.
+
 ## 0.5.0 – 2026-12-30
 
 - **GL-UI, GL-SUITE, GL-KEY** – English is the default language for the roster, hover HUD, settings, access wizard, alliance hub, chat messages and key binding. German clients (`deDE`) use German automatically in Classic and Modern. Missing translations fall back to English.

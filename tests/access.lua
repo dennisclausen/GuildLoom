@@ -88,7 +88,7 @@ local function login(name,guild,account,roster,fullUI,locale)
     local ns=c.ns
     for _,module in ipairs({"Locale","Core","Crypto","Access","ChatGuard","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Alliance"}) do loadIn(module,e,ns) end
     if fullUI then
-        for _,module in ipairs({"UI","SuiteUI","AllianceUI","AccessUI"}) do loadIn(module,e,ns) end
+        for _,module in ipairs({"UI","SuiteUI","AllianceUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
     else
         ns.UI={Create=function() end,Toggle=function() c.main=true end,Refresh=function() end}
         ns.AccessUI={Open=function() c.prompt=true end,Refresh=function() end}
@@ -219,16 +219,20 @@ world:Advance(8)
 check(not x:Peer(stale.full) and not stale.ns.Access:Peer(a.full) and a.channel~=stale.channel,"old credential cannot join new network")
 local main=login("UI Admin","stories",nil,nil,true,"enGB")
 local v=main.ns.AccessUI
-check(v.page=="join" and not main.channel and not main.ns.UI.hud,"real first login only creates the access wizard")
-main.click(v.nav.create)
+local wizard=main.ns.Welcome
+check(wizard.step=="intro" and not main.channel and not main.ns.UI.hud,"first login only opens the welcome screen")
+main.click(wizard.create);main.click(wizard.next)
 v.panels.create.master:SetText(crypto.SHA256("UI test seed"))
 main.click(v.panels.create.create)
-check(main.ns.Access:Active() and v.page=="members" and main.ns.UI.hud:IsShown(),"wizard activates real transport and HUD")
-main.click(v.nav.invite);main.click(v.panels.invite.issue)
+check(main.ns.Access:Active() and wizard.step=="invite" and main.ns.UI.hud:IsShown(),"wizard activates real transport and HUD")
+main.click(v.panels.invite.issue)
 local client=login("UI Member","ZDF Fernsehgarten",nil,nil,true,"deDE")
-check(v.nav.join.label:GetText()=="Join" and client.ns.AccessUI.nav.join.label:GetText()=="Beitreten","mixed client languages")
+client.click(client.ns.Welcome.join);client.click(client.ns.Welcome.next)
+check(v.nav.join.label:GetText()=="Join" and client.ns.AccessUI.panels.join.join.label:GetText()=="Beitreten","mixed client languages")
 local join=client.ns.AccessUI.panels.join
 join.code:SetText(v.pendingCode);client.click(join.join)
+main.click(wizard.next);main.click(wizard.done)
+client.click(client.ns.Welcome.done)
 world:Advance(10)
 check(client.ns.Access:Peer(main.full) and find(client,main.full),"real invite copy, join, handshake and roster")
 check(main.channel==client.channel and main.pw==client.pw and main.ns.db.label==client.ns.db.label,
@@ -258,6 +262,7 @@ changed.shareRoster=true
 assert(main.ns:ApplyConfig(changed))
 world:Advance(18)
 check(main.ns.Access:Peer(client.full) and find(main,client.full),"re-enabling sharing requires fresh authentication")
+main.e.SlashCmdList.GUILDLOOM("access")
 main.click(v.nav.leave);main.click(v.panels.leave.apply);main.click(v.panels.leave.apply)
 check(not main.ns.Access:Active() and not main.channel and not main.ns.UI.hud:IsShown(),"real leave tears down UI and transport")
 print("Closed alliance: "..checks.." checks passed")

@@ -27,8 +27,8 @@ local function safe(value)
     return ns:SafeText(tostring(value or ""))
 end
 
-local function theme()
-    return palettes[(ns.db and ns.db.style) or "modern"] or palettes.modern
+local function theme(style)
+    return palettes[style or (ns.db and ns.db.style) or "modern"] or palettes.modern
 end
 
 local function text(parent, size, anchor, x, y, width)
@@ -732,6 +732,12 @@ local function createSettings()
     end)
     button(c, L["Alliance roster"], 166, 402, -620, function() UI:Toggle() end)
     button(c,L["Alliance options"],194,18,-658,openAllianceOptions)
+    if ns.Welcome then
+        button(c,L["Welcome guide"],194,222,-658,function()
+            if UI.settingsFallback then UI.settingsFallback:Hide() end
+            ns.Welcome:Open()
+        end)
+    end
     panel:SetScript("OnShow", function()
         if not ns.db then return end
         fields.label:SetText(ns.db.label)

@@ -1,5 +1,11 @@
 # GuildLoom implementation
 
+## Guided setup in 0.6.0
+
+`Welcome.lua` adds optional setup pages and a five-topic tour to the existing access window. `Bootstrap.lua` checks saved membership before opening it. `GuildLoomAccess.welcome` holds one dismissal flag per realm and faction within the local account. A saved membership bypasses setup even when the flag is absent. The preview keeps style, HUD and sharing choices in memory until a successful activation. The activation callback applies those three preferences before starting transport.
+
+The guide reuses the access forms, credential validation, membership permissions and asynchronous confirmation process. Pending invitations cannot advance the guide. Closing it clears the form and cancels any outstanding local claim. The issuer may already have recorded the redemption. Reopening the guide with active credentials goes directly to quick start. No guide action grants extra permissions.
+
 ## Language selection in 0.5.0
 
 GuildLoom uses English by default. A WoW client reporting `deDE` automatically displays German. [Locale.lua](../GuildLoom/Locale.lua) loads before the other modules and exposes the shared translation table `ns.L`. Modules use English phrases as keys for labels, prompts and status messages. A missing translation falls back to the English key. Keep player input, guild and alliance names, chat content, saved IDs and network fields independent of the interface language.

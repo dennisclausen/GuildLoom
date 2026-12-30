@@ -25,7 +25,7 @@ local function button(parent,value,x,y,width,callback)
     V.fonts=V.fonts or {};V.fonts[#V.fonts+1]={object=b.label,size=12};return b
 end
 local function field(parent,title,x,y,width,secret,multiline)
-    label(parent,title,x,y,width,12)
+    local caption=label(parent,title,x,y,width,12)
     local bg=surface("Frame",nil,parent);bg:SetSize(width,multiline and 82 or 30);bg:SetPoint("TOPLEFT",x,-y-21)
     local clip
     if multiline then
@@ -49,7 +49,7 @@ local function field(parent,title,x,y,width,secret,multiline)
     if not multiline then edit:SetScript("OnEnterPressed",function(self) self:ClearFocus() end) end
     V.inputs=V.inputs or {};V.inputs[#V.inputs+1]=edit
     if secret then V.secrets=V.secrets or {};V.secrets[#V.secrets+1]=edit end
-    return edit
+    return edit,caption,bg
 end
 local function guilds(value)
     local result={};for part in (value or ""):gmatch("[^\r\n;,]+") do local name=ns.Trim(part);if name~="" then result[#result+1]=name end end;return result
@@ -70,8 +70,17 @@ function V:InvalidateCode()
     self.pendingCode=nil
     if self.copy then self.copy.edit:SetText("");self.copy:Hide() end
 end
+function V:SelectKind(kind)
+    if kind==self.kind then return end
+    self.kind=kind
+    self:InvalidateCode()
+    self.panels.invite.target:ClearFocus()
+    self:Message(true,"")
+    self:Refresh()
+end
 function V:Close()
     if self.closing then return end;self.closing=true
+    if ns.Welcome and ns.Welcome.step then ns.Welcome:Exit() end
     self:ClearSecrets()
     for _,edit in ipairs(self.inputs or {}) do edit:SetText("");edit:ClearFocus() end
     for _,panel in pairs(self.panels or {}) do panel:Hide() end
@@ -82,7 +91,11 @@ end
 function V:Call(method,...)
     if not api() or type(api()[method])~="function" then self:Message(false,L["Access management is not available yet."]);return end
     local ok,message=api()[method](api(),...)
-    self:Refresh();self:Message(ok,message or (ok and L["Saved."] or L["Action failed."]));return ok,message
+    self:Refresh()
+    if not (ok and ns.Welcome and ns.Welcome.step and (active() or api().pending)) then
+        self:Message(ok,message or (ok and L["Saved."] or L["Action failed."]))
+    end
+    return ok,message
 end
 function V:ShowCode()
     if not self.pendingCode then self:Message(false,L["Issue an invitation key first."]);return end
@@ -110,6 +123,10 @@ function V:Create()
     f:SetSize(860,650);f:SetPoint("CENTER");f:SetFrameStrata("FULLSCREEN_DIALOG");W.movable(f);f:EnableMouse(true)
     self.title=label(f,string.format(L["%s · Access"],"GuildLoom"),20,17,770,21)
     self.summary=label(f,"",20,48,815,12)
+    if ns.Welcome then
+        self.guideButton=button(f,L["Welcome guide"],630,13,163,function() ns.Welcome:Open() end)
+        self.title:SetWidth(600)
+    end
     button(f,"×",807,13,30,function() V:Close() end)
     self.nav={}
     for i,item in ipairs({{"join",L["Join"]},{"create",L["Create alliance"]},{"members",L["Members"]},{"invite",L["Invite"]},{"rotate",L["Rotate key"]},{"leave",L["Leave"]}}) do
@@ -126,9 +143,10 @@ function V:Create()
     local joinPanel=p
     p.join=button(p,L["Join"],20,176,190,function()
         local code=ns.Trim(joinPanel.code:GetText())
+        joinPanel.code:SetText("");joinPanel.code:ClearFocus()
         if code=="" then V:Message(false,L["Paste the entire invitation key."]);return end
         if code:sub(1,4)=="GL1/" then V:Message(false,L["This old public profile code cannot grant access."]);return end
-        V:Call("Join",code);joinPanel.code:SetText("")
+        V:Call("Join",code)
     end)
     label(p,L["Need an invitation? Ask an administrator or officer for a personal key."],20,230,810,12,42)
     p=self.panels.create
@@ -143,8 +161,9 @@ function V:Create()
         if name=="" or #name>48 or name:find("[%c|]") then V:Message(false,L["Use 1–48 bytes for the alliance name. Control characters and | are not allowed."]);return end
         if #list<1 or #list>32 then V:Message(false,L["Enter 1–32 guilds."]);return end
         local seen={};for _,g in ipairs(list) do if #g>64 or g:find("[%c|]") or seen[g:lower()] then V:Message(false,L["Use unique guild names of up to 64 bytes each."]);return end;seen[g:lower()]=true end
+        createPanel.master:SetText("");createPanel.master:ClearFocus()
         if not master(key) then V:Message(false,L["The master key must contain exactly 64 hex digits (0–9, a–f)."]);return end
-        V:Call("Create",name,list,key);createPanel.master:SetText("")
+        V:Call("Create",name,list,key)
     end)
     p=self.panels.members
     p.search=field(p,L["Search members"],20,0,810,false)
@@ -174,14 +193,14 @@ function V:Create()
     label(p,L["Share access privately"],20,2,810,17)
     p.kind=button(p,L["Member key"],20,40,260,function()
         local kinds={"member","personal","guest"};local index=V.kind=="member" and 1 or V.kind=="personal" and 2 or 3
-        V.kind=kinds[index%3+1];V:InvalidateCode();V:Refresh()
+        V:SelectKind(kinds[index%3+1])
     end)
     p.days=button(p,L["Duration: 7 days"],296,40,245,function() V.days=V.days==1 and 7 or V.days==7 and 0 or 1;V:InvalidateCode();V:Refresh() end)
-    p.target=field(p,L["Character · Name-Realm (personal or guest)"],20,98,810,false)
+    p.target,p.caption,p.input=field(p,L["Character · Name-Realm (personal or guest)"],20,98,810,false)
     p.target:SetScript("OnTextChanged",function() V:InvalidateCode();V:Refresh() end)
     p.roster=button(p,L["Guest roster access: off"],20,173,260,function() V.allowRoster=not V.allowRoster;V:InvalidateCode();V:Refresh() end)
     p.events=button(p,L["Guest raid access: off"],296,173,245,function() V.allowEvents=not V.allowEvents;V:InvalidateCode();V:Refresh() end)
-    label(p,L["Anyone with a member key can forward it. Only the named character can redeem a personal or guest invitation. Guests get roster and raid access only if you enable those options."],20,220,810,12,43)
+    p.tip=label(p,"",20,220,810,13,51)
     p.issue=button(p,L["Issue key"],20,287,245,function()
         if not can("invite") then V:Message(false,L["You do not have permission to invite players."]);return end
         local target=ns.Trim(invitePanel.target:GetText())
@@ -219,6 +238,10 @@ function V:Create()
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomAccessWindow" end
     f:Hide()
 end
+-- The guide and the regular access window share the actual credential forms.
+function V:BuildGuide()
+    ns.Welcome:Build(self,surface,label,button)
+end
 function V:Selected()
     for _,member in ipairs(self.members or {}) do if member.name==self.selected then return member end end
 end
@@ -226,7 +249,10 @@ function V:Refresh()
     if not self.window or not self.window:IsShown() or self.refreshing or self.closing then return end;self.refreshing=true
     local enabled=active()
     if self.lastRole~=role() then self:ClearSecrets();self:InvalidateCode();self.lastRole=role() end
-    local colors=widgets().theme();local classic=ns.db.style=="classic"
+    local guide=ns.Welcome and ns.Welcome.step and ns.Welcome
+    if self.guideButton then self.guideButton:SetShown(not guide) end
+    local style=guide and guide.style or ns.db.style
+    local colors=widgets().theme(style);local classic=style=="classic"
     for _,f in ipairs(self.frames or {}) do
         f:SetBackdrop({bgFile=classic and "Interface\\Tooltips\\UI-Tooltip-Background" or "Interface\\Buttons\\WHITE8X8",
             edgeFile=classic and "Interface\\Tooltips\\UI-Tooltip-Border" or "Interface\\Buttons\\WHITE8X8",
@@ -240,9 +266,17 @@ function V:Refresh()
     if not enabled and self.page~="join" and self.page~="create" then self.page="join" end
     if self.page=="rotate" and role()~="admin" then self.page="members" end
     if self.page=="invite" and not can("invite") then self.page="members" end
+    if guide then guide:Refresh(colors);self.page=guide.step
+    else
+        self.panels.join.join.label:SetText(L["Join"])
+        local tip=self.panels.invite.tip
+        tip:ClearAllPoints()
+        tip:SetPoint("TOPLEFT",20,self.kind=="member" and -110 or -220)
+    end
     local index=0
     for _,id in ipairs({"join","create","members","invite","rotate","leave"}) do
         local visible=(not enabled and (id=="join" or id=="create")) or (enabled and (id=="members" or id=="leave" or id=="invite" and can("invite") or id=="rotate" and role()=="admin"))
+        if guide then visible=false end
         local b=self.nav[id];b:SetShown(visible)
         if visible then b:ClearAllPoints();b:SetPoint("TOPLEFT",20+index*202,-78);b:SetWidth(194);b.label:SetWidth(184);index=index+1 end
         b.label:SetTextColor(unpack(self.page==id and widgets().theme().accent or widgets().theme().text))
@@ -250,8 +284,8 @@ function V:Refresh()
     end
     self.summary:SetText(safe(api() and api():Status() or L["Access management unavailable"]).." · "..(roles[role()] or L["No active access"]))
     self.title:SetText(string.format(L["%s · Access"],safe(ns.db.label or "GuildLoom")))
-    self.title:SetTextColor(unpack(widgets().theme().accent))
-    self.members=enabled and api():Members() or {}
+    self.title:SetTextColor(unpack(colors.accent))
+    self.members=enabled and self.page=="members" and api():Members() or {}
     local panel=self.panels.members;local query=(panel.search:GetText() or ""):lower();local rows={}
     for _,member in ipairs(self.members) do
         local searchable=table.concat({member.name,member.main or "",roles[member.role] or "",member.role or ""}," ")
@@ -277,6 +311,18 @@ function V:Refresh()
     panel.officer:SetShown(role()=="admin");panel.officer:SetEnabled(selected~=nil and role()=="admin")
     panel.officer.label:SetText(selected and selected.role=="officer" and L["Remove officer role"] or L["Promote to officer"])
     local invite=self.panels.invite
+    invite.kind:SetShown(not guide)
+    invite.days:SetShown(self.kind=="guest")
+    invite.caption:SetShown(self.kind~="member")
+    invite.input:SetShown(self.kind~="member")
+    invite.target:SetShown(self.kind~="member")
+    if self.kind=="member" then
+        invite.tip:SetText(L["Reusable for characters in your listed guilds. One key unlocks access for the member’s alts too. Anyone with a copy can forward it."])
+    elseif self.kind=="personal" then
+        invite.tip:SetText(L["For one named character, even without a guild. Redeem once to include their alts. Stay online together for the first sign-in."])
+    else
+        invite.tip:SetText(L["For this character only. Set the duration and optional permissions above. Time starts when you issue the key. Stay online together for the first sign-in."])
+    end
     invite.kind.label:SetText(({member=L["Member key"],personal=L["Personal invitation"],guest=L["Guest invitation"]})[self.kind])
     invite.days.label:SetText(self.days==0 and L["Duration: unlimited"] or (self.days==1 and L["Duration: 1 day"] or L["Duration: 7 days"]))
     invite.roster:SetShown(self.kind=="guest");invite.events:SetShown(self.kind=="guest")
@@ -286,11 +332,13 @@ function V:Refresh()
     if not self.leaveConfirmed then self.panels.leave.apply.label:SetText(L["Leave alliance"]) end
     self.refreshing=nil
 end
-function V:Open()
+function V:Open(guided)
+    if not guided and ns.Welcome and ns.Welcome.step then self:Close() end
     if not self.window then self:Create() end
     local f=self.window
     if not f:IsShown() then
         self.lastActive=nil;self:ClearSecrets()
+        self:Message(true,"")
         self.panels.create.name:SetText(ns.db.label or "")
         self.panels.create.guilds:SetText(table.concat(ns.db.guilds or {},"\n"))
     end

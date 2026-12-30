@@ -10,7 +10,7 @@ if(toc.split(/\r?\n/).some(line=>line.trim()==='Bindings.xml')) throw Error('Bin
 const bindings=fs.readFileSync('GuildLoom/Bindings.xml','utf8');
 const modules=toc.split(/\r?\n/).map(x=>x.trim()).filter(x=>x.endsWith('.lua'));
 let previous=-1;
-for(const name of ['Locale','Core','Crypto','Access','ChatGuard','Transport','Services','UI','AccessUI','Bootstrap']){
+for(const name of ['Locale','Core','Crypto','Access','ChatGuard','Transport','Services','UI','AccessUI','Welcome','Bootstrap']){
   const index=modules.indexOf(name+'.lua');
   if(index<=previous || !fs.existsSync('GuildLoom/'+name+'.lua')) throw Error('Missing or misplaced access dependency '+name);
   previous=index;
