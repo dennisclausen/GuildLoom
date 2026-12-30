@@ -195,7 +195,7 @@ function W:Build(v,surface,label,button)
 
     local intro=self.pages.intro
     caption(intro,L["Welcome to GuildLoom"],24,0,810,28)
-    caption(intro,L["Bring several guilds together on your realm and faction. Your guild and its own chat stay separate."],24,41,806,14,42,"muted")
+    caption(intro,L["Connect guilds in your region, game mode and faction. Your guild and guild chat stay separate."],24,41,806,14,42,"muted")
     local function feature(x,title,description)
         bar(intro,x,99,3,57,"accent")
         caption(intro,title,x+14,96,238,15,nil,"accent")
@@ -395,7 +395,7 @@ function W:Refresh(colors)
     elseif self.step=="finish" then
         self.heading:SetText(ns:SafeText(ns.db.label))
         self.membership:SetText(a:Role()=="guest" and L["Guest access is limited to this character. Ask the organizer if you need more permissions."]
-            or L["Access is active. Guildless alts on this WoW account, realm and faction can join automatically. Keep your saved settings private."])
+            or L["Access is active. Guildless alts on this account in the same region, game mode and faction join automatically. Keep your saved settings private."])
         self.roster:SetEnabled(a:Can("roster"))
         self.rosterHint:SetText(not a:Can("roster") and L["This invitation does not include roster or HUD access."]
             or not ns.db.shareRoster and L["Data sharing is off. Enable it in Settings to see other guilds in the roster."]

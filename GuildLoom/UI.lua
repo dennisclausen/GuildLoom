@@ -382,7 +382,7 @@ function UI:EditPersonal(name,kind)
     end
     local f=self.personalEditor;f.target=name;f.kind=kind
     f.title:SetText(kind=="note" and L["Private note"] or L["Link alt to main"])
-    f.caption:SetText(safe(name).."\n"..(kind=="note" and L["Saved locally. Up to 256 bytes."] or L["Saved locally. Enter the main's full Name-Realm."]))
+    f.caption:SetText(safe(name).."\n"..(kind=="note" and L["Saved locally. Up to 256 bytes."] or L["Saved locally. Enter the main character's full name."]))
     f.edit:SetText(kind=="note" and ns.Model:Note(name) or ((ns.Model:Main(name)~=name and ns.Model:Main(name)) or ""))
     fit(f);f.error:SetText("");f:Show()
 end
@@ -727,7 +727,7 @@ local function createSettings()
     fields.network = input(c, L["Alliance ID (e.g. stories-zdf)"], 326, -96, 290, 28)
     fields.channel = input(c, L["Shared WoW channel"], 18, -158, 598, 28)
     fields.guilds = input(c, L["Guilds – one name per line"], 18, -220, 290, 78, true)
-    fields.contacts = input(c, L["Contacts – one Name-Realm per line"], 326, ns.Access and -238 or -220, 290, ns.Access and 62 or 78, true)
+    fields.contacts = input(c, L["Contacts – one full name per line"], 326, ns.Access and -238 or -220, 290, ns.Access and 62 or 78, true)
     local accessEntry
     if ns.Access then
         accessEntry=button(c,L["Manage access"],290,326,-116,function() if ns.AccessUI then ns.AccessUI:Open() end end)

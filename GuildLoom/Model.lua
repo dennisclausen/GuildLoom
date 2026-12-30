@@ -115,7 +115,7 @@ end
 function M:Personal()
     if type(GuildLoomPersonal)~="table" then GuildLoomPersonal={schema=1,scopes={}} end
     if type(GuildLoomPersonal.scopes)~="table" then GuildLoomPersonal.scopes={} end
-    local realm=GetNormalizedRealmName and GetNormalizedRealmName() or "Realm"
+    local realm=ns:RealmKey() or "Realm"
     local faction=UnitFactionGroup and UnitFactionGroup("player") or "Faction"
     local key=tostring(realm)..":"..tostring(faction)..":"..ns.db.network
     local p=GuildLoomPersonal.scopes[key]
@@ -151,7 +151,7 @@ end
 function M:SetMain(name,value)
     local full=ns:CanonicalName(name);if not full or type(value)~="string" then return nil,L["Invalid character name."] end
     local mains=self:Personal().mains;local target=value~="" and ns:CanonicalName(value) or nil
-    if value~="" and not target then return nil,L["Enter your main as Name-Realm."] end
+    if value~="" and not target then return nil,L["Enter your main character's full name."] end
     if target then
         local cursor=target;local seen={}
         for depth=1,32 do
@@ -167,8 +167,9 @@ function M:SetMain(name,value)
 end
 function M:DisplayName(name)
     local full=ns:CanonicalName(name);if not full then return tostring(name or "") end
+    if ns:RegionalNames() then return full end
     local player,realm=full:match("^(.+)%-(.+)$")
-    local ownRealm=GetNormalizedRealmName and GetNormalizedRealmName() or ""
+    local ownRealm=ns:RealmKey() or ""
     return realm and realm:lower()==ownRealm:gsub("%s",""):lower() and player or full
 end
 function M:GuildTag(guild)

@@ -116,6 +116,11 @@ local function masterField(panel,title,y)
     changed()
 end
 local function namedTarget(value)
+    if ns:RegionalNames() then
+        local full=ns:CanonicalName(value)
+        if full and full:match("^%S+ %S+$") then return full end
+        return
+    end
     return type(value)=="string" and value:match("^.+%-.+$") and ns:CanonicalName(value)
 end
 function V:Message(ok,value)
@@ -276,7 +281,8 @@ function V:Create()
         p.kinds[id]=button(p,item[2],20+271*(i-1),40,260,function() V:SelectKind(id) end)
     end
     p.days=button(p,L["Duration: 7 days"],562,173,245,function() V.days=V.days==1 and 7 or V.days==7 and 0 or 1;V:InvalidateCode();V:Refresh() end)
-    p.target,p.caption,p.input=field(p,L["Character · Name-Realm (personal or guest)"],20,98,810,false)
+    local targetLabel=ns:RegionalNames() and L["Character · First name and surname (personal or guest)"] or L["Character · Name-Realm (personal or guest)"]
+    p.target,p.caption,p.input=field(p,targetLabel,20,98,810,false)
     p.target:SetScript("OnTextChanged",function() V:InvalidateCode();V:Refresh() end)
     p.roster=button(p,L["Guest roster access: off"],20,173,260,function() V.allowRoster=not V.allowRoster;V:InvalidateCode();V:Refresh() end)
     p.events=button(p,L["Guest raid access: off"],296,173,245,function() V.allowEvents=not V.allowEvents;V:InvalidateCode();V:Refresh() end)
@@ -284,7 +290,13 @@ function V:Create()
     p.issue=button(p,L["Issue key"],20,287,245,function()
         if not can("invite") then V:Message(false,L["You do not have permission to invite players."]);return end
         local target=ns.Trim(invitePanel.target:GetText())
-        if V.kind~="member" then target=namedTarget(target);if not target then V:Message(false,L["Enter the full character name as Name-Realm."]);return end else target="" end
+        if V.kind~="member" then
+            target=namedTarget(target)
+            if not target then
+                V:Message(false,ns:RegionalNames() and L["Enter the first name and surname separated by a space."] or L["Enter the full character name as Name-Realm."])
+                return
+            end
+        else target="" end
         V:InvalidateCode()
         local code,err=api():Invite(V.kind,target,V.days,V.kind=="guest" and V.allowRoster==true,V.kind=="guest" and V.allowEvents==true)
         V.pendingCode=type(code)=="string" and code or nil;V:Refresh()

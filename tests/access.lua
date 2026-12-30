@@ -28,7 +28,7 @@ function world:Advance(seconds)
         end
     end
 end
-local function login(name,guild,account,roster,fullUI,locale,faction,legacyMinor)
+local function login(name,guild,account,roster,fullUI,locale,faction,legacyMinor,regional)
     local c={ns={},playing=true,account=account or {},name=name,full=name.."-TestRealm",guild=guild,zone="Thunder Bluff",tickers={},joins=0,roster=roster or {name}}
     local e=setmetatable({},{__index=_G})
     e._G=e;e.SlashCmdList={};c.e=e
@@ -44,6 +44,29 @@ local function login(name,guild,account,roster,fullUI,locale,faction,legacyMinor
     c.faction=faction==nil and "Horde" or faction
     e.UnitFactionGroup=function() return c.faction end
     e.UnitFullName=function() return name,"TestRealm" end
+    if regional then
+        -- Forever returns the surname in the slot normally used for a realm.
+        -- Both public realm strings can remain empty for the entire session.
+        c.full=name
+        e.GetNormalizedRealmName=function() return "" end
+        e.GetRealmName=function() return "" end
+        e.RegionalUniqueNamesEnabled=function() return true end
+        e.GetCurrentRegion=function() return regional.region or 3 end
+        e.GetRealmID=function() return regional.realmID or 999 end
+        e.GetNativeRealmID=e.GetRealmID
+        e.GetUnitName=function() return name end
+        e.UnitFullName=function() return name:match("^(%S+)%s+(.+)$") end
+        e.UnitName=e.UnitFullName
+        e.UnitNameUnmodified=e.UnitFullName
+        local rules={HardcoreRuleset=1,PvPRuleset=2,RPRuleset=3}
+        e.Enum={GameRule=rules}
+        e.C_GameRules={IsGameRuleActive=function(rule)
+            if rule==rules.HardcoreRuleset then return regional.hardcore==true end
+            if rule==rules.PvPRuleset then return regional.pvp~=false end
+            if rule==rules.RPRuleset then return regional.rp==true end
+            error("unexpected rule")
+        end}
+    end
     e.UnitClass=function() return "Magier","MAGE" end
     e.UnitLevel=function() return 42 end
     e.GetRealZoneText=function() return c.zone end
@@ -77,7 +100,7 @@ local function login(name,guild,account,roster,fullUI,locale,faction,legacyMinor
         InChatMessagingLockdown=function() return c.locked end,
         SendAddonMessage=function(prefix,data,distribution,target)
             assert(distribution=="WHISPER" and target and #data<=240,"private WHISPER only")
-            local m={sender=c.full,target=target,data=data,prefix=prefix}
+            local m={sender=c.full..(regional and regional.senderSuffix or ""),target=target,data=data,prefix=prefix}
             world.sent[#world.sent+1]=m;world.messages[#world.messages+1]=m
             return 0
         end}
@@ -321,5 +344,108 @@ do
             "damaged "..field.." remains locked without erasing saved data")
         locked:logout()
     end
+end
+do
+    -- Repeat the reported direct Create click past the old 20-second timeout.
+    -- Isolate these clients so no earlier traffic can satisfy a handshake.
+    local w,_,enter=assert(loadfile("tests/access.lua"))("benchmark")
+    local owner=enter("Mira North","stories",nil,nil,true,"enUS","Horde",nil,{region=3,pvp=true,realmID=0,senderSuffix="-HiddenShard"})
+    w:Advance(22)
+    owner.e.SlashCmdList.GUILDLOOM("access")
+    local v,access=owner.ns.AccessUI,owner.ns.Access
+    owner.click(v.nav.create)
+    v.panels.create.master:SetText(owner.ns.Crypto.SHA256("offline regional setup"))
+    owner.click(v.panels.create.create)
+    check(access:Active() and access:Role()=="admin","Forever direct creation with empty realm names failed: "..v.status:GetText())
+    check(access.name==owner.full and access.account.owner==owner.full and access.scope and access.session,
+        "regional owner keeps first name and surname with a valid scope and session")
+    owner.click(v.nav.invite)
+    owner.click(v.panels.invite.issue)
+    local invitation=v.pendingCode
+    check(invitation and invitation:sub(1,4)=="GL4.","regional owner issues a membership invitation")
+    local peer=enter("Mira South","ZDF Fernsehgarten",nil,nil,true,"deDE","Horde",nil,{realmID=1001})
+    local guide=peer.ns.Welcome
+    peer.click(guide.join);peer.click(guide.next)
+    local join=peer.ns.AccessUI.panels.join
+    join.code:SetText(invitation);peer.click(join.join)
+    check(peer.ns.Access:Active() and peer.ns.Access.scope==access.scope and peer.ns.Access.name==peer.full,
+        "same region and ruleset on another shard accepts the invitation and retains the surname")
+    w:Advance(15)
+    check(access:Peer(peer.full) and peer.ns.Access:Peer(owner.full),"regional whispers reach both authenticated clients")
+    check(find(owner,owner.full) and find(owner,peer.full) and find(peer,owner.full) and find(peer,peer.full)
+        and #owner.ns.Model:Rows()==2 and #peer.ns.Model:Rows()==2,
+        "both rosters distinguish two players with the same first name")
+    local targets={}
+    for _,packet in ipairs(w.sent) do targets[packet.target]=true end
+    check(targets[owner.full] and targets[peer.full] and not targets["Mira-North"] and not targets["Mira-South"],
+        "native whisper targets use full regional names without a synthetic realm")
+    owner.e.GetUnitName=nil
+    check(owner.ns:PlayerName()==owner.full and owner.ns.Features:Self()==owner.full
+        and owner.ns.Model:DisplayName("Mira South-HiddenShard")==peer.full,
+        "split name APIs preserve surnames even without the full-name convenience function")
+    local invite=v.panels.invite
+    owner.click(invite.kinds.personal)
+    invite.target:SetText("Mira");owner.click(invite.issue)
+    check(not v.pendingCode,"an incomplete regional target is rejected")
+    invite.target:SetText("Mira Lake");owner.click(invite.issue)
+    local personal=v.pendingCode
+    local named=enter("Mira Lake",nil,nil,nil,false,"enUS","Horde",nil,{})
+    check(personal and named.ns.Access:Join(personal),"personal invitation accepts a full name without a realm")
+    w:Advance(5)
+    check(named.ns.Access:Active() and named.ns.Access.name=="Mira Lake","regional named redemption uses the full native whisper target")
+    named:logout()
+    local alt=enter("Mira West",nil,peer:logout(),nil,false,"enUS","Horde",nil,{realmID=1002})
+    w:Advance(15)
+    local row=find(owner,alt.full)
+    check(alt.ns.Access:Active() and alt.ns.Access:Role()=="twink" and row and row.main==peer.full,
+        "a guildless regional alt joins from the saved account with the correct main")
+    local profile=alt:logout()
+    for _,otherScope in ipairs({{pvp=false},{rp=true},{rp=true,pvp=false},{hardcore=true},{region=1},{faction="Alliance"}}) do
+        local other=enter("Mira South","ZDF Fernsehgarten",owner.ns.Copy(profile),nil,false,"enUS",otherScope.faction,nil,otherScope)
+        local otherAccess=other.ns.Access
+        check(otherAccess.scope and otherAccess.scope~=access.scope and not otherAccess:Active()
+            and not otherAccess:Join(invitation) and not other.channel,
+            "regional access and invitations remain separate by region, ruleset and faction")
+        other:logout()
+    end
+    owner:logout()
+end
+do
+    local w,_,enter=assert(loadfile("tests/access.lua"))("benchmark")
+    local c=enter("Delayed Leader","stories",nil,nil,true,"enUS",false,nil,{})
+    local v,a=c.ns.AccessUI,c.ns.Access
+    local key=c.ns.Crypto.SHA256("delayed profile fixture")
+    w:Advance(22)
+    check(not a.loading and not a.session and v.window:IsShown() and a:Status():find("Faction"),
+        "the login timeout names the unavailable input")
+    c.click(v.nav.create)
+    local p=v.panels.create
+    p.master:SetText(key);c.click(p.create)
+    check(not a:Active() and p.master:GetText()==key and v.status:GetText():find("Faction"),
+        "access stays locked and the user can retry with the same masked key")
+    c.faction="Horde"
+    c.click(p.create)
+    check(a:Active() and a:Role()=="admin" and a.name==c.full and not a.problem,
+        "Create recovers after the initial timeout without a reload")
+    local invitation=assert(a:Invite("member"))
+    local firstID=a.account.id
+    local alt=enter("Delayed Alt",nil,c:logout(),nil,false,"enUS",false,nil,{})
+    w:Advance(22)
+    alt.faction="Horde"
+    check(not alt.ns.Access:Create("Replacement",{"stories"},key) and alt.ns.Access:Active()
+        and alt.ns.Access.account.id==firstID and alt.ns.Access:Role()=="twink",
+        "late credentials restore a saved membership before allowing replacement")
+    alt:logout()
+    local peer=enter("Delayed Member","ZDF Fernsehgarten",nil,nil,false,"enUS",false,nil,{})
+    w:Advance(22)
+    peer.faction="Horde"
+    check(peer.ns.Access:Join(invitation) and peer.ns.Access:Active(),"Join retries a timed-out login")
+    peer:logout()
+    local late=enter("Delayed Guest","stories",nil,nil,false,"enUS",false,nil,{})
+    w:Advance(22)
+    late.faction="Horde";late:event("PLAYER_ENTERING_WORLD")
+    check(late.ns.Access.session and not late.ns.Access.problem and not late.ns.Access:Active(),
+        "world entry restores readiness without an automatic enrollment")
+    late:logout()
 end
 print("Closed alliance: "..checks.." checks passed")

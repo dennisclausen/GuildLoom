@@ -119,7 +119,7 @@ function S:ShowCopy(title,value)
     self.copyCategory=self:TabCategory();self.copyRecord=self:Selection()
 end
 local definitions={
-    office={fields={L["Player (Name-Realm)"],L["Office / title"]},hint=L["Only your guild master can assign alliance offices to members of your guild."]},
+    office={fields={L["Player (full name)"],L["Office / title"]},hint=L["Only your guild master can assign alliance offices to members of your guild."]},
     rooms={fields={L["Message (optional)"]},hint=L["Officer chat stays within your guild. Group and trade chat use WoW channels."]},
     applications={fields={L["Target guild"],L["Private note"],L["Preferred role"],L["Candidate to add"]},hint=L["Applications and decisions stay on this device. You need guild permissions to invite players."]},
     ledger={fields={L["Amount (+/- gold or g/s/c)"],L["Reason"],L["Reference (optional)"]},hint=L["Local ledger only. No bank balance or gold transfers. Guild ranks 0 and 1 can post entries. To correct an entry, post a reversal."]},

@@ -108,12 +108,7 @@ function G:Retry()
 end
 
 local function ownName()
-    local name,realm
-    if UnitFullName then name,realm=UnitFullName("player") end
-    if not plain(name) then return end
-    if not name and UnitName then name,realm=UnitName("player") end
-    if not plain(name) or not plain(realm) or not name then return end
-    return ns:CanonicalName(realm and realm~="" and name.."-"..realm or name)
+    return ns:PlayerName()
 end
 
 -- C_ChatInfo expects the display index, which need not equal /<channel>.

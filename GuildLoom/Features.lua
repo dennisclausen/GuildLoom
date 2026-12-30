@@ -23,15 +23,12 @@ local function nativeGuild()
     return plain(guild) and ns:GuildName(guild) or nil
 end
 function F:Self()
-    local name,realm
-    if UnitFullName then name,realm=UnitFullName("player") end
-    if not plain(name) or not plain(realm) then return nil end
-    if not name and UnitName then name,realm=UnitName("player") end
+    local name=ns:PlayerName()
     local guild
     if ns.Access then guild=ns.Access:Active() and ns.Access:Home() or nil
     else guild=GetGuildInfo and GetGuildInfo("player") end
-    if not plain(name) or not plain(realm) or not plain(guild) then return nil end
-    return name and ns:CanonicalName(realm and realm~="" and (name.."-"..realm) or name),ns:GuildName(guild)
+    if not name or not plain(guild) then return nil end
+    return name,ns:GuildName(guild)
 end
 function F:CanManage(guild)
     if ns.Access and (not ns.Access:Active() or not ns.Access:Can("manage")) then return false end
@@ -103,7 +100,7 @@ end
 function F:Reconfigure()
     if not self.started then return self:Start() end
     local faction=UnitFactionGroup and UnitFactionGroup("player") or "Faction"
-    local realm=GetNormalizedRealmName and GetNormalizedRealmName() or "Realm"
+    local realm=ns:RealmKey() or "Realm"
     self.scope=tostring(realm)..":"..tostring(faction)..":"..ns.db.network
     local saved=GuildLoomData.networks[self.scope]
     if type(saved)~="table" then saved={records={}};GuildLoomData.networks[self.scope]=saved end

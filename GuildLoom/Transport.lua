@@ -26,14 +26,7 @@ local function integer(value, minimum, maximum)
     return n
 end
 local function ownName()
-    local name, realm
-    if UnitFullName then name, realm = UnitFullName("player") end
-    if not plain(name) then return end
-    if not name and UnitName then name, realm = UnitName("player") end
-    if not plain(name) or not name then return nil end
-    if not plain(realm) then return nil end
-    if realm and realm ~= "" then return ns:CanonicalName(name .. "-" .. realm) end
-    return ns:CanonicalName(name)
+    return ns:PlayerName()
 end
 local function ownGuild()
     if not GetGuildInfo then return nil end
