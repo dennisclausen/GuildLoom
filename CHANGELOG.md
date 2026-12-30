@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 – Unreleased
+## 0.6.0 – 2026-12-30
 
 - **GL-WELCOME** – Added a first-login guide with separate paths for joining and creating an alliance. Members can defer setup and reopen it with `/guildloom welcome`, `/guildloom setup` or `/guildloom hilfe`. Existing members and eligible alts skip the automatic welcome.
 - **GL-UI, GL-PRIVACY** – Preview Classic or Modern and choose HUD visibility and data sharing before connecting. The optional five-topic tour and quick start are available in English and German.
