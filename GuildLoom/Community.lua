@@ -23,6 +23,7 @@ function C.Validate(r)
     return false
 end
 function F:CanLeadGroup()
+    if ns.Access and not ns.Access:Active() then return false end
     if not IsInGroup or not IsInGroup() then return true end
     return (UnitIsGroupLeader and UnitIsGroupLeader("player")==true) or (UnitIsGroupAssistant and UnitIsGroupAssistant("player")==true) or false
 end
@@ -102,7 +103,8 @@ local function later(a,b)
     return a.id>b.id
 end
 function C:RequestIndex()
-    if not self.requestCache or self.requestCache.store~=F.store or self.requestCache.serial~=F.changeSerial then
+    -- Access expiry/revocation changes visibility without changing the store.
+    if ns.Access or not self.requestCache or self.requestCache.store~=F.store or self.requestCache.serial~=F.changeSerial then
         local cache={store=F.store,serial=F.changeSerial,originals={},responses={}}
         for _,r in ipairs(F:List("REQUEST")) do
             if r.fields[2]=="pending" then cache.originals[#cache.originals+1]=r
@@ -148,8 +150,10 @@ function F:GroupState(groupID)
     result.free=result.expired and 0 or math.max(0,tonumber(g.fields[4])-result.accepted)
     return result
 end
-function F:InviteParty(name)
+function F:InviteParty(name,category)
     name=ns:CanonicalName(name)
+    if ns.Access and (not ns.Access:Active() or not ns.Access:Can(category or "groups")
+        or not ns.Access:Peer(name) or not ns.Access:PeerCan(name,category or "groups")) then return nil,"Keine aktuelle Verbundberechtigung für diese Gruppeneinladung." end
     local me=self:Self();if same(name,me) then return nil,"Du kannst dich nicht selbst einladen." end
     if not name or not self:CanLeadGroup() or (InCombatLockdown and InCombatLockdown()) then return nil,"Gruppeneinladung benötigt native Gruppenrechte und einen gültigen Namen außerhalb des Kampfes." end
     local invite=C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
@@ -226,7 +230,7 @@ end
 function F:InviteEvent(eventID,name)
     local event=self:Find(eventID);local me=self:Self()
     if not event or event.kind~="EVENT" or event.deleted or not same(event.owner,me) then return nil,"Nur der Terminverfasser kann angemeldete Spieler einladen." end
-    for _,r in ipairs(self:EventRoster(eventID).players) do if same(r.owner,ns:CanonicalName(name)) and r.fields[2]=="yes" then return self:InviteParty(r.owner) end end
+    for _,r in ipairs(self:EventRoster(eventID).players) do if same(r.owner,ns:CanonicalName(name)) and r.fields[2]=="yes" then return self:InviteParty(r.owner,"events") end end
     return nil,"Für diesen Charakter liegt keine aktuelle Zusage vor."
 end
 function F:CreatePoll(question,options,minutes)

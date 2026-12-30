@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 – Unreleased
+
+- **GL-ACCESS** – Geschlossener Start, privater Mitgliederschlüssel, persönliche Einmalcodes und Gastzugänge mit Ablauf und optionalen Freigaben. Administratoren und Offiziere können Mitglieder sperren.
+- **GL-AUTO** – Eine Freischaltung pro WoW-Account, Realm und Fraktion. Gildenlose Twinks erscheinen mit Main-Zuordnung, Stufe und Gebiet im HUD.
+- **GL-PRIVACY** – Passwortgeschützte temporäre Räume und gegenseitige Schlüsselprüfung vor dem Datenaustausch. Online-Listen und Einträge gehen ausschließlich direkt an bestätigte Charaktere. Nachlieferungen geteilter Einträge benötigen den jeweiligen Autor online.
+- **GL-UI** – Einrichtungsdialog, Einladungen und Mitgliederverwaltung in Classic und Modern über `/guildloom zugang`.
+- **Wechsel von 0.3** – Der öffentliche Zugang entfällt. Alte Profilcodes, Kanäle und Teilnehmer ohne 0.4 erhalten keinen Zugang zum neuen Verbund. Die Leitung erstellt einmalig eine neue Allianz. Bisherige Daten verbleiben im alten lokalen Speicherbereich.
+
 ## 0.3.0 – 2026-12-30
 
 - **GL-AUTO** – Die Online-Listen nutzen mit aktuellen Partnern kompakte Meldungen und Änderungen. Die Diagnose zeigt Kanal, Verbindungspartner und Alter der letzten Liste getrennt.

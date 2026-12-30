@@ -36,6 +36,7 @@ local function ownGuild()
     if guild and plain(guild) and ns:IsMemberGuild(guild) then return ns:GuildName(guild) end
 end
 local function blocked()
+    if ns.Access and not ns.Access:Active() then return true end
     if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then return true end
     if C_RestrictedActions and C_RestrictedActions.IsAddOnRestrictionActive and Enum and Enum.AddOnRestrictionType and Enum.AddOnRestrictionType.Chat then
         return C_RestrictedActions.IsAddOnRestrictionActive(Enum.AddOnRestrictionType.Chat) == true
@@ -47,6 +48,7 @@ local function normalize(value)
     return ns:CanonicalName(value)
 end
 local function connectedChannel()
+    if ns.Access and not ns.ChatGuard:Ready("all") then return end
     if not ns.db or not GetChannelName then return nil end
     local id = GetChannelName(ns.db.channel)
     if type(id) == "number" and id > 0 then T.lastChannelID = id; return id end
@@ -131,6 +133,7 @@ function T:IsReporter()
 end
 
 function T:QueuePackets(packets, channel, target, key, priority)
+    if ns.Access and (channel~="WHISPER" or not ns.Access:Can("roster") or not ns.Access:PeerCan(target,"roster")) then return false end
     if #packets == 0 then return false end
     for _, batch in ipairs(self.queue) do
         if key and batch.key == key then
@@ -161,6 +164,10 @@ function T:Queue(kind, fields, channel, target, key)
 end
 
 function T:Hello(target, reply)
+    if ns.Access then
+        if target then return ns.Access:Probe(target) end
+        return
+    end
     local guild = ownGuild()
     if not guild or not ns.db.shareRoster then return end
     local stamp = now()
@@ -203,6 +210,9 @@ function T:Pump(stamp)
     if blocked() or stamp < (self.nextSend or 0) or not self.queue[1] then return end
     if not C_ChatInfo or not C_ChatInfo.SendAddonMessage then self.sendProblem = "Addon-Kommunikation fehlt"; return end
     local batch = self.queue[1]
+    if ns.Access and (batch.channel~="WHISPER" or not ns.Access:Can("roster") or not ns.Access:PeerCan(batch.target,"roster")) then
+        self:DropBatch(1);return
+    end
     if stamp - batch.created > TRANSFER_TTL then self:DropBatch(1); self.sendProblem = "Synchronisation abgelaufen"; return end
     if batch.channel == "GUILD" and not ownGuild() then self:DropBatch(1); return end
     local ok, result = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, batch.packets[batch.index], batch.channel, batch.target)
@@ -224,6 +234,7 @@ function T:Pump(stamp)
 end
 
 function T:ScanRoster()
+    if ns.Access and (not ns.Access:Can("roster") or ns.Access:Role()=="guest") then return false end
     local guild = ownGuild()
     if not guild or not GetNumGuildMembers or not GetGuildRosterInfo then return false end
     local total = GetNumGuildMembers()
@@ -285,6 +296,36 @@ function T:Publish(force, target)
     if not GetServerTime then self.problem = "Serverzeit fuer Rosteraustausch fehlt"; return end
     local generated = GetServerTime() - math.max(0, math.floor(now() - self.lastScan))
     self.problem = nil
+    if ns.Access then
+        if not ns.Access:Can("roster") or ns.Access:Role()=="guest" then return end
+        local names={}
+        for name,p in pairs(self.peers) do
+            if (not target or target==name) and ns.Access:PeerCan(name,"roster")
+                and (not p.native or p.guild~=self.localGuild) and ns:Allows(p.guild,"roster","send") then
+                names[#names+1]=name
+            end
+        end
+        table.sort(names)
+        local first=((self.publishCursor or 1)-1)%math.max(1,#names)+1
+        for i=1,#names do
+            local index=(first+i-2)%#names+1
+            local name=names[index]
+            local p=ns.Access:Peer(name)
+            local key="snapshot:"..name
+            local busy=false
+            for _,batch in ipairs(self.queue) do if batch.key==key then busy=true;break end end
+            if not busy then
+                local rows=self.localRows
+                if p.role=="guest" or not ns:Allows(p.home,"zone","send") then rows=ns.RosterSync:WithoutZones(rows) end
+                if not ns.RosterSync:Send(self.localGuild,rows,generated,name,key,false,reporter) then
+                    if not target then self.publishCursor=index end
+                    self.nextPublish=now()+4
+                    return
+                end
+            else self.nextPublish=math.min(self.nextPublish or 0,now()+4) end
+        end
+        return
+    end
     local destinations = {}
     for name, peer in pairs(self.peers) do
         if peer.confirmed and (not target or target == name) and now() - peer.last <= PEER_TTL and peer.guild ~= self.localGuild
@@ -381,6 +422,13 @@ local function attachChannel()
 end
 
 function T:JoinChannel()
+    if ns.Access then
+        if not ns.Access:Active() then return false end
+        local ok,err=ns.ChatGuard:Join("all",chatFrame())
+        self.chatProblem=not ok and err or nil
+        if ok and ns.ChatGuard:Ready("all") then attachChannel() end
+        return ok
+    end
     if connectedChannel() then
         attachChannel()
         return true
@@ -433,6 +481,7 @@ function T:FlushChat()
 end
 
 function T:OpenChat(text)
+    if ns.Access and not ns.Access:Can("chat") then return false end
     text = text or ""
     if text == "" and self.pendingChat and self.pendingChat.channel == ns.db.channel then text = self.pendingChat.text end
     self.pendingChat = { text = text, channel = ns.db.channel, expires = now() + 120 }
@@ -462,6 +511,8 @@ function T:Receive(packet, distribution, rawSender)
     if not ns.db.shareRoster or blocked() or not plain(packet) or not plain(rawSender) then return end
     if distribution ~= "GUILD" and distribution ~= "WHISPER" then return end
     local sender, guild, stamp = normalize(rawSender), ownGuild(), now()
+    if ns.Access and (distribution~="WHISPER" or not ns.Access:Can("roster") or not ns.Access:PeerCan(sender,"roster")) then return end
+    if ns.Access and not guild then guild=ns.Access:Home() end
     if not sender or not guild or sender == ownName() or not self:AcceptRate(sender, stamp) then return end
     local message = ns.Protocol.Decode(packet)
     if not message or message.network ~= ns.db.network then return end
@@ -469,6 +520,16 @@ function T:Receive(packet, distribution, rawSender)
     local sourceGuild = fields[1]
     if not ns:IsMemberGuild(sourceGuild) then return end
     sourceGuild = ns:GuildName(sourceGuild)
+    if ns.Access then
+        local p=ns.Access:Peer(sender)
+        if kind=="Q" then
+            if #fields==2 and fields[2]==ownName() and ownGuild() then ns.RosterSync:Respond(sourceGuild,sender,distribution,stamp,ownGuild()) end
+        elseif kind=="D" and p and p.native and sourceGuild==p.home and sourceGuild~=ownGuild()
+            and ns:Allows(sourceGuild,"roster","receive") and fields[2] and #fields[2]<=48 then
+            ns.RosterSync:Receive(fields,sourceGuild,sender,distribution,stamp,guild)
+        end
+        return
+    end
     if kind == "H" then
         if #fields < 4 or (#fields - 4) % 2 ~= 0 or (fields[3] ~= "0" and fields[3] ~= "1") or (fields[4] ~= "Q" and fields[4] ~= "A") then return end
         if distribution == "GUILD" then
@@ -597,6 +658,7 @@ end
 
 function T:Tick()
     if not self.started or not ns.db then return end
+    if ns.Access and not ns.Access:Active() then return end
     local stamp, restricted = now(), blocked()
     if restricted and not self.wasBlocked then
         self.wasBlocked, self.pausedPeers = true, {}
@@ -667,6 +729,7 @@ end
 
 function T:Reconfigure(old)
     ns.RosterSync:Reset()
+    if ns.Access then ns.Access:ResetOnline();self.pendingChat=nil end
     if old and old.channel ~= ns.db.channel and LeaveChannelByName then LeaveChannelByName(old.channel) end
     self.peers, self.candidates, self.guildPeers, self.pending, self.seen, self.awaiting = {}, {}, {}, {}, {}, {}
     self.queue, self.probes, self.inbound, self.queuedFrames = {}, {}, {}, 0
@@ -678,8 +741,10 @@ function T:Reconfigure(old)
     self.problem, self.sendProblem, self.queueProblem = nil, nil, nil
     self.advertCursor, self.publishCursor = 1, 1
     self.scoutAfter = now() + 2
-    self:JoinChannel()
-    if self.started then self:Connect() end
+    if not ns.Access or ns.Access:Active() then
+        self:JoinChannel()
+        if self.started then self:Connect() end
+    end
 end
 
 function T:OnEvent(event, ...)
@@ -727,10 +792,13 @@ end
 
 function T:Status()
     if not self.started then return "Noch nicht verbunden" end
+    if ns.Access and not ns.Access:Active() then return ns.Access:Status() end
+    if ns.Access and ns.ChatGuard:Status() then return ns.ChatGuard:Status() end
     local channel = connectedChannel() and "Chat verbunden" or "Chatkanal nicht verbunden"
     if self.pendingChat then channel = channel .. " · Chatentwurf gespeichert" end
     if not ns.db.shareRoster then return channel .. " · Rosteraustausch deaktiviert" end
-    if not ownGuild() then return channel .. " · eigene Gilde nicht im Verbund" end
+    if not ownGuild() and not ns.Access then return channel .. " · eigene Gilde nicht im Verbund" end
+    if ns.Access and not ownGuild() then channel=channel.." · "..(ns.Access:Role()=="guest" and "Gast" or "Twink") end
     if blocked() then return channel .. " · Synchronisation durch WoW pausiert" end
     local problem = self.problem or self.sendProblem or self.queueProblem
     local detail = problem and (" · " .. problem) or ""

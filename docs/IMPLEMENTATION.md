@@ -1,4 +1,10 @@
-# GuildLoom 0.3.0
+# Implementierung ab Version 0.4.0
+
+Die [Zugangsregeln](ZUGANG.md) und die [Bedienung](../README.md) beschreiben den geschlossenen Verbund. GL-ACCESS ersetzt die frühere automatische Teilnahme, die öffentlichen Chatkanäle, den GL1-Profilimport sowie die Weiterleitung über GUILD und fremde Verfasser. Die [neue Abnahme](IN-GAME-TESTS.md) prüft Mitglieder, Twinks und Gastzugänge.
+
+## Archiv bis Version 0.3
+
+### GuildLoom 0.3.0
 
 Ziel ist Forever 1.60.1 mit Build 71619 und Interface 16001. Die [TOC](../GuildLoom/GuildLoom.toc) legt die Ladereihenfolge und SavedVariables fest. Das eigene Bindings.xml nutzt den separaten WoW-Lader. Der Einstieg in Bootstrap.lua initialisiert die Daten beim Laden und startet die Module einmalig beim Login. Optional verfügbare Berufsevents sind einzeln abgesichert.
 

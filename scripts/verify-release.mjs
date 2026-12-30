@@ -8,6 +8,14 @@ if(!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version||'') || version!==coreVer
 if(!fs.readFileSync('CHANGELOG.md','utf8').includes(`## ${version}`)) throw Error('Missing version in changelog');
 if(toc.split(/\r?\n/).some(line=>line.trim()==='Bindings.xml')) throw Error('Bindings.xml uses the dedicated WoW bindings loader, not the TOC XML loader');
 const bindings=fs.readFileSync('GuildLoom/Bindings.xml','utf8');
+const modules=toc.split(/\r?\n/).map(x=>x.trim()).filter(x=>x.endsWith('.lua'));
+let previous=-1;
+for(const name of ['Core','Crypto','Access','ChatGuard','Transport','Services','UI','AccessUI','Bootstrap']){
+  const index=modules.indexOf(name+'.lua');
+  if(index<=previous || !fs.existsSync('GuildLoom/'+name+'.lua')) throw Error('Missing or misplaced access dependency '+name);
+  previous=index;
+}
+if(!/^## SavedVariables:.*\bGuildLoomAccess\b/m.test(toc) || !fs.existsSync('GuildLoom/Schluessel.html')) throw Error('Account storage or offline key generator missing');
 if(!bindings.includes('name="GUILDLOOM_TOGGLE"') || !bindings.includes('GuildLoom_ToggleMain();')) throw Error('Main window keybinding missing');
 if(process.env.GITHUB_REF?.startsWith('refs/tags/') && process.env.GITHUB_REF!==`refs/tags/v${version}`) throw Error('Tag and addon version disagree');
 console.log(`Version ${version}: Core, TOC, package, changelog and keybinding loader agree.`);

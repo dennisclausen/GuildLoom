@@ -9,6 +9,7 @@
 | Anforderung | Commit-SHA / Link | Passende Tests / beobachteter Lauf |
 | --- | --- | --- |
 | GL-AUTO | | |
+| GL-ACCESS | | |
 | GL-PRIVACY | | |
 | GL-COMMUNITY | | |
 | GL-TOOLS | | |

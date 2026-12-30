@@ -1,12 +1,20 @@
 local ADDON, ns = ...
-local M = { TTL=180, snapshots={} }
+local M = { TTL=180, snapshots={}, individuals={} }
 ns.Model = M
 local classes = { WARRIOR=true, PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=true,
     SHAMAN=true, MAGE=true, WARLOCK=true, DRUID=true, DEATHKNIGHT=true, MONK=true,
     DEMONHUNTER=true, EVOKER=true, UNKNOWN=true }
 local states = { ONLINE=true, AFK=true, DND=true }
 local function nowValue(now) return now or (GetTime and GetTime()) or 0 end
-function M:Reset() self.snapshots = {} end
+function M:Reset() self.snapshots,self.individuals = {},{} end
+function M:PersonalRow(name,home,main,role,level,class,zone,status)
+    if not name or not ns:GuildName(home) or not main or not level or level<1 or level>255 or level~=math.floor(level)
+        or not classes[class] or not states[status] or type(zone)~="string" or #zone>160 or zone:find("[|%c]") then return end
+    local label=role=="guest" and "Gast" or (name==main and "Ohne Gilde" or "Twink · "..self:DisplayName(main))
+    self.individuals[name:lower()]={name=name,guild=home,main=main,level=level,class=class,zone=zone,status=status,
+        affiliation=label,source="individual",reporter=name,time=nowValue()}
+    ns:Changed()
+end
 function M:Replace(guild, rows, reporter, now, source)
     guild = ns:GuildName(guild)
     if not guild or type(rows) ~= "table" or #rows > 1000
@@ -33,6 +41,9 @@ end
 function M:Expire(now)
     now = nowValue(now)
     local changed = false
+    for k,row in pairs(self.individuals) do
+        if now-row.time>=110 then self.individuals[k]=nil;changed=true end
+    end
     for _, snapshot in pairs(self.snapshots) do
         if not snapshot.expired and now-snapshot.time >= self.TTL then snapshot.expired,changed = true,true end
     end
@@ -41,6 +52,15 @@ end
 function M:Rows(search, guildFilter, now)
     now, search = nowValue(now), tostring(search or ""):lower()
     local rows, seen = {}, {}
+    if ns.Access and not ns.Access:Can("roster") then return rows end
+    for k,row in pairs(self.individuals) do
+        if now-row.time<110 and (not guildFilter or guildFilter=="" or guildFilter==row.guild) and
+            (search=="" or (row.name.." "..row.guild.." "..row.main.." "..row.zone):lower():find(search,1,true)) then
+            local copy=ns.Copy(row)
+            copy.age=math.max(0,now-row.time)
+            rows[#rows+1]=copy;seen[k]=true
+        end
+    end
     for _, snapshot in pairs(self.snapshots) do
         if now-snapshot.time < self.TTL and (not guildFilter or guildFilter=="" or guildFilter==snapshot.guild) then
             for _, row in ipairs(snapshot.rows) do
@@ -65,6 +85,10 @@ function M:Summary(now)
     -- The HUD needs a unique count, not a copied and sorted roster.
     local seen = {}
     local result = { online=0, guilds={}, fresh=0, total=#ns.db.guilds, oldestAge=0 }
+    if ns.Access and not ns.Access:Can("roster") then return result end
+    for key,row in pairs(self.individuals) do
+        if now-row.time<110 then result.online=result.online+1;seen[key]=true end
+    end
     for _, guild in ipairs(ns.db.guilds) do
         local s = self.snapshots[guild:lower()]
         local age = s and math.max(0,now-s.time) or nil
@@ -163,7 +187,7 @@ end
 function M:RosterRows(options,now)
     local o=options or {};local result={};local zone=currentZone();local query=tostring(o.search or ""):lower()
     for _,row in ipairs(self:Rows(nil,o.guild,now)) do
-        row.favorite,row.note,row.main=self:IsFavorite(row.name),self:Note(row.name),self:Main(row.name)
+        row.favorite,row.note,row.main=self:IsFavorite(row.name),self:Note(row.name),row.main or self:Main(row.name)
         row.sameZone=zone~=nil and zone~="" and row.zone==zone
         local localized=LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[row.class] or row.class
         local haystack=table.concat({row.name,row.guild,row.zone,row.class,localized,row.note,row.main or ""}," "):lower()

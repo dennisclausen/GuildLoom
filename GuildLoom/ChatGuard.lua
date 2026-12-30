@@ -1,0 +1,272 @@
+local ADDON,ns=...
+-- Native chat is a separate, server-managed permission boundary. Channel
+-- membership never grants access to the addon's private WHISPER protocol.
+local G={rooms={},leaving={}}
+ns.ChatGuard=G
+
+local rights={all="chat",group="groups",trade="craft"}
+local function now() return GetTime and GetTime() or 0 end
+local function plain(x) return not (issecretvalue and issecretvalue(x)) end
+local function locked()
+    if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then return true end
+    return C_RestrictedActions and C_RestrictedActions.IsAddOnRestrictionActive and Enum and Enum.AddOnRestrictionType
+        and Enum.AddOnRestrictionType.Chat and C_RestrictedActions.IsAddOnRestrictionActive(Enum.AddOnRestrictionType.Chat)
+end
+local function channelID(name)
+    if not name or not GetChannelName then return end
+    local id=GetChannelName(name)
+    if plain(id) and type(id)=="number" and id>0 then return id end
+end
+local function can(room)
+    return rights[room] and ns.Access and ns.Access:Active() and ns.Access:Can("chat")
+        and (room=="all" or ns.Access:Can(rights[room]))
+end
+local function password(room)
+    if not can(room) then return end
+    local value=ns.Access:Password(room)
+    if type(value)=="string" and #value>=16 and value:match("^[%w]+$") then return value end
+end
+local function leave(name)
+    if LeaveChannelByName and channelID(name) then pcall(LeaveChannelByName,name) end
+end
+local function retire(state)
+    G.leaving[state.name:lower()]={name=state.name,untilTime=now()+60}
+    leave(state.name)
+end
+
+function G:Channel(room)
+    if not rights[room] or not ns.db then return end
+    local name=ns.db.channel
+    if type(name)~="string" or #name>31 or not name:match("^[a-zA-Z][a-zA-Z0-9]+$") then return end
+    if room=="all" then return name end
+    return (room=="group" and "G" or "H")..name:sub(1,30)
+end
+
+-- Old permanent subscriptions belong to each character. Remember the old
+-- names once, before the first private setup replaces the account's profile.
+function G:Migrate()
+    if not ns.db or not ns.Access or type(GuildLoomAccess)~="table" then return end
+    local names=GuildLoomAccess.legacyChannels
+    if type(names)~="table" then names={};GuildLoomAccess.legacyChannels=names end
+    if not next(names) and not ns.Access:Active() then
+        local name,network=ns.db.channel,ns.db.network
+        if type(name)~="string" or type(network)~="string" or not self:Channel("all") then return end
+        local value=name:lower()..":"..network
+        local suffix=7.0
+        for i=1,#value do suffix=(suffix*31+value:byte(i))%100000000 end
+        names[1]=name
+        for i,letter in ipairs({"G","H"}) do
+            names[i+1]=name:sub(1,15)..letter..string.format("%08d",suffix)
+        end
+    end
+    self.legacy={}
+    for i=1,3 do
+        local name=names[i]
+        if type(name)=="string" and #name<=31 and name:match("^[a-zA-Z][a-zA-Z0-9]+$") then
+            self.legacy[name:lower()]=name
+            leave(name)
+        end
+    end
+end
+
+function G:Leave()
+    local previous=self.rooms
+    self.rooms={}
+    for _,state in pairs(previous) do retire(state) end
+    if ns.Activities then ns.Activities.history={} end
+end
+
+local function ownName()
+    local name,realm
+    if UnitFullName then name,realm=UnitFullName("player") end
+    if not plain(name) then return end
+    if not name and UnitName then name,realm=UnitName("player") end
+    if not plain(name) or not plain(realm) or not name then return end
+    return ns:CanonicalName(realm and realm~="" and name.."-"..realm or name)
+end
+
+-- C_ChatInfo expects the display index, which need not equal /<channel>.
+-- Avoid changing the channel selection while the user is browsing it.
+local function isOwner(id)
+    if not GetNumDisplayChannels or not GetChannelDisplayInfo then return end
+    local me=ownName()
+    for i=1,math.min(200,GetNumDisplayChannels() or 0) do
+        local _,header,_,number,members,active=GetChannelDisplayInfo(i)
+        if not header and active~=false and number==id then
+            if C_ChatInfo and C_ChatInfo.GetChannelRosterInfo and me then
+                for j=1,math.min(1000,members or 0) do
+                    local name,owner=C_ChatInfo.GetChannelRosterInfo(i,j)
+                    if plain(name) and plain(owner) and type(name)=="string" then
+                        local full=ns:CanonicalName(name)
+                        if full and full:lower()==me:lower() and type(owner)=="boolean" then return owner end
+                    end
+                end
+            end
+            if IsDisplayChannelOwner and GetSelectedDisplayChannel and GetSelectedDisplayChannel()==i then
+                return IsDisplayChannelOwner()==true
+            end
+            if members==1 then return true end
+            if SetSelectedDisplayChannel and (not GetSelectedDisplayChannel or not GetSelectedDisplayChannel())
+                and not (ChannelFrame and ChannelFrame.IsShown and ChannelFrame:IsShown()) then
+                SetSelectedDisplayChannel(i)
+            end
+            return
+        end
+    end
+end
+
+local function reject(state,reason)
+    state.error=reason
+    state.failed=true
+    leave(state.name)
+    return nil,reason
+end
+function G:Ready(room)
+    local state=self.rooms[room]
+    if not state or state.failed or locked() then return false end
+    if not can(room) or self:Channel(room)~=state.name then
+        self.rooms[room]=nil
+        retire(state)
+        return false
+    end
+    local id=channelID(state.name)
+    if not id then return false end
+    -- JoinTemporaryChannel supplies a password on every attempt. On a
+    -- newly created channel, also establish the server-side join requirement.
+    if not state.secured and now()>=(state.checkAt or 0) then
+        state.checkAt=now()+2
+        local ok,owner=pcall(isOwner,id)
+        if ok and owner==false then state.checkAt=now()+45;state.knownOwner=true end
+        if ok and owner then
+            local key=password(room)
+            if not key or not SetChannelPassword then
+                reject(state,"WoW kann das Passwort des eigenen Kanals nicht setzen.")
+                return false
+            end
+            state.secured=true
+            local applied,result=pcall(SetChannelPassword,state.name,key)
+            if not applied or result==false or state.failed then
+                reject(state,"WoW hat den Passwortschutz abgelehnt. Bitte den Zugang prüfen.")
+                return false
+            end
+        end
+    end
+    if not state.secured and not state.knownOwner then
+        state.error="Warte auf die Kanalinformationen von WoW."
+        return false
+    end
+    state.error=nil
+    return true
+end
+function G:Join(room,frame)
+    if not can(room) then
+        local state=self.rooms[room]
+        if state then self.rooms[room]=nil;retire(state) end
+        return nil,"Kein Zugang zu diesem Raum."
+    end
+    if locked() then return nil,"WoW pausiert den Chat." end
+    local name,key=self:Channel(room),password(room)
+    if not name or not key or self.legacy and self.legacy[name:lower()] then
+        return nil,"Kein gültiger geschützter Kanal eingerichtet."
+    end
+    local state=self.rooms[room]
+    if state and state.name~=name then
+        self.rooms[room]=nil
+        retire(state)
+        state=nil
+    end
+    if self:Ready(room) then return true end
+    if state and state.failed then return nil,state.error end
+    if state and now()-state.at<30 then return false,"Warte auf den Kanalbeitritt." end
+    if not JoinTemporaryChannel or not GetChannelName or not LeaveChannelByName then
+        return nil,"Die WoW-Schnittstelle für temporäre Kanäle fehlt."
+    end
+    if channelID(name) then
+        -- A pre-existing subscription is not proof of a keyed join.
+        leave(name)
+        if channelID(name) then return nil,"Vorherige Kanalverbindung wird getrennt." end
+    end
+    local frameID=frame and frame.GetID and frame:GetID() or 1
+    state={name=name,at=now()}
+    self.rooms[room]=state
+    self.leaving[name:lower()]=nil
+    local ok,result=pcall(JoinTemporaryChannel,name,key,frameID,false)
+    if not ok or result==false then
+        return reject(state,"WoW hat den Kanalbeitritt abgelehnt.")
+    end
+    self:Ready(room)
+    if state.failed then return nil,state.error end
+    return true
+end
+
+local refused={
+    WRONG_PASSWORD="WoW hat das Kanalpasswort abgelehnt. Bitte den Zugang prüfen.",
+    BANNED="WoW verweigert dir den Kanalbeitritt.",
+    YOU_ARE_BANNED="Du bist für diesen Kanal gesperrt.",
+    INVALID_NAME="WoW akzeptiert diesen Kanal nicht. Bitte die Verbindung prüfen.",
+    NOT_ALLOWED="WoW hat den Kanalzugriff abgelehnt.",
+    NOT_MODERATOR="WoW hat die Änderung des Kanalpassworts abgelehnt.",
+    NOT_OWNER="WoW hat die Änderung des Kanalpassworts abgelehnt.",
+}
+function G:OnEvent(event,...)
+    if locked() then return end
+    if event=="PLAYER_ENTERING_WORLD" then
+        for _,name in pairs(self.legacy or {}) do leave(name) end
+    end
+    if event=="CHAT_MSG_CHANNEL_NOTICE" or event=="CHAT_MSG_CHANNEL_NOTICE_USER" or event=="CHANNEL_PASSWORD_REQUEST" then
+        local notice,who,_,display,_,_,_,id,base=...
+        if not plain(notice) or not plain(base) or not plain(display) or not plain(id) then return end
+        if event=="CHANNEL_PASSWORD_REQUEST" then base,notice=notice,"WRONG_PASSWORD" end
+        local name=type(base)=="string" and base~="" and base or type(display)=="string" and display:gsub("^%d+%.%s*","") or ""
+        name=name:lower()
+        local retired=self.leaving[name]
+        local closed=self.legacy and self.legacy[name] or retired and retired.untilTime>=now() and retired.name
+        if (notice=="YOU_CHANGED" or notice=="YOU_JOINED") and closed then
+            leave(closed)
+            return
+        end
+        for room,state in pairs(self.rooms) do
+            if name==state.name:lower() or name=="" and type(id)=="number" and id>0 and id==channelID(state.name) then
+                if state.failed then
+                    if notice=="YOU_CHANGED" or notice=="YOU_JOINED" then leave(state.name) end
+                    return
+                end
+                -- A moderation notice may describe a different channel user.
+                if notice=="BANNED" and event=="CHAT_MSG_CHANNEL_NOTICE_USER" then
+                    if not plain(who) then return end
+                    local me=ownName()
+                    if not me or me:lower()~=(ns:CanonicalName(who) or ""):lower() then return end
+                end
+                if refused[notice] then reject(state,refused[notice]);return end
+                if notice=="YOU_LEFT" then self.rooms[room]=nil;return end
+                if notice=="OWNER_CHANGED" then state.secured,state.checkAt,state.knownOwner=nil,nil,nil end
+                if notice=="THROTTLED" then state.error="WoW drosselt den Chat.";return end
+                if notice=="KICKED" and plain(who) and type(who)=="string" then
+                    local me=ownName()
+                    if me and me:lower()==(ns:CanonicalName(who) or ""):lower() then
+                        reject(state,"Du wurdest aus dem Kanal entfernt.");return
+                    end
+                end
+                self:Ready(room)
+                return
+            end
+        end
+    elseif event=="CHANNEL_ROSTER_UPDATE" or event=="CHANNEL_COUNT_UPDATE" or event=="CHANNEL_UI_UPDATE"
+        or event=="PLAYER_ENTERING_WORLD" then
+        for room in pairs(self.rooms) do self:Ready(room) end
+    end
+end
+function G:Status()
+    if not ns.Access or not ns.Access:Active() then return "Kein aktiver Verbundzugang." end
+    if locked() then return "WoW pausiert den Chat." end
+    if not JoinTemporaryChannel or not GetChannelName or not LeaveChannelByName then
+        return "Die WoW-Schnittstelle für temporäre Kanäle fehlt."
+    end
+    for _,room in ipairs({"all","group","trade"}) do
+        local state=self.rooms[room]
+        if state and state.error then return state.error end
+        if state and now()-state.at>=15 and not channelID(state.name) then
+            return "Kein Kanalbeitritt bestätigt. Bitte Zugang und freie Chatplätze prüfen."
+        end
+    end
+end

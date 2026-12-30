@@ -11,28 +11,43 @@ local function text(v,max,empty)
     return type(v)=="string" and plain(v) and #v<=(max or 256) and (empty or #ns.Trim(v)>0) and not v:find("[%c|]")
 end
 local function integer(v,min,max) return type(v)=="number" and v==v and v==math.floor(v) and v>=min and v<=max end
+local function same(a,b) return type(a)=="string" and type(b)=="string" and a:lower()==b:lower() end
+local categories={OFFICE="other",APPLICATION="local",DECISION="local",LEDGER="local",NOTICE="notices",EVENT="events",CRAFT="craft",GAME="other",GROUP="groups",REQUEST="groups",RSVP="events",POLL="polls",VOTE="polls"}
+function F:Category(kind) return (ns.RecordCategory and ns:RecordCategory(kind)) or categories[kind] end
+function F:CanUse(kind)
+    return not ns.Access or (ns.Access:Active() and ns.Access:Can(self:Category(kind)))
+end
+local function nativeGuild()
+    local guild=GetGuildInfo and GetGuildInfo("player")
+    return plain(guild) and ns:GuildName(guild) or nil
+end
 function F:Self()
     local name,realm
     if UnitFullName then name,realm=UnitFullName("player") end
     if not name and UnitName then name,realm=UnitName("player") end
-    local guild=GetGuildInfo and GetGuildInfo("player")
+    local guild
+    if ns.Access then guild=ns.Access:Active() and ns.Access:Home() or nil
+    else guild=GetGuildInfo and GetGuildInfo("player") end
     if not plain(name) or not plain(realm) or not plain(guild) then return nil end
     return name and ns:CanonicalName(realm and realm~="" and (name.."-"..realm) or name),ns:GuildName(guild)
 end
 function F:CanManage(guild)
-    local _,own=self:Self()
+    if ns.Access and (not ns.Access:Active() or not ns.Access:Can("manage")) then return false end
+    local own=nativeGuild()
     if not own or (guild and ns:GuildName(guild)~=own) then return false end
     local _,_,rank=GetGuildInfo("player")
     return plain(rank) and rank==0
 end
 function F:CanInvite(targetGuild)
-    local _,guild=self:Self();if not guild or (targetGuild and ns:GuildName(targetGuild)~=guild) then return false end
+    if ns.Access and (not ns.Access:Active() or not ns.Access:Can("invite")) then return false end
+    local guild=nativeGuild();if not guild or (targetGuild and ns:GuildName(targetGuild)~=guild) then return false end
     if CanGuildInvite then return CanGuildInvite()==true end
     if C_GuildInfo and C_GuildInfo.CanInvite then return C_GuildInfo.CanInvite()==true end
     return self:CanManage(guild)
 end
 function F:CanBook(targetGuild)
-    local _,guild=self:Self();if not guild or (targetGuild and ns:GuildName(targetGuild)~=guild) then return false end
+    if ns.Access and (not ns.Access:Active() or not ns.Access:Can("local")) then return false end
+    local guild=nativeGuild();if not guild or (targetGuild and ns:GuildName(targetGuild)~=guild) then return false end
     local _,_,rank=GetGuildInfo("player")
     return plain(rank) and type(rank)=="number" and (rank==0 or rank==1)
 end
@@ -93,10 +108,23 @@ function F:Reconfigure()
         local valid=self:Validate(r,true)
         if valid and (counts[valid.kind] or 0)<self.MAX_PER_KIND then
             valid.source=r.source=="local" and "local" or r.source=="guild" and "guild" or "reported"
-            if localKinds[valid.kind] and valid.source~="local" and (not name or valid.owner:lower()~=name:lower()) then
+            if localKinds[valid.kind] and ((ns.Access and valid.source~="local")
+                or ((ns.Access or valid.source~="local") and (not name or valid.owner:lower()~=name:lower()))) then
                 self.isolated[valid.id]=valid
             else
                 self.store[valid.id]=valid;counts[valid.kind]=(counts[valid.kind] or 0)+1
+            end
+        end
+    end
+    -- Isolation is reversible: signing back into the original character
+    -- restores its own private history without exposing it to an alt.
+    if ns.Access and name then
+        for id,r in pairs(self.isolated) do
+            local valid=self:Validate(r,true)
+            if valid and r.source=="local" and localKinds[valid.kind] and same(valid.owner,name) and not self.store[id]
+                and (counts[valid.kind] or 0)<self.MAX_PER_KIND then
+                valid.source=r.source=="local" and "local" or "reported"
+                self.store[id]=valid;self.isolated[id]=nil;counts[valid.kind]=(counts[valid.kind] or 0)+1
             end
         end
     end
@@ -104,10 +132,22 @@ function F:Reconfigure()
     self.changeSerial=(self.changeSerial or 0)+1
     return true
 end
-function F:Receive(r,source)
+function F:Receive(r,source,sender)
     if not self.started and not self:Start() then return nil,self.problem end
     local valid,err=self:Validate(r);if not valid then return nil,err end
     if source~="local" and localKinds[valid.kind] then return nil,"Bewerbungen, Entscheidungen und Kasse bleiben ausschließlich lokal." end
+    if ns.Access then
+        if not self:CanUse(valid.kind) then return nil,"Für diesen Bereich fehlt die Verbundberechtigung." end
+        local name,home=self:Self()
+        if source=="local" then
+            if not same(valid.owner,name) or not same(valid.guild,home) then return nil,"Datensatz gehört nicht zu diesem Charakter und seiner Heimat." end
+        else
+            local peer=type(sender)=="string" and ns.Access:Peer(sender)
+            if not peer or not same(valid.owner,sender) or not same(valid.guild,peer.home)
+                or not ns.Access:PeerCan(sender,self:Category(valid.kind)) then return nil,"Unbestätigte Datenquelle." end
+            if valid.kind=="OFFICE" and not ns.Access:PeerCan(sender,"manage") then return nil,"Die Quelle darf keine Ämter melden." end
+        end
+    end
     if source~="local" and ns.RecordCategory and ns.Allows then
         local category=ns:RecordCategory(valid.kind)
         if category and not ns:Allows(valid.guild,category,"receive") then return nil,"Empfang dieser Datenart ist nicht freigegeben." end
@@ -128,8 +168,9 @@ function F:AllRecords()
     local result={}
     local name=self:Self()
     for _,r in pairs(self.store or {}) do
-        local mine=r.source=="local" or (name and r.owner:lower()==name:lower())
+        local mine=(not ns.Access and r.source=="local") or (name and r.owner:lower()==name:lower())
         local visible=not localKinds[r.kind] or mine
+        if ns.Access and not self:Visible(r) then visible=false end
         local category=ns.RecordCategory and ns:RecordCategory(r.kind)
         if visible and not mine and category and ns.Allows and not ns:Allows(r.guild,category,"receive") then visible=false end
         if visible and ns:IsMemberGuild(r.guild) then result[#result+1]=ns.Copy(r) end
@@ -152,8 +193,24 @@ function F:List(kind,search)
     end
     return rows
 end
-function F:Find(id) return self.store and self.store[id] and ns.Copy(self.store[id]) end
+function F:Visible(r)
+    if not ns.Access then return true end
+    if not r or not self:CanUse(r.kind) then return false end
+    local name,home=self:Self()
+    if same(r.owner,name) then return same(r.guild,home) and (not localKinds[r.kind] or r.source=="local") end
+    if localKinds[r.kind] then return false end
+    local peer=ns.Access:Peer(r.owner)
+    local category=self:Category(r.kind)
+    return peer and same(peer.home,r.guild) and ns.Access:PeerCan(r.owner,category)
+        and (r.kind~="OFFICE" or ns.Access:PeerCan(r.owner,"manage"))
+        and (not ns.Allows or ns:Allows(r.guild,category,"receive")) or false
+end
+function F:Find(id)
+    local r=self.store and self.store[id]
+    return r and self:Visible(r) and ns.Copy(r) or nil
+end
 function F:Allowed(kind,fields,recordGuild)
+    if not self:CanUse(kind) then return nil,"Für diesen Bereich fehlt die Verbundberechtigung." end
     local name,guild=self:Self()
     if not name or not guild then return nil,"Deine Gilde gehört nicht zum Verbund." end
     if kind=="OFFICE" and not self:CanManage(recordGuild or guild) then return nil,"Ämter vergibt der native Gildenleiter der betroffenen Gilde." end

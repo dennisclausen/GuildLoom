@@ -10,6 +10,14 @@ local tabs={
     {id="groups",label="Gruppensuche",kind="GROUP"},{id="requests",label="Anfragen",kind="REQUEST"},{id="polls",label="Umfragen",kind="POLL"},
 }
 local byID={}; for _,t in ipairs(tabs) do byID[t.id]=t end
+function S:TabCategory(id)
+    id=id or self.tab
+    local kind=byID[id] and byID[id].kind
+    return kind and ns.Features:Category(kind) or (id=="map" and "roster" or id=="rooms" and "groups" or "other")
+end
+function S:AllowedTab(id)
+    return not ns.Access or (ns.Access:Active() and ns.Access:Can(self:TabCategory(id)))
+end
 local palettes={
     modern={bg={.105,.113,.121,.96},border={.02,.025,.03,1},accent={.24,.72,.95,1},text={.93,.94,.96,1},muted={.62,.65,.69,1},font="Fonts\\ARIALN.TTF"},
     classic={bg={.09,.07,.045,.98},border={.68,.51,.24,1},accent={1,.82,.36,1},text={1,.94,.81,1},muted={.72,.66,.52,1},font="Fonts\\FRIZQT__.TTF"},
@@ -70,11 +78,13 @@ function S:Message(text,isError)
     self.window.message:SetTextColor(unpack(isError and {1,.4,.32,1} or palette().accent))
 end
 function S:Action(callback,message)
+    if not self:AllowedTab() then self:Refresh();self:Message("Für diesen Bereich fehlt die Verbundberechtigung.",true);return end
     self:Message(""); local result,err=callback()
     if result==nil or result==false then self:Message(err or "Aktion nicht verfügbar.",true); return end
     self:Refresh(); self:Message(message or "Gespeichert."); return result
 end
 function S:ShowCopy(title,value)
+    if not self:AllowedTab() then self:Message("Keine Verbundberechtigung für diesen Export.",true);return end
     if value==nil then self:Message("Keine Daten für den Export vorhanden.",true); return end
     if not self.copy then
         local f=surface("Frame",self.window); self.copy=f; f:SetSize(650,500); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:EnableMouse(true)
@@ -99,6 +109,7 @@ function S:ShowCopy(title,value)
     self.copy.measure:SetFont(palette().font,12); self.copy.measure:SetText(tostring(value))
     self.copy.edit:SetText(tostring(value)); self.copy.edit:SetHeight(math.max(350,self.copy.measure:GetStringHeight()+20))
     self.copy.scroll:SetVerticalScroll(0); self.copy:Show(); self.copy:Raise()
+    self.copyCategory=self:TabCategory();self.copyRecord=self:Selection()
 end
 local definitions={
     office={fields={"Spieler (Name-Realm)","Amt / Titel"},hint="Ämter sind Verbundangaben. Vergeben darf sie nur der native Gildenmeister der eigenen Gilde."},
@@ -142,6 +153,7 @@ function S:ShowTab(id)
     self.window.hint:SetText(definition.hint); self:Message(""); self:Refresh()
 end
 function S:GetItems()
+    if not self:AllowedTab() then return {} end
     local query=self.window.search:GetText() or ""
     if self.tab=="rooms" then
         local items={}; for _,room in ipairs(ns.Activities:Rooms()) do
@@ -176,7 +188,13 @@ function S:SetActions(actions)
     for i,b in ipairs(self.window.actions) do
         local item=actions[i]; b:SetShown(item~=nil)
         if item then
-            b.label:SetText(item[1]); b.callback=item[2]; b:SetEnabled(item[3]~=false)
+            local callback=item[2];local selected=self:Selection();local tab=self.tab
+            b.label:SetText(item[1]); b.callback=function()
+                if ns.Access and (tab~=S.tab or not S:AllowedTab(tab) or (selected and selected.kind and not ns.Features:Visible(selected))) then
+                    S:Refresh();S:Message("Berechtigung oder Datenquelle ist nicht mehr gültig.",true);return
+                end
+                return callback()
+            end; b:SetEnabled(item[3]~=false)
             b.label:SetTextColor(unpack(item[3]==false and palette().muted or palette().text)); b:ClearAllPoints()
             b:SetPoint("TOPLEFT",self.window.right,"TOPLEFT",14+((i-1)%2)*140,-top-math.floor((i-1)/2)*29)
         end
@@ -196,14 +214,21 @@ function S:RefreshDetails()
     local detailKey=self.tab..":"..tostring(selected and (selected.id or selected.zone) or "")
     if detailKey~=self.detailKey then f.detailScroll:SetVerticalScroll(0); self.detailKey=detailKey end
     for _,b in ipairs(f.gameCells) do b:Hide() end
+    if not self:AllowedTab() then
+        f.detailTitle:SetText("Bereich gesperrt");f.detailText:SetText("Aktive Verbundzulassung und eine passende Berechtigung sind erforderlich.")
+        f.sharing:SetText("Keine Freigabe ohne Berechtigung");f.formScroll:Hide()
+        for _,control in ipairs(self.controls) do control.edit:SetText("") end
+        self:SetActions({});return
+    end
+    f.formScroll:SetShown(#definitions[self.tab].fields>0)
     if selected and selected.kind then self:RecordDetails(selected) end
     if self.tab=="office" then
         add("Amt vergeben",function() local v=values(); S:Action(function() return ns.Features:AssignOffice(v[1],v[2]) end,"Amt vergeben.") end,ns.Features:CanManage(guild))
     elseif self.tab=="rooms" then
         local room=selected
-        f.sharing:SetText(room and room.id=="officer" and "Nativer Offizierschat deiner eigenen Gilde" or "Öffentlicher WoW-Channel · keine Teilnehmerbeschränkung")
+        f.sharing:SetText(room and room.id=="officer" and "Nativer Offizierschat deiner eigenen Gilde" or (ns.Access and "WoW-Channel mit Verbundpasswort · WoW verwaltet Teilnehmer" or "Öffentlicher WoW-Channel · keine Teilnehmerbeschränkung"))
         f.detailTitle:SetText(room and display(room.label) or "Chatraum auswählen"); f.detailOwner:SetText("Normale WoW-Chatbedienung")
-        f.detailSource:SetText(room and room.id=="officer" and "Offizierschat: eigene Gilde" or "Sichtbarer Channel, keine Vertraulichkeitsgarantie")
+        f.detailSource:SetText(room and room.id=="officer" and "Offizierschat: eigene Gilde" or (ns.Access and "Verbundpasswort erforderlich · nativer WoW-Chat" or "Sichtbarer Channel, keine Vertraulichkeitsgarantie"))
         f.detailText:SetText(room and display(room.description) or "Wähle einen Raum links.")
         add("Raum öffnen",function() if not room then return end local v=values(); S:Action(function() return ns.Activities:OpenRoom(room.id,v[1]) end,"Chat geöffnet. Nachricht selbst mit Enter senden.") end,room~=nil)
         add("Verlauf kopieren",function()
@@ -323,6 +348,13 @@ function S:Refresh()
     local status=ns.Services and ns.Services.Status and ns.Services:Status() or "Datenaustausch wird gestartet"
     self.window.status:SetText(single(status)); self.window.status:SetTextColor(unpack(palette().muted))
     for id,b in pairs(self.window.tabs) do b.label:SetTextColor(unpack(id==self.tab and palette().accent or palette().text)) end
+    if ns.Access then
+        for id,b in pairs(self.window.tabs) do b:SetEnabled(self:AllowedTab(id)) end
+        if self.copy and (not ns.Access:Active() or not ns.Access:Can(self.copyCategory)
+            or (self.copyRecord and self.copyRecord.kind and not ns.Features:Visible(self.copyRecord))) then
+            self.copy.edit:SetText("");self.copy:Hide()
+        end
+    end
     self.items=self:GetItems() or {}
     if self.selected[self.tab]==nil and self.items[1] then self.selected[self.tab]=self.items[1].id or self.items[1].zone end
     self.maxOffset=math.max(0,#self.items-11); self.offset=math.max(0,math.min(self.offset,self.maxOffset)); local f=self.window
@@ -398,7 +430,7 @@ function S:Create()
     f:RegisterEvent("UI_SCALE_CHANGED"); f:RegisterEvent("DISPLAY_SIZE_CHANGED"); f:SetScript("OnEvent",function() screenFit(f); S:Refresh() end)
     local elapsed=0
     f:SetScript("OnUpdate",function(_,dt)
-        if S.tab=="groups" or S.tab=="requests" or S.tab=="polls" or S.tab=="events" then
+        if ns.Access or S.tab=="groups" or S.tab=="requests" or S.tab=="polls" or S.tab=="events" then
             elapsed=elapsed+dt;if elapsed>=1 then elapsed=0;S:Refresh() end
         end
     end)
