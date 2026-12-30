@@ -4,6 +4,12 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Master key setup on 1.1.0
+
+- [ ] On a disposable alliance in both styles, open **Create alliance** and **Generate in WoW**. Confirm that nothing moves before Start, with a stationary pointer or outside the pad. Cancel and check the previous entry.
+- [ ] Move in irregular loops. Apply the result and confirm it is masked. Check Show key, Ctrl+C, focus loss and Escape without recording secrets. Check that the ordinary external-key paste still works.
+- [ ] Create the alliance, join with a second account and test key rotation. Verify that generation alone never changes access and replacing an input resets any previous confirmation.
+
 ## First login on 1.0.1
 
 - [ ] Restart Forever after replacing the 1.0.0 addon folder. Confirm the gold and blue shield in the addon list and guide. Check the version on the guide header.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 – 2026-12-30
+
+- **GL-ACCESS, GL-WELCOME** – Add an optional local mouse-based generator to creation and rotation. The offline Web Crypto generator and password managers remain recommended for stronger security. Existing users keep their current keys.
+- **GL-PRIVACY, GL-UI** – Collect only after an explicit start inside the input pad. Stop on completion, timeout, cancellation, close or logout. Reveal the key only on request, re-mask it on focus loss and preserve the masked input on recoverable errors.
+
 ## 1.0.1 – 2026-12-30
 
 - **GL-WELCOME, GL-ACCESS, GL-UI, GL-SUITE** – Fix the empty first-login window on Forever build 71619. Pass explicit font flags when creating and restyling fields. Wait for the complete form before showing it. Closing an interrupted form is safe and the next open retries setup.

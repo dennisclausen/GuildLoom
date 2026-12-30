@@ -23,7 +23,11 @@ WoW saves `GuildLoomAccess` for the local account. GuildLoom selects the entry f
 
 ## Keys and private data
 
-The optional [KeyGenerator.html](../GuildLoom/KeyGenerator.html) runs locally in a browser. It uses [Web Crypto](https://developer.mozilla.org/en-US/docs/Web/API/Crypto/getRandomValues) to generate 32 random bytes and loads no external resources. A password manager that can generate 64 random hex digits also works. The clipboard may retain copied values after you close the page.
+The recommended [KeyGenerator.html](../GuildLoom/KeyGenerator.html) runs locally in a browser. It uses [Web Crypto](https://developer.mozilla.org/en-US/docs/Web/API/Crypto/getRandomValues) to generate 32 random bytes and loads no external resources. A password manager that can generate 64 random hex digits also works. The clipboard may retain copied values after you close the page.
+
+**Generate in WoW** is an opt-in alternative with lower assurance. The [Forever 71619 API](https://wowaddons.gg/forever-api) has no documented cryptographic random generator. [Mouse input](https://wowaddons.gg/forever-api/Input) and [timing](https://wowaddons.gg/forever-api/Os) can be predictable or observed. Follow [OWASP's key generation guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html#key-generation) and choose Web Crypto or a secure password manager whenever possible. Do not stream or record setup.
+
+The collector runs only on explicit start, inside the pad. It incrementally hashes samples with SHA-256, tracks 256 distinct positions and requires changes in direction on both axes. These are interaction checks. They do not measure entropy, and a 64-digit output does not establish 256 bits of security. No fallback to a timer or Lua random numbers is used. Missing input APIs stop collection. Cancellation, timeout after 90 seconds, navigation, closing the window and logout discard the pending input. The addon neither transmits nor persists the samples or raw master key. The administrator must choose **Use this key** and submit the separate form. Rotation still requires confirmation.
 
 **Keep the administrator's master key private.** It is never included in the addon or release. The WoW profile stores readable credentials. Anyone with access to that profile can copy them. Treat derived values, SavedVariables, backups and invitations as sensitive.
 
