@@ -1,0 +1,496 @@
+local ADDON, ns = ...
+
+-- Wire v1: H=guild,version,gateway,Q|A;
+-- B/E=guild,id,count,reporter,generatedServerTime;
+-- R=guild,id,index,name,level,class,zone,status. A snapshot is committed only
+-- after all rows and its matching end frame have arrived. No Lua is evaluated.
+local T = { peers = {}, candidates = {}, guildPeers = {}, pending = {}, seen = {}, queue = {}, probes = {}, inbound = {} }
+ns.Transport = T
+
+local MAX_PEERS, MAX_DISCOVERY, MAX_CONTACTS = 24, 48, 16
+local MAX_ROWS, MAX_PENDING, MAX_QUEUED, MAX_BATCHES = 1000, 12, 4096, 24
+local PEER_TTL, TRANSFER_TTL, SNAPSHOT_INTERVAL = 150, 240, 60
+local function now() return GetTime and GetTime() or 0 end
+local function secret(value) return issecretvalue and issecretvalue(value) end
+local function plain(value) return not secret(value) end
+local function count(t) local n = 0; for _ in pairs(t) do n = n + 1 end; return n end
+local function integer(value, minimum, maximum)
+    local n = tonumber(value)
+    if not n or n ~= math.floor(n) or n < minimum or n > maximum then return nil end
+    return n
+end
+local function ownName()
+    local name, realm
+    if UnitFullName then name, realm = UnitFullName("player") end
+    if not name and UnitName then name, realm = UnitName("player") end
+    if not name or not plain(name) then return nil end
+    if not plain(realm) then return nil end
+    if realm and realm ~= "" then return ns:CanonicalName(name .. "-" .. realm) end
+    return ns:CanonicalName(name)
+end
+local function ownGuild()
+    if not GetGuildInfo then return nil end
+    local guild = GetGuildInfo("player")
+    if guild and plain(guild) and ns:IsMemberGuild(guild) then return ns:GuildName(guild) end
+end
+local function blocked()
+    if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then return true end
+    if C_RestrictedActions and C_RestrictedActions.IsAddOnRestrictionActive and Enum and Enum.AddOnRestrictionType and Enum.AddOnRestrictionType.Chat then
+        return C_RestrictedActions.IsAddOnRestrictionActive(Enum.AddOnRestrictionType.Chat) == true
+    end
+    return false
+end
+local function normalize(value)
+    if type(value) ~= "string" or not plain(value) or #value > 120 then return nil end
+    return ns:CanonicalName(value)
+end
+local function connectedChannel()
+    if not ns.db or not GetChannelName then return nil end
+    local id = GetChannelName(ns.db.channel)
+    if type(id) == "number" and id > 0 then T.lastChannelID = id; return id end
+end
+local function configured(name)
+    for i, contact in ipairs(ns.db.contacts or {}) do
+        if i > MAX_CONTACTS then break end
+        local full = normalize(contact)
+        if full and full:lower() == name:lower() then return true end
+    end
+    return false
+end
+
+function T:IsReporter()
+    local selfName, stamp = ownName(), now()
+    if not selfName then return false end
+    local best = selfName
+    local gateway = next(self.peers) ~= nil
+    for name, peer in pairs(self.guildPeers) do
+        if stamp - peer.last <= PEER_TTL and peer.gateway and (not gateway or name < best) then
+            best, gateway = name, true
+        end
+    end
+    return best == selfName
+end
+
+function T:QueuePackets(packets, channel, target, key)
+    if #packets == 0 then return false end
+    for _, batch in ipairs(self.queue) do if key and batch.key == key then return false end end
+    if #self.queue >= MAX_BATCHES or (self.queuedFrames or 0) + #packets > MAX_QUEUED then
+        self.problem = "Synchronisationswarteschlange voll; spaeter erneut versuchen"
+        return false
+    end
+    self.queue[#self.queue + 1] = { packets = packets, channel = channel, target = target, key = key, index = 1, retries = 0, created = now() }
+    self.queuedFrames = (self.queuedFrames or 0) + #packets
+    return true
+end
+
+function T:Queue(kind, fields, channel, target, key)
+    local packet, err = ns.Protocol.Encode(ns.db.network, kind, fields)
+    if not packet then self.problem = "Protokoll: " .. tostring(err); return false end
+    return self:QueuePackets({ packet }, channel, target, key)
+end
+
+function T:Hello(target, reply)
+    local guild = ownGuild()
+    if not guild or not ns.db.shareRoster then return end
+    local stamp = now()
+    if target then
+        target = normalize(target)
+        local selfName = ownName()
+        if not target or (selfName and target:lower() == selfName:lower()) then return end
+        if not reply and stamp - (self.probes[target] or -1000) < 60 then return end
+    end
+    local queued = self:Queue("H", { guild, ns.VERSION, next(self.peers) and "1" or "0", reply and "A" or "Q" }, target and "WHISPER" or "GUILD", target, "hello:" .. (target or "guild"))
+    if queued and target then self.probes[target] = stamp end
+end
+
+function T:DropBatch(index)
+    local batch = table.remove(self.queue, index)
+    if batch then self.queuedFrames = math.max(0, (self.queuedFrames or 0) - (#batch.packets - batch.index + 1)) end
+end
+
+function T:Pump(stamp)
+    if blocked() or stamp < (self.nextSend or 0) or not self.queue[1] then return end
+    if not C_ChatInfo or not C_ChatInfo.SendAddonMessage then self.problem = "Addon-Kommunikation fehlt"; return end
+    local batch = self.queue[1]
+    if stamp - batch.created > TRANSFER_TTL then self:DropBatch(1); self.problem = "Synchronisation abgelaufen"; return end
+    if batch.channel == "GUILD" and not ownGuild() then self:DropBatch(1); return end
+    local ok, result = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, batch.packets[batch.index], batch.channel, batch.target)
+    self.nextSend = stamp + 0.125
+    if ok and (result == 0 or result == true) then
+        batch.index, batch.retries = batch.index + 1, 0
+        self.queuedFrames = math.max(0, self.queuedFrames - 1)
+        if batch.index > #batch.packets then table.remove(self.queue, 1) end
+        self.problem = nil
+    elseif ok and (result == 3 or result == 8 or result == 11) then
+        -- Results are enum values, not booleans. A throttle never commits a row.
+        self.nextSend = stamp + (result == 11 and 3 or 1.5)
+        self.problem = result == 11 and "WoW pausiert die Addon-Kommunikation" or "WoW drosselt die Synchronisation"
+    else
+        self.problem = "Senden fehlgeschlagen (" .. tostring(ok and result or "API") .. ")"
+        self:DropBatch(1)
+        if batch.target and result == 12 then self.peers[batch.target] = nil end
+    end
+end
+
+function T:ScanRoster()
+    local guild = ownGuild()
+    if not guild or not GetNumGuildMembers or not GetGuildRosterInfo then return false end
+    local total = GetNumGuildMembers()
+    if not plain(total) or not integer(total, 0, MAX_ROWS) then return false end
+    -- Zero immediately after login can mean an unpopulated cache. Only accept it
+    -- after a roster-update event, so an unknown guild is not reported as empty.
+    if total == 0 and not self.rosterReceived then return false end
+    local rows = {}
+    for i = 1, total do
+        local name, _, _, level, _, zone, _, _, online, status, class = GetGuildRosterInfo(i)
+        if name and plain(name) and plain(online) and online then
+            name = normalize(name)
+            if not name or not plain(level) or not plain(zone) or not plain(class) or not plain(status) then return false end
+            rows[#rows + 1] = { name = name, level = level or 0, class = class or "UNKNOWN", zone = zone or "", status = status == 1 and "AFK" or status == 2 and "DND" or "ONLINE" }
+        elseif not name then
+            return false -- A partial cache is never a full snapshot.
+        end
+    end
+    local stamp = now()
+    if not ns.Model:Replace(guild, rows, ownName(), stamp, "local") then return false end
+    self.localRows, self.localGuild, self.lastScan = rows, guild, stamp
+    return true
+end
+
+function T:MakeSnapshot(guild, rows, reporter, id)
+    self.sequence = (self.sequence or 0) + 1
+    id = id or ((self.session or "0") .. ":" .. self.sequence)
+    if not GetServerTime then self.problem = "Serverzeit fuer Rosteraustausch fehlt"; return end
+    local generated = GetServerTime() - math.max(0, math.floor(now() - (self.lastScan or now())))
+    local packets = {}
+    local function add(kind, fields)
+        local packet, err = ns.Protocol.Encode(ns.db.network, kind, fields)
+        if not packet then self.problem = "Roster zu gross fuer Protokoll: " .. tostring(err); return false end
+        packets[#packets + 1] = packet
+        return true
+    end
+    if not add("B", { guild, id, tostring(#rows), reporter, tostring(generated) }) then return end
+    for i, row in ipairs(rows) do
+        if not add("R", { guild, id, tostring(i), row.name, tostring(row.level), row.class, row.zone, row.status }) then return end
+    end
+    if not add("E", { guild, id, tostring(#rows), reporter, tostring(generated) }) then return end
+    return packets, id
+end
+
+function T:Publish(force, target)
+    if not ns.db.shareRoster or not ownGuild() or blocked() then return end
+    if not force and not self:IsReporter() then return end
+    if not self.localRows or now() - (self.lastScan or 0) > 40 then self:ScanRoster() end
+    if not self.localRows or now() - (self.lastScan or 0) > 40 or self.localGuild ~= ownGuild() then
+        self.problem = "Lokaler Gildenroster noch nicht verfuegbar"
+        return
+    end
+    local reporter = ownName()
+    if not reporter then return end
+    local packets = self:MakeSnapshot(self.localGuild, self.localRows, reporter)
+    if not packets then return end
+    local destinations = {}
+    for name, peer in pairs(self.peers) do
+        if (not target or target == name) and now() - peer.last <= PEER_TTL and peer.guild ~= self.localGuild then
+            local previous = destinations[peer.guild]
+            if not previous or (configured(name) and not configured(previous)) or (configured(name) == configured(previous) and name < previous) then destinations[peer.guild] = name end
+        end
+    end
+    for guild, name in pairs(destinations) do self:QueuePackets(packets, "WHISPER", name, "snapshot:" .. self.localGuild .. ":" .. guild) end
+end
+
+function T:ChannelMembers(request)
+    if not ns.db.shareRoster or blocked() or not connectedChannel() or not GetNumDisplayChannels or not GetChannelDisplayInfo then return end
+    local total = GetNumDisplayChannels()
+    if not integer(total, 0, 200) then return end
+    for displayIndex = 1, total do
+        local name, header, _, channelID, members, active = GetChannelDisplayInfo(displayIndex)
+        if name and plain(name) and not header and channelID == connectedChannel() then
+            self.displayIndex = displayIndex
+            if (request or self.requestedDisplay ~= displayIndex) and SetSelectedDisplayChannel then
+                SetSelectedDisplayChannel(displayIndex)
+                self.requestedDisplay = displayIndex
+            end
+            if active ~= false and C_ChatInfo and C_ChatInfo.GetChannelRosterInfo then
+                for i = 1, math.min(tonumber(members) or 0, MAX_DISCOVERY) do
+                    local member = C_ChatInfo.GetChannelRosterInfo(displayIndex, i)
+                    member = normalize(member)
+                    if member and member ~= ownName() and (self.candidates[member] or count(self.candidates) < MAX_DISCOVERY) then
+                        self.candidates[member] = now()
+                        self:Hello(member)
+                    end
+                end
+            end
+            return
+        end
+    end
+end
+
+function T:Discover(request)
+    if not ns.db.shareRoster or blocked() then return end
+    for i, contact in ipairs(ns.db.contacts or {}) do
+        if i > MAX_CONTACTS then break end
+        self:Hello(contact)
+    end
+    self:ChannelMembers(request)
+end
+
+function T:JoinChannel()
+    if connectedChannel() then
+        if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddChannel then DEFAULT_CHAT_FRAME:AddChannel(ns.db.channel) end
+        return true
+    end
+    if now() - (self.lastJoin or -100) < 30 then return false end
+    self.lastJoin = now()
+    if JoinPermanentChannel then
+        local frameID = DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.GetID and DEFAULT_CHAT_FRAME:GetID() or 1
+        local ok = pcall(JoinPermanentChannel, ns.db.channel, "", frameID, 1)
+        if not ok then self.problem = "Chatkanal konnte nicht verbunden werden" end
+        return ok
+    end
+    self.problem = "Chatkanal-API fehlt"
+    return false
+end
+
+function T:Connect()
+    if not self.started then self:Start() end
+    self:JoinChannel()
+    self:RequestRefresh()
+    self:Discover(true)
+    self:Hello()
+    self.discoveryUntil = now() + 10
+    ns:Changed()
+end
+
+function T:RequestRefresh()
+    local stamp = now()
+    if stamp - (self.lastRequest or -100) < 10 then return false end
+    self.lastRequest = stamp
+    if ownGuild() and C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() end
+    self:ScanRoster()
+    self:Discover(false)
+    self:Publish()
+    return true
+end
+
+function T:OpenChat(text)
+    local id = connectedChannel()
+    if not id then
+        self:Connect()
+        ns:Print("Chatkanal wird verbunden. /bund danach erneut aufrufen.")
+        return false
+    end
+    local initial = "/" .. id .. " " .. (text or "")
+    if ChatFrameUtil and ChatFrameUtil.OpenChat then
+        ChatFrameUtil.OpenChat(initial, DEFAULT_CHAT_FRAME)
+    elseif ChatFrame_OpenChat then
+        ChatFrame_OpenChat(initial, DEFAULT_CHAT_FRAME)
+    else ns:Print("Die native Chateingabe ist nicht verfuegbar."); return false end
+    -- The user's Enter key sends through Blizzard's native edit box. No chat
+    -- message, hidden or visible, is sent by this method or by a timer.
+    return true
+end
+
+function T:AcceptRate(sender, stamp)
+    local rate = self.inbound[sender]
+    if not rate or stamp - rate.start >= 1 then
+        if not rate and count(self.inbound) >= 96 then return false end
+        rate = { start = stamp, n = 0 }; self.inbound[sender] = rate
+    end
+    rate.n = rate.n + 1
+    return rate.n <= 48
+end
+
+function T:Receive(packet, distribution, rawSender)
+    if not ns.db.shareRoster or blocked() or not plain(packet) or not plain(rawSender) then return end
+    if distribution ~= "GUILD" and distribution ~= "WHISPER" then return end
+    local sender, guild, stamp = normalize(rawSender), ownGuild(), now()
+    if not sender or not guild or sender == ownName() or not self:AcceptRate(sender, stamp) then return end
+    local message = ns.Protocol.Decode(packet)
+    if not message or message.network ~= ns.db.network then return end
+    local fields, kind = message.fields, message.kind
+    local sourceGuild = fields[1]
+    if not ns:IsMemberGuild(sourceGuild) then return end
+    sourceGuild = ns:GuildName(sourceGuild)
+    if kind == "H" then
+        if #fields ~= 4 or (fields[3] ~= "0" and fields[3] ~= "1") or (fields[4] ~= "Q" and fields[4] ~= "A") then return end
+        if distribution == "GUILD" then
+            if sourceGuild == guild and (self.guildPeers[sender] or count(self.guildPeers) < 96) then self.guildPeers[sender] = { last = stamp, gateway = fields[3] == "1" } end
+        elseif sourceGuild ~= guild and (configured(sender) or (self.candidates[sender] and stamp - self.candidates[sender] <= PEER_TTL) or self.peers[sender]) then
+            if not self.peers[sender] and count(self.peers) >= MAX_PEERS then return end
+            local isNew = not self.peers[sender]
+            self.peers[sender] = { guild = sourceGuild, last = stamp, version = fields[2] }
+            if fields[4] == "Q" then
+                self:Hello(sender, true)
+                -- A configured endpoint can be a non-reporter. Answer its
+                -- explicit refresh request even if another gateway is elected.
+                self:Publish(true, sender)
+            end
+            if isNew then self:Hello(); self:Publish() end
+            ns:Changed()
+        end
+        return
+    end
+    local peer = self.peers[sender]
+    if distribution == "WHISPER" and (not peer or peer.guild ~= sourceGuild or stamp - peer.last > PEER_TTL) then return end
+    if distribution == "GUILD" and sourceGuild == guild then return end
+    if peer then peer.last = stamp end
+    local id = fields[2]
+    if type(id) ~= "string" or #id == 0 or #id > 48 then return end
+    local key = sender .. "\031" .. sourceGuild .. "\031" .. id
+    if kind == "B" then
+        if #fields ~= 5 or not GetServerTime then return end
+        local rows, reporter = integer(fields[3], 0, MAX_ROWS), normalize(fields[4])
+        local generated = integer(fields[5], 1, 4294967295)
+        if not rows or not reporter or (distribution == "WHISPER" and reporter ~= sender) then return end
+        local epoch = GetServerTime()
+        if not generated or generated > epoch + 5 or epoch - generated >= 180 then return end
+        local seenKey = reporter .. "\031" .. sourceGuild .. "\031" .. id
+        if self.seen[seenKey] then return end
+        if not self.pending[key] and count(self.pending) >= MAX_PENDING then return end
+        local perSender = 0
+        for _, pending in pairs(self.pending) do if pending.sender == sender then perSender = perSender + 1 end end
+        if perSender >= 2 and not self.pending[key] then return end
+        self.pending[key] = { sender = sender, guild = sourceGuild, id = id, reporter = reporter, generated = generated, expected = rows, rows = {}, received = 0, started = stamp, packets = { packet }, seenKey = seenKey, distribution = distribution }
+    elseif kind == "R" then
+        local pending = self.pending[key]
+        if not pending or #fields ~= 8 then return end
+        local index, level = integer(fields[3], 1, pending.expected), integer(fields[5], 1, 255)
+        local name = normalize(fields[4])
+        if not index or not level or not name or #fields[6] > 24 or #fields[7] > 160 then self.pending[key] = nil; return end
+        if fields[8] ~= "ONLINE" and fields[8] ~= "AFK" and fields[8] ~= "DND" then self.pending[key] = nil; return end
+        if pending.rows[index] then return end
+        pending.rows[index] = { name = name, level = level, class = fields[6], zone = fields[7], status = fields[8] }
+        pending.received = pending.received + 1
+        pending.packets[#pending.packets + 1] = packet
+    elseif kind == "E" then
+        local pending = self.pending[key]
+        if not pending then return end
+        self.pending[key] = nil
+        if #fields ~= 5 or integer(fields[3], 0, MAX_ROWS) ~= pending.expected or normalize(fields[4]) ~= pending.reporter or pending.received ~= pending.expected or tonumber(fields[5]) ~= pending.generated or not GetServerTime then return end
+        if stamp - pending.started > TRANSFER_TTL or self.seen[pending.seenKey] then return end
+        local age = GetServerTime() - pending.generated
+        if age < -5 or age >= 180 then return end
+        age = math.max(0, age)
+        for i = 1, pending.expected do if not pending.rows[i] then return end end
+        if not ns.Model:Replace(pending.guild, pending.rows, pending.reporter, stamp - age, "remote") then return end
+        if count(self.seen) >= 512 then
+            local oldestKey, oldestTime
+            for seenKey, time in pairs(self.seen) do if not oldestTime or time < oldestTime then oldestKey, oldestTime = seenKey, time end end
+            if oldestKey then self.seen[oldestKey] = nil end
+        end
+        self.seen[pending.seenKey] = stamp
+        if distribution == "WHISPER" then
+            pending.packets[#pending.packets + 1] = packet
+            self:QueuePackets(pending.packets, "GUILD", nil, "relay:" .. pending.seenKey)
+        end
+    end
+end
+
+function T:Tick()
+    if not self.started or not ns.db then return end
+    local stamp = now()
+    self:Pump(stamp)
+    if stamp < (self.nextMaintenance or 0) then return end
+    self.nextMaintenance = stamp + 1
+    for name, peer in pairs(self.peers) do if stamp - peer.last > PEER_TTL then self.peers[name] = nil end end
+    for name, peer in pairs(self.guildPeers) do if stamp - peer.last > PEER_TTL then self.guildPeers[name] = nil end end
+    for name, time in pairs(self.candidates) do if stamp - time > PEER_TTL then self.candidates[name] = nil end end
+    for name, time in pairs(self.probes) do if stamp - time > 300 then self.probes[name] = nil end end
+    for name, rate in pairs(self.inbound) do if stamp - rate.start > 60 then self.inbound[name] = nil end end
+    for key, pending in pairs(self.pending) do if stamp - pending.started > TRANSFER_TTL then self.pending[key] = nil end end
+    for key, time in pairs(self.seen) do if stamp - time > 300 then self.seen[key] = nil end end
+    ns.Model:Expire(stamp)
+    if not blocked() then
+        if not connectedChannel() then self:JoinChannel() end
+        if stamp >= (self.nextRoster or 0) then self.nextRoster = stamp + 30; self:RequestRefresh() end
+        if stamp >= (self.nextHello or 0) then self.nextHello = stamp + 45; self:Hello(); self:Discover(false) end
+        if stamp >= (self.nextPublish or 0) then self.nextPublish = stamp + SNAPSHOT_INTERVAL; self:Publish() end
+        if self.discoveryUntil and stamp < self.discoveryUntil then self:ChannelMembers(false) end
+    end
+end
+
+function T:Start()
+    if self.started then return end
+    self.started = true
+    self.session = tostring(math.floor(now() * 1000)) .. ":" .. tostring(math.random(1000, 9999))
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
+        local ok, result = pcall(C_ChatInfo.RegisterAddonMessagePrefix, ns.PREFIX)
+        if not ok or (result ~= 0 and result ~= true) then self.problem = "Addon-Praefix konnte nicht registriert werden" end
+    end
+    self:JoinChannel()
+    self.discoveryUntil = now() + 10
+    if C_Timer and C_Timer.NewTicker then
+        self.ticker = C_Timer.NewTicker(0.125, function() T:Tick() end)
+    else
+        self.frame = self.frame or CreateFrame("Frame")
+        self.frame:SetScript("OnUpdate", function() T:Tick() end)
+    end
+    self:RequestRefresh()
+    self:Hello()
+end
+
+function T:Reconfigure(old)
+    if old and old.channel ~= ns.db.channel and LeaveChannelByName then LeaveChannelByName(old.channel) end
+    self.peers, self.candidates, self.guildPeers, self.pending, self.seen = {}, {}, {}, {}, {}
+    self.queue, self.probes, self.inbound, self.queuedFrames = {}, {}, {}, 0
+    self.localRows, self.localGuild, self.rosterReceived = nil, nil, nil
+    self.lastRequest, self.nextRoster, self.nextHello, self.nextPublish = nil, 0, 0, 0
+    self.lastJoin, self.lastChannelID, self.requestedDisplay = nil, nil, nil
+    self:JoinChannel()
+    if self.started then self:Connect() end
+end
+
+function T:OnEvent(event, ...)
+    if not self.started or not ns.db then return end
+    if event == "CHAT_MSG_ADDON" then
+        local prefix, packet, distribution, sender = ...
+        if plain(prefix) and prefix == ns.PREFIX then self:Receive(packet, distribution, sender) end
+    elseif event == "GUILD_ROSTER_UPDATE" then
+        self.rosterReceived = true
+        self:ScanRoster()
+    elseif event == "PLAYER_GUILD_UPDATE" then
+        local unit = ...
+        if unit and unit ~= "player" then return end
+        ns.Model:Reset()
+        self:Reconfigure()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        self:JoinChannel(); self:RequestRefresh()
+    elseif event == "CHANNEL_ROSTER_UPDATE" or event == "CHANNEL_COUNT_UPDATE" or event == "CHANNEL_UI_UPDATE" then
+        if self.discoveryUntil and now() < self.discoveryUntil then self:ChannelMembers(false) end
+    elseif event == "CHAT_MSG_CHANNEL" or event == "CHAT_MSG_CHANNEL_JOIN" then
+        if blocked() then return end
+        local _, sender, _, _, _, _, _, channelID = ...
+        local id = connectedChannel()
+        if id and plain(channelID) and channelID == id then
+            sender = normalize(sender)
+            if sender and count(self.candidates) < MAX_DISCOVERY then self.candidates[sender] = now(); self:Hello(sender) end
+        end
+    elseif event == "CHAT_MSG_CHANNEL_NOTICE" then
+        if blocked() then return end
+        local notice, _, _, channelName, _, _, _, channelID = ...
+        local id = connectedChannel() or self.lastChannelID
+        if id and plain(channelID) and channelID == id and plain(notice) then
+            if notice == "YOU_CHANGED" then
+                if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddChannel then DEFAULT_CHAT_FRAME:AddChannel(ns.db.channel) end
+                self.discoveryUntil = now() + 10
+            elseif notice == "YOU_LEFT" then
+                self.lastChannelID, self.requestedDisplay = nil, nil
+                self.problem = "Chatkanal getrennt; erneuter Verbindungsversuch folgt"
+            end
+        end
+    elseif event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED" or event == "PLAYER_LEVEL_UP" or event == "PLAYER_FLAGS_CHANGED" then
+        self.nextRoster = math.min(self.nextRoster or 0, now() + 1)
+    end
+end
+
+function T:Status()
+    if not self.started then return "Noch nicht verbunden" end
+    local channel = connectedChannel() and "Chat verbunden" or "Chatkanal nicht verbunden"
+    if not ns.db.shareRoster then return channel .. " · Rosteraustausch deaktiviert" end
+    if not ownGuild() then return channel .. " · eigene Gilde nicht im Verbund" end
+    if blocked() then return channel .. " · Synchronisation durch WoW pausiert" end
+    local detail = self.problem and (" · " .. self.problem) or ""
+    local queued = (self.queuedFrames or 0) > 0 and (" · " .. self.queuedFrames .. " Pakete ausstehend") or ""
+    return channel .. " · " .. count(self.peers) .. " Partner" .. detail .. queued
+end

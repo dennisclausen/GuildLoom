@@ -1,0 +1,72 @@
+# Client-Abnahme
+
+**Status: nicht durchgeführt.** Diese Liste ist ein Prüfauftrag, kein Testprotokoll mit bestandenen Ergebnissen. Offline-Tests können die tatsächlich verfügbaren APIs, Chat-Zustellung, Secret Values, Taint, Fraktionsgrenzen und die Darstellung im Forever-Client nicht bestätigen.
+
+Zielstand: Forever 1.60.1, Build 71619, Interface 16001. Vor dem Test die tatsächliche Ausgabe von `GetBuildInfo()` notieren. Realm und Fraktion beider Startgilden sind noch unbestätigt.
+
+## Vorbereitung
+
+- Zwei reale Clients mit verschiedenen Accounts, einer in `stories`, einer in `ZDF Fernsehgarten`; zuerst gleiche Fraktion und gleicher Realm.
+- Auf beiden Clients denselben GuildLoom-Build und identische Verbundkennung, Gildenliste und Channel konfigurieren.
+- Je Gilde mindestens ein weiteres Mitglied ohne GuildLoom online haben, damit die Weitergabe des lokalen Rosters überprüft wird.
+- Lua-Fehler sichtbar machen, etwa über die clientseitige Script-Fehler-Einstellung; genaue Fehlermeldungen samt Stacktrace notieren.
+- Erst mit deaktivierten übrigen Addons prüfen. Anschließend die tatsächlich verwendete UI-Konfiguration zusätzlich prüfen.
+
+## Laden und Konfiguration
+
+- [ ] Keine Lua-Fehler bei Login, Logout und `/reload`.
+- [ ] SavedVariables und HUD-Position bleiben nach Reload und vollständigem Neustart erhalten.
+- [ ] Änderungen von Label, Channel, Kennung, Gildenliste, Kontakten und Roster-Freigabe funktionieren.
+- [ ] Ungültige Eingaben zeigen eine verständliche Meldung; die vorherige gültige Konfiguration bleibt aktiv.
+- [ ] Wechsel zu einer anderen Gilde oder zu einer anderen Verbundkonfiguration entfernt alte fremde Daten und ausstehende Transfers.
+
+## Nativer gemeinsamer Chat
+
+- [ ] `/guildloom connect` tritt dem erwarteten Channel bei.
+- [ ] `/bund` öffnet das native Eingabefeld für den aktuellen Channel.
+- [ ] `/bund Test` füllt es vor; die Nachricht wird erst nach Enter gesendet.
+- [ ] Beide Clients empfangen die Nachricht genau einmal, in beiden Richtungen.
+- [ ] Item-/Quest-/Spielerlinks funktionieren wie im normalen WoW-Chat; Flüstern und Antworten funktionieren weiter.
+- [ ] `/g` bleibt beim normalen Gildenchat; nichts wird unaufgefordert gespiegelt.
+- [ ] Ein Nicht-Addon-Nutzer kann am gemeinsamen normalen Channel teilnehmen.
+- [ ] Channel verlassen und erneut verbinden; nach wechselnder Channel-Nummer trifft `/bund` weiterhin den richtigen Channel.
+- [ ] Hintergrundaktualisierung und Timer erzeugen keine sichtbaren Protokollzeilen oder automatisch getippten Nachrichten im Channel.
+
+## Gemeinsamer Roster
+
+- [ ] Beide Gilden erscheinen mit den tatsächlich online befindlichen Namen, Stufen, Klassen und Gebieten.
+- [ ] Die zusätzlichen Mitglieder ohne Addon erscheinen durch den Reporter ihrer Gilde.
+- [ ] Gilden mit unbekanntem Zustand werden von einer frischen Meldung mit tatsächlich null Online-Mitgliedern unterschieden.
+- [ ] Gebiet wechseln, Stufe erhöhen sowie AFK/DND setzen und löschen; Änderungen kommen an.
+- [ ] Logout eines Mitglieds entfernt es nach einer neuen vollständigen Meldung; abgebrochene Transfers erzeugen keine halbe Liste.
+- [ ] Ein Reporter loggt aus, ein anderer Addon-Nutzer derselben Gilde übernimmt nach der vorgesehenen Wahl-/Aktualisierungszeit.
+- [ ] Alle Addon-Nutzer einer Gilde loggen aus: deren Daten werden nach spätestens 180 Sekunden als nicht frisch behandelt und nicht als aktuelle Online-Namen gezählt.
+- [ ] Zehn Reloads/erneute Verbindungen erzeugen keine doppelten Charaktere, Nachrichten oder ungebremsten Paketschleifen.
+- [ ] Automatische Erkennung im gemeinsamen Channel testen. Danach ohne erfolgreiche Erkennung mit gegenseitig auf beiden Seiten konfigurierten Kontakten `Name-Realm` verbinden.
+- [ ] Unerreichbarer/offline Kontakt führt zu nachvollziehbarem Status; normale private Nachrichten und deren Fehlermeldungen bleiben bedienbar.
+- [ ] Empfang von Clients mit anderer Verbundkennung oder nicht konfigurierter Gilde verändert die Liste nicht.
+- [ ] Charaktere mit Forever-Nachnamen/Leerzeichen und Realm-Anhang bleiben eindeutig und lassen sich korrekt anflüstern.
+
+## HUD und beide Stile
+
+- [ ] HUD zeigt Online-Zahl und plausiblen Verbindungszustand.
+- [ ] Hover zeigt Namen, Stufe und Gebiet; längere Listen bleiben lesbar und verschwinden sauber beim Verlassen.
+- [ ] Linksklick öffnet das Verbundfenster, Rechtsklick Einstellungen; Escape schließt das Fenster.
+- [ ] Drag funktioniert nur entsperrt; Sperre, Skalierung, Sichtbarkeit und Positionsreset funktionieren.
+- [ ] Classic und Modern wirken konsistent in HUD, Fenster und Einstellungen.
+- [ ] Bei 100 %, 80 % und der tatsächlich genutzten UI-Skalierung prüfen: keine abgeschnittenen Texte, Modern-Ränder bleiben scharf.
+- [ ] Suche nach Name/Gilde/Gebiet, Gildenfilter und Scrollen bei mehr Einträgen als sichtbaren Zeilen prüfen.
+- [ ] Spieleraktion öffnet den richtigen Flüsterempfänger. Lange Namen und unbekannte Gebietswerte verursachen keinen Fehler.
+
+## Forever-Beschränkungen und Belastung
+
+- [ ] Beide Clients zunächst in der offenen Welt, danach einer und beide in Instanzen testen. Einschränkungen müssen erkennbar sein; nichts darf fälschlich als zugestellt gelten.
+- [ ] Kampf betreten/verlassen und währenddessen HUD/Fenster/Chat benutzen; keine Taint-/Blocked-Action-Fehler.
+- [ ] Bei verfügbarer Chat-Sperre/Secret-Value-Situation prüfen: keine Vergleichs-/Stringfehler und keine Umgehungsversuche.
+- [ ] Mit realistischer Mitgliederzahl prüfen: begrenzter Hintergrundverkehr, UI bleibt flüssig, keine unbeschränkte Warteschlange.
+- [ ] Abweichende Realms/Fraktionen nur in einem zusätzlichen Test bewerten und Ergebnis dokumentieren; keine Unterstützung aus dem Test auf gleicher Fraktion/Realm ableiten.
+- [ ] Mit der tatsächlich genutzten modernen UI und Classic-UI-Addons nachprüfen, insbesondere Chat-Overrides, UI-Skalierung und Settings.
+
+## Ergebnisprotokoll
+
+Pro Lauf festhalten: Datum, Addon-Commit/Version, Client-Build, Realm/Fraktion beider Clients, aktivierte andere Addons, beobachtete Verzögerungen, bestandene Punkte und genaue Fehlermeldungen. Fehlerfälle bleiben offen, bis sie erneut mit beiden realen Clients geprüft wurden. Keine privaten Charakterlisten oder Zugangsdaten ohne Zustimmung in öffentliche Issues übernehmen.

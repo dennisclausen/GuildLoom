@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: GuildLoom
+## Notes: Gemeinsamer Gildenchat, Online-Übersicht und Hover-HUD für Gildenverbünde.
+## Author: Dennis Clausen
+## Version: 0.1.0
+## SavedVariables: GuildLoomDB, GuildLoomRecovery
+## X-Category: Guild
+## X-Target-Build: 71619
+
+Core.lua
+Protocol.lua
+Model.lua
+Transport.lua
+UI.lua
+Bootstrap.lua
