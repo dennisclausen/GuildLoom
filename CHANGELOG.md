@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 – Unreleased
+## 0.5.0 – 2026-12-30
 
 - **GL-UI, GL-SUITE, GL-KEY** – English is the default language for the roster, hover HUD, settings, access wizard, alliance hub, chat messages and key binding. German clients (`deDE`) use German automatically in Classic and Modern. Missing translations fall back to English.
 - **GL-TOOLS** – Added `/loom`, `/loomgroup` and `/loomtrade`. Use `/guildloom access` for membership. The original German aliases work on all clients. The offline helper is now `KeyGenerator.html`. Project documentation and developer guidance are in English.
