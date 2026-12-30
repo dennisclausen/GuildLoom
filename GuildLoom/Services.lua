@@ -32,10 +32,7 @@ end
 local function own()
     local name, guild
     if ns.Features and ns.Features.Self then name,guild=ns.Features:Self() end
-    if not name and UnitFullName then
-        local n,r=UnitFullName("player")
-        if not secret(n) and not secret(r) and n then name=ns:CanonicalName(r and r~="" and (n.."-"..r) or n) end
-    end
+    if not name then name=ns:PlayerName() end
     if ns.Access then guild=ns.Access:Active() and ns.Access:Home() or nil
     elseif not guild and GetGuildInfo then guild=GetGuildInfo("player") end
     if secret(guild) or not ns:IsMemberGuild(guild) then return name,nil end

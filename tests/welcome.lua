@@ -99,6 +99,17 @@ do
     check(not contains(saved,draft),"logging out never saves a pending invitation field")
 end
 
+do
+    local c=login("Preview Logout","stories",nil,nil,true,"enUS")
+    choose(c,"create")
+    local form=advance(c,"create")
+    local key=c.ns.Crypto.SHA256("temporary logout test")
+    form.master:SetText(key);press(c,form.showKey)
+    local saved=c:logout()
+    check(form.master:GetText()=="" and not shown(form.preview) and form.preview:GetText()=="" and not contains(saved,key),
+        "logout clears the revealed key and the original without persisting either field")
+end
+
 local owner=login("Welcome Leader","stories",nil,nil,true,"enUS")
 local master=owner.ns.Crypto.SHA256("offline welcome wizard test")
 local invitation
@@ -108,8 +119,9 @@ do
     check(form.master.password and form.name:GetText()==owner.ns.db.label
         and form.guilds:GetText()==table.concat(owner.ns.db.guilds,"\n"),"creator sees the preset and a masked key field")
     form.master:SetText(master)
+    press(owner,form.showKey)
     press(owner,w.back)
-    check(w.step=="options" and form.master:GetText()=="" and not owner.ns.Access:Active(),
+    check(w.step=="options" and form.master:GetText()=="" and not shown(form.preview) and form.preview:GetText()=="" and not owner.ns.Access:Active(),
         "going back clears the master key without creating an alliance")
     press(owner,w.classic)
     press(owner,w.modern)
@@ -380,16 +392,19 @@ for _,locale in ipairs({"enUS","deDE"}) do
     check(#key==64 and key:match("^[0-9a-f]+$") and key~=previous and p.master.password and not shown(d),
         "apply fills only the masked field with a fresh master key")
     press(c,p.showKey)
-    check(not p.master.password and p.master.highlighted,"explicit reveal selects for manual backup")
+    check(p.master.password and not shown(p.master) and shown(p.preview) and p.preview.displayed==key
+        and p.preview.focused and p.preview.highlighted and not p.preview.passwordConfigured,"explicit reveal selects the actual generated key for backup")
     press(c,p.showKey)
     check(p.master.password and not c.ns.Access:Active(),"hide restores masking")
     press(c,p.showKey)
-    p.master.scripts.OnEditFocusLost(p.master)
-    check(p.master.password and v.status:GetText()=="","moving focus away masks the key and clears the copy hint")
+    p.name:SetFocus()
+    check(shown(p.master) and p.master.password and not shown(p.preview) and p.preview:GetText()==""
+        and v.status:GetText()=="","moving focus away masks the key and clears the copy hint")
     local guilds=p.guilds:GetText()
     p.guilds:SetText("Different Guild")
+    press(c,p.showKey)
     press(c,p.create)
-    check(not c.ns.Access:Active() and p.master:GetText()==key and p.master.password,
+    check(not c.ns.Access:Active() and p.master:GetText()==key and p.master.password and p.preview:GetText()=="" and not shown(p.preview),
         "a recoverable guild mismatch keeps the key masked for retry")
     p.guilds:SetText(guilds)
     press(c,p.create)
@@ -406,6 +421,9 @@ for _,locale in ipairs({"enUS","deDE"}) do
     press(c,d.apply)
     local replacement=r.master:GetText()
     check(r.master.password and not v.rotateKey and replacement~=key and replacement~=previous,"a generated replacement resets pending confirmation")
+    press(c,r.showKey)
+    check(r.preview.displayed==replacement and r.preview.focused and r.preview.highlighted and r.master.password,
+        "generated rotation key is visible only in its selected copy")
     press(c,r.apply)
     check(v.rotateKey==replacement and c.ns.Access.account.id==oldID,"preparation preserves the current alliance")
     press(c,r.apply)

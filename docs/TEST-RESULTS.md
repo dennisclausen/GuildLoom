@@ -1,3 +1,9 @@
+# 1.1.1 test results
+
+Lua 5.1 passed 2,802 checks per language in English and German, both from source and against the extracted ZIP. The Node suites, validation of 863 translation keys and offline generator tests passed. All 31 runtime files were packaged. The 16 mixed-version upgrade cases used named realms with alternating host roles from 0.4.0–0.8.0, 1.0.0, 1.0.1 and 1.1.0.
+
+The [access UI](../tests/access-ui.lua) and [welcome](../tests/welcome.lua) fixtures simulate a field that keeps rendering asterisks after changing its password setting. The [access tests](../tests/access.lua) simulate empty realm names, distinct surnames, login data delayed past 20 seconds, saved access, personal invitations, two guilds, a guildless alt and separate game environments. [Live verification on build 71619](IN-GAME-TESTS.md#forever-setup-on-111) is pending.
+
 # 1.1.0 test results
 
 Lua 5.1 passed 2,739 checks per language. The Node suites, localization checks and offline generator tests passed. The [welcome suite](../tests/welcome.lua) exercised both the recommended external-key flow and the opt-in in-game path. The mouse fixture is deterministic and demonstrates behaviour only. It cannot certify randomness or predict how the live client handles input.

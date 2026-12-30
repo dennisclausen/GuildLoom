@@ -8,21 +8,16 @@ local function now() return GetTime and GetTime() or 0 end
 local function plain(x) return not (issecretvalue and issecretvalue(x)) end
 local function same(a,b) return a and b and a:lower()==b:lower() end
 local function size(t) local n=0;for _ in pairs(t) do n=n+1 end;return n end
-local function current()
-    local name,realm
-    if UnitFullName then name,realm=UnitFullName("player") end
-    if not plain(name) or not plain(realm) then return end
-    if not name and UnitName then name=UnitName("player") end
-    if plain(name) and name then return ns:CanonicalName(realm and realm~="" and name.."-"..realm or name) end
-end
 local function guild()
     local g=GetGuildInfo and GetGuildInfo("player")
     return plain(g) and ns:GuildName(g) or nil
 end
 local function environment()
-    local r=GetNormalizedRealmName and GetNormalizedRealmName()
+    local r=ns:RealmKey()
     local f=UnitFactionGroup and UnitFactionGroup("player")
-    if plain(r) and plain(f) and r and f and r~="" and f~="" then return r:lower()..":"..f end
+    if not plain(r) or not r or r=="" then return nil,L["Region or game mode unavailable. Try again after entering the world."] end
+    if not plain(f) or not f or f=="" then return nil,L["Faction unavailable. Try again after entering the world."] end
+    return r:lower()..":"..f
 end
 local function hex(s,n) return type(s)=="string" and #s==n and not s:find("[^a-f0-9]") end
 local function equal(a,b)
@@ -228,7 +223,6 @@ local function newAccount(label,guilds,owner,main,home)
         expires=0,flags="11",officers={},blocked={},known={},tickets={},rules={},sequence=0}
 end
 local function create(self,label,guilds,master,beforeCommit)
-    if not self.name or not self.scope or not self.session then return nil,L["The game world is still loading. Try /reload."] end
     local seed=goodMaster(master)
     if not seed then return nil,L["Use KeyGenerator.html or a password manager to generate 64 random hex digits."] end
     local c=ns.Copy(ns.db)
@@ -250,6 +244,8 @@ local function create(self,label,guilds,master,beforeCommit)
     return nil,L["To create this alliance, you must belong to one of the listed guilds."]
 end
 function A:Create(label,guilds,master)
+    local ready,err=self:EnsureSession()
+    if not ready then return nil,err end
     if self:Active() then return nil,L["Leave your current alliance first."] end
     if self.pending then return nil,L["Redeeming invitation. The issuer must be online."] end
     return create(self,label,guilds,master)
@@ -268,7 +264,10 @@ function A:Invite(kind,target,days,roster,events)
     if kind=="member" then target=""
     elseif kind=="guest" or kind=="personal" then
         target=ns:CanonicalName(target)
-        if not validName(target) or same(target,self.name) or a.blocked[target:lower()] then return nil,L["Enter a valid character as Name-Realm."] end
+        if not validName(target) or same(target,self.name) or a.blocked[target:lower()]
+            or (ns:RegionalNames() and not target:match("^%S+ %S+$")) then
+            return nil,L["Enter another player's full character name."]
+        end
         if size(a.tickets)>=500 then return nil,L["Too many pending invitations."] end
         if kind=="guest" then
             days=tonumber(days)
@@ -316,9 +315,10 @@ function A:CancelClaim()
     if self.pending then self.pending,self.problem=nil,nil end
 end
 function A:Join(code)
+    local ready,err=self:EnsureSession()
+    if not ready then return nil,err end
     if self:Active() then return nil,L["Already connected. Leave this alliance before switching."] end
     if self.pending then return nil,L["Redeeming invitation. The issuer must be online."] end
-    if not self.name or not self.scope or not self.session or epoch()==0 then return nil,L["The game world is still loading."] end
     local bad=L["This invitation is incomplete, invalid or outdated."]
     if type(code)~="string" or #code>8192 then return nil,bad end
     -- Line breaks from private copy/paste do not belong to the GL4 alphabet.
@@ -331,7 +331,7 @@ function A:Join(code)
     local f=split(raw,"|")
     if #f<14 or #f>45 or not hex(f[3],16) or not validName(f[5]) or not validName(f[6])
         or not f[9]:match("^%d+$") or #f[9]>10 or not f[10]:match("^[01][01]$") or not hex(f[11],64) or not hex(f[12],64) then return nil,bad end
-    if f[2]~=self.scope then return nil,L["This invitation is for another realm or faction."] end
+    if f[2]~=self.scope then return nil,L["This alliance belongs to a different region, game mode or faction."] end
     local guilds={}
     for i=14,#f do guilds[#guilds+1]=f[i] end
     local a=newAccount(f[13],guilds,f[5],self.name,f[8])
@@ -740,21 +740,33 @@ function A:Start()
         self.problem=L["The local key check failed. Access remains locked."]
         return false
     end
+    self.verified=true
     self.loading,self.retryAt=now()+20,now()+1
     return self:Restore()
 end
--- Login can fire before the realm, faction, clock or player name is ready.
--- Wait for all four before selecting an account or opening a first-run form.
+-- Recheck after the bounded login retry window. A late saved membership
+-- must be restored before Create or Join can replace the active profile.
+function A:EnsureSession()
+    if not self.verified then return nil,self.problem or L["The local key check failed. Access remains locked."] end
+    if not self.session then self:Restore() end
+    if not self.session then return nil,self.problem or L["The game world is still loading."] end
+    local scope,err=environment()
+    if not scope or scope~=self.scope then return nil,err or L["This alliance belongs to a different region, game mode or faction."] end
+    if epoch()==0 then return nil,L["Server time unavailable. Try again in a moment."] end
+    return true
+end
 function A:Restore()
-    self.scope,self.name=environment(),current()
-    if not self.scope or not self.name or epoch()==0 then
-        if now()>=self.loading then
-            self.loading=nil
-            self.problem=L["The game world or access module is unavailable. Try /reload."]
-        end
+    if not self.verified or self.session then return self:Active() end
+    local scope,err=environment()
+    local name=ns:PlayerName()
+    if not scope or not name or epoch()==0 then
+        if self.loading and now()>=self.loading then self.loading=nil end
+        self.problem=err or (not name and L["Character name unavailable. Try again after entering the world."])
+            or L["Server time unavailable. Try again in a moment."]
         return false
     end
-    self.loading=nil
+    self.loading,self.problem=nil,nil
+    self.scope,self.name=scope,name
     self.session=nonce()
     local saved=self.store.accounts[self.scope]
     if saved then
@@ -765,7 +777,10 @@ function A:Restore()
     return false
 end
 function A:OnEvent(event,...)
-    if event=="CHAT_MSG_ADDON" then
+    if event=="PLAYER_ENTERING_WORLD" and self.verified and not self.session and not self.loading then
+        self:Restore()
+        if ns.AccessUI then ns.AccessUI:Refresh() end
+    elseif event=="CHAT_MSG_ADDON" then
         local prefix,message,distribution,sender=...
         if plain(prefix) and prefix==self.PREFIX then self:Receive(message,distribution,sender) end
     elseif event=="PLAYER_LOGOUT" then

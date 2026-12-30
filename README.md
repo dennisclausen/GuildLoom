@@ -1,17 +1,17 @@
 <p align="center"><img src="docs/guildloom.svg" width="96" height="96" alt="GuildLoom logo"></p>
 <h1 align="center">GuildLoom</h1>
 
-GuildLoom connects guilds on the same realm and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default alliance **G‘schichten aus dem Fernsehgarten** includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
+GuildLoom connects guilds in the same region, game mode and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default alliance **G‘schichten aus dem Fernsehgarten** includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 
-[Download GuildLoom 1.1.0](https://github.com/dennisclausen/guildloom/releases/download/v1.1.0/GuildLoom-1.1.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
+[Download GuildLoom 1.1.1](https://github.com/dennisclausen/guildloom/releases/download/v1.1.1/GuildLoom-1.1.1.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.1.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Organizers can now [generate a master key in WoW](#create-an-alliance). The offline generator remains recommended for stronger security. [Live verification](docs/IN-GAME-TESTS.md#master-key-setup-on-110) is pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and alliance names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
+**Version 1.1.1** targets WoW Forever 1.60.1, build 71619, interface 16001. This patch fixes **Show key** and alliance setup when Forever returns empty realm names. [Live verification](docs/IN-GAME-TESTS.md#forever-setup-on-111) is pending. GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and alliance names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
 ## Install or update
 
-1. Download **GuildLoom-1.1.0.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
+1. Download **GuildLoom-1.1.1.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
-3. **Updating from 0.4 through 1.0.1** keeps your membership, settings and data. If you already have access, your main and eligible alts skip the welcome guide. Since 0.5, the offline key generator is named `KeyGenerator.html`.
+3. **Updating from 0.4 through 1.1.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up a closed alliance. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
 
 ## Start playing
@@ -27,17 +27,17 @@ GuildLoom connects guilds on the same realm and faction through a shared WoW cha
 
 ## First login
 
-If you haven't set up GuildLoom yet, the welcome guide opens on your first login for this local WoW account, realm and faction. It introduces alliance chat, the online roster and the hover HUD. Choose whether to join or create an alliance, pick **Classic** or **Modern** and decide [what GuildLoom can share](#activities-and-sharing) before you enter a key.
+If you haven't set up GuildLoom yet, the welcome guide opens on your first login for this local WoW account, region, game mode and faction. It introduces alliance chat, the online roster and the hover HUD. Choose whether to join or create an alliance, pick **Classic** or **Modern** and decide [what GuildLoom can share](#activities-and-sharing) before you enter a key.
 
 Select **Explore features** to browse the five optional topics covering chat, the HUD, groups and raids, crafting and tools, and access and privacy. You can return to setup at any time.
 
-If you close the guide or select **Set up later**, it stops opening automatically for that account, realm and faction. Reopen it with `/guildloom welcome`, `/guildloom setup` or `/guildloom hilfe`. You can also go straight to the access window with `/guildloom access`. Opening the guide alone never grants access.
+If you close the guide or select **Set up later**, it stops opening automatically for that account, region, game mode and faction. Reopen it with `/guildloom welcome`, `/guildloom setup` or `/guildloom hilfe`. You can also go straight to the access window with `/guildloom access`. Opening the guide alone never grants access.
 
 ### Join an existing alliance
 
 Ask the organizer for an invitation. In the guide, choose to join and paste the complete invitation into the masked field. For a personal or guest invitation, use the named character and keep the guide open for up to one minute while the issuer confirms. Closing the guide cancels the local request. If the issuer is offline, arrange to try again together. Ask for a replacement if the issuer has already marked the invitation as used.
 
-Once you redeem a member key or personal invitation, guildless alts on the same local WoW account, realm and faction appear automatically with their main character, level and shared zone. Setting up a different computer without those SavedVariables requires a new sign-in.
+Once you redeem a member key or personal invitation, guildless alts on the same local WoW account, region, game mode and faction appear automatically with their main character, level and shared zone. Setting up a different computer without those SavedVariables requires a new sign-in.
 
 ### Create an alliance
 
@@ -58,7 +58,7 @@ Mouse input can be predictable. WoW has no documented secure random generator. T
 | Invitation | First use | Scope |
 | --- | --- | --- |
 | Member key | Redeem on a character in a listed guild | Reusable key. Includes the account's alts |
-| Personal invitation | Bound to `Name-Realm`. A guildless main can join. Both characters must be online to redeem | Single use. Includes the account's alts |
+| Personal invitation | Bound to `First Last` on Forever. A guildless main can join. Both characters must be online to redeem | Single use. Includes the account's alts |
 | Guest invitation | Bound to one character. The issuer must be online to redeem | 24 hours, seven days or unlimited. Chat and group finder, with optional roster and events. No alt access |
 
 The creator is the administrator and can promote confirmed members to officers. Officers may issue invitations and block members. Alts and guests have no administrative privileges. Alliance roles do not change WoW guild permissions.
@@ -128,7 +128,7 @@ Hover over the HUD for a scrollable preview. It divides 14 rows among active gui
 
 Left-click a player to whisper. Right-click for a group invitation draft, favorites, personal notes and main character links. Press Enter to send an invitation draft. **Group alts** groups characters by their assigned main. Manual links stay local and grant no permissions. Hovered rows and open menus keep their target when the list refreshes.
 
-One authorized character per guild must be online and sharing for a complete roster. Guild members without GuildLoom can appear through their guild's report. Reports expire after 180 seconds. **Chat & status** distinguishes channel access, connected peers and fresh roster data. If a guild is missing, check the chat tab, sharing settings and channel. Players can also add each other as fallback contacts using `Name-Realm`. Keep spaces in Forever surnames.
+One authorized character per guild must be online and sharing for a complete roster. Guild members without GuildLoom can appear through their guild's report. Reports expire after 180 seconds. **Chat & status** distinguishes channel access, connected peers and fresh roster data. If a guild is missing, check the chat tab, sharing settings and channel. Players can also add each other as fallback contacts using `First Last` on Forever or `Name-Realm` on older named realms.
 
 ## Connection help
 
@@ -137,7 +137,7 @@ One authorized character per guild must be online and sharing for a complete ros
 | No guide or HUD | Check **AddOns** on character selection and the install path above. Try `/guildloom help`. For an active member, `/guildloom reset` restores the HUD. A chat-only guest has no roster HUD. |
 | The invitation is waiting | Personal and guest invitations need both the issuer and the named character online. Wait up to 60 seconds. Closing the form cancels the local request. |
 | A **?** follows the count | Open **Settings → Chat & status** or `/guildloom diagnose`. Check the last update for each guild. Allow time for large lists. Check **Enable alliance data sharing** and `/guildloom privacy` on both sides. |
-| The other guild never appears | Verify both players are on the same realm and faction, in the same alliance, with an online reporter in each guild. Add each other under **Settings → Contacts**, one `Name-Realm` per line. Save and try `/guildloom connect`. |
+| The other guild never appears | Verify both players are in the same region, game mode and faction, in the same alliance, with an online reporter in each guild. Add each other under **Settings → Contacts**, one full character name per line. Save and try `/guildloom connect`. |
 | Chat is missing | Check the selected chat tab, free channel slots and any WoW restrictions. After a rejected join, use `/guildloom connect` to try again. Open group and trade rooms separately. Use `/bund` without text to recover a waiting draft. |
 | A newly unblocked alt cannot sign in | Sign in on the main while the issuer is online so the updated rule can arrive, then try the alt again. |
 

@@ -24,8 +24,15 @@ local function fixture(style)
     function M:SetNonSpaceWrap(value) self.nonspace=value end
     function M:SetMaxLetters(value) self.maxLetters=value end
     function M:SetMultiLine(value) self.multiline=value end
-    function M:SetPassword(value) self.password=value end
-    function M:SetText(value) self.text=tostring(value or "");if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self,false) end end
+    -- Simulate a client that does not repaint existing glyphs when
+    -- SetPassword changes. Reading GetText still returns the true value.
+    function M:SetPassword(value) self.password=value;self.passwordConfigured=true end
+    function M:SetText(value)
+        self.text=tostring(value or "")
+        if self.maxLetters then self.text=self.text:sub(1,self.maxLetters) end
+        self.displayed=self.password and string.rep("*",#self.text) or self.text
+        if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self,false) end
+    end
     function M:GetText() return self.text or "" end
     function M:SetTextColor(...) self.color={...} end
     function M:SetPoint(...) self.point={...} end
@@ -49,8 +56,16 @@ local function fixture(style)
     function M:IsMouseOver() return self.hovered==true end
     function M:SetEnabled(v) self.enabled=v==true end
     function M:IsEnabled() return self.enabled end
-    function M:SetFocus() self.focused=true end
-    function M:ClearFocus() self.focused=false end
+    local focused
+    function M:SetFocus()
+        if focused and focused~=self then focused:ClearFocus() end
+        focused=self;self.focused=true
+    end
+    function M:ClearFocus()
+        if focused~=self then return end
+        focused=nil;self.focused=false
+        if self.scripts.OnEditFocusLost then self.scripts.OnEditFocusLost(self) end
+    end
     function M:HighlightText() self.highlighted=true end
     function M:SetScrollChild(v) self.child=v end
     function M:SetVerticalScroll(v) self.scroll=v end
@@ -153,7 +168,37 @@ for _,style in ipairs({"modern","classic"}) do
     state.active=true;state.role="twink";V:Refresh()
     check(V.page=="members" and not V.nav.invite:IsShown() and V.panels.members.rows[2].cells[2]:GetText()=="Captain-TestRealm",style.." confirmed twink sees member and main without officer controls")
     V:Close();state.active=false;state.role=nil;state.pending=false;V:Open();click(V.nav.create)
+    local creator=V.panels.create
+    local key=string.rep("0123456789ABCDEF",3).."fedcba9876543210"
+    creator.master:SetText(key);creator.master:SetFocus();click(creator.showKey)
+    local preview=creator.preview
+    check(preview.focused and preview.displayed==key and preview.highlighted and not preview.passwordConfigured,
+        style.." Show key selects the visible 64 digits instead of stars")
+    check(creator.master.password and not creator.master:IsShown() and creator.master.displayed==string.rep("*",64)
+        and not creator.generate:IsShown() and preview.parent:GetWidth()==665,style.." the source stays masked and the copy has extra width")
+    click(creator.showKey)
+    check(creator.master:IsShown() and creator.generate:IsShown() and preview.parent:GetWidth()==476
+        and not preview:IsShown() and preview:GetText()=="" and not preview.focused,style.." Hide clears the plain copy and restores the original controls")
+    creator.master:SetText("  "..key.."  ");click(creator.showKey)
+    check(preview.displayed==key,style.." copying ignores surrounding spaces")
+    preview.scripts.OnEscapePressed(preview)
+    check(not preview:IsShown() and preview:GetText()=="" and V.status:GetText()=="",style.." Escape clears the preview and copy instructions")
+    click(creator.showKey);preview:SetText("changed");preview.scripts.OnTextChanged(preview,true)
+    check(creator.master:GetText()=="  "..key.."  " and not preview:IsShown() and preview:GetText()=="",
+        style.." typing into the copy never changes the original")
+    click(creator.showKey);preview:Hide()
+    check(not creator.revealed and preview:GetText()=="" and creator.master:IsShown(),style.." hidden preview retains no plaintext")
+    env.issecretvalue=function(value) return value==key end
+    creator.master:SetText(key);creator.showKey.scripts.OnClick(creator.showKey);click(creator.create)
+    check(not creator.showKey:IsEnabled() and not preview:IsShown() and not state.calls.Create,style.." restricted master text cannot be shown or submitted")
+    env.issecretvalue=nil
+    creator.master:SetText(key);click(creator.showKey)
+    V:Close()
+    check(preview:GetText()=="" and not preview:IsShown() and creator.master:GetText()=="" and not V.closing,
+        style.." closing while revealed clears both fields without recursion")
+    V:Open();click(V.nav.create);creator.master:SetText(key);click(creator.showKey)
     V.panels.create.master:SetText(string.rep("a",63));click(V.panels.create.create)
+    check(not preview:IsShown() and preview:GetText()=="",style.." a changed source clears the open preview")
     check(not state.calls.Create and V.status:GetText():find("64",1,true),style.." master length is validated")
     V.panels.create.master:SetText(string.rep("a",64));V.panels.create.guilds:SetText("stories\nSTORIES");click(V.panels.create.create)
     check(not state.calls.Create,style.." duplicate guilds rejected before creation")
@@ -171,7 +216,14 @@ for _,style in ipairs({"modern","classic"}) do
     click(V.nav.invite);local p=V.panels.invite;click(p.issue)
     check(V.pendingCode and not V.copy and not V.status:GetText():find("TEST-PRIVATE",1,true),style.." issued invitation is hidden until explicit reveal")
     click(p.reveal)
-    check(V.copy:IsShown() and V.copy.edit:GetText()==V.pendingCode and not V.copy.edit.password,style.." explicit confidential reveal shows complete copyable key")
+    check(V.copy:IsShown() and #V.pendingCode>4096 and V.copy.edit.displayed==V.pendingCode
+        and not V.copy.edit.passwordConfigured and V.copy.edit.focused and V.copy.edit.highlighted,
+        style.." explicit invitation reveal selects the full long code in a plain box")
+    V.copy.edit.scripts.OnEscapePressed(V.copy.edit)
+    check(not V.copy:IsShown() and V.copy.edit:GetText()=="" and not V.copy.edit.focused,style.." Escape dismisses the invitation copy")
+    click(p.reveal);V.copy.edit:ClearFocus()
+    check(not V.copy:IsShown() and V.copy.edit:GetText()=="" and V.pendingCode,style.." focus loss clears the invitation preview and allows a new reveal")
+    click(p.reveal)
     click(p.kinds.personal);check(V.kind=="personal" and not V.copy:IsShown() and V.copy.edit:GetText()=="",style.." changing invitation parameters clears shown secret")
     p.target:SetText("BareName");click(p.issue);check(#state.calls.Invite==1,style.." personal invitation requires complete target realm")
     p.target:SetText("Personal Target-TestRealm");click(p.issue)
@@ -190,7 +242,11 @@ for _,style in ipairs({"modern","classic"}) do
     V.panels.members.search:SetText("Captain")
     check(not V.selected and not V.panels.members.block:IsEnabled(),style.." filtering clears hidden action targets")
     state.role="admin";V:Refresh();click(V.nav.rotate)
-    local rotation=V.panels.rotate;rotation.master:SetText(string.rep("b",64));click(rotation.apply)
+    local rotation=V.panels.rotate;rotation.master:SetText(string.rep("b",64));click(rotation.showKey)
+    check(rotation.preview.focused and rotation.preview.displayed==string.rep("b",64) and rotation.preview.highlighted
+        and not rotation.preview.passwordConfigured and rotation.master.password,style.." rotate uses a separate plain copy")
+    click(rotation.apply)
+    check(not rotation.preview:IsShown() and rotation.preview:GetText()=="" and rotation.master:IsShown(),style.." preparing rotation clears the preview")
     check(not state.calls.Rotate and V.rotateKey,style.." rotation first click only prepares confirmation")
     rotation.master:SetText(string.rep("c",64));click(rotation.apply);check(not state.calls.Rotate,style.." editing new master invalidates earlier confirmation")
     click(rotation.apply);check(#state.calls.Rotate==1 and state.calls.Rotate[1][1]==string.rep("c",64) and rotation.master:GetText()=="",style.." confirmed rotation submits exact master once and clears input")

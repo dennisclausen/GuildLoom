@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 local L = ns.L
-ns.VERSION = "1.1.0"
+ns.VERSION = "1.1.1"
 ns.PREFIX = "GLM4"
 ns.TARGET_BUILD = 71619
 -- Version 0.4 uses this literal to identify generated recipe batches on the
@@ -35,18 +35,74 @@ end
 function ns:SafeText(value)
     return tostring(value or ""):gsub("[%c]", " "):gsub("|", "||")
 end
+-- Forever uses region-wide character names. Realm strings can remain empty
+-- for the whole login, and the second UnitName return is a surname.
+local function protected(value) return issecretvalue and issecretvalue(value) end
+local function textValue(value)
+    if not protected(value) and type(value)=="string" and value~="" then return value end
+end
+local regions={"US","KR","EU","TW","CN"}
+local regionalKey
+function ns:RegionalNames()
+    if regionalKey then return true end
+    if RegionalUniqueNamesEnabled then return RegionalUniqueNamesEnabled()==true end
+    return C_GameRules~=nil and GetNormalizedRealmName~=nil and GetNormalizedRealmName()==""
+end
+function ns:RealmKey()
+    if regionalKey then return regionalKey end
+    if not self:RegionalNames() then
+        local realm=textValue(GetNormalizedRealmName and GetNormalizedRealmName())
+            or textValue(GetRealmName and GetRealmName())
+        if realm then return (realm:gsub("%s","")) end
+        return
+    end
+    local region=regions[GetCurrentRegion and GetCurrentRegion()]
+        or textValue(GetCurrentRegionName and GetCurrentRegionName())
+    local rules=Enum and Enum.GameRule
+    local enabled=C_GameRules and C_GameRules.IsGameRuleActive
+    if not region or not rules or not enabled or not rules.HardcoreRuleset
+        or not rules.RPRuleset or not rules.PvPRuleset then return end
+    local hc,rp,pvp=enabled(rules.HardcoreRuleset),enabled(rules.RPRuleset),enabled(rules.PvPRuleset)
+    if type(hc)~="boolean" or type(rp)~="boolean" or type(pvp)~="boolean" then return end
+    local mode=hc and "HC" or (rp and "RP-" or "")..(pvp and "PVP" or "PVE")
+    -- A storage namespace only. Never append this token to whisper targets.
+    regionalKey="Forever-"..region:upper().."-"..mode
+    return regionalKey
+end
 function ns:CanonicalName(value)
+    if protected(value) then return nil end
     value = trim(value)
     if not clean(value, 96) then return nil end
+    if self:RegionalNames() then
+        -- Some chat and roster events still attach a hidden realm suffix.
+        local full=trim(value:match("^([^-]+)") or "")
+        return full~="" and full or nil
+    end
     local name, realm = value:match("^(.+)%-(.+)$")
     if not name then
         name = value
-        realm = GetNormalizedRealmName and GetNormalizedRealmName()
-            or (GetRealmName and GetRealmName()) or "UnknownRealm"
+        realm = self:RealmKey()
     end
     realm = trim(realm):gsub("%s", "")
     if name == "" or realm == "" then return nil end
     return name .. "-" .. realm
+end
+function ns:PlayerName()
+    local regional=self:RegionalNames()
+    if regional and GetUnitName then
+        local full=textValue(GetUnitName("player"))
+        if full and full:find(" ",1,true) then return self:CanonicalName(full) end
+    end
+    local name,second
+    if UnitFullName then name,second=UnitFullName("player") end
+    if protected(name) or protected(second) then return end
+    if not textValue(name) and UnitName then name,second=UnitName("player") end
+    if not textValue(name) or protected(second) then return end
+    if textValue(second) then
+        if not regional then name=name.."-"..second
+        elseif not name:find(" ",1,true) then name=name.." "..second end
+    end
+    return self:CanonicalName(name)
 end
 function ns:IsMemberGuild(guild)
     return self:GuildName(guild)~=nil
