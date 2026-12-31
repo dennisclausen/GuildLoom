@@ -32,8 +32,13 @@ ChessStandings.lua
 Services.lua
 Network.lua
 Plugins.lua
+Loot.lua
+LootSync.lua
+LootCouncil.lua
+BiS.lua
 UI.lua
 PluginUI.lua
+LootUI.lua
 EmojiUI.lua
 SuiteUI.lua
 EventPicker.lua

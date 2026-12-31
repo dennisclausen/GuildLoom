@@ -123,11 +123,12 @@ ns.Categories = {
     {"events",L["Events and sign-ups"]}, {"groups",L["Group finder and requests"]},
     {"craft",L["Professions and recipes"]}, {"polls",L["Polls and votes"]},
     {"pvp",L["Optional map pins and calls for help"]}, {"other",L["Offices, chess and game results"]},
+    {"loot",L["Loot history and BiS lists"]},
 }
 local categories = {}
 for _, item in ipairs(ns.Categories) do categories[item[1]] = true end
 -- Unclassified kinds are local. Never infer visibility from an officer title.
-local recordCategories = { NOTICE="notices", EVENT="events", RSVP="events", GROUP="groups",
+local recordCategories = { LOOT="loot", NOTICE="notices", EVENT="events", RSVP="events", GROUP="groups",
     REQUEST="groups", CRAFT="craft", POLL="polls", VOTE="polls", OFFICE="other", GAME="other", HELP="pvp" }
 function ns:RecordCategory(kind) return recordCategories[kind] end
 function ns:Allows(guild, category, direction)
@@ -260,6 +261,8 @@ function ns:Changed()
     if self.UI and self.UI.Refresh then self.UI:Refresh() end
     if self.SuiteUI and self.SuiteUI.window then self.SuiteUI:Refresh() end
     if self.NetworkUI then self.NetworkUI:Refresh() end
+    local loot=self.LootUI
+    if loot and loot.window and loot.window:IsShown() then loot:Refresh() end
     local standings=self.ChessStandingsUI
     if standings and standings.window and standings.window:IsShown() then standings:Refresh() end
 end
@@ -295,6 +298,7 @@ function ns:ApplyConfig(candidate)
         self.Network:SwitchTab(old)
     end
     if connectionChanged then
+        if self.LootSync then self.LootSync:Start() end
         if self.Model then self.Model:Reset() end
         if self.Transport then self.Transport:Reconfigure(old) end
         if self.Features then self.Features:Reconfigure() end

@@ -604,7 +604,10 @@ function S:Refresh()
         self.appliedTheme,self.appliedScale,self.hudScale=theme,scale,ns.db.scale
         self:Layout(theme,modern)
     end
-    if f.plugins then f.plugins:SetShown(ns.Plugins:Active()) end
+    if f.plugins then
+        f.plugins:SetShown(ns.Plugins:Active())
+        f.loot:SetShown(ns.Plugins:Active() and ns.LootCouncil and ns.LootCouncil.enabled or false)
+    end
     f.title:SetText(modern and byID[self.tab].label or single(ns.db.label).." · "..L["Network hub"])
     f.title:SetTextColor(unpack(modern and theme.text or theme.accent))
     local status=ns.Services and ns.Services.Status and ns.Services:Status() or L["Starting sync"]
@@ -721,6 +724,7 @@ function S:Create()
     end
     f.message=label(c,12,20,-681,860,true); f.message:SetHeight(30)
     if ns.Plugins then
+        f.loot=button(c,L["Loot"],104,513,-13,function() ns.Plugins:Open("loot") end)
         f.plugins=button(c,L["Plugins"],110,625,-13,function() ns.Plugins:Open() end)
     end
     f.sharingLink=button(c,L["Sharing"],90,740,-42,function() if ns.NetworkUI then ns.NetworkUI:Toggle("privacy") end end)
