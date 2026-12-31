@@ -1,5 +1,11 @@
 # GuildLoom requirements
 
+## Version 1.8.0
+
+- **GL-ACCESS, GL-WELCOME, GL-PRIVACY** – Let one reusable invitation admit members of all listed guilds while the issuer is offline. Allow a guild to designate one online network issuer through a public marker. Verify guild membership, protect private invitations, honor cancellation and respect a previous departure.
+- **GL-AUTO, GL-TOOLS, GL-UI** – Drop stale contacts when a character leaves or switches. Retain the saved display name and main across guildless alt logins and preserve explicit resets.
+- **GL-SUITE, GL-TOOLS, GL-UI, GL-PRIVACY** – Rank network chess participants after their first rated game. Use one cumulative record per membership, honor game sharing rules and keep moves between opponents.
+
 ## Version 1.7.0
 
 - **GL-COMMUNITY, GL-TOOLS, GL-UI** – Pick a pull date and time, default the invitation to 15 minutes earlier, allow a custom interval across midnight and offer editable meeting presets. Preserve RSVPs, legacy entries and UTC semantics across versions.

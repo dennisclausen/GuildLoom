@@ -17,7 +17,7 @@ The roster and [welcome guide](docs/modern-guide.png) are offline previews with 
 
 1. Download **GuildLoom-1.7.0.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
-3. **Updating from 0.4 through 1.6.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
+3. **Updating from 0.4 through 1.7.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up an invite-only network. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
 
 Two internal Lua modules have new filenames in 1.2.0. Replace the whole addon folder. Your network keeps its name, keys and members. If you have already joined, skip setup.
@@ -27,7 +27,7 @@ Two internal Lua modules have new filenames in 1.2.0. Replace the whole addon fo
 | What you want to do | Where to start |
 | --- | --- |
 | Join your guild's existing network | Log in on your main. Pick **Join a network** and paste the complete `GL4.` invitation from an organizer. Members do not need the key generator. |
-| Set up the network for everyone | [One organizer creates it](#create-a-network) and sends invitations privately. Installing GuildLoom alone grants no access. |
+| Set up the network for everyone | [One organizer creates it](#create-a-network) and sends private invitations or [enables guild sign-in](#automatic-guild-access) per guild. |
 | Chat with both guilds | Type `/bund Hello :wave:`, then press Enter in the opened chat editor. `/g` stays in your guild. |
 | See who is online | Hover over the count near the minimap or type `/guildloom`. Bind the main window under **Key Bindings → AddOns → GuildLoom**. |
 | Change the look or mute the officer alert | Right-click the HUD or type `/guildloom settings`, make your changes and click **Save**. |
@@ -45,7 +45,9 @@ If you close the guide or select **Set up later**, it stops opening automaticall
 
 ### Join an existing network
 
-Ask the organizer for an invitation. In the guide, choose to join and paste the complete invitation into the masked field. For a personal or guest invitation, use the named character and keep the guide open for up to one minute while the issuer confirms. Closing the guide cancels the local request. If the issuer is offline, arrange to try again together. Ask for a replacement if the issuer has already marked the invitation as used.
+If your guild has enabled automatic access, log in with a guild character while the designated issuer is online. Wait for the confirmation. To try again, open `/guildloom access` and select **Join via guild**.
+
+Otherwise, ask the organizer for an invitation. In the guide, choose to join and paste the complete invitation into the masked field. For a personal or guest invitation, use the named character and keep the guide open for up to one minute while the issuer confirms. Closing the guide cancels the local request. If the issuer is offline, arrange to try again together. Ask for a replacement if the issuer has already marked the invitation as used.
 
 Once you redeem a member key or personal invitation, guildless alts on the same local WoW account, region, game mode and faction appear automatically with their main character, level and shared zone. Setting up a different computer without those SavedVariables requires a new sign-in.
 
@@ -63,11 +65,26 @@ Once you redeem a member key or personal invitation, guildless alts on the same 
 
 Mouse input can be predictable. WoW has no documented secure random generator. The progress bar measures movement. It cannot certify key strength. See [access and privacy](docs/ACCESS.md#keys-and-private-data).
 
+### One key for all participating guilds
+
+1. On the administrator or a network officer character, open `/guildloom access` → **Invite** → **Reusable guild key**.
+2. Select **Create reusable key** → **Show and copy** and press Ctrl+C. Send the entire `GL4.` invitation privately outside WoW. A chat message may truncate it. Never send the 64-digit master key.
+3. Each recipient opens **Join** on a character in any listed guild and pastes the same key. The issuer can be offline. If WoW is still loading guild information, leave the panel open for 20 seconds. First-time players without a guild need personal invitations.
+
+### Automatic guild access
+
+Enable this separately for each guild. Both the issuer and new member need 1.8.0 or later.
+
+1. Choose one designated character in the guild. They must be the network administrator or a network officer. For a second guild, invite its representative first. Once connected, the administrator can select **Members → Promote to officer**. This grants network invitation and blocking rights.
+2. On that character open **Invite → Reusable guild key → Automatic guild access**. Use **Select marker** and Ctrl+C. Have guild leadership paste just that public marker into WoW's **Guild Information**. Keep the rest of the guild text intact. Only one marker per guild is supported.
+3. While the named issuer is online, GuildLoom checks the guild roster on both clients and privately redeems a personal invitation. A new member's first guild character becomes their membership main. Normal sharing settings apply. A client without guild information or an online issuer can use a reusable key instead.
+4. Removing the marker stops new automatic invitations. Update it after a key rotation or a change of issuer. Existing access follows the account across alts, even after leaving the WoW guild. **Leave** in GuildLoom opts out of automatic enrollment in that game environment. **Join via guild** allows a retry.
+
 ### Invitation types
 
 | Invitation | First use | Scope |
 | --- | --- | --- |
-| Member key | Redeem on a character in a listed guild | Reusable key. Includes the account's alts |
+| Reusable guild key | Redeem on a character in a listed guild | Reusable key. Includes the account's alts |
 | Personal invitation | Bound to `First Last` on Forever. A guildless main can join. Both characters must be online to redeem | Single use. Includes the account's alts |
 | Guest invitation | Bound to one character. The issuer must be online to redeem | 24 hours, seven days or unlimited. Chat and group finder, with optional roster and events. No alt access |
 
@@ -112,6 +129,7 @@ Use `/guildloom` alone to toggle the roster. Add one of these subcommands after 
 | `diagnose` | Pick a chat tab, check channel membership and roster age, or reconnect |
 | `suite` | Open the network hub with all twelve sections |
 | `rooms`, `map`, `events` | Open chat rooms, the zone list or the event planner |
+| `leaderboard` or `rangliste` | Open the network chess leaderboard |
 | `games`, `chess` or `schach` | Open Games for local tic-tac-toe and chess, or jump straight to the chess board |
 | `craft` | Scan known recipes, search the preview and choose what to publish |
 | `pvp` | Share a location or call for help, read coordinates and set waypoints |
@@ -125,7 +143,9 @@ Open **My profile** in the roster or settings, or enter `/guildloom profile`. Yo
 
 1. Pick an optional display name of up to 20 characters. Leaving it blank shows your chosen main alongside your alts. With both fields blank you see only the actual character.
 2. Select your main. The list includes the character that joined the network and your own logins since updating. Log in once with a missing character in this network. Guests can select only their invited character.
-3. Check the preview and click **Save**. Your choice follows your characters on this local account in the network. To clear both fields, click **Reset** and **Save**.
+3. Check the preview and click **Save** or press Enter in the name field. Your choice follows your characters on this local account in the network. To clear both fields, click **Reset** and **Save**.
+
+If an older version already lost your display name, save it once on any of your characters. GuildLoom keeps a second copy of your display preferences for this network on the same local account.
 
 ![Offline preview of My profile with a nickname, selected main and level 19 chat line](docs/player-profile.png)
 
@@ -219,11 +239,17 @@ When reporting a problem, include your GuildLoom version, WoW build, language, s
 
 Your opponent receives your rating, time control and moves directly. Chess history is not published to the hub. Ratings and clocks are trust-based, with no central referee. Reloads and lost connections end play without resuming. Unconfirmed games are unrated. A connection lost during final confirmation can leave the two local records out of sync.
 
+### Network chess leaderboard
+
+Open **Games → Chess leaderboard** or use `/guildloom leaderboard`. After your first rated game, you get a single entry under the character that joined the network. Choosing another display name or main and playing on alts keeps the same Elo, wins, losses and draws. Equal Elo shares a rank.
+
+Players on 1.8.0 or later share their own cumulative totals directly while online together. The board keeps the latest received result for offline players. Members who have never connected to you may be missing. There is no central scoreboard or forwarding of another player's results. Only the opponent receives moves. **Network options → Offices, chess and game results** controls score exchange by guild. Turning off sharing cannot erase results already saved by others.
+
 ### Sharing
 
 Use **Network options** to select a guild and set send and receive permissions for each category. Click **Save** to apply your choices. The main sharing switch controls addon data independently of native chat. Another guild member can still report the guild roster.
 
-Personal notes, favorites, manual main links, applications, decisions and ledger entries stay local. Authorized contacts can see automatic alt links. The roster, zones, offices, notices, events, group listings, polls, published offers and tic-tac-toe results are shared by default. Requests, roles, votes and sign-up notes may also be visible. Publishing scanned recipes or a map pin requires confirmation. Disabling zone sharing also disables coordinates. The officer room uses only your own guild's officer chat.
+Personal notes, favorites, manual main links, applications, decisions and ledger entries stay local. Authorized contacts can see automatic alt links. The roster, zones, offices, notices, events, group listings, polls, published offers, chess totals and tic-tac-toe results are shared by default. Requests, roles, votes and sign-up notes may also be visible. Publishing scanned recipes or a map pin requires confirmation. Disabling zone sharing also disables coordinates. The officer room uses only your own guild's officer chat.
 
 ## Security and key rotation
 

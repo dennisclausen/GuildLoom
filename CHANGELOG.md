@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **GL-ACCESS, GL-WELCOME, GL-PRIVACY** – Create and copy one reusable key for every listed guild. Wait for delayed WoW guild data. Set up optional automatic admission through a public guild marker and a designated online network officer or administrator.
+- **GL-AUTO, GL-TOOLS, GL-UI** – Stop sending addon whispers to known offline characters after a character switch. Restore the saved display name and main when opening an alt's profile. Enter now saves the display name.
+- **GL-SUITE, GL-TOOLS, GL-PRIVACY, GL-UI** – Open **Games → Chess leaderboard** to see Elo, wins, losses and draws once per membership. Scores sync directly when players are online together and game sharing is enabled.
+
 ## 1.7.0 – 2026-12-31
 
 - **GL-COMMUNITY, GL-TOOLS, GL-UI** – Set invite and pull times in the UTC calendar. Start 15 minutes apart, adjust either time and choose Instance, OG, UC or a custom meeting point. Preserve older events and RSVPs.

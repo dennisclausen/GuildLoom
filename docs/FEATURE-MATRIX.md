@@ -1,5 +1,13 @@
 # GuildLoom feature matrix and acceptance checks
 
+## Version 1.8.0
+
+| Area | Offline evidence | Live check |
+| --- | --- | --- |
+| GL-ACCESS, GL-WELCOME, GL-PRIVACY | [Reusable keys](../tests/member-key.lua), [guild sign-in](../tests/guild-join.lua), [access controls](../tests/access-ui.lua) and [welcome](../tests/welcome.lua) | [Two guilds, private keys and public markers](IN-GAME-TESTS.md#guild-access-and-standings-on-180) |
+| GL-AUTO, GL-TOOLS, GL-UI | [Chat](../tests/chat-input.lua), [transport](../tests/transport.lua) and [profile restoration](../tests/profile-ui.lua) | [Switching to guildless alts](IN-GAME-TESTS.md#guild-access-and-standings-on-180) |
+| GL-SUITE, GL-TOOLS, GL-PRIVACY, GL-UI | [Standings](../tests/chess-standings.lua) and [saved profiles](../scripts/check-upgrade.lua) | [Shared scores and filtering](IN-GAME-TESTS.md#guild-access-and-standings-on-180) |
+
 ## Version 1.7.0
 
 | Area | Offline evidence | Live check |
