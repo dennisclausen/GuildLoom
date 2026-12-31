@@ -1,3 +1,13 @@
+# 1.6.1 test results
+
+[Issue #27](https://github.com/dennisclausen/guildloom/issues/27) identified four suites that ran without the Access module. The converted tests passed against an unmodified v1.6.0 archive before removing the fallback paths. Both that baseline and the updated code passed 863 Lua 5.1 checks per language across [transport](../tests/transport.lua), [hub records](../tests/features.lua), [services](../tests/services.lua) and [network](../tests/network.lua).
+
+The transport clients exchange invitations and verify each other. The [policy fixture](../tests/access-fixture.lua) activates real GL4 accounts and supplies controlled peer identities for isolated checks. The [startup test](../tests/bootstrap.lua) verifies that an incomplete installation leaves the network stopped. The [client tests](../tests/access.lua) exercise the full login and invitation flow.
+
+Lua 5.1 passed 3,562 checks per language from source and again from the 38-file ZIP. npm checks covered Lua syntax, 851 English and German translation pairs, emoji assets, both test languages and the offline key generator. All 32 [mixed-version checks](#reproducing-the-gl4-upgrade-checks) passed for releases 0.4.0 through 1.6.0. The roster benchmarks and hub checks passed. The unthrottled roster simulation showed no gaps after initial synchronization. It does not measure live instance limits.
+
+[Live verification on build 71619](IN-GAME-TESTS.md#access-and-upgrades-on-161) remains pending.
+
 # 1.6.0 test results
 
 The [chat tests](../tests/ellesmere.lua) verify a level 6 mage alt with a warrior main. The active speaker supplies both class color and level. The [profile checks](../tests/profile-ui.lua) cover previews, persistence and toggling the option without reconnecting. The extracted ZIP also passed a simulation with the EllesmereUI Chat 10.2.8 engine in both languages and both channel abbreviation modes, with no display name, with both names and with only the display name.

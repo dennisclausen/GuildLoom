@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.1 – 2026-12-31
 
 - **GL-ACCESS, GL-AUTO, GL-PRIVACY** – Exercise the shipped GL4 membership checks in the transport, service, feature and network tests. Remove unreachable public chat, roster relay and profile setup paths. Keep the existing GL4 protocol, memberships and settings. [#27](https://github.com/dennisclausen/guildloom/issues/27)
 
