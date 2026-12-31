@@ -224,6 +224,7 @@ function A:Password(room)
     end
 end
 function A:Status()
+    if self.pending and self.pending.member then return L["Waiting for WoW to load your guild. Keep this window open."] end
     return self.problem or (self.pending and L["Redeeming invitation. The issuer must be online."])
         or (self:Active() and L["Access active"] or L["No valid access"])
 end
@@ -297,6 +298,8 @@ local function validLists(a)
     for id,ticket in pairs(a.tickets) do
         if not hex(id,32) or type(ticket)~="table" or not validName(ticket.name)
             or not hex(ticket.key,64) or type(ticket.guest)~="boolean" or not timestamp(ticket.expires)
+            or ((ticket.autoUntil~=nil or ticket.autoGuild~=nil) and
+                (not timestamp(ticket.autoUntil) or type(ticket.autoGuild)~="string" or ticket.guest))
             or (ticket.used~=nil and (not timestamp(ticket.used) or not hex(ticket.nonce,24))) then return false end
     end
     for id,rule in pairs(a.rules) do
@@ -334,6 +337,7 @@ function A:Activate(a,beforeCommit)
         or (a.guest and not same(self.name,a.main)) then return nil,L["Access is blocked, expired or tied to a different character."] end
     if beforeCommit then beforeCommit() end
     self:ResetOnline()
+    if ns.GuildJoin then ns.GuildJoin:Reset() end
     self.account,self.key,self.chat,self.pending,self.problem=a,key,chat,nil,nil
     self.store.accounts[self.scope]=a
     ns.db,GuildLoomDB=c,c
@@ -431,17 +435,44 @@ local function nonce()
     A.serial=(A.serial or 0)+1
     return C.SHA256(table.concat({A.name,epoch(),now(),A.serial,math.random(10000000,99999999)},"/")):sub(1,24)
 end
+local function validPending(self,t)
+    if environment()==self.scope and same(self.name,ns:PlayerName())
+        and (not t.auto or ns.GuildJoin:ValidClaim(t)) then return true end
+    self:CancelClaim(L["Guild access changed. Check your guild and try again."])
+    return false
+end
 function A:Claim()
     local t=self.pending
+    if not validPending(self,t) then return end
     local proof=mac(t.key,"claim/"..t.id.."/"..t.nonce)
     if not send(table.concat({"J",t.id,t.nonce,proof},"|"),t.issuer) then self.problem=L["Waiting for a connection to redeem the invitation."] end
     t.nextTry=now()+8
 end
 -- Once a player cancels, a delayed confirmation must no longer grant access.
-function A:CancelClaim()
-    if self.pending then self.pending,self.problem=nil,nil end
+function A:CancelClaim(reason)
+    if ns.GuildJoin and not self.account then ns.GuildJoin:Pause() end
+    if self.pending then
+        self.pending,self.problem=nil,reason
+        if reason and ns.AccessUI then ns.AccessUI:Refresh() end
+    end
 end
-function A:Join(code)
+local function tryMember(a)
+    local actual=GetGuildInfo and GetGuildInfo("player")
+    if plain(actual) and type(actual)=="string" and ns.Trim(actual)~="" then
+        for _,g in ipairs(a.guilds) do
+            if same(ns.Trim(actual),g) then
+                a.home=g
+                return A:Activate(a)
+            end
+        end
+    else
+        local native=IsInGuild and IsInGuild()
+        if plain(native) and native then return false end
+    end
+    return nil,L["Redeem your member key on a character in a participating guild first. Guildless players can use personal invitations."]
+end
+
+function A:Join(code,automatic)
     local ready,err=self:EnsureSession()
     if not ready then return nil,err end
     if self:Active() then return nil,L["Already connected. Leave this network before switching."] end
@@ -458,6 +489,8 @@ function A:Join(code)
     local f=split(raw,"|")
     if #f<14 or #f>45 or not hex(f[3],16) or not validName(f[5]) or not validName(f[6])
         or not f[9]:match("^%d+$") or #f[9]>10 or not f[10]:match("^[01][01]$") or not hex(f[11],64) or not hex(f[12],64) then return nil,bad end
+    if automatic and (f[1]~="personal" or f[3]~=automatic.id or f[6]~=automatic.issuer
+        or not same(f[8],automatic.guild)) then return nil,bad end
     if f[2]~=self.scope then return nil,L["This network belongs to a different region, game mode or faction."] end
     local guilds={}
     for i=14,#f do guilds[#guilds+1]=f[i] end
@@ -468,18 +501,19 @@ function A:Join(code)
     if f[1]=="member" then
         if f[7]~="" or a.expires~=0 or f[10]~="11" then return nil,bad end
         a.second=f[12]
-        local actual=GetGuildInfo and GetGuildInfo("player")
-        if plain(actual) then
-            for _,g in ipairs(c.guilds) do
-                if same(actual,g) then a.home=g;return self:Activate(a) end
-            end
-        end
-        return nil,L["Redeem your member key on a character in a participating guild first. Guildless players can use personal invitations."]
+        local ok,reason=tryMember(a)
+        if ok~=false then return ok,reason end
+        -- A guilded character can log in before GetGuildInfo has a name.
+        -- Wait locally, without sending the reusable credential to anyone.
+        self.pending={member=true,account=a,started=now(),nextTry=now()+1}
+        self.problem=nil
+        if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
+        return true,self:Status()
     end
     if f[1]~="personal" and f[1]~="guest" then return nil,bad end
     if not same(self.name,f[7]) then return nil,L["This key is tied to a different character."] end
     a.guest=f[1]=="guest"
-    self.pending={issuer=f[6],account=a,key=f[12],nonce=nonce(),id=id,started=now()}
+    self.pending={auto=automatic,issuer=f[6],account=a,key=f[12],nonce=nonce(),id=id,started=now()}
     self.problem=nil
     self:Claim()
     return true,L["Request sent. The issuer must be online to confirm the first login."]
@@ -490,6 +524,7 @@ function A:Redeem(sender,f)
     local a=self.account
     local t=a.tickets[f[2]]
     if not t or not same(sender,t.name) or (t.expires>0 and t.expires<=epoch()) or a.blocked[sender:lower()] then return end
+    if t.autoUntil and (t.autoUntil<epoch() or not ns.GuildJoin or not ns.GuildJoin:MayIssue(sender,t.autoGuild)) then return end
     if t.used and (t.nonce~=f[3] or epoch()-t.used>60) then return end
     if not equal(f[4],mac(t.key,"claim/"..f[2].."/"..f[3])) then return end
     t.used,t.nonce=t.used or epoch(),f[3]
@@ -499,10 +534,15 @@ function A:Redeem(sender,f)
 end
 function A:Accept(sender,f)
     local t=self.pending
-    if not t or now()-t.started>=60 or not same(t.issuer,sender) or #f~=5 or f[2]~=t.id or f[3]~=t.nonce or not hex(f[4],64) then return end
+    if not t or t.member or now()-t.started>=60 or not same(t.issuer,sender) or #f~=5 or f[2]~=t.id or f[3]~=t.nonce or not hex(f[4],64) then return end
     if not equal(f[5],mac(t.key,"accept/"..t.id.."/"..t.nonce.."/"..f[4])) then return end
+    if not validPending(self,t) then return end
     t.account.second=f[4]
-    local ok,msg=self:Activate(t.account)
+    local ok,msg=self:Activate(t.account,function()
+        if t.auto and ns.Welcome and (ns.Welcome.step=="intro" or ns.Welcome.step=="options") then
+            ns.Welcome.step,ns.Welcome.path="join","join"
+        end
+    end)
     if not ok then
         self.problem,self.pending=msg,nil
         if ns.AccessUI then ns.AccessUI:Refresh() end
@@ -692,6 +732,7 @@ function A:Drop(name)
     ns:Changed()
 end
 function A:Leave(reason,keepMembership)
+    if ns.GuildJoin then ns.GuildJoin:Leave() end
     self.pending=nil
     if self.account then
         if self:Active() then
@@ -804,6 +845,10 @@ function A:Receive(message,distribution,sender)
     rate.n=rate.n+1
     if rate.n>16 then return end
     local f=split(message,"|")
+    if ns.GuildJoin then
+        if f[1]=="U" then ns.GuildJoin:Offer(sender,f);return end
+        if f[1]=="D" then ns.GuildJoin:Receive(sender,f);return end
+    end
     if f[1]=="K" then self:Accept(sender,f);return end
     if not self:Active() or self.account.blocked[k] then return end
     if f[1]=="J" then self:Redeem(sender,f);return end
@@ -856,7 +901,21 @@ function A:Tick()
         end
         return
     end
-    if self.pending then
+    if ns.GuildJoin and not self.account and not self.pending then ns.GuildJoin:Tick(t,send,nonce) end
+    if self.pending and self.pending.member then
+        local job=self.pending
+        if not validPending(self,job) then return end
+        if t<job.nextTry then return end
+        job.nextTry=t+1
+        local ok,reason=tryMember(job.account)
+        if ok==false and t-job.started<20 then return end
+        if not ok then
+            self.pending=nil
+            self.problem=reason or L["Guild information is not available yet."]
+            if ns.AccessUI then ns.AccessUI:Refresh() end
+        end
+        return
+    elseif self.pending then
         if t-self.pending.started>=60 then
             self.pending=nil
             self.problem=L["No confirmation received. Make sure the issuer is online and the code is unused."]
@@ -883,7 +942,8 @@ function A:Tick()
                 if scorePeer and t-b.created>35 then scorePeer.scorePending=true end
             end
             if profilePeer and t-b.created>35 then profilePeer.profilePending=true end
-            if t-b.created>35 or (kind=="Y" and not self:PeerCan(b.target,"roster"))
+            if t-b.created>35 or (kind=="D" and not ns.GuildJoin:MayIssue(b.target,guild()))
+                or (kind=="Y" and not self:PeerCan(b.target,"roster"))
                 or (kind=="N" and not allowProfile(profilePeer,"send"))
                 or not packet or send(packet,b.target) then table.remove(self.outbox,1)
             else
@@ -903,7 +963,7 @@ function A:Tick()
     for k,p in pairs(self.challenges) do if t-p.time>=40 then self.challenges[k],self.waiting[k]=nil,nil end end
     if not self:Active() then return end
     for id,ticket in pairs(self.account.tickets) do
-        if (ticket.used and epoch()-ticket.used>60) or (ticket.expires>0 and epoch()>=ticket.expires) then self.account.tickets[id]=nil end
+        if (ticket.autoUntil and epoch()>ticket.autoUntil) or (ticket.used and epoch()-ticket.used>60) or (ticket.expires>0 and epoch()>=ticket.expires) then self.account.tickets[id]=nil end
     end
     for _,p in pairs(self.online) do
         if (p.ready and not self:Peer(p.name)) or (not p.ready and t-p.last>40) then

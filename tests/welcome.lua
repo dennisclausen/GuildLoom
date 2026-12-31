@@ -150,6 +150,8 @@ do
     check(form.master:GetText()=="" and owner.ns.db.style=="modern","creation clears the key and keeps the selected style")
     local invite=v.panels.invite
     check(not shown(invite.input) and not shown(invite.days),"reusable keys have no character or duration fields")
+    check(shown(invite.guildInfo) and invite.marker:GetText()==owner.ns.GuildJoin:Marker() and shown(invite.selectMarker),
+        "organizers see the public marker for their own guild, separate from invitations")
     press(owner,w.kinds.guest)
     check(shown(invite.input) and shown(invite.days) and shown(invite.roster) and shown(invite.events),"guest invitation shows all guest options")
     press(owner,w.kinds.personal)
@@ -159,7 +161,8 @@ do
     check(v.pendingCode and not shown(v.copy),"the member invitation stays private until requested")
     press(owner,v.panels.invite.reveal)
     invitation=v.copy.edit:GetText()
-    check(shown(v.copy) and invitation:sub(1,4)=="GL4.","the creator can copy a real invitation")
+    check(shown(v.copy) and v.copy.heading:GetText()==owner.ns.L["Reusable guild key"] and v.copy.edit.highlighted
+        and invitation:sub(1,4)=="GL4." and not contains(invite.marker:GetText(),invitation),"the creator can copy a real invitation")
     v.copy:Hide()
     press(owner,w.next)
     check(w.step=="finish" and not shown(v.copy) and v.copy.edit:GetText()=="","finishing hides and clears the invitation")
@@ -235,6 +238,28 @@ do
     check(alt.ns.db.style=="classic" and alt.ns.db.hud==false and alt.ns.db.shareRoster==false,
         "style, HUD visibility and sharing persist across characters and languages")
     alt:logout()
+end
+
+do
+    -- The same guild invitation must also work in the other guild, even if
+    -- the issuer has logged out and WoW is still loading guild information.
+    owner.playing=false
+    local c=login("Another Member","stories",nil,nil,true,"enUS")
+    local w,v=choose(c,"join")
+    local form=advance(c,"join")
+    local readGuild=c.e.GetGuildInfo
+    c.e.IsInGuild=function() return true end
+    c.e.GetGuildInfo=function() return nil end
+    form.code:SetText(invitation)
+    press(c,form.join)
+    check(w.step=="join" and not form.guild:IsEnabled() and not form.join:IsEnabled() and form.code:GetText()==""
+        and v.status:GetText()==c.ns.L["Waiting for WoW to load your guild. Keep this window open."],
+        "reusable invitation redemption waits for the guild locally and suppresses duplicate requests")
+    c.e.GetGuildInfo=readGuild
+    world:Advance(3)
+    check(c.ns.Access:Role()=="member" and w.step=="finish","a second guild can reuse the same invitation while the issuer is offline")
+    c:logout()
+    owner.playing=true
 end
 
 do

@@ -27,6 +27,7 @@ local function fixture(style)
     function M:SetWordWrap(value) self.wrap=value end
     function M:SetNonSpaceWrap(value) self.nonspace=value end
     function M:SetMaxLetters(value) self.maxLetters=value end
+    function M:SetMaxBytes(value) self.maxBytes=value end
     function M:SetMultiLine(value) self.multiline=value end
     -- Simulate a client that does not repaint existing glyphs when
     -- SetPassword changes. Reading GetText still returns the true value.
@@ -109,6 +110,8 @@ local function fixture(style)
         Can=function(_,cap) return state.active and (cap=="invite" and (state.role=="admin" or state.role=="officer") or cap=="manage" and state.role=="admin" or (cap=="roster" or cap=="events") and state.role~="guest") end,
         Members=function() state.reads=(state.reads or 0)+1;return ns.Copy(state.members) end}
     local function count(name,...) state.calls[name]=state.calls[name] or {};state.calls[name][#state.calls[name]+1]={...} end
+    state.marker="[GuildLoom:0123456789abcdef:Captain-TestRealm]"
+    ns.GuildJoin={Pause=function() count("GuildPause") end,Marker=function() return state.marker end,Retry=function() count("GuildRetry");return false,"No guild marker." end}
     function ns.Access:Create(...) count("Create",...);state.active=true;state.role="admin";return true,"Network created." end
     function ns.Access:Join(code) count("Join",code);if code=="invalid" then return nil,"Invalid key." end;if not state.pending then state.active=true;state.role="member" end;return true,state.pending and "Waiting for the issuer." or "Joined." end
     function ns.Access:Rotate(key) count("Rotate",key);return true,"Rotated." end
@@ -163,11 +166,25 @@ for _,style in ipairs({"modern","classic"}) do
     click(V.panels.join.join);check(not state.calls.Join and V.status:GetText()~="",style.." empty join shows a real validation error")
     V.panels.join.code:SetText("GL1/4/1:x/1:y/1:z/1:q");click(V.panels.join.join)
     check(not state.calls.Join and V.status:GetText():find(ns.L["This old public profile code cannot grant access."],1,true),style.." public legacy profile never reaches join API")
+    local master=string.rep("a",64)
+    V.panels.join.code:SetText(master);click(V.panels.join.join)
+    check(not state.calls.Join and V.status:GetText():find("GL4.",1,true) and not V.status:GetText():find(master,1,true)
+        and V.panels.join.code:GetText()=="",style.." a pasted master is cleared and explained without echoing or redeeming it")
+    V.panels.join.code:SetText(state.marker);click(V.panels.join.join)
+    check(not state.calls.Join and V.status:GetText():find("Join via guild",1,true) and V.panels.join.code:GetText()=="",
+        style.." the public marker points to the guild route and cannot act as a private invitation")
+    V.panels.join.code:SetText("private");click(V.panels.join.guild)
+    check(#state.calls.GuildRetry==1 and not state.calls.Join and V.panels.join.code:GetText()=="" and V.status:GetText()=="No guild marker.",
+        style.." explicit guild retry handles its own status without sending a typed key")
+    ns.Access.pending={member=true};V:Refresh()
+    check(not V.panels.join.guild:IsEnabled() and V.status:GetText()==ns.L["Waiting for WoW to load your guild. Keep this window open."],
+        style.." a pending guild check does not ask for online issuer confirmation")
+    ns.Access.pending=nil;V:Refresh()
     V.panels.join.code:SetText("invalid");click(V.panels.join.join)
     check(V.status:GetText()=="Invalid key." and V.panels.join.code:GetText()=="",style.." rejected join clears key and shows API error")
     state.pending=true;local longKey="TEST-PERSONAL-"..string.rep("x",7000)
     V.panels.join.code:SetText(longKey);click(V.panels.join.join)
-    check(state.calls.Join[2][1]==longKey and V.panels.join.code.maxLetters>#longKey,style.." long personal key reaches API in full")
+    check(state.calls.Join[2][1]==longKey and V.panels.join.code.maxLetters>#longKey and V.panels.join.code.maxBytes>=8192,style.." long personal key reaches API in full")
     check(V.page=="join" and V.status:GetText():find("issuer",1,true),style.." asynchronous join keeps visible waiting state")
     state.active=true;state.role="twink";V:Refresh()
     check(V.page=="members" and not V.nav.invite:IsShown() and V.panels.members.rows[2].cells[2]:GetText()=="Captain-TestRealm",style.." confirmed twink sees member and main without officer controls")
@@ -217,10 +234,26 @@ for _,style in ipairs({"modern","classic"}) do
     state.members[2].role="member";state.members[2].main=state.members[2].name;V:Refresh()
     click(V.panels.members.officer);check(state.members[2].role=="officer",style.." administrator can appoint officer")
     click(V.panels.members.officer);check(state.members[2].role=="member",style.." administrator can remove officer role")
-    click(V.nav.invite);local p=V.panels.invite;click(p.issue)
+    click(V.panels.members.inviteGuild);local p=V.panels.invite
+    check(V.page=="invite" and V.kind=="member" and p.kinds.member.label:GetText()==ns.L["Reusable guild key"]
+        and p.issue.label:GetText()==ns.L["Create reusable key"] and not p.input:IsShown(),style.." the member shortcut opens reusable guild invitations without a target")
+    local public=state.marker
+    click(p.selectMarker)
+    check(p.guildInfo:IsShown() and p.marker:GetText()==public and p.marker.focused and p.marker.highlighted and not state.calls.Invite,
+        style.." public marker selection reveals no private invitation")
+    p.marker:SetText("private");p.marker.scripts.OnTextChanged(p.marker,true)
+    check(p.marker:GetText()==public,style.." the public marker field cannot be edited")
+    state.marker=nil;V:Refresh()
+    check(not p.markerBox:IsShown() and not p.selectMarker:IsShown() and p.marker:GetText()=="" and not p.marker.focused,
+        style.." a stale public marker is cleared when unavailable")
+    state.marker=public;V:Refresh()
+    click(p.issue)
+    check(state.calls.Invite[1][1]=="member" and state.calls.Invite[1][2]=="" and p.reveal.label:GetText()==ns.L["Show and copy"],
+        style.." reusable invitations need no character and have a dedicated copy action")
     check(V.pendingCode and not V.copy and not V.status:GetText():find("TEST-PRIVATE",1,true),style.." issued invitation is hidden until explicit reveal")
     click(p.reveal)
-    check(V.copy:IsShown() and #V.pendingCode>4096 and V.copy.edit.displayed==V.pendingCode
+    check(V.copy:IsShown() and V.copy.heading:GetText()==ns.L["Reusable guild key"] and #V.pendingCode>4096 and V.copy.edit.displayed==V.pendingCode
+        and V.copy.edit.maxBytes>=8192 and p.marker:GetText()==public
         and not V.copy.edit.passwordConfigured and V.copy.edit.focused and V.copy.edit.highlighted,
         style.." explicit invitation reveal selects the full long code in a plain box")
     V.copy.edit.scripts.OnEscapePressed(V.copy.edit)
@@ -229,6 +262,7 @@ for _,style in ipairs({"modern","classic"}) do
     check(not V.copy:IsShown() and V.copy.edit:GetText()=="" and V.pendingCode,style.." focus loss clears the invitation preview and allows a new reveal")
     click(p.reveal)
     click(p.kinds.personal);check(V.kind=="personal" and not V.copy:IsShown() and V.copy.edit:GetText()=="",style.." changing invitation parameters clears shown secret")
+    check(not p.guildInfo:IsShown() and p.marker:GetText()=="",style.." personal invitations and auto-join markers stay separate")
     p.target:SetText("BareName");click(p.issue);check(#state.calls.Invite==1,style.." personal invitation requires complete target realm")
     p.target:SetText("Personal Target-TestRealm");click(p.issue)
     check(state.calls.Invite[2][1]=="personal" and state.calls.Invite[2][2]=="Personal Target-TestRealm",style.." personal invitation preserves full character identity")
@@ -237,6 +271,8 @@ for _,style in ipairs({"modern","classic"}) do
     check(guest[1]=="guest" and guest[2]=="Guest Target-OtherRealm" and guest[3]==1 and guest[4]==true and guest[5]==false,style.." guest target duration roster and event options reach API exactly")
     click(p.reveal);state.role="member";V:Refresh()
     check(not V.copy:IsShown() and V.copy.edit:GetText()=="" and V.pendingCode==nil and not V.nav.invite:IsShown(),style.." permission loss clears all displayed invitation secrets")
+    check(not V.panels.members.inviteGuild:IsShown() and V.panels.members.searchBox:GetWidth()==810,
+        style.." unauthorized characters have no invite shortcut")
     local previous=#state.calls.Invite;p.issue.scripts.OnClick(p.issue)
     check(#state.calls.Invite==previous,style.." stale invite callback rechecks permission")
     state.role="officer";V:Refresh()

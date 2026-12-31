@@ -46,7 +46,6 @@ function W:Exit()
     anchor(v.status,20,605)
     anchor(v.panels.join.join,20,176)
     anchor(v.panels.create.create,20,352)
-    anchor(v.panels.invite.tip,20,220)
     if v.panels.join.code.SetEnabled then v.panels.join.code:SetEnabled(true) end
     v.panels.join.join:SetEnabled(true)
 end
@@ -82,6 +81,7 @@ function W:OnActivation()
     ns.db.style,ns.db.hud,ns.db.shareRoster = self.style,self.showHUD,self.share
     self.waiting = nil
     self.step = self.step=="create" and a:Can("invite") and "invite" or "finish"
+    if self.step=="invite" then ns.AccessUI.kind="member" end
     ns.AccessUI:Message(true,"")
 end
 
@@ -95,6 +95,7 @@ function W:Go(step)
     v:InvalidateCode()
     for _,edit in ipairs(v.inputs) do edit:ClearFocus() end
     self.step = step
+    if step=="invite" then v.kind="member" end
     if step=="intro" then self.path=nil end
     v:Message(true,"")
     v:Refresh()
@@ -251,12 +252,11 @@ function W:Build(v,surface,label,button)
     caption(options,L["Private notes stay local. Manage each guild and data category later under /guildloom privacy."],24,368,805,13,46,"muted")
 
     local join=self.pages.join
-    caption(join,L["Paste with Ctrl+V. Click Join below to verify your invitation."],20,176,801,13,nil,"accent")
+    caption(join,L["Paste with Ctrl+V. Click Join below to verify your invitation."],20,176,559,13,39,"accent")
     caption(self.pages.create,L["Create the network on your main in one of these guilds. Only give players the invitations you issue in the next step."],20,351,808,13,58,"muted")
     local invite=self.pages.invite
     self.kinds=v.panels.invite.kinds
-    self.issueHint=caption(invite,L["Issue a member key once, reveal it and copy it privately to your guild members. Choose a personal invitation above for individual access."],20,194,780,14,66,"muted")
-    caption(invite,L["Optional · You can invite more players later under /guildloom access."],20,388,808,13,nil,"accent")
+    self.issueHint=caption(invite,L["Optional · You can invite more players later under /guildloom access."],20,388,808,13,nil,"accent")
 
     local finish=self.pages.finish
     self.heading=caption(finish,"",24,0,812,22,57,"accent")
@@ -464,15 +464,15 @@ function W:Refresh(colors)
     elseif self.step=="join" then
         if a.pending then
             self.waiting=true
-            v:Message(true,L["Waiting for the issuer to confirm. Keep this window open for up to one minute. Closing cancels the request."])
+            v:Message(true,a.pending.member and L["Waiting for WoW to load your guild. Keep this window open."]
+                or L["Waiting for the issuer to confirm. Keep this window open for up to one minute. Closing cancels the request."])
         elseif self.waiting then
             self.waiting=nil
             v:Message(false,a:Status())
         end
     elseif self.step=="invite" then
         if self.style=="classic" then highlight(self.kinds[v.kind],colors) end
-        self.issueHint:SetShown(v.kind=="member")
-        anchor(v.panels.invite.tip,20,v.kind=="member" and 100 or 220)
+        self.issueHint:SetShown(v.kind~="member" or not ns.GuildJoin)
     elseif self.step=="finish" then
         self.heading:SetText(ns:SafeText(ns.db.label))
         self.membership:SetText(a:Role()=="guest" and L["Guest access is limited to this character. Ask the organizer if you need more permissions."]
