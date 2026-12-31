@@ -1,5 +1,5 @@
 -- Independent transport integration tests. Each simulated WoW client loads its
--- own namespace and globals; the network delivers only GUILD and WHISPER events.
+-- own namespace and globals. Real GL4 challenges precede all roster traffic.
 local checks = 0
 local function check(condition, message)
     checks = checks + 1
@@ -22,6 +22,9 @@ local function loadIn(path, env, ns)
     chunk("GuildLoom", ns)
 end
 
+-- The hashing library has no client state. Reuse its lookup tables.
+local library = {}
+loadIn("GuildLoom/Crypto.lua", _G, library)
 local function worldNew(discovery)
     local world = { now = 100, clients = {}, messages = {}, sent = {}, discovery = discovery }
     function world:Deliver()
@@ -30,9 +33,9 @@ local function worldNew(discovery)
         for _, message in ipairs(messages) do
             if not self.drop or not self.drop(message) then
                 for _, receiver in ipairs(self.clients) do
-                    local eligible = message.distribution == "GUILD" and receiver.guild == message.from.guild
-                        or message.distribution == "WHISPER" and receiver.full:lower() == tostring(message.target):lower()
-                    if receiver.active and eligible then
+                    if receiver.active and receiver.full:lower() == message.target:lower() then
+                        receiver.ns.Access:OnEvent("CHAT_MSG_ADDON", message.prefix,
+                            message.packet, message.distribution, message.from.full)
                         receiver.ns.Transport:OnEvent("CHAT_MSG_ADDON", message.prefix,
                             message.packet, message.distribution, message.from.full)
                     end
@@ -45,17 +48,21 @@ local function worldNew(discovery)
         for _ = 1, steps do
             self.now = self.now + 0.125
             for _, client in ipairs(self.clients) do
-                if client.active and client.ticker then client.ticker() end
+                if client.active then
+                    for _, tick in ipairs(client.tickers) do tick() end
+                end
             end
             self:Deliver()
         end
     end
     function world:Add(name, guild, roster, contacts, overrides)
         local client = { world = self, name = name, full = name .. "-TestRealm", guild = guild,
-            roster = roster, active = true, joined = false, lines = {}, chatCalls = 0, sounds = {}, soundAttempts = {} }
+            roster = roster, tickers = {}, active = true, joined = false, lines = {}, chatCalls = 0, sounds = {}, soundAttempts = {} }
         local env = setmetatable({}, { __index = _G })
         client.env = env
         env._G = env
+        env.GuildLoomAccess = {}
+        env.UnitFactionGroup = function() return "Horde" end
         env.GetTime = function() return world.now end
         env.GetServerTime = function() return math.floor(world.now + 1000000) end
         env.GetNormalizedRealmName = function() return "TestRealm" end
@@ -86,16 +93,22 @@ local function worldNew(discovery)
             AddChannel = function() end,
             GetID = function() return 1 end,
         }
-        env.JoinPermanentChannel = function()
+        env.JoinPermanentChannel = function() error("permanent channel join") end
+        env.JoinTemporaryChannel = function(channel,password)
+            assert(channel == client.ns.db.channel and #password>=16, "expected a private channel")
+            client.password = password
             client.joinAttempts = (client.joinAttempts or 0) + 1
             if not client.delayJoin then client.joined = true end
         end
         env.LeaveChannelByName = function() client.joined = false end
-        env.GetChannelName = function() return client.joined and 7 or 0 end
+        env.SetChannelPassword = function(channel,password)
+            assert(channel == client.ns.db.channel and password == client.password)
+        end
+        env.GetChannelName = function(channel) return client.joined and channel==client.ns.db.channel and 7 or 0 end
         env.GetNumDisplayChannels = function() return client.joined and 1 or 0 end
         env.GetChannelDisplayInfo = function()
             local names = client.memberNames or world.memberNames
-            return client.ns.db.channel, false, false, 7, world.discovery and (names and #names or #world.clients) or 0, true
+            return client.ns.db.channel, false, false, 7, world.discovery and (names and #names or #world.clients) or 1, true
         end
         env.SetSelectedDisplayChannel = function()
             client.selectionRequests = (client.selectionRequests or 0) + 1
@@ -110,11 +123,12 @@ local function worldNew(discovery)
                 client.channelReads = (client.channelReads or 0) + 1
                 if world.now < (client.rosterReadyAt or 0) or (client.selectionRequests or 0) < (client.requiredSelections or 0) then return end
                 local names = client.memberNames or world.memberNames
-                if names then return names[index] end
-                return world.clients[index] and world.clients[index].name
+                if not world.discovery then return client.name, true end
+                if names then return names[index], index==1 end
+                return world.clients[index] and world.clients[index].name, index==1
             end,
             SendAddonMessage = function(prefix, packet, distribution, target)
-                assert(distribution == "GUILD" or distribution == "WHISPER", "presence used CHANNEL")
+                assert(distribution == "WHISPER" and target, "network traffic must be private")
                 assert(type(packet) == "string" and #packet <= 240, "outgoing packet exceeds wire limit")
                 if client.sendResult and client.sendResult ~= 0 then return client.sendResult end
                 local message = { from = client, prefix = prefix, packet = packet,
@@ -124,19 +138,30 @@ local function worldNew(discovery)
                 return 0
             end,
         }
-        env.C_Timer = { NewTicker = function(_, callback)
-            client.ticker = callback
-            return { Cancel = function() client.ticker = nil end }
+        env.C_Timer = { NewTicker = function(interval, callback)
+            assert(interval == 0.125)
+            client.tickers[#client.tickers+1] = callback
+            return {}
         end }
-        local ns = {}
+        local ns = {Crypto=library.Crypto}
         client.ns = ns
-        loadIn("GuildLoom/Locale.lua", env, ns); loadIn("GuildLoom/Core.lua", env, ns)
-        ns.db = ns.Copy(ns.DEFAULTS)
-        ns.db.contacts = contacts or {}
-        for key, value in pairs(overrides or {}) do ns.db[key] = value end
-        for _, module in ipairs({ "Emoji", "OfficerAlerts", "Protocol", "Model", "RosterSync", "Transport" }) do
+        for _, module in ipairs({ "Locale", "Core", "OfficerAlerts", "Access", "ChatGuard", "Emoji",
+            "Protocol", "Model", "RosterSync", "Transport" }) do
             loadIn("GuildLoom/" .. module .. ".lua", env, ns)
         end
+        env.GuildLoomDB = ns.Copy(ns.DEFAULTS)
+        for key, value in pairs(overrides or {}) do env.GuildLoomDB[key] = value end
+        assert(ns:Initialize())
+        ns.Access:Start()
+        if not self.invite then
+            assert(ns.Access:Create(ns.db.label,ns.db.guilds,ns.Crypto.SHA256("offline transport fixture")))
+            self.invite = assert(ns.Access:Invite("member"))
+        else
+            assert(ns.Access:Join(self.invite))
+        end
+        assert(ns.Access:Active() and ns.Access:Can("roster"))
+        -- Joining an invitation resets the previous network's contacts.
+        ns.db.contacts = contacts or {}
         self.clients[#self.clients + 1] = client
         return client
     end
@@ -158,9 +183,6 @@ local function packet(client, kind, fields, network)
     return assert(client.ns.Protocol.Encode(network or client.ns.db.network, kind, fields))
 end
 local function receive(client, sender, kind, fields, network, distribution)
-    if (kind == "B" or kind == "E") and #fields == 4 then
-        fields[5] = tostring(client.env.GetServerTime())
-    end
     client.ns.Transport:Receive(packet(client, kind, fields, network), distribution or "WHISPER", sender.full)
 end
 
@@ -204,52 +226,30 @@ do
     check(a.ns.Model:Summary(world.now).fresh == 1, "expired foreign roster must be distinct from fresh local roster")
 end
 
--- Contact fallback and GUILD forwarding through a non-elected endpoint.
+-- A configured contact can start mutual authentication without a full
+-- channel roster. A second member needs its own permissions and connection.
 do
     local world = worldNew(false)
     local roster = { row("Aaron Story"), row("Zora Story") }
     local a = world:Add("Aaron Story", "stories", roster, { "Birgit Garden-TestRealm" })
-    local z = world:Add("Zora Story", "stories", roster, { "Birgit Garden-TestRealm" })
-    local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden"), row("No Addon Garden") },
-        { "Aaron Story-TestRealm", "Zora Story-TestRealm" })
-    world.drop = function(message)
-        local decoded = b.ns.Protocol.Decode(message.packet)
-        return message.from == b and message.distribution == "WHISPER" and message.target == a.full
-            and decoded and decoded.kind ~= "H"
-    end
+    local z = world:Add("Zora Story", "stories", roster)
+    local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden"), row("No Addon Garden") })
     world:Start()
-    world:Advance(65) -- allow the next gateway-flag GUILD handshake (45s)
-    check(a.ns.Transport:IsReporter(), "lexically first connected gateway should be reporter")
-    check(not z.ns.Transport:IsReporter(), "contact endpoint must actually be a non-reporter in this test")
-    a.ns.Model:Reset()
-    b.ns.Transport:Publish(true, z.full)
+    world:Advance(10)
+    check(a.ns.Access:Peer(b.full) and b.ns.Access:Peer(a.full),"one contact can start reciprocal authentication")
+    check(modelCount(a,b.guild)==2 and modelCount(b,a.guild)==2,"authenticated contacts exchange full snapshots")
+    check(not z.ns.Access:Peer(b.full) and modelCount(z,b.guild)==0,"a guildmate cannot inherit another member's route")
+    local config = z.ns.Copy(z.ns.db)
+    config.contacts = { b.full }
+    check(z.ns:ApplyConfig(config), "a new contact must be a valid configuration")
     world:Advance(15)
-    check(modelCount(z, b.guild) == 2, "configured non-reporter endpoint must receive a complete snapshot")
-    check(modelCount(a, b.guild) == 2, "non-reporter must forward foreign roster to its own guild")
-    local forwarded = false
-    for _, sent in ipairs(world.sent) do
-        local decoded = z.ns.Protocol.Decode(sent.packet)
-        if sent.from == z and sent.distribution == "GUILD" and decoded and (decoded.kind == "E" or decoded.kind == "D")
-            and decoded.fields[1] == b.guild then forwarded = true end
-    end
-    check(forwarded, "foreign snapshot must reach the elected reporter over the contact endpoint's GUILD relay")
-end
-
--- Contacts work without discovery when both endpoints know one another.
-do
-    local world = worldNew(false)
-    local a = world:Add("Alice Story", "stories", { row("Alice Story") }, { "Birgit Garden-TestRealm" })
-    local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden") })
-    world:Start()
-    world:Advance(20)
-    check(modelCount(a, b.guild) == 0 and modelCount(b, a.guild) == 0,
-        "asymmetric contacts without discovery must not silently trust an unknown requester")
-    local config = b.ns.Copy(b.ns.db)
-    config.contacts = { a.full }
-    check(b.ns:ApplyConfig(config), "a reciprocal contact must be a valid configuration")
-    world:Advance(20)
-    check(modelCount(a, b.guild) == 1 and modelCount(b, a.guild) == 1,
-        "reciprocal contacts must establish the fallback connection without channel discovery")
+    check(z.ns.Access:Peer(b.full) and modelCount(z,b.guild)==2, "adding a contact establishes a separate route")
+    b.roster[1].level=45
+    b.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    b.ns.Transport:Publish(true,z.full)
+    world:Advance(0.5)
+    check(z.ns.Model:Rows(nil,b.guild,world.now)[1].level==45,"a targeted update reaches the requested member")
+    check(a.ns.Model:Rows(nil,b.guild,world.now)[1].level~=45,"no guild-wide forwarding of targeted updates")
 end
 
 -- The longest allowed zone field must round-trip when the complete frame fits.
@@ -274,27 +274,26 @@ do
     local initial = a.ns.Model.snapshots[b.guild:lower()]
     check(initial and #initial.rows == 1, "malformed-packet test requires an established foreign snapshot")
     local initialTime = initial.time
-    receive(a, b, "B", { b.guild, "partial", "2", b.full })
-    receive(a, b, "R", { b.guild, "partial", "1", "Half Garden-TestRealm", "20", "MAGE", "Westfall", "ONLINE" })
-    receive(a, b, "E", { b.guild, "partial", "2", b.full })
+    local epoch = a.env.GetServerTime()
+    local function frame(id,source)
+        return {source or b.guild,id,"0",epoch,1,1,"ZTown~+Guest;20;MAGE;1;O"}
+    end
+    receive(a,b,"D",{b.guild,"811:1","0",epoch,1,2,"ZTown~+Guest"})
     check(a.ns.Model.snapshots[b.guild:lower()].time == initialTime, "partial snapshot must not replace good data")
-    receive(a, b, "B", { b.guild, "invalid", "1", b.full })
-    receive(a, b, "R", { b.guild, "invalid", "1", "Bad Garden-TestRealm", "20", "FAKE_CLASS", "Westfall", "ONLINE" })
-    receive(a, b, "E", { b.guild, "invalid", "1", b.full })
+    receive(a,b,"D",{b.guild,"811:2","0",epoch,1,1,"ZTown~+Guest;20;FAKE;1;O"})
     check(a.ns.Model.snapshots[b.guild:lower()].time == initialTime, "model-invalid row must not replace good data")
     local queueBefore = #a.ns.Transport.queue
-    receive(a, b, "B", { b.guild, "wrong-reporter", "0", "Impostor-TestRealm" })
-    receive(a, b, "E", { b.guild, "wrong-reporter", "0", "Impostor-TestRealm" })
-    receive(a, b, "B", { b.guild, "other-network", "0", b.full }, "another-network")
-    receive(a, b, "E", { b.guild, "other-network", "0", b.full }, "another-network")
-    a.ns.Transport:Receive("1|stories-zdf|R|bad%QZ", "WHISPER", b.full)
+    receive(a,b,"D",frame("811:3",a.guild))
+    receive(a,b,"D",frame("811:4"),"another-network")
+    receive(a,b,"D",frame("811:5"),nil,"GUILD")
+    receive(a,{full="Other-TestRealm"},"D",frame("811:6"))
+    a.ns.Transport:Receive("1|"..a.ns.db.network.."|D|bad%QZ", "WHISPER", b.full)
     a.ns.Transport:Receive(string.rep("x", 241), "WHISPER", b.full)
-    check(a.ns.Model.snapshots[b.guild:lower()].time == initialTime, "malformed/foreign-network packets must be ignored")
+    check(a.ns.Model.snapshots[b.guild:lower()]==initial,"malformed, wrong guild, unauthorized or foreign packets must be ignored")
+    check(a.ns.Model.snapshots[a.guild:lower()].source=="local","a remote client cannot replace the local snapshot")
     check(#a.ns.Transport.queue == queueBefore, "invalid snapshots must not be forwarded")
-    receive(a, b, "B", { b.guild, "pending1", "1", b.full })
-    receive(a, b, "B", { b.guild, "pending2", "1", b.full })
-    receive(a, b, "B", { b.guild, "pending3", "1", b.full })
-    check(size(a.ns.Transport.pending) <= 2, "one peer must not allocate unlimited incomplete transfers")
+    for i=1,3 do receive(a,b,"D",{b.guild,"812:"..i,"0",epoch,1,2,"ZTown~+Guest"}) end
+    check(size(a.ns.RosterSync.pending)==2, "one peer must not allocate unlimited incomplete transfers")
     a.blocked = true
     local sentBefore = #world.sent
     a.ns.Transport:Receive({ secret = true }, "WHISPER", { secret = true })
@@ -319,65 +318,66 @@ do
     check(a.ns.Transport:OpenChat("Privater Roster, gemeinsamer Chat"), "roster privacy must preserve native shared chat")
 end
 
--- Network/queue delays must preserve observation age, including a GUILD relay.
+-- A transaction retains the observation time even when its parts arrive
+-- seconds apart. Keep peers authenticated to isolate packet expiry.
 do
-    local world = worldNew(false)
-    local a = world:Add("Alice Story", "stories", { row("Alice Story") }, { "Birgit Garden-TestRealm" })
-    local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden") }, { a.full })
-    receive(a, b, "H", { b.guild, b.ns.VERSION, "1", "A" })
-    local rows = { { name = b.full, level = 30, class = "MAGE", zone = "Westfall", status = "ONLINE" } }
-    local packets = assert(b.ns.Transport:MakeSnapshot(b.guild, rows, b.full, "delayed20"))
-    local generated = b.ns.Protocol.Decode(packets[1]).fields[5]
-    a.ns.Transport:Receive(packets[1], "WHISPER", b.full)
+    local world = worldNew(true)
+    local a = world:Add("Alice Story", "stories", { row("Alice Story") })
+    local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden") })
+    world:Start()
+    world:Advance(15)
+    check(a.ns.Access:Peer(b.full),"age test requires an authenticated peer")
+    local function part(id,epoch,index)
+        local chunk=index==1 and "ZWestfall~+Birgit Garden" or ";30;MAGE;1;O"
+        receive(a,b,"D",{b.guild,id,"0",epoch,index,2,chunk})
+    end
+    local epoch = a.env.GetServerTime()
+    part("813:1",epoch,1)
     world.now = world.now + 20
-    for index = 2, #packets do a.ns.Transport:Receive(packets[index], "WHISPER", b.full) end
+    part("813:1",epoch,2)
     local observed = a.ns.Model:Rows(nil, b.guild, world.now)
     check(#observed == 1 and observed[1].age >= 20, "20-second transfer delay must remain in the model's age")
-    local relay
-    for _, batch in ipairs(a.ns.Transport.queue) do
-        local first = a.ns.Protocol.Decode(batch.packets[1])
-        if batch.channel == "GUILD" and first and first.kind == "B" and first.fields[1] == b.guild then relay = batch end
-    end
-    check(relay and a.ns.Protocol.Decode(relay.packets[1]).fields[5] == generated,
-        "GUILD relay must retain the original server observation time")
-    local c = world:Add("Carl Story", "stories", { row("Carl Story") })
-    world.now = world.now + 5
-    for _, forwarded in ipairs(relay.packets) do c.ns.Transport:Receive(forwarded, "GUILD", a.full) end
-    local relayed = c.ns.Model:Rows(nil, b.guild, world.now)
-    check(#relayed == 1 and relayed[1].age >= 25, "relay must not rejuvenate data by another hop")
+    check(a.ns.Model.snapshots[b.guild:lower()].generated==epoch,"the original server observation time is preserved")
 
-    local oldPackets = assert(b.ns.Transport:MakeSnapshot(b.guild, rows, b.full, "delayed181"))
-    a.ns.Transport:Receive(oldPackets[1], "WHISPER", b.full)
-    world.now = world.now + 181
-    receive(a, b, "H", { b.guild, b.ns.VERSION, "1", "A" }) -- current peer; freshness is the rejecting condition
     a.ns.Model:Reset()
-    for index = 2, #oldPackets do a.ns.Transport:Receive(oldPackets[index], "WHISPER", b.full) end
-    check(modelCount(a, b.guild) == 0, "snapshot older than 180 seconds at completion must be rejected")
-    for _, oldPacket in ipairs(oldPackets) do a.ns.Transport:Receive(oldPacket, "WHISPER", b.full) end
-    check(modelCount(a, b.guild) == 0, "fully delayed stale snapshot must also be rejected at begin")
-
-    local future = tostring(a.env.GetServerTime() + 60)
-    receive(a, b, "B", { b.guild, "future", "0", b.full, future })
-    receive(a, b, "E", { b.guild, "future", "0", b.full, future })
-    check(modelCount(a, b.guild) == 0, "future-dated observation must not bypass freshness expiry")
+    a.ns.RosterSync:Reset()
+    local old = a.env.GetServerTime()-170
+    part("813:2",old,1)
+    check(size(a.ns.RosterSync.pending)==1,"a 170-second-old observation can still begin")
+    world.now = world.now + 11
+    part("813:2",old,2)
+    check(a.ns.Access:Peer(b.full) and modelCount(a,b.guild)==0,"snapshot older than 180 seconds at completion must be rejected")
+    part("813:3",old,1)
+    part("813:3",old,2)
+    check(size(a.ns.RosterSync.pending)==1 and modelCount(a,b.guild)==0,"an already stale observation cannot begin")
+    local future = a.env.GetServerTime() + 60
+    part("813:4",future,1)
+    part("813:4",future,2)
+    check(size(a.ns.RosterSync.pending)==1 and modelCount(a,b.guild)==0,"future-dated observation must not bypass freshness expiry")
 end
 
 -- Protocol preflight and queue limits: no half-batch should be emitted.
 do
-    local world = worldNew(false)
+    local world = worldNew(true)
     local a = world:Add("Alice Story", "stories", { row("Alice Story") })
-    local longRows = { { name = string.rep("N", 70) .. "-TestRealm", level = 30,
-        class = "MAGE", zone = string.rep("Z", 160), status = "ONLINE" } }
-    local packets = a.ns.Transport:MakeSnapshot("stories", longRows, a.full, "oversized")
-    check(packets == nil and #a.ns.Transport.queue == 0, "oversized row must abort before a begin frame is queued")
-    local short = packet(a, "H", { "stories", "0.1.0", "0", "Q" })
+    local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden") })
+    world:Start()
+    world:Advance(15)
+    local t = a.ns.Transport
+    check(a.ns.Access:PeerCan(b.full,"roster") and #t.queue==0,"queue tests start with a verified recipient")
+    local invalid=string.rep("X",161)
+    check(not a.ns.RosterSync:Send(invalid,t.localRows,a.env.GetServerTime(),b.full,"bad")
+        and #t.queue==0,"oversized field must abort before any packet is queued")
+    local short = packet(a, "Q", { b.guild,b.full })
+    check(not t:QueuePackets({short},"GUILD",b.full,"guild"),"roster data must never be broadcast")
+    check(not t:QueuePackets({short},"WHISPER","Other-TestRealm","unknown"),"unknown peers cannot be queued")
     local frames = {}
     for index = 1, 4097 do frames[index] = short end
-    check(not a.ns.Transport:QueuePackets(frames, "GUILD", nil, "oversized-queue"), "queued frame count must be bounded")
+    check(not a.ns.Transport:QueuePackets(frames, "WHISPER", b.full, "oversized-queue"), "queued frame count must be bounded")
     for index = 1, 24 do
-        check(a.ns.Transport:QueuePackets({ short }, "GUILD", nil, "batch" .. index), "valid bounded batch should enqueue")
+        check(a.ns.Transport:QueuePackets({ short }, "WHISPER", b.full, "batch" .. index), "valid bounded batch should enqueue")
     end
-    check(not a.ns.Transport:QueuePackets({ short }, "GUILD", nil, "overflow"), "batch count must be bounded")
+    check(not a.ns.Transport:QueuePackets({ short }, "WHISPER", b.full, "overflow"), "batch count must be bounded")
     local queued = a.ns.Transport.queuedFrames
     a.sendResult = 3
     a.ns.Transport:Pump(world.now)
@@ -386,10 +386,13 @@ do
     world.now = world.now + 2
     a.ns.Transport:Pump(world.now)
     check(a.ns.Transport.queuedFrames == queued - 1, "accepted send must advance exactly one frame")
+    a.ns.Access.account.blocked[b.full:lower()]=true
+    a.ns.Transport:Pump(world.now+1)
+    check(a.ns.Transport.queuedFrames == queued - 2 and a.ns.Transport.queue[1].key=="batch3",
+        "revocation removes an already queued batch at send time")
 end
 
--- Installation alone is enough on a working shared realm/faction channel. A
--- delayed channel-roster cache must be requested again after the old 10s window.
+-- A delayed channel-roster cache must be requested again after the old 10s window.
 do
     local world = worldNew(true)
     local a = world:Add("Alice Story", "stories", { row("Alice Story") })
@@ -418,37 +421,38 @@ do
 end
 
 -- The channel can contain players without the addon. Walking a bounded cursor
--- must eventually reach a valid peer beyond slot48, even if its first incoming
--- hello cannot be verified until that slot is read locally.
+-- must eventually reach a valid peer beyond slot 48. Only the first client
+-- can discover the other through its channel list in this scenario.
 do
     local world = worldNew(true)
     local a = world:Add("Alice Story", "stories", { row("Alice Story") })
     local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden") })
     world.memberNames = { a.name }
+    b.memberNames={b.name}
     for i = 1, 80 do world.memberNames[#world.memberNames + 1] = "NoAddon" .. i end
     world.memberNames[#world.memberNames + 1] = b.name
     world:Start()
     world:Advance(120)
     check(modelCount(a, b.guild) == 1 and modelCount(b, a.guild) == 1,
-        "rotating discovery must reach and verify a peer beyond the first48 channel slots")
-    check(size(a.ns.Transport.candidates) <= 256 and size(b.ns.Transport.candidates) <= 256,
+        "rotating discovery must reach and verify a peer beyond the first 48 channel slots")
+    check(size(a.ns.Access.challenges) <= 256 and size(b.ns.Access.challenges) <= 256,
         "continuous rotating discovery must keep a bounded membership cache")
     local probes, seen = 0, {}
     for _, sent in ipairs(world.sent) do
-        local decoded = a.ns.Protocol.Decode(sent.packet)
         if sent.from == a and sent.distribution == "WHISPER" and tostring(sent.target):find("NoAddon", 1, true)
-            and decoded.kind == "H" and decoded.fields[4] == "Q" then
+            and sent.prefix==a.ns.Access.PREFIX and sent.packet:sub(1,2)=="C|" then
             probes = probes + 1
             seen[sent.target] = (seen[sent.target] or 0) + 1
         end
     end
     check(probes >= 80 and probes <= 4 * math.ceil(120 / 5),
         "discovery must make progress under its four-new-probes-per-five-seconds budget")
-    for _, times in pairs(seen) do check(times == 1, "unresponsive channel members must not be whispered every second") end
+    check(size(seen)==80,"all unknown names are reached")
+    for _, times in pairs(seen) do check(times <= 2, "unresponsive channel members must not be whispered every second") end
 end
 
--- Each guild elects a primary and backup scout. An observed foreign endpoint
--- is advertised inside the local guild so every client knows a recovery route.
+-- Each route has a separate authenticated endpoint. Losing one reporter
+-- must not stop updates from the other members of their guild.
 do
     local world = worldNew(true)
     local roster = { row("Aaron Story"), row("Bella Story"), row("Zora Story") }
@@ -458,28 +462,25 @@ do
     local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden") })
     world:Start()
     world:Advance(20)
-    check(a.ns.Transport:IsScout() and backup.ns.Transport:IsScout() and not z.ns.Transport:IsScout(),
-        "exactly the two lexically first active guild clients should scout")
-    check(a.ns.Transport:IsReporter() and not backup.ns.Transport:IsReporter(),
-        "connected gateways must converge on one deterministic reporter")
-    local advertised = false
-    for _, sent in ipairs(world.sent) do
-        local decoded = a.ns.Protocol.Decode(sent.packet)
-        if sent.from.guild == "stories" and sent.distribution == "GUILD" and decoded.kind == "H" then
-            for i = 5, #decoded.fields, 2 do
-                if decoded.fields[i] == b.guild and decoded.fields[i + 1] == b.full then advertised = true end
-            end
-        end
-        if sent.distribution == "WHISPER" and decoded.kind == "H" then
-            check(#decoded.fields == 4, "endpoint advertisements must not leak into foreign whispers")
+    for _,c in ipairs({a,backup,z}) do
+        check(c.ns.Access:Peer(b.full) and b.ns.Access:Peer(c.full),"mutual verification for "..c.name)
+        check(modelCount(c,b.guild)==1,"each member sees the remote guild")
+        check(c.ns.Model.snapshots.stories.source=="local","a local snapshot is never replaced by a remote one")
+    end
+    for _,sent in ipairs(world.sent) do
+        if sent.prefix==a.ns.PREFIX then
+            local message=assert(a.ns.Protocol.Decode(sent.packet))
+            check(message.kind=="D" and message.fields[1]==sent.from.guild,
+                "only direct updates for the reporter's own guild are sent")
         end
     end
-    check(advertised, "confirmed foreign endpoints must be shared through the local guild handshake")
     a.active = false
+    roster[1].online=false
+    backup.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    z.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
     world:Advance(160)
-    check(backup.ns.Transport:IsReporter(), "the surviving backup must replace an expired primary gateway")
-    check(modelCount(z, b.guild) == 1 and modelCount(b, "stories") == 3,
-        "backup routing must keep complete rosters fresh after primary logout")
+    check(not b.ns.Access:Peer(a.full) and b.ns.Access:Peer(backup.full), "lost routes expire independently")
+    check(modelCount(z,b.guild)==1 and modelCount(b,"stories")==2,"surviving reporters keep complete rosters fresh")
 end
 
 -- Encounter/instance chat lockdown may last longer than both peer and roster
@@ -545,7 +546,7 @@ do
     world:Start()
     a.ns.Transport:OpenChat("Spaeter weiterschreiben")
     world:Advance(125)
-    check(a.joinAttempts <= 5, "automatic channel joins must respect the30-second backoff")
+    check(a.joinAttempts <= 5, "automatic channel joins must respect the 30-second backoff")
     check(a.ns.Transport.pendingChat and a.ns.Transport.pendingChat.expired,
         "expired automatic-editor requests must retain their text for a manual reopen")
     a.joined = true
@@ -555,67 +556,50 @@ do
         "an empty /bund command must recover the retained draft")
 end
 
--- Unverified direct hellos consume only a bounded verification backlog. They
--- are not trusted merely because they claim an allowlisted guild name.
+-- Neither an obsolete hello nor an unauthenticated compact frame can add
+-- peers, claim an allowlisted guild, or allocate pending snapshot buffers.
 do
     local world = worldNew(false)
     local a = world:Add("Alice Story", "stories", { row("Alice Story") })
     world:Start()
     for i = 1, 40 do
-        receive(a, { full = "Unknown" .. i .. "-TestRealm" }, "H", { "ZDF Fernsehgarten", "0.1.0", "1", "Q" })
+        local name="Unknown"..i.."-TestRealm"
+        a.ns.Transport:Receive("1|"..a.ns.db.network.."|H|ZDF Fernsehgarten|0.1.0|1|Q","WHISPER",name)
+        receive(a,{full=name},"D",{"ZDF Fernsehgarten","814:1","0",a.env.GetServerTime(),1,2,"ZTown"})
+        check(not a.ns.Access:Peer(name),"unauthenticated sender "..i.." cannot become a recipient")
     end
-    check(size(a.ns.Transport.awaiting) <= 16 and size(a.ns.Transport.peers) == 0,
-        "unverified hellos must stay bounded and cannot establish a trusted peer")
+    check(not next(a.ns.RosterSync.pending) and not next(a.ns.Transport.peers),
+        "unknown senders cannot establish trusted routes or allocate incomplete transfers")
 end
 
--- A requester is a candidate until it also acknowledges our reciprocal hello.
--- Half-open endpoints must not become advertised routes or elected gateways.
+-- Receiving a proof alone does not permit roster traffic. Both peers must
+-- finish the handshake before the transport becomes usable.
 do
     local world = worldNew(false)
     local a = world:Add("Alice Story", "stories", { row("Alice Story") }, { "Birgit Garden-TestRealm" })
     local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden") }, { a.full })
-    receive(a, b, "H", { b.guild, b.ns.VERSION, "0", "Q" })
-    check(a.ns.Transport.peers[b.full] and not a.ns.Transport.peers[b.full].confirmed,
-        "an incoming request alone must leave a half-open handshake")
-    check(not a.ns.Transport:HasRemote() and #a.ns.Transport:Endpoints() == 0,
-        "half-open handshakes must not be advertised as working gateway routes")
-    world:Start(); world:Advance(10)
-    check(a.ns.Transport:HasRemote() and b.ns.Transport:HasRemote(),
-        "reciprocal acknowledgements must establish both directions automatically")
-    local requests = 0
-    for _, sent in ipairs(world.sent) do
-        local decoded = a.ns.Protocol.Decode(sent.packet)
-        if sent.distribution == "WHISPER" and decoded.kind == "H" and decoded.fields[4] == "Q" then requests = requests + 1 end
-    end
-    check(requests <= 6, "reciprocal confirmation must not form a self-sustaining hello loop")
-end
-
--- Four route pairs may not fit together when real guild/player names are long.
--- Preflight trims complete pairs and rotates by the number actually advertised.
-do
-    local world = worldNew(false)
-    local firstGuild, secondGuild = string.rep("G", 63) .. "1", string.rep("G", 63) .. "2"
-    local a = world:Add("Alice Story", "stories", { row("Alice Story") }, {}, { guilds = { "stories", firstGuild, secondGuild } })
-    local expected = {}
-    for i = 1, 4 do
-        local sender = { full = string.rep("P", 50) .. i .. "-TestRealm" }
-        expected[sender.full] = true
-        a.ns.Transport:RememberCandidate(sender.full)
-        receive(a, sender, "H", { i <= 2 and firstGuild or secondGuild, "0.1.0", "1", "A" })
-    end
-    local advertised = {}
-    for _ = 1, 8 do
-        a.ns.Transport:Hello()
-        for _, batch in ipairs(a.ns.Transport.queue) do
-            if batch.key == "hello:guild" then
-                local decoded = assert(a.ns.Protocol.Decode(batch.packets[1]))
-                check(#batch.packets[1] <= 240 and (#decoded.fields - 4) % 2 == 0,
-                    "long route advertisements must contain only complete pairs within the wire budget")
-                for i = 6, #decoded.fields, 2 do advertised[decoded.fields[i]] = true end
-            end
+    local confirmations={}
+    world.drop=function(msg)
+        if msg.prefix==a.ns.Access.PREFIX and msg.packet:sub(1,2)=="V|" then
+            confirmations[#confirmations+1]=msg
+            return true
         end
     end
-    for endpoint in pairs(expected) do check(advertised[endpoint], "trimming long route pairs must not starve later endpoints") end
+    world:Start()
+    world:Advance(4)
+    check(a.ns.Access.online[b.full:lower()] and not a.ns.Access:Peer(b.full),"missing confirmation leaves a pending peer")
+    check(not next(a.ns.Transport.peers) and not next(b.ns.Transport.peers),"neither half-open endpoint may publish a roster")
+    check(modelCount(a,b.guild)==0 and modelCount(b,a.guild)==0,"half-open peers cannot exchange snapshots")
+    world.messages=confirmations
+    world.drop=nil
+    world:Advance(10)
+    check(a.ns.Access:Peer(b.full) and b.ns.Access:Peer(a.full),"confirmations establish both directions")
+    check(modelCount(a,b.guild)==1 and modelCount(b,a.guild)==1,"verified peers exchange normal snapshots")
+    local requests = 0
+    for _, sent in ipairs(world.sent) do
+        if sent.prefix==a.ns.Access.PREFIX and sent.packet:sub(1,2)=="C|" then requests=requests+1 end
+    end
+    check(requests<=6,"reciprocal confirmation must not form a self-sustaining challenge loop")
 end
 
 -- A lost fragment must not partially commit, including on an immediate delta.
@@ -632,7 +616,8 @@ do
     local before=a.ns.Model.snapshots[b.guild:lower()]
     local dropped,repairs=false,0
     w.drop=function(msg)
-        local m=a.ns.Protocol.Decode(msg.packet)
+        if msg.prefix~=a.ns.PREFIX then return end
+        local m=assert(a.ns.Protocol.Decode(msg.packet))
         if msg.from==a and m.kind=="Q" then repairs=repairs+1 end
         if not dropped and msg.from==b and m.kind=="D" and m.fields[5]=="2" then
             dropped=true
@@ -667,21 +652,20 @@ do
     check(a.ns.Model.snapshots[b.guild:lower()]==fresh,"invalid or old frames never replace valid data")
 end
 
--- Both wire formats enforce directional permissions and never put a suppressed
--- zone in a packet to a partner or into a forwarded local guild update.
-for _,legacy in ipairs({false,true}) do
+-- A denied zone never goes on the wire. Inbound policy is enforced again,
+-- independently of the partner's outbound setting.
+do
     local w=worldNew(true)
     local a=w:Add("A","stories",{row("A",30,"MAGE","HiddenArea")})
     local b=w:Add("B","ZDF Fernsehgarten",{row("B",30,"DRUID","SecretArea")})
-    if legacy then a.ns.VERSION="0.2.2";b.ns.VERSION="0.2.2" end
     a.ns.db.sharing[b.guild:lower()]={send={zone=false},receive={zone=false}}
     w:Start()
     w:Advance(12)
     local sentFormat=false
     for _,msg in ipairs(w.sent) do
-        if msg.from==a then
-            local m=a.ns.Protocol.Decode(msg.packet)
-            if m.kind==(legacy and "R" or "D") then sentFormat=true end
+        if msg.from==a and msg.prefix==a.ns.PREFIX then
+            local m=assert(a.ns.Protocol.Decode(msg.packet))
+            if m.kind=="D" then sentFormat=true end
             check(not msg.packet:find("HiddenArea") and not msg.packet:find("SecretArea"),"never leak a suppressed zone")
         end
     end
@@ -698,21 +682,26 @@ for _,legacy in ipairs({false,true}) do
     check(modelCount(a,b.guild)==0 and modelCount(b,a.guild)==1,"inbound disabled without disabling outbound")
 end
 
--- An incoming permission never overrides a local ban on forwarding zones.
-for _,legacy in ipairs({false,true}) do
-    local w=worldNew(false)
-    local a=w:Add("A","stories",{row("A"),row("C")},{"B"})
-    local b=w:Add("B","ZDF Fernsehgarten",{row("B",31,"DRUID","DoNotRelay")},{"A"})
-    local c=w:Add("C","stories",a.roster)
-    if legacy then a.ns.VERSION="0.2.2";b.ns.VERSION="0.2.2" end
-    a.ns.db.sharing.stories={send={zone=false}}
-    w.drop=function(msg) return msg.distribution=="WHISPER" and (msg.target==c.full or msg.from==c) end
+-- A valid route never authorizes forwarding a different guild's data or
+-- answering a repair request on that other guild's behalf.
+do
+    local w=worldNew(true)
+    local guilds={"stories","ZDF Fernsehgarten","Third"}
+    local a=w:Add("A","stories",{row("A")},{},{guilds=guilds})
+    local b=w:Add("B","ZDF Fernsehgarten",{row("B",31,"DRUID","DoNotRelay")})
+    local c=w:Add("C","Third",{row("C")})
+    b.ns.db.sharing.third={send={roster=false}}
     w:Start()
     w:Advance(15)
-    local received=a.ns.Model:Rows(nil,b.guild,w.now)
-    local relayed=c.ns.Model:Rows(nil,b.guild,w.now)
-    check(received[1] and received[1].zone=="DoNotRelay","direct recipient may see zone")
-    check(relayed[1] and relayed[1].zone=="","local guild relay must remove restricted zone")
+    check(a.ns.Access:Peer(c.full) and b.ns.Access:Peer(c.full),"all three endpoints are confirmed")
+    check(a.ns.Model:Rows(nil,b.guild,w.now)[1].zone=="DoNotRelay","direct recipient may see zone")
+    receive(a,c,"Q",{b.guild,a.full})
+    receive(c,a,"D",{b.guild,"815:1","0",c.env.GetServerTime(),1,1,"ZDoNotRelay~+B;31;DRUID;1;O"})
+    w:Advance(1)
+    check(modelCount(c,b.guild)==0,"a third guild receives no unauthorized relay")
+    for _,msg in ipairs(w.sent) do
+        if msg.target==c.full then check(not msg.packet:find("DoNotRelay",1,true),"restricted zone stays private") end
+    end
 end
 
 -- Officer audio is an online-transition cue, not a greeting for the login
@@ -861,7 +850,8 @@ do
     local a=world:Add("Me","stories",{row("Me")})
     local t,ns=a.ns.Transport,a.ns
     local retries=0
-    ns.ChatGuard={Retry=function() retries=retries+1 end}
+    local retry=ns.ChatGuard.Retry
+    ns.ChatGuard.Retry=function(self) retries=retries+1;return retry(self) end
     a.delayJoin=true
     world:Start()
     t:OpenChat("Draft")
@@ -879,7 +869,7 @@ do
     check(ns.Model.snapshots.stories.rows[1].level==42,"genuine same-frame roster changes still apply")
     local inspected=false
     a.env.issecretvalue=function(value) if value=="WHISPER" then inspected=true;return true end end
-    t:Receive(packet(a,"H",{"ZDF Fernsehgarten","0.8.0","0","Q"}),"WHISPER","Other")
+    t:Receive(packet(a,"Q",{"stories",a.full}),"WHISPER","Other")
     check(inspected and not next(t.inbound),"a protected distribution is ignored before routing")
 end
 
