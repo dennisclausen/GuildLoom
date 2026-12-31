@@ -3,7 +3,7 @@ local L = ns.L
 
 -- GL4 Access owns peer verification. Roster frames use direct whispers
 -- between confirmed members or roster-enabled guests only.
-local T = { peers = {}, queue = {}, inbound = {} }
+local T = { peers = {}, queue = {}, inbound = {}, departed = {}, contactRetry = {} }
 ns.Transport = T
 
 local MAX_CONTACTS = 16
@@ -13,6 +13,7 @@ local MAX_ROWS, MAX_QUEUED, MAX_BATCHES = 1000, 4096, 24
 -- transaction may exceed this soft cap, but later ones wait for fresh data.
 local PUBLISH_BACKLOG = 96
 local PEER_TTL, TRANSFER_TTL, SNAPSHOT_INTERVAL = 150, 240, 60
+local CONTACT_RETRY = 300
 local function now() return GetTime and GetTime() or 0 end
 local function secret(value) return issecretvalue and issecretvalue(value) end
 local function plain(value) return not secret(value) end
@@ -50,6 +51,40 @@ local function connectedChannel()
 end
 local function canExchange(channel, name)
     return channel=="WHISPER" and ns.Access:Can("roster") and ns.Access:PeerCan(name,"roster")
+end
+
+-- WoW can keep a departed character in the channel list after logout.
+-- Avoid creating the failed WHISPER in the first place. Never filter system
+-- messages, which could also describe a player's own manual whisper.
+function T:PeerLeft(name)
+    local key=name:lower()
+    if self.departed[key] or count(self.departed)<512 then self.departed[key]=now()+PEER_TTL end
+    for _,contact in ipairs(ns.db.contacts or {}) do
+        if contact:lower()==key then self.contactRetry[key]=now()+CONTACT_RETRY;break end
+    end
+    if self.pausedPeers then self.pausedPeers[name]=nil end
+end
+function T:PeerArrived(name)
+    local key=name:lower()
+    self.departed[key],self.contactRetry[key]=nil,nil
+    if self.offlineGuild then self.offlineGuild[key]=nil end
+end
+local function connectedMains()
+    local mains={}
+    for key,p in pairs(ns.Access.online) do
+        if p.ready then mains[p.main:lower()]=key end
+    end
+    return mains
+end
+local function candidate(self,name,mains,stamp)
+    local key=name:lower()
+    local account=ns.Access.account
+    if account.blocked[key] or account.profile.characters[key] or account.main:lower()==key
+        or (self.departed[key] or 0)>stamp then return false end
+    if self.offlineGuild and self.offlineGuild[key] and stamp-(self.lastScan or 0)<40 then return false end
+    local known=account.known[key]
+    local main=known and known.main:lower() or key
+    return not account.blocked[main] and (not mains[main] or mains[main]==key)
 end
 
 function T:QueuePackets(packets, channel, target, key)
@@ -108,6 +143,7 @@ function T:Pump(stamp)
         self.sendProblem = string.format(L["Send failed (%s)"],tostring(ok and result or "API"))
         self:DropBatch(1)
         if batch.target and result == 12 then
+            self:PeerLeft(batch.target)
             ns.Access:Drop(batch.target)
         end
     end
@@ -123,7 +159,7 @@ function T:ScanRoster()
     -- cannot be empty. Some login events precede cache population; keep that
     -- state unknown even if GUILD_ROSTER_UPDATE has already fired once.
     if total == 0 then return false end
-    local rows = {}
+    local rows,offline = {},{}
     for i = 1, total do
         local name, rank, index, level, _, zone, _, _, online, status, class = GetGuildRosterInfo(i)
         if not plain(name) or not name or not plain(online) then return false end
@@ -135,6 +171,9 @@ function T:ScanRoster()
                 status = status == 1 and "AFK" or status == 2 and "DND" or "ONLINE",
                 officer = ns.OfficerAlerts and plain(rank) and plain(index) and ns.OfficerAlerts:IsOfficer(rank,index) or false,
             }
+        elseif online==false then
+            local full=normalize(name)
+            if full then offline[full:lower()]=true end
         end
     end
     -- A partial cache must not look like a logout followed by a fresh login.
@@ -145,9 +184,24 @@ function T:ScanRoster()
     local snapshot=ns.Model.snapshots[guild:lower()]
     -- Login and manual refresh can deliver the very same roster several
     -- times in one frame. Avoid cloning and redrawing it on every event.
-    if not changed and snapshot and snapshot.source=="local" and stamp-snapshot.time<1 then return true end
+    if not changed and snapshot and snapshot.source=="local" and stamp-snapshot.time<1 then
+        self.offlineGuild=offline
+        return true
+    end
     local ok,previous,current=ns.Model:Replace(guild,rows,player,stamp,"local")
     if not ok then return false end
+    for key in pairs(self.offlineGuild or {}) do
+        if current.byName[key] then self:PeerArrived(key) end
+    end
+    self.offlineGuild=offline
+    -- A complete native roster can also report a logout during a lost
+    -- channel notification. Drop the route before sending another batch.
+    for name,p in pairs(self.peers) do
+        if p.native and p.guild==guild and offline[name:lower()] then
+            self:PeerLeft(name)
+            ns.Access:Drop(name)
+        end
+    end
     if ns.OfficerAlerts then ns.OfficerAlerts:Observe(previous,current,player,stamp) end
     if changed then
         self.nextPublish = math.min(self.nextPublish or 0, stamp + 1)
@@ -201,12 +255,14 @@ function T:Publish(target)
     end
 end
 
-function T:ChannelMembers(request)
+function T:ChannelMembers(request,mains)
     if not ns.db.shareRoster or blocked() or not connectedChannel() or not GetNumDisplayChannels or not GetChannelDisplayInfo then return end
     local stamp = now()
     if not ownName() or stamp < (self.scoutAfter or 0) then return end
     if not request and stamp < (self.nextChannelScan or 0) then return end
     self.nextChannelScan = stamp + DISCOVERY_INTERVAL
+    self.channelListAvailable=false
+    mains=mains or connectedMains()
     local total = GetNumDisplayChannels()
     if not plain(total) or not integer(total, 0, 200) then return end
     for displayIndex = 1, total do
@@ -225,12 +281,14 @@ function T:ChannelMembers(request)
             self.missingChannelRows = not members or members == 0
             if members and members > 0 and active ~= false and C_ChatInfo and C_ChatInfo.GetChannelRosterInfo then
                 local cursor, probes = ((self.discoveryCursor or 1) - 1) % members + 1, 0
+                local hasOthers=false
                 for _ = 1, math.min(members, DISCOVERY_SLOTS) do
                     local member = C_ChatInfo.GetChannelRosterInfo(displayIndex, cursor)
                     member = normalize(member)
                     if not member then self.missingChannelRows = true end
                     if member and member ~= ownName() then
-                        if not ns.Access.account.blocked[member:lower()] and not self.peers[member] then
+                        hasOthers=true
+                        if not self.peers[member] and candidate(self,member,mains,stamp) then
                             -- Leave the cursor on an unsent candidate when the
                             -- budget or queue is full. Later rows cannot starve.
                             if probes >= DISCOVERY_PROBES or not ns.Access:Probe(member) then break end
@@ -240,20 +298,34 @@ function T:ChannelMembers(request)
                     cursor = cursor % members + 1
                     self.discoveryCursor = cursor
                 end
+                self.channelListAvailable = hasOthers and not self.missingChannelRows
             end
             return
         end
     end
 end
 
-function T:Discover(request)
+function T:Discover(request,manual)
     if not ns.db.shareRoster or blocked() then return end
-    for i, contact in ipairs(ns.db.contacts or {}) do
-        if i > MAX_CONTACTS then break end
-        ns.Access:Probe(contact)
+    local stamp=now()
+    if stamp<(self.scoutAfter or 0) then return end
+    local mains=connectedMains()
+    self:ChannelMembers(request,mains)
+    -- Contacts are a fallback for clients with unavailable or self-only
+    -- channel lists. Never retry a blind whisper on every discovery scan.
+    if manual or not self.channelListAvailable or not connectedChannel() then
+        for i,contact in ipairs(ns.db.contacts or {}) do
+            if i>MAX_CONTACTS then break end
+            local key=contact:lower()
+            if not self.peers[contact] and stamp>=(self.contactRetry[key] or 0)
+                and candidate(self,contact,mains,stamp) and ns.Access:Probe(contact) then
+                self.contactRetry[key]=stamp+CONTACT_RETRY
+            end
+        end
     end
-    for name in pairs(self.peers) do ns.Access:Probe(name) end
-    self:ChannelMembers(request)
+    for name in pairs(self.peers) do
+        if candidate(self,name,mains,stamp) then ns.Access:Probe(name) end
+    end
 end
 
 local function chatFrame()
@@ -274,11 +346,11 @@ function T:JoinChannel()
 end
 
 function T:Connect(automatic)
-    if not automatic then ns.ChatGuard:Retry() end
+    if not automatic then ns.ChatGuard:Retry();self.contactRetry={} end
     if not self.started then self:Start() end
     self:JoinChannel()
     self:RequestRefresh()
-    self:Discover(true)
+    self:Discover(true,not automatic)
     self.nextChannelScan, self.nextDiscovery = 0, 0
     ns:Changed()
 end
@@ -391,8 +463,9 @@ function T:Tick()
         self.wasBlocked = false
         self.localRows, self.lastRequest = nil, nil
         self.nextRoster, self.nextDiscovery, self.nextChannelScan, self.nextSend = 0, 0, 0, 0
+        local mains=connectedMains()
         for name in pairs(self.pausedPeers or {}) do
-            ns.Access:Probe(name)
+            if candidate(self,name,mains,stamp) then ns.Access:Probe(name) end
         end
         self.pausedPeers = nil
     end
@@ -402,6 +475,7 @@ function T:Tick()
     ns.RosterSync:Expire(stamp)
     for name, peer in pairs(self.peers) do if stamp - peer.last > PEER_TTL then self.peers[name] = nil end end
     for name, rate in pairs(self.inbound) do if stamp - rate.start > 60 then self.inbound[name] = nil end end
+    for key,untilTime in pairs(self.departed) do if stamp>=untilTime then self.departed[key]=nil end end
     ns.Model:Expire(stamp)
     if not restricted then
         if not connectedChannel() then self:JoinChannel() end
@@ -443,6 +517,7 @@ function T:Reconfigure(old)
     self.pendingChat=nil
     if old and old.channel ~= ns.db.channel and LeaveChannelByName then LeaveChannelByName(old.channel) end
     self.peers, self.queue, self.inbound, self.queuedFrames = {}, {}, {}, 0
+    self.departed,self.contactRetry,self.channelListAvailable,self.offlineGuild={},{},nil,nil
     self.localRows, self.localGuild = nil, nil
     self.lastRequest, self.nextRoster, self.nextPublish = nil, 0, 0
     self.lastChannelID, self.requestedDisplay, self.requestedAt = nil, nil, nil
@@ -473,13 +548,20 @@ function T:OnEvent(event, ...)
         self:JoinChannel(); self:RequestRefresh()
     elseif event == "CHANNEL_ROSTER_UPDATE" or event == "CHANNEL_COUNT_UPDATE" or event == "CHANNEL_UI_UPDATE" then
         self.nextChannelScan = math.min(self.nextChannelScan or 0, now() + 1)
-    elseif event == "CHAT_MSG_CHANNEL" or event == "CHAT_MSG_CHANNEL_JOIN" then
+    elseif event == "CHAT_MSG_CHANNEL" or event == "CHAT_MSG_CHANNEL_JOIN" or event == "CHAT_MSG_CHANNEL_LEAVE" then
         if blocked() then return end
-        local _, sender, _, _, _, _, _, channelID = ...
-        local id = connectedChannel()
-        if id and plain(channelID) and channelID == id then
-            sender = normalize(sender)
-            if sender and ownName() and now()>=(self.scoutAfter or 0) then ns.Access:Probe(sender) end
+        local _, sender, _, _, _, _, _, channelID,base = ...
+        if ns.ChatGuard:JoinedRoom(channelID,base)~="all" then return end
+        sender = normalize(sender)
+        local me=ownName()
+        if not sender or not me or sender:lower()==me:lower() then return end
+        if event=="CHAT_MSG_CHANNEL_LEAVE" then
+            self:PeerLeft(sender)
+            local peer=ns.Access.online[sender:lower()]
+            if peer or ns.Access.challenges[sender:lower()] then ns.Access:Drop(peer and peer.name or sender) end
+        else
+            self:PeerArrived(sender)
+            if now()>=(self.scoutAfter or 0) then ns.Access:Probe(sender) end
         end
     elseif event == "CHAT_MSG_CHANNEL_NOTICE" then
         if blocked() then return end

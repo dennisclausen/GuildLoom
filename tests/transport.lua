@@ -252,6 +252,87 @@ do
     check(a.ns.Model:Rows(nil,b.guild,world.now)[1].level~=45,"no guild-wide forwarding of targeted updates")
 end
 
+-- An addon WHISPER to a stale name can print the same system error as a
+-- normal /w. Assert directly on the packets instead of hiding chat errors.
+local function sentTo(world,source,name,after)
+    local total=0
+    for i=(after or 0)+1,#world.sent do
+        local m=world.sent[i]
+        if m.from==source and m.target:lower()==name:lower() then total=total+1 end
+    end
+    return total
+end
+do
+    local world=worldNew(true)
+    local main="Roberto Blinko-TestRealm"
+    local offline=row("Offline Guildmate");offline.online=false
+    local other="My Old Character-TestRealm"
+    local a=world:Add("Me","stories",{row("Me"),offline},{main,other,"Offline Guildmate-TestRealm","Not Connected-TestRealm"})
+    local b=world:Add("Hans Werneri","ZDF Fernsehgarten",{row("Hans Werneri")})
+    a.ns.Access.account.profile.characters[other:lower()]=other
+    b.ns.Access.account.main=main
+    world:Start()
+    world:Advance(10)
+    check(a.ns.Access:Peer(b.full).main==main,"the authenticated alt is the only active endpoint for its main")
+    check(sentTo(world,a,main)==0 and sentTo(world,a,"Not Connected-TestRealm")==0,
+        "a complete channel list takes priority over stale manual contacts")
+    -- Older clients may keep rows for other characters in the channel cache.
+    a.memberNames={a.name,b.name,"Roberto Blinko","My Old Character","Offline Guildmate"}
+    local t=a.ns.Transport
+    for _=1,4 do
+        t:OnEvent("CHAT_MSG_CHANNEL","hello",b.full,nil,nil,nil,nil,nil,7,a.ns.db.channel)
+        world:Advance(15)
+    end
+    check(sentTo(world,a,main)==0 and sentTo(world,a,other)==0 and sentTo(world,a,"Offline Guildmate-TestRealm")==0,
+        "a stale channel list cannot redirect chat probes to a main, own alt or offline guildmate")
+    check(a.ns.Access:Peer(b.full) and sentTo(world,a,b.full)>0,"the active alt maintains a verified route")
+    t:OnEvent("CHAT_MSG_CHANNEL_LEAVE","",b.full,nil,nil,nil,nil,nil,7,"General")
+    t:OnEvent("CHAT_MSG_CHANNEL_LEAVE","",b.full,nil,nil,nil,nil,nil,8,a.ns.db.channel)
+    t:OnEvent("CHAT_MSG_CHANNEL_LEAVE","",{secret=true},nil,nil,nil,nil,nil,7,a.ns.db.channel)
+    check(a.ns.Access:Peer(b.full),"protected data and other channels cannot revoke a healthy route")
+    a.memberNames={a.name,b.name}
+    b.active=false
+    t:Publish(b.full)
+    t:OnEvent("CHAT_MSG_CHANNEL_LEAVE","",b.full,nil,nil,nil,nil,nil,7,a.ns.db.channel)
+    local after=#world.sent
+    world:Advance(45)
+    check(not a.ns.Access:Peer(b.full) and sentTo(world,a,b.full,after)==0,
+        "channel departure drops queued packets and suppresses probes from stale roster rows")
+    b.active=true
+    t:OnEvent("CHAT_MSG_CHANNEL_JOIN","",b.full,nil,nil,nil,nil,nil,7,a.ns.db.channel)
+    world:Advance(5)
+    check(a.ns.Access:Peer(b.full),"a fresh join bypasses logout backoff immediately")
+end
+do
+    local w=worldNew(false)
+    local stale="Missing Friend-TestRealm"
+    local a=w:Add("Me","stories",{row("Me")},{stale})
+    w:Start()
+    w:Advance(90)
+    check(sentTo(w,a,stale)==1,"a blind contact fallback never repeats every few seconds")
+    a.ns.Transport:Connect()
+    w:Advance(2)
+    check(sentTo(w,a,stale)==2,"explicit reconnect can retry a contact when the roster is unavailable")
+end
+do
+    local w=worldNew(true)
+    local list={row("Me"),row("Friend")}
+    local a=w:Add("Me","stories",list)
+    local b=w:Add("Friend","stories",list)
+    w:Start();w:Advance(10)
+    check(a.ns.Access:Peer(b.full),"native roster has a verified guildmate")
+    b.active=false
+    list[2].online=false
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    local before=#w.sent
+    w:Advance(12)
+    check(not a.ns.Access:Peer(b.full) and sentTo(w,a,b.full,before)==0,"native logout overrides a stale channel row")
+    list[2].online=true
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    w:Advance(6)
+    check(sentTo(w,a,b.full,before)>0,"native online status immediately allows rediscovery")
+end
+
 -- The longest allowed zone field must round-trip when the complete frame fits.
 do
     local world = worldNew(true)

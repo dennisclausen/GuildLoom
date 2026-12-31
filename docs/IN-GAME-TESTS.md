@@ -4,6 +4,14 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Guild access and standings on 1.8.0
+
+- [ ] Use test accounts, a disposable network and guild leadership approval. Check **Invite → Reusable guild key** in both languages and styles. Copy the complete invitation privately, log the issuer out, redeem on one character in each guild, and reject first use on a guildless alt. Keep actual credentials out of evidence.
+- [ ] Promote a representative of the second guild. Each issuer copies their own marker. Have each guild add its marker to guild information. Verify automatic sign-in after the roster loads, and manual retry with **Join via guild**. Check no sign-in with an absent issuer, outsider, invalid marker, pending manual invitation or previous voluntary network departure. Restore guild information after the test.
+- [ ] Remove a marker before confirmation. Both join buttons should be available again. Check the welcome guide, deferral, cancel and retry, including when chat is temporarily restricted.
+- [ ] With two updated clients, send a chat message on the main, switch to a guildless alt and send several more. Verify that nobody sees an offline error for the previous character. Whisper an actual offline character manually and confirm WoW still displays the error. Check display name and selected main immediately in the alt profile, then reset, save and switch back.
+- [ ] Complete rated games with two players and a third observer. Check shared Elo, wins, losses, draws, ties, scrolling, own rank, relog on an alt, offline totals and blocked or disabled peers. Verify new observers receive a score only from the player who owns it.
+
 ## Event planning and chess on 1.7.0
 
 - [ ] On Forever 71619, pair two Horde members on EU PvP, one per guild. Use enUS Modern and deDE Classic, then swap. Check that the calendar fits at low UI scale and closing it restores the draft.

@@ -113,4 +113,58 @@ do
     check(not model:ChatLevel(who),"expired roster never decorates a chat message")
     check(not model:ProfileLabel(who,"Garden 1",nil),"avoid duplicate label for own-realm character")
 end
+-- Recreate the local profile dialog after a character switch, including
+-- partial SavedVariables and the regional chat names used on Forever.
+for _,locale in ipairs({"enUS","deDE"}) do
+    local world,_,login=assert(loadfile("tests/access.lua"))("benchmark")
+    local function join(name,guild,saved)
+        return login(name,guild,saved,nil,true,locale,"Horde",nil,{region=3,pvp=true,senderSuffix="-Hidden"})
+    end
+    local main=join("Roberto Blinko","stories")
+    local a=main.ns.Access
+    assert(a:Create(main.ns.db.label,main.ns.db.guilds,main.ns.Crypto.SHA256("offline profile recovery")))
+    local peer=join("Observer North","ZDF Fernsehgarten")
+    assert(peer.ns.Access:Join(assert(a:Invite("member"))))
+    main.ns.UI:OpenProfile()
+    local dialog=main.ns.UI.profile
+    main.click(dialog.choices[2])
+    dialog.nickname:SetText("Gärtner")
+    dialog.nickname.scripts.OnEnterPressed(dialog.nickname)
+    check(not dialog:IsShown() and a:Profile()=="Gärtner","Enter saves the displayed name and main")
+    main.faction="Neutral"
+    world:Advance(1)
+    main.faction="Horde"
+    check(a:Active() and a:Profile()=="Gärtner","transient scope changes never delete profile data")
+    local storage=main:logout()
+    local scope=a.scope
+    local function recovered(saved,name)
+        local alt=join(name,nil,saved)
+        alt.ns.UI:OpenProfile()
+        local f=alt.ns.UI.profile
+        check(f:IsVisible() and f.nickname:GetText()=="Gärtner" and f.selected=="Roberto Blinko",
+            "the first profile view on the guildless alt is already filled in")
+        check(alt.ns.Access:Role()=="twink" and not alt.ns.Access:Can("invite"),"display choices never import permissions")
+        return alt
+    end
+    local alt=recovered(main.ns.Copy(storage),"Hans Werneri")
+    world:Advance(12)
+    check(peer.ns.Access:Profile(alt.full)=="Gärtner","the switched character also shares the saved nickname")
+    local saved=alt:logout()
+    saved.GuildLoomAccess.accounts[scope].profile.nickname=nil
+    local nextAlt=recovered(saved,"Berta West")
+    local missing=nextAlt:logout()
+    missing.GuildLoomAccess.accounts[scope].profile=nil
+    local last=recovered(missing,"Emma West")
+    local f=last.ns.UI.profile
+    last.click(f.reset);last.click(f.save)
+    local blank=last:logout()
+    blank.GuildLoomAccess.accounts[scope].profile=nil
+    local back=join("Roberto Blinko","stories",blank)
+    back.ns.UI:OpenProfile()
+    check(back.ns.UI.profile.nickname:GetText()=="" and not back.ns.UI.profile.selected,"explicit reset survives another switch")
+    assert(back.ns.Access:SetProfile("Original",back.full))
+    assert(back.ns.Access:Leave())
+    assert(back.ns.Access:Create("Another network",back.ns.db.guilds,back.ns.Crypto.SHA256("second profile network")))
+    check(not back.ns.Access:Profile(),"unrelated memberships have separate display settings")
+end
 print("Profile UI and chat levels: "..checks.." checks passed")

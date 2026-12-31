@@ -114,10 +114,30 @@ local function profileCharacter(name)
     return validName(name) and profileText(name,96)==name
 end
 
--- Only logins to this membership populate the character picker. The access
--- main, credentials, other members and private roster notes stay separate.
+-- Personal() is account-wide and scoped by realm, faction and network.
+-- A renewed membership can restore display choices but never roles or keys.
+local function saveDisplay(a)
+    if a.guest or not ns.Model or not ns.Model.Personal then return end
+    local personal=ns.Model:Personal()
+    local profile=a.profile
+    if profile.nickname or profile.displayMain then
+        personal.display={nickname=profile.nickname,displayMain=profile.displayMain}
+    else
+        personal.display=nil
+    end
+end
 local function restoreProfile(a,current)
     local saved=type(a.profile)=="table" and a.profile or {}
+    local display
+    if not a.guest and ns.Model and ns.Model.Personal then
+        display=ns.Model:Personal().display
+        -- A partially restored character list can be present without its
+        -- account settings. Saving/clearing a field updates both locations.
+        if type(display)=="table" then
+            if saved.nickname==nil or saved.nickname=="" then saved.nickname=display.nickname end
+            if saved.displayMain==nil then saved.displayMain=display.displayMain end
+        end
+    end
     local characters,n={},0
     local function rememberOwn(name)
         if n>=128 or not profileCharacter(name) then return end
@@ -126,6 +146,7 @@ local function restoreProfile(a,current)
     end
     rememberOwn(current)
     rememberOwn(a.main)
+    if type(display)=="table" and display.displayMain==saved.displayMain then rememberOwn(display.displayMain) end
     if not a.guest and type(saved.characters)=="table" then
         if type(saved.displayMain)=="string" then rememberOwn(saved.characters[saved.displayMain:lower()]) end
         for _,name in pairs(saved.characters) do
@@ -182,6 +203,7 @@ function A:SetProfile(nickname,displayMain)
     if nickname=="" then nickname=nil end
     if nickname==profile.nickname and displayMain==profile.displayMain then return true end
     profile.nickname,profile.displayMain=nickname,displayMain
+    saveDisplay(self.account)
     -- Coalesce repeated saves before the next send, including explicit clears.
     for i=#self.outbox,1,-1 do
         if self.outbox[i].packet:sub(1,2)=="N|" then table.remove(self.outbox,i) end
@@ -202,6 +224,7 @@ function A:Password(room)
     end
 end
 function A:Status()
+    if self.pending and self.pending.member then return L["Waiting for WoW to load your guild. Keep this window open."] end
     return self.problem or (self.pending and L["Redeeming invitation. The issuer must be online."])
         or (self:Active() and L["Access active"] or L["No valid access"])
 end
@@ -275,6 +298,8 @@ local function validLists(a)
     for id,ticket in pairs(a.tickets) do
         if not hex(id,32) or type(ticket)~="table" or not validName(ticket.name)
             or not hex(ticket.key,64) or type(ticket.guest)~="boolean" or not timestamp(ticket.expires)
+            or ((ticket.autoUntil~=nil or ticket.autoGuild~=nil) and
+                (not timestamp(ticket.autoUntil) or type(ticket.autoGuild)~="string" or ticket.guest))
             or (ticket.used~=nil and (not timestamp(ticket.used) or not hex(ticket.nonce,24))) then return false end
     end
     for id,rule in pairs(a.rules) do
@@ -312,10 +337,12 @@ function A:Activate(a,beforeCommit)
         or (a.guest and not same(self.name,a.main)) then return nil,L["Access is blocked, expired or tied to a different character."] end
     if beforeCommit then beforeCommit() end
     self:ResetOnline()
+    if ns.GuildJoin then ns.GuildJoin:Reset() end
     self.account,self.key,self.chat,self.pending,self.problem=a,key,chat,nil,nil
     self.store.accounts[self.scope]=a
     ns.db,GuildLoomDB=c,c
     restoreProfile(a,self.name)
+    saveDisplay(a)
     remember(a,self.name,a.main,self:Role(),a.expires)
     if ns.AccessChanged then ns:AccessChanged(true) end
     self:SavePreferences(ns.db)
@@ -408,17 +435,44 @@ local function nonce()
     A.serial=(A.serial or 0)+1
     return C.SHA256(table.concat({A.name,epoch(),now(),A.serial,math.random(10000000,99999999)},"/")):sub(1,24)
 end
+local function validPending(self,t)
+    if environment()==self.scope and same(self.name,ns:PlayerName())
+        and (not t.auto or ns.GuildJoin:ValidClaim(t)) then return true end
+    self:CancelClaim(L["Guild access changed. Check your guild and try again."])
+    return false
+end
 function A:Claim()
     local t=self.pending
+    if not validPending(self,t) then return end
     local proof=mac(t.key,"claim/"..t.id.."/"..t.nonce)
     if not send(table.concat({"J",t.id,t.nonce,proof},"|"),t.issuer) then self.problem=L["Waiting for a connection to redeem the invitation."] end
     t.nextTry=now()+8
 end
 -- Once a player cancels, a delayed confirmation must no longer grant access.
-function A:CancelClaim()
-    if self.pending then self.pending,self.problem=nil,nil end
+function A:CancelClaim(reason)
+    if ns.GuildJoin and not self.account then ns.GuildJoin:Pause() end
+    if self.pending then
+        self.pending,self.problem=nil,reason
+        if reason and ns.AccessUI then ns.AccessUI:Refresh() end
+    end
 end
-function A:Join(code)
+local function tryMember(a)
+    local actual=GetGuildInfo and GetGuildInfo("player")
+    if plain(actual) and type(actual)=="string" and ns.Trim(actual)~="" then
+        for _,g in ipairs(a.guilds) do
+            if same(ns.Trim(actual),g) then
+                a.home=g
+                return A:Activate(a)
+            end
+        end
+    else
+        local native=IsInGuild and IsInGuild()
+        if plain(native) and native then return false end
+    end
+    return nil,L["Redeem your member key on a character in a participating guild first. Guildless players can use personal invitations."]
+end
+
+function A:Join(code,automatic)
     local ready,err=self:EnsureSession()
     if not ready then return nil,err end
     if self:Active() then return nil,L["Already connected. Leave this network before switching."] end
@@ -435,6 +489,8 @@ function A:Join(code)
     local f=split(raw,"|")
     if #f<14 or #f>45 or not hex(f[3],16) or not validName(f[5]) or not validName(f[6])
         or not f[9]:match("^%d+$") or #f[9]>10 or not f[10]:match("^[01][01]$") or not hex(f[11],64) or not hex(f[12],64) then return nil,bad end
+    if automatic and (f[1]~="personal" or f[3]~=automatic.id or f[6]~=automatic.issuer
+        or not same(f[8],automatic.guild)) then return nil,bad end
     if f[2]~=self.scope then return nil,L["This network belongs to a different region, game mode or faction."] end
     local guilds={}
     for i=14,#f do guilds[#guilds+1]=f[i] end
@@ -445,18 +501,19 @@ function A:Join(code)
     if f[1]=="member" then
         if f[7]~="" or a.expires~=0 or f[10]~="11" then return nil,bad end
         a.second=f[12]
-        local actual=GetGuildInfo and GetGuildInfo("player")
-        if plain(actual) then
-            for _,g in ipairs(c.guilds) do
-                if same(actual,g) then a.home=g;return self:Activate(a) end
-            end
-        end
-        return nil,L["Redeem your member key on a character in a participating guild first. Guildless players can use personal invitations."]
+        local ok,reason=tryMember(a)
+        if ok~=false then return ok,reason end
+        -- A guilded character can log in before GetGuildInfo has a name.
+        -- Wait locally, without sending the reusable credential to anyone.
+        self.pending={member=true,account=a,started=now(),nextTry=now()+1}
+        self.problem=nil
+        if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
+        return true,self:Status()
     end
     if f[1]~="personal" and f[1]~="guest" then return nil,bad end
     if not same(self.name,f[7]) then return nil,L["This key is tied to a different character."] end
     a.guest=f[1]=="guest"
-    self.pending={issuer=f[6],account=a,key=f[12],nonce=nonce(),id=id,started=now()}
+    self.pending={auto=automatic,issuer=f[6],account=a,key=f[12],nonce=nonce(),id=id,started=now()}
     self.problem=nil
     self:Claim()
     return true,L["Request sent. The issuer must be online to confirm the first login."]
@@ -467,6 +524,7 @@ function A:Redeem(sender,f)
     local a=self.account
     local t=a.tickets[f[2]]
     if not t or not same(sender,t.name) or (t.expires>0 and t.expires<=epoch()) or a.blocked[sender:lower()] then return end
+    if t.autoUntil and (t.autoUntil<epoch() or not ns.GuildJoin or not ns.GuildJoin:MayIssue(sender,t.autoGuild)) then return end
     if t.used and (t.nonce~=f[3] or epoch()-t.used>60) then return end
     if not equal(f[4],mac(t.key,"claim/"..f[2].."/"..f[3])) then return end
     t.used,t.nonce=t.used or epoch(),f[3]
@@ -476,10 +534,15 @@ function A:Redeem(sender,f)
 end
 function A:Accept(sender,f)
     local t=self.pending
-    if not t or now()-t.started>=60 or not same(t.issuer,sender) or #f~=5 or f[2]~=t.id or f[3]~=t.nonce or not hex(f[4],64) then return end
+    if not t or t.member or now()-t.started>=60 or not same(t.issuer,sender) or #f~=5 or f[2]~=t.id or f[3]~=t.nonce or not hex(f[4],64) then return end
     if not equal(f[5],mac(t.key,"accept/"..t.id.."/"..t.nonce.."/"..f[4])) then return end
+    if not validPending(self,t) then return end
     t.account.second=f[4]
-    local ok,msg=self:Activate(t.account)
+    local ok,msg=self:Activate(t.account,function()
+        if t.auto and ns.Welcome and (ns.Welcome.step=="intro" or ns.Welcome.step=="options") then
+            ns.Welcome.step,ns.Welcome.path="join","join"
+        end
+    end)
     if not ok then
         self.problem,self.pending=msg,nil
         if ns.AccessUI then ns.AccessUI:Refresh() end
@@ -577,6 +640,7 @@ function A:Verify(sender,f)
     if previous and previous.ready and previous.home==home and previous.native==p.native and previous.main==p.main then
         p.ready=true
         p.chess=previous.chess
+        p.scorePending=previous.scorePending or previous.scoreRetry
         p.profile,p.profilePending=previous.profile,previous.profilePending or previous.profileRetry
         if ns.Transport.peers[sender] then ns.Transport.peers[sender].last=p.last end
     end
@@ -590,6 +654,15 @@ function A:Confirm(sender)
         self:Queue(sender,{"V",self.account.id})
         remember(self.account,sender,p.main,p.role,p.expires)
         local t=ns.Transport
+        if t.PeerArrived then t:PeerArrived(sender) end
+        -- A disconnect can lose the old character's logout packet. Once
+        -- the new session is verified, stop transfers to the previous one.
+        for _,previous in pairs(self.online) do
+            if previous~=p and previous.ready and same(previous.main,p.main) then
+                if t.PeerLeft then t:PeerLeft(previous.name) end
+                self:Drop(previous.name)
+            end
+        end
         t.peers[sender]={last=p.last,guild=p.home,version=ns.VERSION,confirmed=true,native=p.native}
         t.nextPublish=0
         -- Advertise support separately so older peers still understand V.
@@ -602,6 +675,7 @@ function A:Confirm(sender)
             and ns:Allows(p.home,"other","send") and ns:Allows(p.home,"other","receive") then
             self:Queue(sender,{"F",self.account.id,"chess1"})
         end
+        if ns.ChessStandings then ns.ChessStandings:OnConnect(p) end
         self:SendRules(sender)
         self:Presence(sender)
         local profile=self.account.profile
@@ -658,6 +732,7 @@ function A:Drop(name)
     ns:Changed()
 end
 function A:Leave(reason,keepMembership)
+    if ns.GuildJoin then ns.GuildJoin:Leave() end
     self.pending=nil
     if self.account then
         if self:Active() then
@@ -702,6 +777,8 @@ local function applyRule(sender,kind,name,value,stamp)
         if p and p.native and same(p.main,p.name) then p.role=value and "officer" or "member" end
     else
         a.blocked[k]=value or nil
+        local standings=ns.ChessStandingsUI
+        if standings and standings.window and standings.window:IsShown() then standings:Refresh() end
         if value then
             for _,p in pairs(A.online) do
                 if same(p.main,name) or same(p.name,name) then
@@ -768,6 +845,10 @@ function A:Receive(message,distribution,sender)
     rate.n=rate.n+1
     if rate.n>16 then return end
     local f=split(message,"|")
+    if ns.GuildJoin then
+        if f[1]=="U" then ns.GuildJoin:Offer(sender,f);return end
+        if f[1]=="D" then ns.GuildJoin:Receive(sender,f);return end
+    end
     if f[1]=="K" then self:Accept(sender,f);return end
     if not self:Active() or self.account.blocked[k] then return end
     if f[1]=="J" then self:Redeem(sender,f);return end
@@ -777,7 +858,9 @@ function A:Receive(message,distribution,sender)
     if f[1]=="V" and #f==2 then self:Confirm(sender);return end
     local p=self:Peer(sender)
     if not p then return end
-    if f[1]=="N" and #f==4 and allowProfile(p,"receive") then
+    if f[1]=="E" and ns.ChessStandings then
+        ns.ChessStandings:Receive(p,f)
+    elseif f[1]=="N" and #f==4 and allowProfile(p,"receive") then
         -- The WoW whisper sender is the only subject. Older clients ignore N.
         local nickname=self:Nickname(f[3])
         local main=f[4]~="" and f[4] or nil
@@ -801,7 +884,9 @@ function A:Receive(message,distribution,sender)
         ns.Model:PersonalRow(sender,p.home,p.main,p.role,tonumber(f[3]),f[4],self:Can("zone") and ns:Allows(p.home,"zone","receive") and f[6] or "",f[5])
     elseif f[1]=="R" and #f==6 and (f[5]=="1" or f[5]=="0") and self:PeerCan(sender,"invite") then
         applyRule(sender,f[3],f[4],f[5]=="1",tonumber(f[6]))
-    elseif f[1]=="L" and #f==2 then self:Drop(sender)
+    elseif f[1]=="L" and #f==2 then
+        if ns.Transport.PeerLeft then ns.Transport:PeerLeft(p.name) end
+        self:Drop(p.name)
     elseif f[1]=="X" and #f==2 and same(sender,self.account.owner) then self:Leave(L["The network key has changed. Redeem a new invitation."]) end
 end
 
@@ -816,7 +901,21 @@ function A:Tick()
         end
         return
     end
-    if self.pending then
+    if ns.GuildJoin and not self.account and not self.pending then ns.GuildJoin:Tick(t,send,nonce) end
+    if self.pending and self.pending.member then
+        local job=self.pending
+        if not validPending(self,job) then return end
+        if t<job.nextTry then return end
+        job.nextTry=t+1
+        local ok,reason=tryMember(job.account)
+        if ok==false and t-job.started<20 then return end
+        if not ok then
+            self.pending=nil
+            self.problem=reason or L["Guild information is not available yet."]
+            if ns.AccessUI then ns.AccessUI:Refresh() end
+        end
+        return
+    elseif self.pending then
         if t-self.pending.started>=60 then
             self.pending=nil
             self.problem=L["No confirmation received. Make sure the issuer is online and the code is unused."]
@@ -824,7 +923,9 @@ function A:Tick()
         elseif t>=self.pending.nextTry and not restricted() then self:Claim() end
     end
     if self.account and not self:Active() then
-        if not environment() then return end
+        -- A transient faction change during loading must not erase the
+        -- membership and profile stored for the original scope.
+        if self.scope~=environment() then return end
         self:Leave(L["Access expired or blocked."]);return
     end
     if self:Active() and not restricted() then
@@ -834,15 +935,23 @@ function A:Tick()
             -- preference (including a clear) if the same peer is still online.
             local kind=b.packet:sub(1,1)
             local profilePeer=kind=="N" and self.online[b.target:lower()]
+            local packet=b.packet
+            local scorePeer=kind=="E" and self.online[b.target:lower()]
+            if kind=="E" then
+                packet=ns.ChessStandings:Packet(scorePeer)
+                if scorePeer and t-b.created>35 then scorePeer.scorePending=true end
+            end
             if profilePeer and t-b.created>35 then profilePeer.profilePending=true end
-            if t-b.created>35 or (kind=="Y" and not self:PeerCan(b.target,"roster"))
+            if t-b.created>35 or (kind=="D" and not ns.GuildJoin:MayIssue(b.target,guild()))
+                or (kind=="Y" and not self:PeerCan(b.target,"roster"))
                 or (kind=="N" and not allowProfile(profilePeer,"send"))
-                or send(b.packet,b.target) then table.remove(self.outbox,1)
+                or not packet or send(packet,b.target) then table.remove(self.outbox,1)
             else
                 b.retries=(b.retries or 0)+1
                 if b.retries>3 then
                     -- Wait for the next peer verification before retrying a failed update.
                     if profilePeer then profilePeer.profileRetry=true end
+                    if scorePeer then scorePeer.scoreRetry=true end
                     table.remove(self.outbox,1)
                 end
             end
@@ -854,7 +963,7 @@ function A:Tick()
     for k,p in pairs(self.challenges) do if t-p.time>=40 then self.challenges[k],self.waiting[k]=nil,nil end end
     if not self:Active() then return end
     for id,ticket in pairs(self.account.tickets) do
-        if (ticket.used and epoch()-ticket.used>60) or (ticket.expires>0 and epoch()>=ticket.expires) then self.account.tickets[id]=nil end
+        if (ticket.autoUntil and epoch()>ticket.autoUntil) or (ticket.used and epoch()-ticket.used>60) or (ticket.expires>0 and epoch()>=ticket.expires) then self.account.tickets[id]=nil end
     end
     for _,p in pairs(self.online) do
         if (p.ready and not self:Peer(p.name)) or (not p.ready and t-p.last>40) then
@@ -866,6 +975,8 @@ function A:Tick()
                 self:Queue(p.name,{"N",self.account.id,profile.nickname or "",profile.displayMain or ""})
             end
             p.profilePending=nil
+        elseif p.scorePending and #self.outbox<32 and not restricted() then
+            ns.ChessStandings:Queue(p)
         end
     end
     if not restricted() and t>=(self.nextPresence or 0) then
