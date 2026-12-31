@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.0 – 2026-12-31
 
 - **GL-PLUGINS, GL-UI, GL-SUITE** – Manage optional extensions per network in GuildLoom or compatible EllesmereUI settings. Open the new loot pages in Classic and Modern.
 - **GL-LOOT, GL-TOOLS, GL-COMMUNITY** – Link a raid, review player awards and display priorities and previous loot in RCLootCouncil. Native voting and raid permissions stay with RCLootCouncil.

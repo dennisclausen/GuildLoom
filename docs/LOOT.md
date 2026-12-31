@@ -35,7 +35,7 @@ Imports and awards stay local until the network administrator or a delegated net
 
 - **Loot history** publishes all local awards, including character, item, time, raid and encounter details. Search and raid filters do not narrow the publication.
 - **That's My BiS** publishes local wishes, priorities and received items. Notes, votes and response text stay out of both publications.
-- Each publication is a snapshot of up to 4,000 rows and 144 KiB. Publish again after changing data or adding recipients. Members receive complete snapshots directly from the online publisher. Recipients can cache up to eight publishers per category.
+- Each publication is a snapshot of up to 4,000 rows and 144 KiB. Publish again after changing data or adding recipients. Members receive complete snapshots directly from the online publisher. Recipients can cache up to eight publishers per category. Transfers share a limited send budget. Publish large lists well before the raid and stay online until the recipients have synced.
 - Use **Withdraw** separately for each category before disabling sharing. Clearing local lists leaves publications intact. Offline members and players with sharing disabled may retain copies. See [access and privacy](ACCESS.md).
 
 ## Registering another plugin

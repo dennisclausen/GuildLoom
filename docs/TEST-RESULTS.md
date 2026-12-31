@@ -1,3 +1,14 @@
+# 1.9.0 test results
+
+Lua 5.1 passed 4,648 checks per language in English and German from source and again from the extracted ZIP. All 53 installed files matched the sources byte for byte. Syntax checks covered 76 Lua files. All 1,088 translation pairs, 38 mixed-version cases through 1.8.0 and the roster and hub benchmarks passed.
+
+- [Plugins](../tests/plugins.lua) and [loot UI](../tests/loot-ui.lua) passed 32 and 228 checks covering module isolation, account switching, both styles, navigation, small screens and publication confirmation. The Classic hub now places long network names beneath the title.
+- [RCLootCouncil](../tests/loot-council.lua) passed 40 checks using simulated native callbacks. Raid filtering runs before the 300-record import limit. The priority column follows the BiS switch and live awards keep their native IDs on reimport.
+- [That's My BiS](../tests/bis.lua) passed 96 checks covering CSV, raw JSON, malformed input, atomic changes, tooltip hooks and export pagination. [Loot synchronization](../tests/loot-sync.lua) passed 36 checks including a dropped chunk, a late arrival, a disabled route, withdrawals, guest exclusion and switching networks.
+- A separate two-client simulation imported 10,000 synthetic wishes locally and rejected that oversized publication. A 2,000-row publication reached one recipient in 103 simulated seconds with 820 chunks and one offer. This measures the test transport with short sample rows. Real delivery also depends on recipient count and WoW throttling.
+
+[Live tests on Forever build 71619](IN-GAME-TESTS.md#raid-loot-on-190) remain pending. The mocks do not validate native RCLootCouncil rendering or award delivery, real item tooltips, EllesmereUI compatibility in combat, third-party website submissions or actual raid load.
+
 # 1.8.0 test results
 
 Lua 5.1 passed over 4,200 checks per language in English and German from source and again from the extracted 46-file ZIP. Syntax checks covered 64 Lua files. All 959 translation pairs, 36 mixed-version checks through 1.7.0 and the roster and hub benchmarks passed. The unthrottled roster simulation had no gaps after initial synchronization. The 1.7.0 upgrade checks include viewing a saved display name and chess rating from a guildless alt.
@@ -107,7 +118,7 @@ To reproduce the upgrade checks from the repository root, use a checkout with th
 
 ```powershell
 New-Item -ItemType Directory -Force .tools | Out-Null
-foreach ($tag in (git tag --list 'v0.[4-8].0' 'v1.[0-7].0' 'v1.[0-3].1')) {
+foreach ($tag in (git tag --list 'v0.[4-8].0' 'v1.[0-8].0' 'v1.[0-3].1')) {
     $folder = ".tools/upgrade-" + $tag.Substring(1)
     git archive --format=zip -o "$folder.zip" $tag GuildLoom
     if ($LASTEXITCODE) { throw 'Missing release tag' }
@@ -116,7 +127,7 @@ foreach ($tag in (git tag --list 'v0.[4-8].0' 'v1.[0-7].0' 'v1.[0-3].1')) {
 lua5.1 scripts/check-upgrade.lua
 ```
 
-To check a subset, pass unpacked version numbers as arguments, for example `lua5.1 scripts/check-upgrade.lua 0.4.0 1.0.0 1.6.0 1.6.1 1.7.0`. GitHub Actions checks those five releases on every pull request and merge to `main`.
+To check a subset, pass unpacked version numbers as arguments, for example `lua5.1 scripts/check-upgrade.lua 0.4.0 1.0.0 1.6.0 1.6.1 1.7.0 1.8.0`. GitHub Actions checks those six releases on every pull request and merge to `main`.
 
 # 0.8.0 test results
 
