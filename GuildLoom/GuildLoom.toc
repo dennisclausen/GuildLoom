@@ -24,12 +24,15 @@ Transport.lua
 Features.lua
 Community.lua
 Activities.lua
+Chess.lua
+ChessMatch.lua
 Services.lua
 Network.lua
 UI.lua
 EmojiUI.lua
 SuiteUI.lua
 EventPicker.lua
+ChessUI.lua
 NetworkUI.lua
 MasterKeyUI.lua
 AccessUI.lua

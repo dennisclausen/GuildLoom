@@ -379,6 +379,7 @@ function T:Tick()
     if not self.started or not ns.db then return end
     if not ns.Access:Active() then return end
     local stamp, restricted = now(), blocked()
+    if ns.ChessMatch then ns.ChessMatch:Tick(stamp) end
     if restricted and not self.wasBlocked then
         self.wasBlocked, self.pausedPeers = true, {}
         for name, peer in pairs(self.peers) do self.pausedPeers[name] = peer.guild end
