@@ -352,6 +352,7 @@ end
 -- Switch entire views, keeping only the existing frames as return targets.
 -- Never reopen a view from OnHide (Escape, UIParent hiding or loss of access).
 function UI:DismissPopups()
+    if ns.EventPicker then ns.EventPicker:Close() end
     if self.hover then self.hover:Hide() end
     if self.playerMenu then self.playerMenu:Hide() end
     if self.personalEditor then self.personalEditor:Hide() end
@@ -374,7 +375,8 @@ function UI:DialogOpen()
     local keys=ns.MasterKeyUI and ns.MasterKeyUI.dialog
     local invite=ns.AccessUI and ns.AccessUI.copy
     local export=ns.SuiteUI and ns.SuiteUI.copy
-    return keys and keys:IsShown() or invite and invite:IsShown() or export and export:IsShown()
+    local picker=ns.EventPicker and ns.EventPicker.dialog
+    return picker and picker:IsShown() or keys and keys:IsShown() or invite and invite:IsShown() or export and export:IsShown()
 end
 
 function UI:AddBackButton(frame,classicX,parent)
@@ -1279,7 +1281,7 @@ end
 local function createProfile()
     local f=surface("Frame","GuildLoomProfileWindow",UIParent)
     f:Hide()
-    f:SetSize(500,486)
+    f:SetSize(500,510)
     f:SetPoint("CENTER")
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     makeMovable(f)
@@ -1370,12 +1372,18 @@ local function createProfile()
         b.check=icon(b,"check",16,"RIGHT",-10,0)
         f.choices[i]=b
     end
-    f.reset=button(f,L["Reset"],118,22,-442,function()
+    f.chess=caption("",13,440)
+    function f:RefreshChess()
+        if not ns.ChessMatch then return end
+        local p=ns.ChessMatch:Profile()
+        self.chess:SetText(string.format(L["Chess · %d Elo · %d wins · %d losses · %d draws"],p.elo,p.wins,p.losses,p.draws))
+    end
+    f.reset=button(f,L["Reset"],118,22,-466,function()
         f.selected,f.page=nil,1
         edit:SetText("");renderChoices()
     end)
-    f.cancel=button(f,L["Cancel"],118,232,-442,function() UI:Back(f) end)
-    f.save=button(f,L["Save"],120,358,-442,function()
+    f.cancel=button(f,L["Cancel"],118,232,-466,function() UI:Back(f) end)
+    f.save=button(f,L["Save"],120,358,-466,function()
         if f.network~=ns.db.network or not ns.Access:Active() then f:Hide();return end
         local ok,err=ns.Access:SetProfile(edit:GetText(),f.selected)
         if ok then UI:Back(f);return end
@@ -1394,7 +1402,8 @@ local function createProfile()
         local p=theme()
         title:SetFont(p.heading,21,"")
         for _,c in ipairs({subtitle,hint,page}) do c:SetTextColor(unpack(p.muted)) end
-        for _,c in ipairs({main,sample,edit.caption}) do c:SetTextColor(unpack(p.accent)) end
+        self:RefreshChess()
+        for _,c in ipairs({main,sample,edit.caption,f.chess}) do c:SetTextColor(unpack(p.accent)) end
         edit:SetFont(p.font,13,"")
         skin(edit.container,"input");skin(f.save,"primary")
         renderChoices()
@@ -1407,14 +1416,15 @@ local function createProfile()
             if name==selected then f.selected,f.page=name,math.ceil(i/perPage);break end
         end
         local space=30*math.max(0,perPage-#f.characters)
-        f:SetHeight(486-space)
+        f:SetHeight(510-space)
+        move(f.chess,"TOPLEFT",f,22,-440+space)
         move(hint,"TOPLEFT",f,22,-304+space)
         move(sample,"TOPLEFT",f,22,-343+space)
         move(f.preview,"TOPLEFT",f,22,-363+space)
         move(f.message,"TOPLEFT",f,22,-404+space)
-        move(f.reset,"TOPLEFT",f,22,-442+space)
-        move(f.cancel,"TOPLEFT",f,232,-442+space)
-        move(f.save,"TOPLEFT",f,358,-442+space)
+        move(f.reset,"TOPLEFT",f,22,-466+space)
+        move(f.cancel,"TOPLEFT",f,232,-466+space)
+        move(f.save,"TOPLEFT",f,358,-466+space)
         fit(f);f:Restyle()
     end
     f:SetScript("OnShow",function()

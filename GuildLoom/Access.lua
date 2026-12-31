@@ -576,6 +576,7 @@ function A:Verify(sender,f)
     end
     if previous and previous.ready and previous.home==home and previous.native==p.native and previous.main==p.main then
         p.ready=true
+        p.chess=previous.chess
         p.profile,p.profilePending=previous.profile,previous.profilePending or previous.profileRetry
         if ns.Transport.peers[sender] then ns.Transport.peers[sender].last=p.last end
     end
@@ -596,6 +597,10 @@ function A:Confirm(sender)
         if ns.OfficerAlerts and not self.account.guest and p.native
             and ns:Allows(p.home,"roster","receive") then
             self:Queue(sender,{"F",self.account.id,"officer"})
+        end
+        if ns.ChessMatch and ns.ChessMatch.ready and self:Can("other") and self:PeerCan(sender,"other")
+            and ns:Allows(p.home,"other","send") and ns:Allows(p.home,"other","receive") then
+            self:Queue(sender,{"F",self.account.id,"chess1"})
         end
         self:SendRules(sender)
         self:Presence(sender)
@@ -783,6 +788,8 @@ function A:Receive(message,distribution,sender)
         if (previous and previous.nickname)==nickname and (previous and previous.displayMain)==main then return end
         p.profile=(nickname or main) and {nickname=nickname,displayMain=main} or nil
         ns:DataChanged()
+    elseif f[1]=="F" and #f==3 and f[3]=="chess1" and self:PeerCan(sender,"other") then
+        p.chess=true
     elseif f[1]=="F" and #f==3 and f[3]=="officer" and p.role~="guest" and self:PeerCan(sender,"roster") then
         local peer=ns.Transport.peers[sender]
         if peer and not peer.officerFlags then

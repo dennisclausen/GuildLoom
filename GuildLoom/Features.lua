@@ -344,7 +344,9 @@ function F:FormatRecord(r)
     elseif r.kind=="APPLICATION" then return f[1].." → "..f[2],(f[4]~="" and f[4].." · " or "")..f[3]
     elseif r.kind=="DECISION" then return ({accepted=L["Accepted"],rejected=L["Rejected"],withdrawn=L["Withdrawn"]})[f[2]] or f[2],f[1].." · "..f[3]
     elseif r.kind=="LEDGER" then return self:FormatMoney(f[1]),f[2]..(f[3]~="" and " · "..f[3] or "")
-    elseif r.kind=="EVENT" then return f[1],f[2].." · "..f[3]
+    elseif r.kind=="EVENT" then
+        local when=ns.Community.EventSummary(r)
+        return f[1],when..(f[3]~="" and " · "..f[3] or "")
     elseif r.kind=="CRAFT" then
         local prefix=ns.RECIPE_PREFIX
         if f[2]:sub(1,#prefix)==prefix then return f[1],string.format(L["Recipes · %s"],f[2]:sub(#prefix+1)) end

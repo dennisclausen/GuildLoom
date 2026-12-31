@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 – 2026-12-31
+
+- **GL-COMMUNITY, GL-TOOLS, GL-UI** – Set invite and pull times in the UTC calendar. Start 15 minutes apart, adjust either time and choose Instance, OG, UC or a custom meeting point. Preserve older events and RSVPs.
+- **GL-ACCESS, GL-PRIVACY, GL-SUITE, GL-UI, GL-WELCOME** – Play chess between network members from Games. Choose untimed or 3, 5 or 10 minutes per side. View personal Elo and results in My profile. Both players need a chess-capable version.
+
 ## 1.6.1 – 2026-12-31
 
 - **GL-ACCESS, GL-AUTO, GL-PRIVACY** – Exercise the shipped GL4 membership checks in the transport, service, feature and network tests. Remove unreachable public chat, roster relay and profile setup paths. Keep the existing GL4 protocol, memberships and settings. [#27](https://github.com/dennisclausen/guildloom/issues/27)

@@ -588,6 +588,53 @@ do
     check(not S:InviteGroup(offer.id),"the seeker does not accidentally invite the offering leader")
 end
 
+-- Invitation and pull can fall on different dates, including leap days.
+do
+    local c,F=scenario()
+    local C=c.ns.Community
+    for _,value in ipairs({"1970-01-01 00:00","2000-02-29 12:45","2038-01-19 03:15","2099-12-31 23:59"}) do
+        check(C.FormatUTC(C.ParseUTC(value)+59)==value,"UTC minute roundtrip "..value)
+    end
+    check(not C.FormatUTC(-1) and not C.FormatUTC(4102444800) and not C.FormatUTC(0/0),"UTC bounds")
+    local pull="2028-03-01 00:05"
+    local raid=assert(F:AddRaidEvent("UBRS",pull,"OG",120))
+    local p,i=C.EventTimes(raid)
+    check(p==pull and i=="2028-02-29 23:50","default invitation crosses leap day")
+    check(#raid.fields==5 and tonumber(raid.fields[4])==C.ParseUTC(pull) and raid.fields[5]=="120"
+        and raid.fields[2]=="Invite 2028-02-29 23:50 · Pull 2028-03-01 00:05 UTC","older clients can read both times")
+    local _,detail=F:FormatRecord(raid)
+    check(detail==string.format(c.ns.L["Invite %s · Pull %s UTC"],i,p).." · OG","full dates and meeting point in localized detail")
+    for _,bad in ipairs({"bad","2028-02-30 20:00",pull,"2028-03-01 00:06","2028-02-29 00:04"}) do
+        check(not F:AddRaidEvent("Invalid",pull,"",180,bad) and not F:UpdateEvent(raid.id,"Invalid",pull,"",bad),
+            "invalid invite is refused on create and edit "..bad)
+    end
+    check(#F:Events()==1 and F:Find(raid.id).revision==1,"failed edits leave the original intact")
+    local forgeries=c.ns.Copy(raid)
+    forgeries.fields[4]=tostring(C.ParseUTC(pull)+60)
+    check(not F:Validate(forgeries),"reject inconsistent advertised and numeric pull times")
+    forgeries.fields[4]=raid.fields[4]
+    forgeries.fields[2]="Invite 2028-03-01 00:06 · Pull 2028-03-01 00:05 UTC"
+    check(not F:Validate(forgeries),"reject a reported invite after the pull")
+    local custom=assert(F:UpdateEvent(raid.id,"UBRS",pull,"UC","2028-02-29 23:35"))
+    local shifted=assert(F:UpdateEvent(raid.id,"UBRS","2029-01-01 00:05","UC"))
+    check(select(2,C.EventTimes(shifted))=="2028-12-31 23:35" and shifted.fields[5]=="120"
+        and shifted.revision==custom.revision+1,"preserve the custom gap and duration on reschedule")
+    local fullDay=assert(F:UpdateEvent(raid.id,"UBRS",pull,"UC","2028-02-29 00:05"))
+    check(select(2,C.EventTimes(fullDay))=="2028-02-29 00:05","exactly one day is valid")
+    local old=assert(F:Create("EVENT",{"Old",pull.." UTC","",raid.fields[4],"60"}))
+    check(C.EventTimes(old)==pull and not select(2,C.EventTimes(old)),"old schedules keep their single time")
+    old=assert(F:UpdateEvent(old.id,"Renamed",pull,"OG"))
+    check(old.fields[2]==pull.." UTC" and old.fields[5]=="60","editing old titles does not invent an invite")
+    local text=assert(F:AddEvent("Old text","After the raid","OG"))
+    check(not C.EventTimes(text) and C.EventSummary(text)=="After the raid","preserve dates written as free text")
+    c.now=C.ParseUTC("2028-02-29 23:56")
+    local ongoing=assert(F:AddRaidEvent("Quick run",pull,"Instance"))
+    check(C.ParseUTC(select(2,C.EventTimes(ongoing)))<c.now and #c.partyInvitations==0,
+        "players may already be gathering, the schedule never auto-invites")
+    c.now=C.ParseUTC(pull)
+    check(not F:AddRaidEvent("Late",pull,"OG"),"new pulls must be in the future")
+end
+
 -- UTC raid planning and mutable character RSVPs on both new and legacy events.
 do
     local c,F=scenario({name="Raid Leader"});local guest,G=scenario({name="Healer Garden",guild="ZDF Fernsehgarten"})

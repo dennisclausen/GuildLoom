@@ -23,7 +23,7 @@ if(order.map(s=>s+'.lua').join('|')!==modules.join('|')) throw Error('Complete l
 if(!/^## SavedVariables:.*\bGuildLoomAccess\b/m.test(toc) || !fs.existsSync('GuildLoom/KeyGenerator.html')) throw Error('Account storage or offline key generator missing');
 const cue=fs.readFileSync('GuildLoom/Media/Achtung.ogg');
 const icon=fs.readFileSync('GuildLoom/Media/GuildLoom.tga');
-for (const [file,w,h] of [['Icons',256,256],['Horizon',512,128]]) {
+for (const [file,w,h] of [['Chess',512,128],['Icons',256,256],['Horizon',512,128]]) {
   const image=fs.readFileSync('GuildLoom/Media/'+file+'.tga');
   if(image.length!==18+w*h*4 || image[2]!==2 || image.readUInt16LE(12)!==w ||
       image.readUInt16LE(14)!==h || image[16]!==32 || image[17]!==8) throw Error('Invalid Modern texture '+file);

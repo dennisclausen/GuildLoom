@@ -3,9 +3,9 @@
 
 GuildLoom connects guilds in the same region, game mode and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default guild network, **G‘schichten aus dem Fernsehgarten**, includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 
-[Download GuildLoom 1.6.1](https://github.com/dennisclausen/guildloom/releases/download/v1.6.1/GuildLoom-1.6.1.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
+[Download GuildLoom 1.7.0](https://github.com/dennisclausen/guildloom/releases/download/v1.7.0/GuildLoom-1.7.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.6.1** targets WoW Forever 1.60.1, build 71619, interface 16001. The core tests now run with the same access checks as the addon. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#access-and-upgrades-on-161) is pending.
+**Version 1.7.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Plan invite and pull times together or play chess between pulls. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#event-planning-and-chess-on-170) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
@@ -15,7 +15,7 @@ The roster and [welcome guide](docs/modern-guide.png) are offline previews with 
 
 ## Install or update
 
-1. Download **GuildLoom-1.6.1.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
+1. Download **GuildLoom-1.7.0.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
 3. **Updating from 0.4 through 1.6.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up an invite-only network. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
@@ -111,7 +111,8 @@ Use `/guildloom` alone to toggle the roster. Add one of these subcommands after 
 | `privacy` | Configure sending and receiving by guild and category, then click **Save** |
 | `diagnose` | Pick a chat tab, check channel membership and roster age, or reconnect |
 | `suite` | Open the network hub with all twelve sections |
-| `rooms`, `map`, `games` | Open chat rooms, the zone list or local tic-tac-toe |
+| `rooms`, `map`, `events` | Open chat rooms, the zone list or the event planner |
+| `games`, `chess` or `schach` | Open Games for local tic-tac-toe and chess, or jump straight to the chess board |
 | `craft` | Scan known recipes, search the preview and choose what to publish |
 | `pvp` | Share a location or call for help, read coordinates and set waypoints |
 | `stats` | Compare online counts, average levels, AFK/DND and activity by zone |
@@ -202,15 +203,27 @@ When reporting a problem, include your GuildLoom version, WoW build, language, s
 ## Activities and sharing
 
 - **Group finder** lists activities, roles, spots, duration and a public note. Manage responses under requests. Sending an invitation requires a separate click.
-- **Events** sorts scheduled raids by time. Enter a future date in `YYYY-MM-DD HH:MM UTC` format and a duration. Each character has one current RSVP, role and note. The organizer can invite confirmed players. Old free-text events remain readable. Events do not create calendar entries or reminders.
+- **Events** → **Calendar** opens a month view with two 24-hour clocks in **UTC**. Pick the pull date and time. The invite defaults to 15 minutes earlier, even on the previous day. Use a preset or adjust the invite separately, up to 24 hours ahead of the pull. Scroll the minutes for single-minute steps. Select **Use schedule**, then **Instance**, **OG** (Orgrimmar) or **UC** (Undercity), or type your own meeting point. Confirm with **Create event**. The organizer invites confirmed players manually. Times do not send invitations or create Blizzard calendar reminders.
+- Select your event and **Save changes** to keep its sign-ups. Use **New event** for a blank form. GuildLoom sorts scheduled events by pull time. Existing single-time and free-text entries remain readable. Each character has one current RSVP, role and note.
 - **Polls** support two to eight options and a time limit. Results reflect votes received. Votes are visible to other participants.
 - **Recipes** reads the open profession window. Some clients expose only visible recipes. Expand categories and clear filters before scanning. Check the preview and select **Share list → Confirm** to replace your published list for the profession. You can also post offers manually.
 - **Map** groups players by zone and opens a native map only for an unambiguous match. **PvP & map** shares individual pins and calls for help for two minutes. Click a report to replace your current waypoint. Coordinates remain readable on clients without waypoint support. There is no continuous tracking or layer detection.
 - **Applications and ledger** stay local. An application is a personal record. It is never sent to another guild. The ledger supports manual entries and CSV export without accessing a bank balance or moving gold.
 
+### Chess between pulls
+
+1. Both players need GuildLoom 1.7.0 or later, active membership in the same network and sharing enabled in both directions for **Offices, chess and game results**. Guests cannot play.
+2. Open **Games → Chess** or type `/guildloom chess`. Choose an available member, select **Untimed** or **3**, **5** or **10 minutes per player**, and click **Challenge**. The other player has one minute to accept. Invitations also appear in chat when the board is closed.
+3. The challenger plays white. Select a piece and a highlighted square. For castling, move your king two squares. For promotion, pick the new piece. Close and reopen the board during the same session. A running clock keeps counting. No increment is added.
+4. Open `/guildloom profile` to see your personal Elo, wins, losses and draws. All time controls share one rating per membership across your characters. New players start at 1,200. The rating uses a K-factor of 32. Checkmate, resignation and timeouts decide games. Stalemate, insufficient material, threefold repetition and the 50-move rule produce automatic draws.
+
+Your opponent receives your rating, time control and moves directly. Chess history is not published to the hub. Ratings and clocks are trust-based, with no central referee. Reloads and lost connections end play without resuming. Unconfirmed games are unrated. A connection lost during final confirmation can leave the two local records out of sync.
+
+### Sharing
+
 Use **Network options** to select a guild and set send and receive permissions for each category. Click **Save** to apply your choices. The main sharing switch controls addon data independently of native chat. Another guild member can still report the guild roster.
 
-Personal notes, favorites, manual main links, applications, decisions and ledger entries stay local. Authorized contacts can see automatic alt links. The roster, zones, offices, notices, events, group listings, polls, published offers and game results are shared by default. Requests, roles, votes and sign-up notes may also be visible. Publishing scanned recipes or a map pin requires confirmation. Disabling zone sharing also disables coordinates. The officer room uses only your own guild's officer chat.
+Personal notes, favorites, manual main links, applications, decisions and ledger entries stay local. Authorized contacts can see automatic alt links. The roster, zones, offices, notices, events, group listings, polls, published offers and tic-tac-toe results are shared by default. Requests, roles, votes and sign-up notes may also be visible. Publishing scanned recipes or a map pin requires confirmation. Disabling zone sharing also disables coordinates. The officer room uses only your own guild's officer chat.
 
 ## Security and key rotation
 

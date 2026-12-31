@@ -1,5 +1,11 @@
 # GuildLoom requirements
 
+## Version 1.7.0
+
+- **GL-COMMUNITY, GL-TOOLS, GL-UI** – Pick a pull date and time, default the invitation to 15 minutes earlier, allow a custom interval across midnight and offer editable meeting presets. Preserve RSVPs, legacy entries and UTC semantics across versions.
+- **GL-SUITE, GL-UI, GL-TOOLS, GL-WELCOME** – Provide two-player chess in Games with optional clocks, legal move selection, results and a profile rating across alts. Keep the game alive while the board is closed.
+- **GL-ACCESS, GL-PRIVACY** – Restrict challenges and moves to verified members who allow game sharing. Confirm terminal actions, reject duplicate turns and keep Elo local except for the opponent during a challenge.
+
 ## Version 1.6.1
 
 - **GL-ACCESS, GL-AUTO, GL-PRIVACY** – Require the Access module at startup and use its membership and peer checks for every network operation. Exercise the same policy in the four core suites. Preserve earlier GL4 memberships and mixed-version communication. [Issue #27](https://github.com/dennisclausen/guildloom/issues/27)

@@ -10,6 +10,10 @@ local live=false
 local pendingSlash
 function ns:AccessChanged(active)
     pendingSlash=nil
+    if ns.ChessMatch then
+        ns.ChessMatch:Stop()
+        if active then ns.ChessMatch:Start() end
+    end
     if ns.ChatStyle then ns.ChatStyle:RefreshEditor() end
     if ns.Emoji then ns.Emoji:Close() end
     if ns.Model then ns.Model:Reset() end
@@ -89,6 +93,7 @@ frame:SetScript("OnEvent",function(_,event,...)
             if event=="UPDATE_CHAT_WINDOWS" and ns.ChatStyle then ns.ChatStyle:WatchFrames() end
             if event=="PLAYER_LOGOUT" then
                 pendingSlash=nil
+                if ns.ChessMatch then ns.ChessMatch:Stop() end
                 if ns.AccessUI.ClearSecrets then ns.AccessUI:ClearSecrets() end
             end
             if event=="PLAYER_GUILD_UPDATE" or event=="PLAYER_FLAGS_CHANGED" then
@@ -96,7 +101,12 @@ frame:SetScript("OnEvent",function(_,event,...)
                 if (issecretvalue and issecretvalue(unit)) or (unit and unit~="player") then return end
             elseif event=="CHAT_MSG_ADDON" then
                 local prefix=...
-                if (issecretvalue and issecretvalue(prefix)) or (prefix~=ns.Access.PREFIX and prefix~=ns.PREFIX
+                if issecretvalue and issecretvalue(prefix) then return end
+                if ns.ChessMatch and prefix==ns.ChessMatch.PREFIX then
+                    ns.ChessMatch:Receive(select(2,...))
+                    return
+                end
+                if (prefix~=ns.Access.PREFIX and prefix~=ns.PREFIX
                     and (not ns.Services or prefix~=ns.Services.PREFIX)) then return end
             end
             ns.ChatGuard:OnEvent(event,...)
@@ -172,6 +182,8 @@ SlashCmdList.GUILDLOOM = function(text)
     elseif command == "refresh" then ns.Transport:RequestRefresh(); ns:Print(ns:Status())
     elseif command == "suite" then if ns.SuiteUI then ns.SuiteUI:Toggle() end
     elseif command == "rooms" then if ns.SuiteUI then ns.SuiteUI:Toggle("rooms") end
+    elseif (command=="chess" or command=="schach") and ns.ChessUI then ns.ChessUI:Open()
+    elseif command=="events" and ns.SuiteUI then ns.SuiteUI:Toggle("events")
     elseif command == "games" then if ns.SuiteUI then ns.SuiteUI:Toggle("games") end
     elseif command == "map" then if ns.SuiteUI then ns.SuiteUI:Toggle("map") end
     elseif command == "reset" then
@@ -179,7 +191,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print(L["HUD position and size reset."])
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|suite|rooms|emoji|games|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
+        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|suite|rooms|emoji|events|games|chess|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
     end
 end
 SLASH_GUILDLOOMGROUP1="/loomgroup"

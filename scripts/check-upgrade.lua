@@ -3,8 +3,40 @@
 local versions={...}
 if #versions==0 then
     versions={"0.4.0","0.5.0","0.6.0","0.7.0","0.8.0","1.0.0","1.0.1","1.1.0",
-        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0"}
+        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0","1.6.1"}
 end
+
+-- Use the actual 1.6.1 formatter and service transport. Older players must
+-- see both times and be able to sign up, even across a UTC day boundary.
+local function checkEvents(world,old,current)
+    local prior,latest=old.ns.Features,current.ns.Features
+    local raid=assert(latest:AddRaidEvent("UBRS","2032-03-01 00:05","OG",120))
+    local original=assert(prior:AddRaidEvent("MC","2032-03-03 20:00","UC",90))
+    world:Advance(20)
+    local function verifyOldView(pull,invite,place)
+        local event=assert(prior:Find(raid.id),"1.6.1 did not receive the scheduled event")
+        local title,details=prior:FormatRecord(event)
+        assert(title=="UBRS" and details:find(invite,1,true) and details:find(pull,1,true)
+            and details:find(place,1,true),"1.6.1 must display invite, pull and meeting point")
+        assert(tonumber(event.fields[4])==old.ns.Community.ParseUTC(pull)
+            and event.fields[5]=="120","1.6.1 must use the pull for sorting and expiry")
+    end
+    verifyOldView("2032-03-01 00:05","2032-02-29 23:50","OG")
+    local received=assert(latest:Find(original.id),"missing 1.6.1 event")
+    local pull,invite=current.ns.Community.EventTimes(received)
+    assert(pull=="2032-03-03 20:00" and not invite and received.fields[5]=="90",
+        "a prior schedule must keep its duration without inventing an invite time")
+    assert(prior:RespondEvent(raid.id,"yes","Tank",""))
+    assert(latest:RespondEvent(original.id,"yes","Healer",""))
+    world:Advance(20)
+    assert(latest:EventRoster(raid.id).roles.Tank==1 and prior:EventRoster(original.id).roles.Healer==1,
+        "RSVPs must reach both organizers")
+    assert(latest:UpdateEvent(raid.id,"UBRS","2032-03-01 00:10","UC","2032-02-29 23:40"))
+    world:Advance(20)
+    verifyOldView("2032-03-01 00:10","2032-02-29 23:40","UC")
+    assert(prior:EventRoster(raid.id).roles.Tank==1,"rescheduling must preserve the older client's signup")
+end
+
 for _,v in ipairs(versions) do
     for _,oldHost in ipairs({true,false}) do
         local w,_,login=assert(loadfile("tests/access.lua"))("benchmark")
@@ -16,6 +48,7 @@ for _,v in ipairs(versions) do
         assert(partner.ns.Access:Join(assert(host.ns.Access:Invite("member"))))
         w:Advance(15)
         assert(#host.ns.Model:Rows()==2 and #partner.ns.Model:Rows()==2)
+        if v=="1.6.1" then checkEvents(w,old,oldHost and partner or host) end
         assert(host.ns.Access:Officer(partner.full,true))
         w:Advance(2)
         assert(host.ns.Access:Invite("guest","QA Guest",1,true,true))
