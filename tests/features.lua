@@ -1,5 +1,6 @@
 -- Exercise real Core/Model/Transport/Features/Activities/Services modules in
 -- isolated clients. Only native WoW platform functions are simulated here.
+local setup=dofile("tests/access-fixture.lua")
 local checks, failures = 0, {}
 local function check(value, label)
     checks = checks + 1
@@ -28,7 +29,8 @@ local function scenario(options)
         local n=tonumber(value,base)
         return n and n+0.0
     end
-    env.GuildLoomData=options.data
+    env.GuildLoomDB=false
+    env.GuildLoomData=options.data or false
     env.GetTime=function() return c.now-999900 end
     env.GetServerTime=function() return math.floor(c.now) end
     env.GetNormalizedRealmName=function() return c.realm end
@@ -47,12 +49,19 @@ local function scenario(options)
     env.GetNumGuildMembers=function() return 1 end
     env.GetGuildRosterInfo=function() return c.name,"Member",c.rank,30,"Mage","Westfall","","",true,0,"MAGE" end
     env.GetChannelName=function(channel) return c.channels[channel] or 0 end
-    env.JoinPermanentChannel=function(channel)
+    env.JoinTemporaryChannel=function(channel,key)
+        assert(type(key)=="string" and #key>=16)
         c.joinCalls=(c.joinCalls or 0)+1
-        if not c.delayJoin then c.channels[channel]=7 end
+        if not c.delayJoin then c.channels[channel]=6+c.joinCalls end
     end
+    env.SetChannelPassword=function() return true end
     env.LeaveChannelByName=function(channel) c.leaves[#c.leaves+1]=channel; c.channels[channel]=nil end
-    env.GetNumDisplayChannels=function() return 0 end
+    env.GetNumDisplayChannels=function() return size(c.channels) end
+    env.GetChannelDisplayInfo=function(i)
+        local k
+        for _=1,i do k=next(c.channels,k) end
+        return k,false,nil,c.channels[k],1,true
+    end
     env.DEFAULT_CHAT_FRAME={GetID=function() return 1 end, AddChannel=function() end,
         AddMessage=function(_,value) c.logs[#c.logs+1]=value end}
     env.ChatFrameUtil={OpenChat=function(value) c.drafts[#c.drafts+1]=value end}
@@ -72,13 +81,25 @@ local function scenario(options)
     env.SendChatMessage=env.C_ChatInfo.SendChatMessage
     env.C_Timer={NewTicker=function(_,fn) c.tickers[#c.tickers+1]=fn; return {Cancel=function() end} end}
     local ns={}; c.ns=ns
-    for _,module in ipairs({"Locale","Core","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services"}) do
+    loadIn("Locale",env,ns); loadIn("Core",env,ns)
+    assert(ns:Initialize())
+    c.peer=setup(ns,{env=env,name=c.name,home=c.guild,role=options.role,owner=options.owner})
+    for _,module in ipairs({"Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services"}) do
         loadIn(module,env,ns)
     end
-    ns.db=ns.Copy(ns.DEFAULTS)
-    c.channels[ns.db.channel]=7
     c.started=ns.Features:Start()
+    c.peer("Birgit Garden-TestRealm","ZDF Fernsehgarten")
     return c,ns.Features,ns.Activities
+end
+
+local function link(a,b)
+    assert(a.ns.db.network==b.ns.db.network)
+    for _,pair in ipairs({{a,b},{b,a}}) do
+        local receiver,sender=pair[1],pair[2]
+        local name,home=sender.ns.Features:Self()
+        receiver.peer(name,home,sender.ns.Access:Role())
+        receiver.ns.Transport.peers[name]={guild=home,last=receiver.env.GetTime(),confirmed=true}
+    end
 end
 
 -- Store limits retain existing records and tombstones instead of silently
@@ -131,10 +152,14 @@ do
     check(not F:CanManage() and not F:CanBook() and not F:CanInvite(),"ordinary native members must begin without management permissions")
     check(not F:AssignOffice("Other","Gildenmeister") and not F:Book(1,"No rights"),"titles and ledger writes require current native rights")
     local claim=record(c,"OFFICE","remote:office",{F:Self(),"Gildenmeister"})
-    check(F:Receive(claim,"reported"),"foreign titles may be stored as reported claims")
+    check(not F:Receive(claim,"reported",claim.owner),"ordinary network members cannot report offices")
+    c.peer(claim.owner,claim.guild,"admin")
+    check(F:Receive(claim,"reported",claim.owner),"verified administrator titles may be stored as reported claims")
     check(not F:CanManage() and not F:CanBook() and not F:CanInvite(),"a reported title must never elevate native permissions")
     check(F:Find(claim.id).source=="reported","foreign claims must retain their reported provenance")
-    c.rank=0
+    c.rank=0; c.canInvite=true
+    check(not F:CanManage() and not F:CanInvite(),"native rank alone cannot grant network management or invitation rights")
+    c,F=scenario({role="admin",rank=0})
     check(F:CanManage("stories") and not F:CanManage("ZDF Fernsehgarten"),"the native leader may manage only the current guild")
     local office=assert(F:AssignOffice("Other Story","Organisator"))
     check(office.guild=="stories" and office.owner==F:Self(),"office assignment must retain the actual author and guild")
@@ -158,9 +183,10 @@ do
     local updated=assert(F:Update(localNotice.id,{"Neuer Inhalt"}))
     check(updated.revision==2 and updated.created==localNotice.created and updated.id==localNotice.id,"edits must preserve identity and advance revisions")
     local spoof=c.ns.Copy(updated); spoof.revision=100; spoof.fields={"Spoofed self"}
-    check(not F:Receive(spoof,"reported") and F:Find(updated.id).fields[1]=="Neuer Inhalt","foreign packets must not overwrite records owned by the current character")
+    check(not F:Receive(spoof,"reported",spoof.owner) and F:Find(updated.id).fields[1]=="Neuer Inhalt","foreign packets must not overwrite records owned by the current character")
     local foreign=record(c,"NOTICE","remote:notice",{"Original"})
-    check(F:Receive(foreign,"reported"),"a valid foreign report may be stored")
+    check(not F:Receive(foreign,"reported"),"a report without an authenticated sender must fail")
+    check(F:Receive(foreign,"reported",foreign.owner),"a valid foreign report may be stored")
     for _,mutation in ipairs({
         function(r) r.owner="Mallory-TestRealm" end,
         function(r) r.kind="CRAFT";r.fields={"Alchemy","Offer"} end,
@@ -168,32 +194,32 @@ do
         function(r) r.created=r.created-1 end,
     }) do
         local changed=c.ns.Copy(foreign); changed.revision=2; mutation(changed)
-        check(not F:Receive(changed,"reported"),"an existing ID cannot change its immutable author/kind/guild/creation identity")
+        check(not F:Receive(changed,"reported",changed.owner),"an existing ID cannot change its immutable author/kind/guild/creation identity")
     end
     local revision=c.ns.Copy(foreign); revision.revision=2; revision.fields={"Revision2"}
-    check(F:Receive(revision,"reported"),"same-second monotone updates must work without artificial timestamp increments")
-    check(not F:Receive(foreign,"reported") and F:Find(foreign.id).fields[1]=="Revision2","older revisions must not roll back current data")
+    check(F:Receive(revision,"reported",revision.owner),"same-second monotone updates must work without artificial timestamp increments")
+    check(not F:Receive(foreign,"reported",foreign.owner) and F:Find(foreign.id).fields[1]=="Revision2","older revisions must not roll back current data")
     local tombstone=c.ns.Copy(revision); tombstone.revision=3; tombstone.deleted=true; tombstone.fields={}
-    check(F:Receive(tombstone,"reported") and #F:List("NOTICE")==1,"a complete tombstone must remove only its matching visible record")
-    check(not F:Receive(revision,"reported"),"an older live record cannot resurrect a tombstone")
+    check(F:Receive(tombstone,"reported",tombstone.owner) and #F:List("NOTICE")==1,"a complete tombstone must remove only its matching visible record")
+    check(not F:Receive(revision,"reported",revision.owner),"an older live record cannot resurrect a tombstone")
     check(not F:Update(foreign.id,{"Hijack"}) and not F:Delete(foreign.id),"local UI actions cannot edit or delete another author's records")
     check(F:Delete(localNotice.id) and #F:List("NOTICE")==0,"owners may remove their own active records")
     check(F:Find(localNotice.id).deleted and F:Find(localNotice.id).revision==3,"deletion must persist a revisioned tombstone")
     local invalid=record(c,"NOTICE","remote:bad",{"Valid"});invalid.updated=c.now+301
-    check(not F:Receive(invalid,"reported"),"records too far in the future must be rejected")
+    check(not F:Receive(invalid,"reported",invalid.owner),"records too far in the future must be rejected")
     invalid.updated=c.now; invalid.fields.extra="hidden"
-    check(not F:Receive(invalid,"reported"),"unindexed hidden fields must be rejected")
+    check(not F:Receive(invalid,"reported",invalid.owner),"unindexed hidden fields must be rejected")
     invalid.fields={"bad|markup"}
-    check(not F:Receive(invalid,"reported"),"active records must reject pipe markup")
+    check(not F:Receive(invalid,"reported",invalid.owner),"active records must reject pipe markup")
     invalid.fields={"Good"};invalid.audience=false
-    check(not F:Receive(invalid,"reported"),"damaged audience must never become unrestricted")
+    check(not F:Receive(invalid,"reported",invalid.owner),"damaged audience must never become unrestricted")
     invalid.audience=nil;invalid.kind="APPLICATION";invalid.fields={[1]="Applicant",[2]="stories",[4]=true}
     check(not F:Validate(invalid,true),"sparse fields cannot break saved data loading")
     invalid.kind="NOTICE";invalid.fields={"Safe"}
     local timers,draws={},0
     c.env.C_Timer.After=function(_,fn) timers[#timers+1]=fn end
     c.ns.UI={Refresh=function() draws=draws+1 end}
-    for i=1,20 do invalid.id="burst:"..i;assert(F:Receive(invalid,"reported")) end
+    for i=1,20 do invalid.id="burst:"..i;assert(F:Receive(invalid,"reported",invalid.owner)) end
     check(#timers==1 and draws==0,"a remote burst schedules just one redraw")
     timers[1]();check(draws==1,"one refresh after the burst")
     c.ns:DataChanged();c.ns:Changed();timers[2]()
@@ -221,10 +247,10 @@ do
     check(RF:Find(craft.id).fields[1]=="Alchemie","active records must survive reload")
     local nextRecord=assert(RF:PostNotice("Neue Sitzung"))
     check(nextRecord.id~=notice.id and nextRecord.id~=craft.id,"a reload at the same server second must not reuse an occupied ID")
-    reloaded.ns.db.network="separate-network"; RF:Reconfigure()
-    check(#RF:AllRecords()==0,"network IDs must isolate durable data")
-    assert(RF:PostNotice("Andere Verbindung"))
-    reloaded.ns.db.network="stories-zdf"; RF:Reconfigure()
+    local inactive,other=scenario({owner="Other Owner",data=c.env.GuildLoomData})
+    check(inactive.ns.db.network~=c.ns.db.network and #other:AllRecords()==0,"network IDs must isolate durable data")
+    assert(other:PostNotice("Andere Verbindung"))
+    RF:Reconfigure()
     check(RF:Find(craft.id)~=nil,"returning to a network must restore its retained data")
     reloaded.faction="Horde"; RF:Reconfigure()
     check(#RF:AllRecords()==0,"faction scopes must isolate durable data")
@@ -240,7 +266,7 @@ end
 -- Keeping the same character name after a guild transfer does not carry native
 -- management privileges over to records belonging to the former guild.
 do
-    local c,F=scenario({rank=0,canInvite=true})
+    local c,F=scenario({rank=0,canInvite=true,role="admin"})
     local office=assert(F:AssignOffice("Other Story","Organisator"))
     local booking=assert(F:Book(100,"Former guild booking"))
     c.guild="ZDF Fernsehgarten"
@@ -250,7 +276,8 @@ do
     check(not F:Delete(office.id),"new-guild leadership must not remove a former-guild office")
     check(not F:Update(booking.id,{"200","Changed booking",""}),"new-guild ledger rights must not edit a former-guild booking")
     check(not F:Delete(booking.id),"new-guild ledger rights must not delete a former-guild booking")
-    check(F:Find(office.id).revision==1 and F:Find(booking.id).revision==1,
+    check(not F:Find(office.id) and not F:Find(booking.id),"records from the previous home are hidden until the player returns")
+    check(F.store[office.id].revision==1 and F.store[booking.id].revision==1,
         "rejected cross-guild mutations must leave durable record revisions unchanged")
     check(F:AssignOffice("Garden Member","New guild office")~=nil,"the same native leader may create a new record in their current guild")
     c.guild="stories"
@@ -284,7 +311,7 @@ end
 do
     local c,F=scenario()
     local foreign=record(c,"NOTICE","foreign:retained",{"Partner notice"})
-    assert(F:Receive(foreign,"reported"))
+    assert(F:Receive(foreign,"reported",foreign.owner))
     c.ns.db.guilds={"stories"}; F:Reconfigure()
     check(#F:List("NOTICE")==0,"a removed guild must disappear from the visible feature lists")
     c.ns.db.guilds={"stories","ZDF Fernsehgarten"}; F:Reconfigure()
@@ -313,10 +340,8 @@ end
 do
     local c,F=scenario()
     local partner="Birgit Garden-TestRealm"
-    c.ns.Transport:RememberCandidate(partner)
-    c.ns.Transport:Receive(assert(c.ns.Protocol.Encode(c.ns.db.network,"H",{
-        "ZDF Fernsehgarten","0.1.0","1","A",
-    })),"WHISPER",partner)
+    assert(c.ns.Access:PeerCan(partner,"notices"))
+    c.ns.Transport.peers[partner]={guild="ZDF Fernsehgarten",confirmed=true,last=c.env.GetTime()}
     c.env.C_ChatInfo.AreOutgoingAddonChatMessagesRestricted=function() return true end
     c.ns.Services:Start()
     assert(F:PostNotice("Confirmed peer sync"))
@@ -329,7 +354,7 @@ end
 -- Recruitment uses target-guild permissions; accepting a record never sends
 -- a native invite. The explicit invite action must respect combat and API errors.
 do
-    local c,F=scenario()
+    local c,F=scenario({role="officer"})
     local ownApplication=assert(F:Apply("ZDF Fernsehgarten","Ich suche Anschluss","Heiler"))
     check(ownApplication.fields[1]==F:Self() and ownApplication.fields[2]=="ZDF Fernsehgarten","self applications must retain applicant and target guild")
     check(not F:Decide(ownApplication.id,"accepted","No rights"),"an ordinary applicant cannot accept their own application")
@@ -355,12 +380,15 @@ do
     local c,_,A=scenario()
     local rooms=A:Rooms(); rooms[1].label="Mutated"
     check(A:Rooms()[1].label==c.ns.L["Network"] and #A:Rooms()==4,"room descriptions must be returned as independent values")
+    assert(c.ns.ChatGuard:Join("all"))
     check(A:OpenRoom("all","Hallo Bund") and c.drafts[#c.drafts]=="/7 Hallo Bund","the main room must delegate to the native shared-channel input")
     check(A:OpenRoom("officer","Nur eigene Offiziere") and c.drafts[#c.drafts]=="/o Nur eigene Offiziere","officer room must open the native own-guild officer input")
     check(not A:OpenRoom("unknown","text"),"unknown room IDs must be rejected")
     local group=A:Channel("group")
-    check(not A:OpenRoom("group","Suche Gruppe") and c.channels[group]==7,"opening a new public room may join it without submitting its text")
-    check(A:OpenRoom("group","Suche Gruppe") and c.drafts[#c.drafts]=="/7 Suche Gruppe","a joined group room must use the native channel editor")
+    c.delayJoin=true
+    check(not A:OpenRoom("group","Suche Gruppe") and not c.channels[group],"opening a pending protected room cannot submit text")
+    c.channels[group]=8
+    check(A:OpenRoom("group","Suche Gruppe") and c.drafts[#c.drafts]=="/8 Suche Gruppe","a joined group room must use the native channel editor")
     local before=#c.ns.Features:AllRecords()
     A:OnEvent("CHAT_MSG_OFFICER","Internal plan","Own Officer-TestRealm")
     check(#A:History("officer")==1 and #c.ns.Features:AllRecords()==before,"officer messages must remain local history and must not be published as records")
@@ -413,35 +441,22 @@ do
     check(#A:ZoneGroups()==0,"stale presence must disappear from zone grouping")
 end
 
--- Derived public room namespaces use the complete base channel and network,
--- including suffixes that were lost by the earlier first23-character scheme.
+-- Protected room names and lifetimes belong to the authenticated session.
 do
     local c,_,A=scenario()
-    local prefix=string.rep("A",23)
-    c.ns.db.channel=prefix.."One"
-    local firstGroup,firstTrade=A:Channel("group"),A:Channel("trade")
-    c.ns.db.channel=prefix.."Two"
-    check(A:Channel("group")~=firstGroup and A:Channel("trade")~=firstTrade,
-        "different complete channel names sharing their first23 characters must derive different public rooms")
-    c.ns.db.channel=prefix.."One";c.ns.db.network="another-network"
-    check(A:Channel("group")~=firstGroup and A:Channel("trade")~=firstTrade,
-        "distinct network IDs must derive distinct group and trade rooms even with the same base channel")
-    c.ns.db.network="stories-zdf";c.ns.db.channel=(prefix.."One"):lower()
-    check(A:Channel("group"):lower()==firstGroup:lower(),"native channel case-insensitivity must be preserved by derived room names")
-    check(firstGroup~=firstTrade and #firstGroup<=31 and #firstTrade<=31,
-        "group and trade namespaces must remain distinct and fit native channel limits")
-end
-
--- A network change alters derived room names too. Former public rooms must be
--- left rather than remain subscribed in the user's native chat window.
-do
-    local c,_,A=scenario()
-    local oldGroup,oldTrade=A:Channel("group"),A:Channel("trade")
-    A:OpenRoom("group","Group draft");A:OpenRoom("trade","Trade draft")
+    local group,trade=A:Channel("group"),A:Channel("trade")
+    local alt,_,other=scenario({owner="Other Owner"})
+    check(alt.ns.db.network~=c.ns.db.network and other:Channel("group")~=group and other:Channel("trade")~=trade,
+        "distinct memberships use distinct room names")
+    check(A:Channel("all")==c.ns.db.channel and not A:Channel("other"),"only configured rooms can be resolved")
+    check(group~=trade and #group<=31 and #trade<=31,"group and trade rooms stay distinct and fit native channel limits")
+    assert(A:OpenRoom("group","Group draft"));assert(A:OpenRoom("trade","Trade draft"))
     local changed=c.ns.Copy(c.ns.db);changed.network="another-network"
-    assert(c.ns:ApplyConfig(changed))
-    check(not c.channels[oldGroup] and not c.channels[oldTrade],
-        "changing only network ID must unsubscribe former derived group/trade channels")
+    check(not c.ns:ApplyConfig(changed) and c.channels[group] and c.channels[trade],
+        "editing a network ID cannot switch an authenticated session")
+    c.ns.Access:Leave()
+    check(not c.channels[group] and not c.channels[trade] and not A:OpenRoom("group","Former member"),
+        "leaving the network unsubscribes former rooms and prevents reopening")
 end
 
 -- Corrupt or out-of-range stored counters must not turn a new game or its first
@@ -503,7 +518,7 @@ end
 
 -- Sensitive records remain local, including old remotely cached copies.
 do
-    local c,F=scenario({rank=0,canInvite=true});local published={}
+    local c,F=scenario({rank=0,canInvite=true,role="admin"});local published={}
     c.ns.Services={Publish=function(_,r) published[#published+1]=r.kind end,Reconfigure=function() end}
     local app=assert(F:Apply("stories","Internal note","Tank"));assert(F:Decide(app.id,"accepted","Internal decision"));local ledger=assert(F:Book(100,"Private receipt"))
     check(#published==0 and F:Find(ledger.id)~=nil,"applications, decisions and ledger never enter Services Publish")
@@ -513,7 +528,7 @@ do
         record(c,"LEDGER","old:ledger",{"100","Confidential receipt","Private ref"}),
     }
     for _,r in ipairs(foreign) do
-        check(not F:Receive(r,"reported") and not F:Receive(r,"guild"),"sensitive remote kind rejected at the Features boundary: "..r.kind)
+        check(not F:Receive(r,"reported",r.owner) and not F:Receive(r,"guild",r.owner),"sensitive remote kind rejected at the Features boundary: "..r.kind)
         r.source="reported";F.saved.records[r.id]=r
     end
     F:Reconfigure()
@@ -522,18 +537,20 @@ do
     check(#F:Applications("Internal","accepted")==1 and #F:Applications("Internal","pending")==0,"local recruitment filters combine notes and decision status")
     local notice=assert(F:PostNotice("Public notice"));check(#published==1 and published[1]=="NOTICE","shared kinds retain their publication path")
     local received=c.ns.Copy(notice);received.id="remote:audience";received.owner="Other-TestRealm";received.guild="ZDF Fernsehgarten";received.audience="stories"
-    check(F:Receive(received,"reported") and F:Find(received.id).audience=="stories","validated records preserve bounded audience metadata")
+    c.peer(received.owner,received.guild)
+    check(F:Receive(received,"reported",received.owner) and F:Find(received.id).audience=="stories","validated records preserve bounded audience metadata")
 end
 
 -- Group lifecycle: offer, request, explicit confirmation, manual native invite,
 -- withdrawal, renewed request, full capacity and current native permissions.
 do
     local host,H=scenario({name="Host Story"});local guest,G=scenario({name="Guest Garden",guild="ZDF Fernsehgarten"})
+    link(host,guest)
     local group=assert(H:PostGroup("need","Wailing Caverns","Heiler",1,30,"Evening run"))
     check(#host.partyInvitations==0 and H:GroupState(group.id).free==1,"group listing never invites and advertises the chosen capacity")
-    assert(G:Receive(group,"reported"));local request=assert(G:RequestGroup(group.id,"Heiler","Ready"));assert(H:Receive(request,"reported"))
+    assert(G:Receive(group,"reported",group.owner));local request=assert(G:RequestGroup(group.id,"Heiler","Ready"));assert(H:Receive(request,"reported",request.owner))
     check(H:RequestState(request.id)=="pending" and not H:InviteGroup(request.id),"a pending group request is not an invitation authorization")
-    local accepted=assert(H:RespondGroup(request.id,true,"Come along"));assert(G:Receive(accepted,"reported"))
+    local accepted=assert(H:RespondGroup(request.id,true,"Come along"));assert(G:Receive(accepted,"reported",accepted.owner))
     check(H:GroupState(group.id).free==0 and G:RequestState(request.id)=="accepted" and #host.partyInvitations==0,"confirmation reserves capacity without inviting automatically")
     check(H:InviteGroup(request.id) and host.partyInvitations[1]=="Guest Garden-TestRealm","explicit confirmed group invitation reaches the native party API")
     check(not G:InviteGroup(request.id),"the joining side cannot act as the group's inviter")
@@ -541,19 +558,21 @@ do
     check(not H:InviteGroup(request.id),"current native group leadership is rechecked on every invitation")
     host.groupAssistant=true;check(H:InviteGroup(request.id),"native raid assistants may explicitly invite")
     host.combat=true;check(not H:InviteGroup(request.id),"party invitation is blocked during combat");host.combat=false
-    local withdrawn=assert(G:WithdrawGroup(request.id));assert(H:Receive(withdrawn,"reported"))
+    local withdrawn=assert(G:WithdrawGroup(request.id));assert(H:Receive(withdrawn,"reported",withdrawn.owner))
     check(H:RequestState(request.id)=="withdrawn" and H:GroupState(group.id).free==1,"withdrawal releases the advertised place")
     check(not H:RespondGroup(request.id,true,"Too late"),"a withdrawn request cannot be approved retroactively")
-    local renewed=assert(G:RequestGroup(group.id,"Heiler","Again"));assert(H:Receive(renewed,"reported"))
+    local renewed=assert(G:RequestGroup(group.id,"Heiler","Again"));assert(H:Receive(renewed,"reported",renewed.owner))
     check(renewed.id~=request.id and #H:GroupRequests(group.id)==1,"renewed requests replace prior history in the active request overview")
     local sameRequest=assert(G:RequestGroup(group.id,"Heiler","Updated note"))
     check(sameRequest.id==renewed.id and sameRequest.revision>renewed.revision,"editing a pending request does not create duplicates")
-    host.now=host.now+1801;check(#H:Groups()==0 and H:GroupState(group.id).expired,"group listings expire without needing a network event")
+    host.now=host.now+1801;link(host,guest)
+    check(#H:Groups()==0 and H:GroupState(group.id).expired,"group listings expire without needing a network event")
     check(not H:RespondGroup(renewed.id,true,"Expired"),"expired listings cannot approve new requests")
     check(not H:PostGroup("need","Bad","",0,30,"") and not H:PostGroup("need","Bad","",41,30,"") and not H:PostGroup("need","Bad","",1,0,""),"group places and lifetime are bounded")
     local notice=assert(H:PostNotice("Not a group"))
     local malformed=record(host,"REQUEST","bad:groupref",{notice.id,"pending","Tank","Wrong kind",""})
-    assert(H:Receive(malformed,"reported"))
+    host.peer(malformed.owner,malformed.guild)
+    assert(H:Receive(malformed,"reported",malformed.owner))
     local safe,requests=pcall(H.GroupRequests,H,nil,"")
     check(safe and #requests==1 and H:RequestState(malformed.id)=="missing","an unrelated remote parent reference cannot crash or enter the request view")
 end
@@ -561,9 +580,10 @@ end
 -- An 'I am looking' request is an offer from a group leader to that player.
 do
     local seeker,S=scenario({name="Seeker Story"});local lead,L=scenario({name="Leader Garden",guild="ZDF Fernsehgarten"})
-    local listing=assert(S:PostGroup("looking","Dungeon","Tank",1,15,"Available"));assert(L:Receive(listing,"reported"))
-    local offer=assert(L:RequestGroup(listing.id,"Tank","Our group has room"));assert(S:Receive(offer,"reported"))
-    local accepted=assert(S:RespondGroup(offer.id,true,"Thanks"));assert(L:Receive(accepted,"reported"))
+    link(seeker,lead)
+    local listing=assert(S:PostGroup("looking","Dungeon","Tank",1,15,"Available"));assert(L:Receive(listing,"reported",listing.owner))
+    local offer=assert(L:RequestGroup(listing.id,"Tank","Our group has room"));assert(S:Receive(offer,"reported",offer.owner))
+    local accepted=assert(S:RespondGroup(offer.id,true,"Thanks"));assert(L:Receive(accepted,"reported",accepted.owner))
     check(L:InviteGroup(offer.id) and lead.partyInvitations[1]=="Seeker Story-TestRealm","looking-mode confirmation lets the offering leader invite the seeker")
     check(not S:InviteGroup(offer.id),"the seeker does not accidentally invite the offering leader")
 end
@@ -571,13 +591,14 @@ end
 -- UTC raid planning and mutable character RSVPs on both new and legacy events.
 do
     local c,F=scenario({name="Raid Leader"});local guest,G=scenario({name="Healer Garden",guild="ZDF Fernsehgarten"})
+    link(c,guest)
     check(c.ns.Community.ParseUTC("1970-01-01 00:00 UTC")==0 and c.ns.Community.ParseUTC("2000-02-29 12:00 UTC")~=nil,"UTC parser uses Gregorian dates without client timezone assumptions")
     check(not c.ns.Community.ParseUTC("2027-02-29 20:00") and not c.ns.Community.ParseUTC("2027-13-01 20:00"),"invalid UTC calendar dates are rejected")
     local late=assert(F:AddRaidEvent("Late raid","2027-01-10 20:00 UTC","Orgrimmar",180))
     local early=assert(F:AddRaidEvent("Early raid","2027-01-01 20:00","Orgrimmar",120))
     local legacy=assert(F:AddEvent("Legacy event","Freitag 20:00 CET","Meeting point"))
     check(F:Events()[1].id==early.id and F:Events()[2].id==late.id and F:Events()[3].id==legacy.id,"structured raids sort chronologically before explicitly unparsed legacy text")
-    assert(G:Receive(early,"reported"));local signup=assert(G:RespondEvent(early.id,"yes","Heiler","Ready"));assert(F:Receive(signup,"reported"))
+    assert(G:Receive(early,"reported",early.owner));local signup=assert(G:RespondEvent(early.id,"yes","Heiler","Ready"));assert(F:Receive(signup,"reported",signup.owner))
     local attendance=F:EventRoster(early.id)
     check(attendance.yes==1 and attendance.roles.Heiler==1 and #attendance.players==1,"raid overview includes per-character attendance and declared roles")
     local edit=assert(F:UpdateEvent(early.id,"Early raid updated","2027-01-01 20:30 UTC","Thunder Bluff"))
@@ -585,7 +606,7 @@ do
     early=edit
     check(not F:UpdateEvent(early.id,"Invalid date","Next Friday","Somewhere"),"editing cannot silently turn a structured raid into an ambiguous text date")
     check(F:InviteEvent(early.id,"Healer Garden") and #c.partyInvitations==1,"organizer can consciously invite a confirmed attendee")
-    local change=assert(G:RespondEvent(early.id,"no","Heiler","Unavailable"));assert(F:Receive(change,"reported"))
+    local change=assert(G:RespondEvent(early.id,"no","Heiler","Unavailable"));assert(F:Receive(change,"reported",change.owner))
     check(change.id==signup.id and F:EventRoster(early.id).yes==0 and F:EventRoster(early.id).no==1,"RSVP changes replace the character's previous answer")
     check(not F:InviteEvent(early.id,"Healer Garden"),"a declined RSVP cannot be group-invited through the event action")
     local maybe=assert(F:RespondEvent(legacy.id,"maybe","Flex","Depends"));check(F:EventRoster(legacy.id).maybe==1 and maybe.kind=="RSVP","existing text-only events gain the same signup flow")
@@ -596,37 +617,38 @@ end
 -- Polls count the latest valid vote per character; choices freeze after votes.
 do
     local c,F=scenario();local guest,G=scenario({name="Voter Garden",guild="ZDF Fernsehgarten"})
-    local poll=assert(F:CreatePoll("Raid day?",{"Friday","Saturday"},30));assert(G:Receive(poll,"reported"))
-    local vote=assert(G:CastVote(poll.id,1));assert(F:Receive(vote,"reported"))
+    link(c,guest)
+    local poll=assert(F:CreatePoll("Raid day?",{"Friday","Saturday"},30));assert(G:Receive(poll,"reported",poll.owner))
+    local vote=assert(G:CastVote(poll.id,1));assert(F:Receive(vote,"reported",vote.owner))
     check(F:PollResults(poll.id).total==1 and F:PollResults(poll.id).options[1].count==1,"poll reports the known character vote distribution")
-    local changed=assert(G:CastVote(poll.id,2));assert(F:Receive(changed,"reported"))
+    local changed=assert(G:CastVote(poll.id,2));assert(F:Receive(changed,"reported",changed.owner))
     check(changed.id==vote.id and F:PollResults(poll.id).total==1 and F:PollResults(poll.id).options[2].count==1,"changing a vote cannot count a character twice")
     check(not F:Update(poll.id,{"Changed?",poll.fields[2],"Other","Labels"}),"poll options cannot be rewritten after a vote")
     check(not G:CastVote(poll.id,3) and not G:CastVote(poll.id,1.5),"out-of-range and fractional choices are rejected")
     check(not F:CreatePoll("Duplicate",{"same","same"},30) and not F:CreatePoll("Too few",{"one"},30),"polls require2–8 distinct answers")
-    guest.now=guest.now+1801;c.now=c.now+1801
+    guest.now=guest.now+1801;c.now=c.now+1801;link(c,guest)
     check(not G:CastVote(poll.id,1) and F:PollResults(poll.id).closed,"expired polls reject voting while retaining results")
 end
 
 -- Real Services exchange carries public group/organization records while all
 -- sensitive records remain absent from the recipient's normal and raw store.
 do
-    local host,H=scenario({name="Host Story",rank=0,canInvite=true});local guest,G=scenario({name="Guest Garden",guild="ZDF Fernsehgarten"})
+    local host,H=scenario({name="Host Story",rank=0,canInvite=true,role="officer"});local guest,G=scenario({name="Guest Garden",guild="ZDF Fernsehgarten"})
+    link(host,guest)
     local hn,gn=H:Self(),G:Self()
-    host.ns.Transport.peers[gn]={guild=guest.guild,last=host.env.GetTime(),confirmed=true}
-    guest.ns.Transport.peers[hn]={guild=host.guild,last=guest.env.GetTime(),confirmed=true}
     host.ns.Services:Start();guest.ns.Services:Start()
     local cursor={[host]=0,[guest]=0}
     local function exchange(seconds)
         for _=1,seconds*4 do
             host.now=host.now+.25;guest.now=guest.now+.25
+            host.ns.Access.online[gn:lower()].last=host.env.GetTime(); guest.ns.Access.online[hn:lower()].last=guest.env.GetTime()
             host.ns.Transport.peers[gn].last=host.env.GetTime();guest.ns.Transport.peers[hn].last=guest.env.GetTime()
             host.ns.Services:Tick();guest.ns.Services:Tick()
             for _,sender in ipairs({host,guest}) do
                 local receiver=sender==host and guest or host
                 for i=cursor[sender]+1,#(sender.sent or {}) do
                     local m=sender.sent[i]
-                    if m.prefix=="GLMS1" and m.distribution=="WHISPER" then receiver.ns.Services:OnEvent("CHAT_MSG_ADDON",m.prefix,m.packet,m.distribution,sender==host and hn or gn) end
+                    if m.prefix=="GLMS4" and m.distribution=="WHISPER" then receiver.ns.Services:OnEvent("CHAT_MSG_ADDON",m.prefix,m.packet,m.distribution,sender==host and hn or gn) end
                 end
                 cursor[sender]=#(sender.sent or {})
             end

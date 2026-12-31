@@ -28,13 +28,13 @@ function world:Advance(seconds)
         end
     end
 end
-local function login(name,guild,account,roster,fullUI,locale,faction,legacyMinor,regional)
+local function login(name,guild,account,roster,fullUI,locale,faction,version,regional)
     local c={ns={},playing=true,account=account or {},name=name,full=name.."-TestRealm",guild=guild,zone="Thunder Bluff",tickers={},joins=0,roster=roster or {name}}
     local e=setmetatable({},{__index=_G})
     e._G=e;e.SlashCmdList={};c.e=e
-    if legacyMinor then
-        assert(not fullUI and legacyMinor>=4 and legacyMinor<=8)
-        e.fixtureRoot=".tools/upgrade-0."..legacyMinor..".0/GuildLoom/"
+    if version then
+        assert(not fullUI and version:match("^%d+%.%d+%.%d+$"))
+        e.fixtureRoot=".tools/upgrade-"..version.."/GuildLoom/"
     end
     if locale then e.GetLocale=function() return locale end end
     for _,k in ipairs({"GuildLoomDB","GuildLoomAccess","GuildLoomPersonal","GuildLoomData","GuildLoomRecovery"}) do e[k]=c.account[k] or false end
@@ -114,9 +114,19 @@ local function login(name,guild,account,roster,fullUI,locale,faction,legacyMinor
         return {RegisterEvent=function() end,SetScript=function(_,ev,fn) if ev=="OnEvent" then c.event=fn end end}
     end
     local ns=c.ns
-    for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","ChatGuard","Emoji","ChatStyle","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Network"}) do
-        local unavailable=legacyMinor and (module=="ChatStyle" or (module=="OfficerAlerts" and legacyMinor<8) or (module=="Locale" and legacyMinor==4))
-        if not unavailable and (fullUI or module~="Emoji") then loadIn(legacyMinor and module=="Network" and "Alliance" or module,e,ns) end
+    if version then
+        -- Load non-UI modules shipped by this release. Historical names
+        -- and load order come from its manifest, including pre-1.2 clients.
+        for line in io.lines(e.fixtureRoot.."GuildLoom.toc") do
+            local module=line:match("^([%w_]+)%.lua%s*$")
+            if module and module~="Bootstrap" and module~="Welcome" and module~="Emoji" and not module:match("UI$") then
+                loadIn(module,e,ns)
+            end
+        end
+    else
+        for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","ChatGuard","Emoji","ChatStyle","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Network"}) do
+            if fullUI or module~="Emoji" then loadIn(module,e,ns) end
+        end
     end
     if fullUI then
         for _,module in ipairs({"UI","EmojiUI","SuiteUI","NetworkUI","MasterKeyUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end

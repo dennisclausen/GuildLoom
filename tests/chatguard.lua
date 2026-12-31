@@ -177,8 +177,7 @@ do
     check(#a:History("all")==0,"expired access hides history")
     g:Leave()
     check(not next(a.history),"ending a session removes all prior chat history")
-    c.ns.Access=nil
-    check(not a:OpenRoom("trade") and not c.unsafe,"failed access-module loading never falls back to public channels")
+    check(not a:OpenRoom("trade") and not c.unsafe,"inactive access never falls back to public channels")
 end
 do
     local c,g=client()

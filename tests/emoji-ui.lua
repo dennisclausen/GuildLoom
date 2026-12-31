@@ -1,10 +1,13 @@
 -- Run inside the shared UI fixture. No Blizzard code or live chat required.
 local ns,check,object=...
 local e=ns.Emoji
+local access,guard=ns.Access,ns.ChatGuard
 local oldOpen,oldPrint=ns.Transport.OpenChat,ns.Print
 local draft,notice,active
 local allowed,locked=true,false
-ns.Access={Active=function() return allowed end,Can=function() return allowed end}
+-- Keep the same character and membership as the other UI callbacks.
+ns.Access=setmetatable({Active=function() return allowed and access:Active() end,
+    Can=function(_,category) return allowed and access:Can(category) end},{__index=access})
 ns.ChatGuard={
     IsLocked=function() return locked end,
     JoinedRoom=function(_,id) return id==7 and "all" or id==8 and "trade" or nil end
@@ -108,6 +111,6 @@ e:Close()
 allowed=false
 e:Toggle()
 check(not e.picker:IsShown(),"picker requires access")
-ns.Access,ns.ChatGuard=nil,nil
+ns.Access,ns.ChatGuard=access,guard
 ns.Transport.OpenChat,ns.Print=oldOpen,oldPrint
 ChatFrameUtil.GetActiveWindow=nil

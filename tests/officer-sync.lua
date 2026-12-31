@@ -195,11 +195,11 @@ do
         "authenticated heartbeat advances without rebuilding rows")
     right.zones={[2]="New Area"}
     right:event("GUILD_ROSTER_UPDATE")
-    source:Publish(true,left.full)
+    source:Publish(left.full)
     local batch=source.queue[1]
     check(batch and right.ns.Protocol.Decode(batch.packets[1]).fields[3]~="0","an established route sends a delta")
     source:DropBatch(1)
-    source:Publish(true,left.full)
+    source:Publish(left.full)
     batch=source.queue[1]
     check(batch and right.ns.Protocol.Decode(batch.packets[1]).fields[3]=="0","a locally failed send clears its outbound baseline")
     w:Advance(3)

@@ -3,7 +3,7 @@ local L = ns.L
 
 -- Independent, report-only record transport. No received record grants a role
 -- or permission. Payloads are length-prefixed data, never executable Lua.
-local S = { PREFIX = ns.Access and "GLMS4" or "GLMS1" }
+local S = { PREFIX = "GLMS4" }
 ns.Services = S
 local MAX_PACKET, MAX_RECORD, MAX_FIELDS = 240, 4096, 12
 local CHUNK_BYTES, MAX_CHUNKS, MAX_INCOMPLETE = 80, 80, 16
@@ -22,7 +22,7 @@ local function integer(v, lo, hi)
 end
 local function blocked()
     if not ns.db or ns.db.shareRoster==false then return true end
-    if ns.Access and not ns.Access:Active() then return true end
+    if not ns.Access:Active() then return true end
     if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then return true end
     if C_RestrictedActions and C_RestrictedActions.IsAddOnRestrictionActive and Enum and Enum.AddOnRestrictionType and Enum.AddOnRestrictionType.Chat then
         return C_RestrictedActions.IsAddOnRestrictionActive(Enum.AddOnRestrictionType.Chat)==true
@@ -30,11 +30,7 @@ local function blocked()
     return false
 end
 local function own()
-    local name, guild
-    if ns.Features and ns.Features.Self then name,guild=ns.Features:Self() end
-    if not name then name=ns:PlayerName() end
-    if ns.Access then guild=ns.Access:Active() and ns.Access:Home() or nil
-    elseif not guild and GetGuildInfo then guild=GetGuildInfo("player") end
+    local name,guild=ns:PlayerName(),ns.Access:Home()
     if secret(guild) or not ns:IsMemberGuild(guild) then return name,nil end
     return name,ns:GuildName(guild)
 end
@@ -44,33 +40,24 @@ local function canonical(v)
 end
 local function same(a,b) return type(a)=="string" and type(b)=="string" and a:lower()==b:lower() end
 local function peerLookup(list, name)
-    if list[name] then return list[name],name end
-    for key,p in pairs(list) do if same(key,name) then return p,key end end
+    if list[name] then return list[name] end
+    for key,p in pairs(list) do if same(key,name) then return p end end
 end
 local function confirmed(distribution, sender)
-    local T=ns.Transport
-    if not T then return nil end
-    if ns.Access and (distribution~="WHISPER" or not ns.Access:Active() or not ns.Access:Peer(sender)) then return nil end
-    local list=distribution=="GUILD" and T.guildPeers or distribution=="WHISPER" and T.peers
-    if not list then return nil end
-    local p,key=peerLookup(list,sender)
-    if not p or type(p.last)~="number" or now()-p.last>PEER_TTL then return nil end
-    if distribution=="WHISPER" and (p.confirmed~=true or not ns:IsMemberGuild(p.guild)) then return nil end
-    if ns.Access then
-        local identity=ns.Access:Peer(sender)
-        if not identity or not same(identity.home,p.guild) then return nil end
-    end
-    return p,key
+    if distribution~="WHISPER" or not ns.Transport or not ns.Transport.peers then return end
+    local identity=ns.Access:Peer(sender)
+    if not identity then return end
+    local p=peerLookup(ns.Transport.peers,sender)
+    if not p or type(p.last)~="number" or now()-p.last>PEER_TTL or p.confirmed~=true
+        or not ns:IsMemberGuild(p.guild) or not same(identity.home,p.guild) then return end
+    return p
 end
--- Capture the origin's ceiling on publication. It follows records through
--- own-guild gateways and page replay. Relays cannot expand the audience.
-local function audience(kind,ceiling)
-    local allowed = {}
-    local category=ns:RecordCategory(kind)
-    for _,guild in ipairs(ns.db.guilds) do
-        if (not ns.Access or (ns.Access:Active() and ns.Access:Can(category))) and ns:Allows(guild,category,"send")
-            and (not ceiling or ceiling:find("\031"..guild:lower().."\031",1,true)) then
-            allowed[#allowed+1]=guild:lower()
+-- Capture the origin's ceiling on publication. Replay cannot expand it.
+local function audience(category)
+    local allowed={}
+    if ns.Access:Can(category) then
+        for _,guild in ipairs(ns.db.guilds) do
+            if ns:Allows(guild,category,"send") then allowed[#allowed+1]=guild:lower() end
         end
     end
     return "\031"..table.concat(allowed,"\031").."\031"
@@ -85,21 +72,11 @@ local function deliverable(record,route)
     if record.kind=="HELP" and (not GetServerTime or GetServerTime()-record.created>=120) then return false end
     local name,guild=own()
     if not guild then return false end
-    if ns.Access then
-        local peer=route.distribution=="WHISPER" and confirmed("WHISPER",route.target)
-        if not peer or not same(record.owner,name) or not same(record.guild,guild)
-            or not ns.Access:Can(category) or not ns.Access:PeerCan(route.target,category) then return false end
-        if record.kind=="OFFICE" and (not ns.Access:Can("manage") or not ns.Features or not ns.Features.CanManage or not ns.Features:CanManage(record.guild)) then return false end
-        return addressed(record,peer.guild) and ns:Allows(peer.guild,category,"send")
-    end
-    if not same(record.guild,guild) and not ns:Allows(record.guild,category,"receive") then return false end
-    local target=guild
-    if route.distribution=="WHISPER" then
-        local peer=confirmed("WHISPER",route.target)
-        if not peer or not same(record.guild,guild) then return false end
-        target=peer.guild
-    end
-    return addressed(record,target) and ns:Allows(target,category,"send")
+    local peer=confirmed(route.distribution,route.target)
+    if not peer or not same(record.owner,name) or not same(record.guild,guild)
+        or not ns.Access:Can(category) or not ns.Access:PeerCan(route.target,category) then return false end
+    if record.kind=="OFFICE" and (not ns.Access:Can("manage") or not ns.Features or not ns.Features.CanManage or not ns.Features:CanManage(record.guild)) then return false end
+    return addressed(record,peer.guild) and ns:Allows(peer.guild,category,"send")
 end
 local function recordKey(r)
     return r.owner:lower().."\031"..r.kind.."\031"..r.id.."\031"..r.revision.."\031"..r.updated.."\031"..(r.deleted and "1" or "0")
@@ -173,7 +150,7 @@ function S:Token()
     return (self.session or "10000000").."-"..self.sequence
 end
 function S:Packet(kind, fields)
-    local parts={ns.Access and "S4" or "S1",ns.db.network,kind}
+    local parts={"S4",ns.db.network,kind}
     for _,v in ipairs(fields) do
         v=tostring(v)
         if v:find("[|%c]") then return nil end
@@ -186,14 +163,14 @@ function S:DecodePacket(packet)
     if type(packet)~="string" or #packet>MAX_PACKET or packet:find("[%c]") then return nil end
     local p={}
     for field in (packet.."|"):gmatch("(.-)|") do p[#p+1]=field end
-    if p[1]~=(ns.Access and "S4" or "S1") or p[2]~=ns.db.network then return nil end
+    if p[1]~="S4" or p[2]~=ns.db.network then return nil end
     if p[3]=="R" and #p==8 and p[4]:match("^[%w_-]+$") and #p[4]<=16 and p[5]:match("^[%w_-]+$") and #p[5]<=16 then return p end
     if p[3]=="Q" and #p==7 and p[4]:match("^[%w_-]+$") and #p[4]<=16 then return p end
     if p[3]=="P" and #p==7 and p[4]:match("^[%w_-]+$") and #p[4]<=16 then return p end
 end
 function S:Queue(packets, distribution, target, key, done)
     if not packets or #packets==0 then return false end
-    if ns.Access and (blocked() or distribution~="WHISPER" or not confirmed(distribution,target)) then return false end
+    if blocked() or not confirmed(distribution,target) then return false end
     if key then for _,b in ipairs(self.queue) do if b.key==key then return true end end end
     if #self.queue>=MAX_QUEUE_BATCHES or self.frames+#packets>MAX_QUEUE_FRAMES then
         self.problem=L["Waiting for available bandwidth to sync"]
@@ -205,16 +182,7 @@ function S:Queue(packets, distribution, target, key, done)
 end
 function S:QueueRecord(raw, route, query)
     local record=Codec.Decode(raw)
-    if not record or not ns:RecordCategory(record.kind) then return false end
-    if ns.Access and not deliverable(record,route) then return false end
-    -- Narrow cached or pre-0.3 records again before another gateway sees
-    -- them. A local restriction must also survive a GUILD page response.
-    local _,guild=own()
-    if route.distribution=="GUILD" and same(guild,record.guild) then
-        record.audience=audience(record.kind,record.audience)
-        raw=Codec.Encode(record)
-        if not raw then return false end
-    end
+    if not record or not deliverable(record,route) then return false end
     local token=self:Token()
     local packets,total={},math.ceil(#raw/CHUNK_BYTES)
     if total<1 or total>MAX_CHUNKS then return false end
@@ -227,41 +195,23 @@ function S:QueueRecord(raw, route, query)
     if ok then self.queue[#self.queue].record=record end
     return ok
 end
-function S:Routes(distribution, recordGuild)
+function S:Routes()
+    -- Each authenticated character, including a member of the same guild,
+    -- receives a direct stream from the original author.
     local routes={}
-    if ns.Access then
-        -- Every authenticated character receives its own direct stream. No
-        -- guild-wide channel and no gateway may relay another author's data.
-        if distribution then return routes end
-        local name=own()
-        for target in pairs(ns.Transport and ns.Transport.peers or {}) do
-            if not same(target,name) and confirmed("WHISPER",target) then
-                routes[#routes+1]={distribution="WHISPER",target=target}
-            end
-        end
-        table.sort(routes,function(a,b) return a.target:lower()<b.target:lower() end)
-        return routes
-    end
-    if not distribution or distribution=="WHISPER" then routes[#routes+1]={distribution="GUILD"} end
-    if distribution=="WHISPER" then return routes end
-    local _,guild=own()
-    local destinations={}
-    for name,p in pairs(ns.Transport and ns.Transport.peers or {}) do
-        if confirmed("WHISPER",name) and not same(p.guild,guild) and (not distribution or not same(p.guild,recordGuild)) then
-            local key=p.guild:lower()
-            if not destinations[key] or name<destinations[key] then destinations[key]=name end
+    local name=own()
+    for target in pairs(ns.Transport and ns.Transport.peers or {}) do
+        if not same(target,name) and confirmed("WHISPER",target) then
+            routes[#routes+1]={distribution="WHISPER",target=target}
         end
     end
-    local keys={}; for key in pairs(destinations) do keys[#keys+1]=key end; table.sort(keys)
-    for _,key in ipairs(keys) do routes[#routes+1]={distribution="WHISPER",target=destinations[key]} end
+    table.sort(routes,function(a,b) return a.target:lower()<b.target:lower() end)
     return routes
 end
-function S:Schedule(record, raw, distribution)
-    if not ns:RecordCategory(record.kind) then return false end
-    if ns.Access then
-        local name,guild=own()
-        if distribution or not same(record.owner,name) or not same(record.guild,guild) or not ns.Access:Can(ns:RecordCategory(record.kind)) then return false end
-    end
+function S:Schedule(record, raw)
+    local category=ns:RecordCategory(record.kind)
+    local name,guild=own()
+    if not category or not same(record.owner,name) or not same(record.guild,guild) or not ns.Access:Can(category) then return false end
     local key=identity(record)
     local previous=self.tasks[key]
     if not previous and count(self.tasks)>=MAX_TASKS then
@@ -271,23 +221,24 @@ function S:Schedule(record, raw, distribution)
         self.problem=L["Changes queued for background sync"]
         return false
     end
-    self.tasks[key]={record=record,raw=raw,routes=self:Routes(distribution,record.guild),nextRoute=1}
+    self.tasks[key]={record=record,raw=raw,routes=self:Routes(),nextRoute=1}
     return true
 end
 function S:Publish(record)
     if not self.queue then self:Reconfigure() end
     local name=own()
     if not same(record and record.owner,name) then return nil,"owner" end
-    if not ns:RecordCategory(record.kind) then return true end -- local-only
-    record.audience=audience(record.kind)
+    local category=ns:RecordCategory(record.kind)
+    if not category then return true end -- local-only
+    record.audience=audience(category)
     local saved=ns.Features and ns.Features.store and ns.Features.store[record.id]
     if saved and saved.owner==record.owner and saved.revision==record.revision then saved.audience=record.audience end
-    if ns.Access and (not ns.Access:Active() or not ns.Access:Can(ns:RecordCategory(record.kind))) then return nil,"permission" end
+    if not ns.Access:Can(category) then return nil,"permission" end
     if not ns.db.shareRoster then return true end
     local raw,err=Codec.Encode(record)
     if not raw then return nil,err end
     self.seen[recordKey(record)]=now()
-    self:Schedule(record,raw,nil)
+    self:Schedule(record,raw)
     return true
 end
 local function discardBatch(self,b)
@@ -299,7 +250,7 @@ end
 function S:Pump()
     if blocked() or not self.queue[1] or not C_ChatInfo or not C_ChatInfo.SendAddonMessage then return end
     local b=self.queue[1]
-    if (ns.Access and b.distribution~="WHISPER") or (b.record and not deliverable(b.record,b)) or (b.distribution=="WHISPER" and not confirmed("WHISPER",b.target)) then
+    if (b.record and not deliverable(b.record,b)) or (not b.record and not confirmed(b.distribution,b.target)) then
         return discardBatch(self,b)
     end
     local ok,result=pcall(C_ChatInfo.SendAddonMessage,self.PREFIX,b.packets[b.index],b.distribution,b.target)
@@ -316,7 +267,7 @@ function S:Pump()
         b.failures=(b.failures or 0)+1
         if (ok and result==12) or b.failures>=3 then
             discardBatch(self,b)
-            if ok and result==12 and b.target and ns.Access and ns.Access.Drop then
+            if ok and result==12 and b.target then
                 ns.Access:Drop(b.target)
             end
             return
@@ -325,9 +276,9 @@ function S:Pump()
         self.problem=string.format(L["Sending paused (%s)"],tostring(ok and result or "API"))
     end
 end
-local function recordsFor(mode,route)
+local function recordsFor(route)
     if not ns.Features then return {} end
-    local records=not ns.Access and mode=="A" and ns.Features:AllRecords() or ns.Features:OwnRecords()
+    local records=ns.Features:OwnRecords()
     local available={}
     for _,r in ipairs(records or {}) do
         if ns:RecordCategory(r.kind) and (not route or deliverable(r,route)) then available[#available+1]=r end
@@ -341,29 +292,27 @@ local function recordsFor(mode,route)
     return records
 end
 function S:Request(peer, cursor, mode, token)
-    if ns.Access and (peer.distribution~="WHISPER" or not confirmed("WHISPER",peer.name)) then return false end
+    if not confirmed(peer.distribution,peer.name) then return false end
     token=token or self:Token()
-    local name=own()
-    local target=peer.distribution=="GUILD" and peer.name or "*"
-    local packet=self:Packet("Q",{token,cursor,mode,target})
+    local packet=self:Packet("Q",{token,cursor,mode,"*"})
     if not packet then return false end
     local key=peer.distribution..":"..peer.name:lower()
     local job=self.requests[key] or {peer=peer}
     job.token,job.cursor,job.mode,job.received,job.expected,job.nextCursor=token,cursor,mode,{},nil,nil
     job.sentAt=nil; job.queued=true
     self.requests[key]=job
-    if not self:Queue({packet},peer.distribution,peer.distribution=="WHISPER" and peer.name or nil,"query:"..token,function(sent)
+    if not self:Queue({packet},peer.distribution,peer.name,"query:"..token,function(sent)
         job.queued=false; job.sentAt=now(); if not sent then job.sentAt=now()-QUERY_WAIT+30 end
     end) then job.queued=false; job.sentAt=now()-QUERY_WAIT+2; return false end
     return true
 end
-function S:Reply(sender, distribution, token, cursor, mode)
-    if ns.Access and (distribution~="WHISPER" or not confirmed("WHISPER",sender)) then return end
+function S:Reply(sender, distribution, token, cursor)
+    if not confirmed(distribution,sender) then return end
     local key=distribution..":"..sender:lower()..":"..token
     if self.replies[key] then return end
     if count(self.replies)>=MAX_REPLIES then return end -- requester retains its cursor and retries
-    local route={distribution=distribution,target=distribution=="WHISPER" and sender or nil}
-    local all=recordsFor(mode,route)
+    local route={distribution=distribution,target=sender}
+    local all=recordsFor(route)
     if cursor>#all+1 then return end
     local records={}
     for i=cursor,math.min(#all,cursor+PAGE_SIZE-1) do
@@ -381,7 +330,9 @@ function S:Receive(packet, distribution, rawSender)
     if blocked() or secret(packet) or secret(distribution) or secret(rawSender) then return end
     local sender=canonical(rawSender)
     local selfName,guild=own()
-    if not sender or not guild or same(sender,selfName) or not confirmed(distribution,sender) then return end
+    if not sender or not guild or same(sender,selfName) then return end
+    local peer=confirmed(distribution,sender)
+    if not peer then return end
     local p=self:DecodePacket(packet)
     if not p then return end
     local rateKey=distribution..":"..sender:lower()
@@ -394,10 +345,8 @@ function S:Receive(packet, distribution, rawSender)
     if p[3]=="Q" then
         local cursor=integer(p[5],1,100000)
         if not cursor or (p[6]~="O" and p[6]~="A") then return end
-        if distribution=="GUILD" and not same(p[7],selfName) then return end
-        if distribution=="GUILD" and p[6]=="A" and not next(ns.Transport and ns.Transport.peers or {}) then return end
-        if distribution=="WHISPER" and p[7]~="*" then return end
-        self:Reply(sender,distribution,p[4],cursor,p[6])
+        if p[7]~="*" then return end
+        self:Reply(sender,distribution,p[4],cursor)
     elseif p[3]=="P" then
         local job=self.requests[rateKey]
         local cursor,nextCursor,expected=integer(p[5],1,100000),integer(p[6],0,100000),integer(p[7],0,PAGE_SIZE)
@@ -426,16 +375,9 @@ function S:Receive(packet, distribution, rawSender)
         if not record or not ns:IsMemberGuild(record.guild) then return end
         local category=ns:RecordCategory(record.kind)
         if not category or not addressed(record,guild) then return end
-        if ns.Access then
-            local peer=ns.Access:Peer(sender)
-            if not peer or not same(record.owner,sender) or not same(record.guild,peer.home)
-                or not ns.Access:Can(category) or not ns.Access:PeerCan(sender,category) then return end
-            if record.kind=="OFFICE" and not ns.Access:PeerCan(sender,"manage") then return end
-        end
-        if distribution=="WHISPER" then
-            local peer=confirmed(distribution,sender)
-            if not peer or not same(peer.guild,record.guild) then return end
-        end
+        if not same(record.owner,sender) or not same(record.guild,peer.guild)
+            or not ns.Access:Can(category) or not ns.Access:PeerCan(sender,category) then return end
+        if record.kind=="OFFICE" and not ns.Access:PeerCan(sender,"manage") then return end
         -- Count complete, authorized deliveries, even when local preferences
         -- discard their contents. Otherwise one muted category stalls all
         -- later pages from this author. Never cache or relay those contents.
@@ -443,16 +385,14 @@ function S:Receive(packet, distribution, rawSender)
         if not ns:Allows(record.guild,category,"receive") then return end
         local keyRecord=recordKey(record)
         if self.seen[keyRecord] then return end
-        local source=distribution=="GUILD" and same(record.guild,guild) and same(record.owner,sender) and "guild" or "reported"
         local accepted
         if record.kind=="HELP" then
             accepted=ns.Network and ns.Network:ReceivePoint(record,sender)
         else
-            accepted=ns.Features and ns.Features:Receive(record,source,sender)
+            accepted=ns.Features and ns.Features:Receive(record,"reported",sender)
         end
         if accepted then
             self.seen[keyRecord]=now()
-            self:Schedule(record,raw,distribution)
         end
     end
 end
@@ -464,12 +404,12 @@ function S:Work()
         else break end
     end
     for key,reply in pairs(self.replies) do
-        if ns.Access and not confirmed(reply.route.distribution,reply.route.target) then
+        if not confirmed(reply.route.distribution,reply.route.target) then
             self.replies[key]=nil
         else
             while reply.records[reply.index] do
                 local record=Codec.Decode(reply.records[reply.index])
-                if ns.Access and (not record or not deliverable(record,reply.route)) then
+                if not record or not deliverable(record,reply.route) then
                     -- Revocation must neither leak a stale page nor pin one
                     -- of the bounded reply slots until permissions return.
                     reply.index=reply.index+1
@@ -493,26 +433,20 @@ function S:Work()
             self:Request(job.peer,job.cursor,job.mode,job.token)
         end
     end
-    if self.replayDirty and not self.replay then self.replay={records=recordsFor("A"),index=1}; self.replayDirty=false end
+    if self.replayDirty and not self.replay then self.replay={records=recordsFor(),index=1}; self.replayDirty=false end
     if self.replay and count(self.tasks)<MAX_TASKS then
         local record=self.replay.records[self.replay.index]
         if not record then self.replay=nil
         else
             local raw=Codec.Encode(record)
-            if raw then self:Schedule(record,raw,nil) end
+            if raw then self:Schedule(record,raw) end
             self.replay.index=self.replay.index+1
         end
     end
 end
 function S:Discover()
     local peers,known={},{}
-    local _,guild=own()
-    for name in pairs(not ns.Access and ns.Transport and ns.Transport.guildPeers or {}) do
-        local p=confirmed("GUILD",name)
-        if p then peers[#peers+1]={name=name,distribution="GUILD",gateway=p.gateway==true} end
-    end
-    local routes
-    if ns.Access then routes=self:Routes() else routes=self:Routes("GUILD",guild) end
+    local routes=self:Routes()
     for _,route in ipairs(routes) do peers[#peers+1]={name=route.target,distribution="WHISPER"} end
     table.sort(peers,function(a,b) return a.distribution..a.name<b.distribution..b.name end)
     for _,peer in ipairs(peers) do known[peer.distribution..":"..peer.name:lower()]=true end
@@ -524,7 +458,7 @@ function S:Discover()
         local peer=peers[self.peerCursor]
         local key=peer.distribution..":"..peer.name:lower()
         if not self.requests[key] and now()>=(self.syncDue[key] or 0) and count(self.requests)<MAX_REQUESTS then
-            self:Request(peer,1,(peer.distribution=="WHISPER" or peer.gateway) and "A" or "O")
+            self:Request(peer,1,"A")
             launched=launched+1
             if launched>=2 then break end
         end
@@ -551,7 +485,6 @@ function S:Tick()
     if now()>=(self.nextDiscovery or 0) then self.nextDiscovery=now()+5; self:Discover() end
 end
 function S:Reconfigure()
-    self.PREFIX=ns.Access and "GLMS4" or "GLMS1"
     self.queue,self.tasks,self.incomplete,self.seen={},{},{},{}
     self.frames=0
     self.requests,self.replies,self.rates,self.syncDue={},{},{},{}

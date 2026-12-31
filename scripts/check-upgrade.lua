@@ -1,11 +1,15 @@
--- Local Lua 5.1 compatibility check against trusted archives of v0.4.0 to
--- v0.8.0. See docs/TEST-RESULTS.md for the git archive layout.
-for minor=4,8 do
-    local v="0."..minor..".0"
+-- Supply one or more unpacked release versions, or test all supported
+-- GL4 releases. See docs/TEST-RESULTS.md for the git archive layout.
+local versions={...}
+if #versions==0 then
+    versions={"0.4.0","0.5.0","0.6.0","0.7.0","0.8.0","1.0.0","1.0.1","1.1.0",
+        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0"}
+end
+for _,v in ipairs(versions) do
     for _,oldHost in ipairs({true,false}) do
         local w,_,login=assert(loadfile("tests/access.lua"))("benchmark")
-        local host=login("Host","stories",nil,nil,false,nil,nil,oldHost and minor)
-        local partner=login("Partner","ZDF Fernsehgarten",nil,nil,false,nil,nil,not oldHost and minor)
+        local host=login("Host","stories",nil,nil,false,nil,nil,oldHost and v)
+        local partner=login("Partner","ZDF Fernsehgarten",nil,nil,false,nil,nil,not oldHost and v)
         local old=oldHost and host or partner
         assert(old.ns.VERSION==v)
         assert(host.ns.Access:Create(host.ns.db.label,host.ns.db.guilds,host.ns.Crypto.SHA256("offline QA profile")))

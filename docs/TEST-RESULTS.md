@@ -1,3 +1,13 @@
+# 1.6.1 test results
+
+[Issue #27](https://github.com/dennisclausen/guildloom/issues/27) identified four suites that ran without the Access module. The converted tests passed against an unmodified v1.6.0 archive before removing the fallback paths. Both that baseline and the updated code passed 863 Lua 5.1 checks per language across [transport](../tests/transport.lua), [hub records](../tests/features.lua), [services](../tests/services.lua) and [network](../tests/network.lua).
+
+The transport clients exchange invitations and verify each other. The [policy fixture](../tests/access-fixture.lua) activates real GL4 accounts and supplies controlled peer identities for isolated checks. The [startup test](../tests/bootstrap.lua) verifies that an incomplete installation leaves the network stopped. The [client tests](../tests/access.lua) exercise the full login and invitation flow.
+
+Lua 5.1 passed 3,562 checks per language from source and again from the 38-file ZIP. npm checks covered Lua syntax, 851 English and German translation pairs, emoji assets, both test languages and the offline key generator. All 32 [mixed-version checks](#reproducing-the-gl4-upgrade-checks) passed for releases 0.4.0 through 1.6.0. The roster benchmarks and hub checks passed. The unthrottled roster simulation showed no gaps after initial synchronization. It does not measure live instance limits.
+
+[Live verification on build 71619](IN-GAME-TESTS.md#access-and-upgrades-on-161) remains pending.
+
 # 1.6.0 test results
 
 The [chat tests](../tests/ellesmere.lua) verify a level 6 mage alt with a warrior main. The active speaker supplies both class color and level. The [profile checks](../tests/profile-ui.lua) cover previews, persistence and toggling the option without reconnecting. The extracted ZIP also passed a simulation with the EllesmereUI Chat 10.2.8 engine in both languages and both channel abbreviation modes, with no display name, with both names and with only the display name.
@@ -70,20 +80,24 @@ Lua 5.1 passed 2,671 checks in each language, including interrupted construction
 
 # 1.0.0 test results
 
-The [release review](REVIEW-1.0.0.md) contains the results, comparison with 0.8.0 and remaining live checks. Run `lua5.1 scripts/closed-benchmark.lua` for direct roster traffic, `lua5.1 scripts/hub-benchmark.lua` for query counts and `lua5.1 scripts/soak.lua` for the one-hour simulation. The older `scripts/benchmark.lua` isolates the legacy transport.
+The [release review](REVIEW-1.0.0.md) contains the results, comparison with 0.8.0 and remaining live checks. Run `lua5.1 scripts/closed-benchmark.lua` for direct roster traffic, `lua5.1 scripts/hub-benchmark.lua` for query counts and `lua5.1 scripts/soak.lua` for the one-hour simulation. Since 1.6.1, `scripts/benchmark.lua` also runs with GL4 membership.
+
+## Reproducing the GL4 upgrade checks
 
 To reproduce the upgrade checks from the repository root, use a checkout with the published tags available. The following PowerShell commands export only the tracked addon folders to the ignored local test area. No user profiles are required.
 
 ```powershell
 New-Item -ItemType Directory -Force .tools | Out-Null
-foreach ($minor in 4..8) {
-    $folder = ".tools/upgrade-0.$minor.0"
-    git archive --format=zip -o "$folder.zip" "v0.$minor.0" GuildLoom
+foreach ($tag in (git tag --list 'v0.[4-8].0' 'v1.[0-6].0' 'v1.[0-3].1')) {
+    $folder = ".tools/upgrade-" + $tag.Substring(1)
+    git archive --format=zip -o "$folder.zip" $tag GuildLoom
     if ($LASTEXITCODE) { throw 'Missing release tag' }
     Expand-Archive -LiteralPath "$folder.zip" -DestinationPath $folder -Force
 }
 lua5.1 scripts/check-upgrade.lua
 ```
+
+To check a subset, pass unpacked version numbers as arguments, for example `lua5.1 scripts/check-upgrade.lua 0.4.0 1.0.0 1.6.0`. GitHub Actions checks those three releases on every pull request and merge to `main`.
 
 # 0.8.0 test results
 

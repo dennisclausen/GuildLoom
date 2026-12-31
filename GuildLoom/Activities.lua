@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 local L = ns.L
-local A={history={},joined={},rooms={
+local A={history={},rooms={
     {id="all",label=L["Network"],description=L["Shared WoW channel with a network password."]},
     {id="group",label=L["Group finder"],description=L["Password-protected channel for groups and activities."]},
     {id="trade",label=L["Trade and professions"],description=L["Password-protected channel for trading and crafting."]},
@@ -10,15 +10,9 @@ local function now() return GetServerTime and GetServerTime() or math.floor(GetT
 local function plain(v) return not(issecretvalue and issecretvalue(v)) end
 function A:Rooms() return ns.Copy(self.rooms) end
 function A:Channel(room)
-    if ns.ChatGuard then return ns.ChatGuard:Channel(room) end
-    if room=="all" then return ns.db.channel end
-    if room~="group" and room~="trade" then return nil end
-    local value=ns.db.channel:lower()..":"..ns.db.network
-    local suffix=7.0;for i=1,#value do suffix=(suffix*31+value:byte(i))%100000000 end
-    return ns.db.channel:sub(1,15)..(room=="group" and "G" or "H")..string.format("%08d",suffix)
+    return ns.ChatGuard:Channel(room)
 end
 local function officerAllowed()
-    if not ns.Access then return select(2,ns.Features:Self()) end
     local guild=GetGuildInfo and GetGuildInfo("player")
     if not plain(guild) or not ns:IsMemberGuild(guild) then return false end
     -- Network roles and a guest's logical home grant no native privileges.
@@ -27,11 +21,8 @@ local function officerAllowed()
 end
 function A:OpenRoom(room,value)
     value=value or ""
-    if ns.ChatGuard and not ns.Access then return nil,L["Access checks are unavailable."] end
-    if ns.Access and not ns.Access:Active() then return nil,L["No active network membership."] end
-    if (ns.ChatGuard and ns.ChatGuard:IsLocked()) or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()) then
-        return nil,L["WoW has paused chat."]
-    end
+    if not ns.Access:Active() then return nil,L["No active network membership."] end
+    if ns.ChatGuard:IsLocked() then return nil,L["WoW has paused chat."] end
     if room=="all" then return ns.Transport:OpenChat(value) end
     local prefix,target
     local frame=ns.Network and ns.Network:ChatFrame() or DEFAULT_CHAT_FRAME
@@ -41,24 +32,14 @@ function A:OpenRoom(room,value)
     else
         local channel=self:Channel(room)
         if not channel then return nil,L["Unknown room."] end
-        if ns.Access then
-            if not ns.ChatGuard then return nil,L["Protected chat is unavailable."] end
-            if not ns.ChatGuard:Ready(room) then
-                local ok,err=ns.ChatGuard:Join(room,frame)
-                if not ok then return nil,err end
-                if not ns.ChatGuard:Ready(room) then return nil,L["Joining the room. Open it again once connected."] end
-            end
+        if not ns.ChatGuard:Ready(room) then
+            local ok,err=ns.ChatGuard:Join(room,frame)
+            if not ok then return nil,err end
+            if not ns.ChatGuard:Ready(room) then return nil,L["Joining the room. Open it again once connected."] end
         end
         local id=GetChannelName and GetChannelName(channel)
         if not plain(id) then return nil,L["WoW has paused chat."] end
-        if not id or id==0 then
-            if ns.Access then return nil,L["Waiting to join the channel."] end
-            if not JoinPermanentChannel then return nil,L["The channel API is unavailable."] end
-            local ok=pcall(JoinPermanentChannel,channel,"",DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME:GetID() or 1,1)
-            if not ok then return nil,L["WoW could not open the room."] end
-            self.joined[channel]=true
-            return nil,L["Joining the room. Open it again once connected."]
-        end
+        if not id or id==0 then return nil,L["Waiting to join the channel."] end
         prefix="/"..id.." "
         target=id
         if ns.Network and ns.Network.AttachChat then ns.Network:AttachChat()
@@ -75,25 +56,13 @@ end
 function A:OnEvent(event,...)
     if event~="CHAT_MSG_CHANNEL" and event~="CHAT_MSG_OFFICER" then return end
     if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then return end
-    if ns.Access and not ns.Access:Active() then return end
+    if not ns.Access:Active() then return end
     local message,sender,_,_,_,_,_,channelID,base=...
     if not plain(message) or not plain(sender) or type(message)~="string" or type(sender)~="string" then return end
-    local room=event=="CHAT_MSG_OFFICER" and "officer" or nil
-    if not room and ns.Access then
-        room=ns.ChatGuard and ns.ChatGuard:JoinedRoom(channelID,base)
-    elseif not room and plain(channelID) then
-        for _,id in ipairs({"all","group","trade"}) do
-            local name=self:Channel(id)
-            local channel=name and GetChannelName and GetChannelName(name)
-            if plain(channel) and channel and channel>0 and channel==channelID then room=id;break end
-        end
-    end
-    if not room then return end
-    if ns.Access then
-        if room=="officer" then
-            if not officerAllowed() then return end
-        elseif not ns.ChatGuard or not ns.ChatGuard:Ready(room) then return end
-    end
+    local room=event=="CHAT_MSG_OFFICER" and "officer" or ns.ChatGuard:JoinedRoom(channelID,base)
+    if room=="officer" then
+        if not officerAllowed() then return end
+    elseif not room or not ns.ChatGuard:Ready(room) then return end
     self.history[room]=self.history[room] or {};local history=self.history[room]
     table.insert(history,1,{name=sender:sub(1,96),text=message:sub(1,1000),time=now()})
     if #history>100 then table.remove(history) end
@@ -101,16 +70,12 @@ function A:OnEvent(event,...)
 end
 function A:History(room,query)
     local rows={};query=ns.Trim(query):lower()
-    if ns.Access and (not ns.Access:Active() or (room=="officer" and not officerAllowed())
-        or (room~="officer" and (not ns.ChatGuard or not ns.ChatGuard:Ready(room)))) then return rows end
+    if not ns.Access:Active() or (room=="officer" and not officerAllowed())
+        or (room~="officer" and not ns.ChatGuard:Ready(room)) then return rows end
     for _,r in ipairs(self.history[room] or {}) do if query=="" or (r.name.." "..r.text):lower():find(query,1,true) then rows[#rows+1]=ns.Copy(r) end end
     return rows
 end
-function A:Reconfigure(old)
-    if old and (old.channel~=ns.db.channel or old.network~=ns.db.network) then
-        for channel in pairs(self.joined) do if LeaveChannelByName then LeaveChannelByName(channel) end end
-        self.joined={}
-    end
+function A:Reconfigure()
     self.history={};self.game=nil
 end
 function A:ZoneGroups(search)

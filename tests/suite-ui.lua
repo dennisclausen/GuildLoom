@@ -2,7 +2,7 @@
 local checks=0
 local unpack=unpack or table.unpack
 local function check(v,label) checks=checks+1;assert(v,label) end
-local keys={"CreateFrame","UIParent","UISpecialFrames","GuildLoomDB","GuildLoomData","GetTime","GetServerTime","GetNormalizedRealmName","UnitFullName","UnitName","UnitFactionGroup","GetGuildInfo","CanGuildInvite","C_GuildInfo","C_PartyInfo","IsInGroup","UnitIsGroupLeader","UnitIsGroupAssistant","InCombatLockdown","issecretvalue","C_Map","WorldMapFrame","ChatFrameUtil","C_ChatInfo","GetChannelName","JoinPermanentChannel","DEFAULT_CHAT_FRAME","GetRealZoneText","GetZoneText"}
+local keys={"CreateFrame","UIParent","UISpecialFrames","GuildLoomDB","GuildLoomAccess","GuildLoomData","GetTime","GetServerTime","GetNormalizedRealmName","UnitFullName","UnitName","UnitFactionGroup","GetGuildInfo","CanGuildInvite","C_GuildInfo","C_PartyInfo","IsInGroup","UnitIsGroupLeader","UnitIsGroupAssistant","InCombatLockdown","issecretvalue","C_Map","WorldMapFrame","ChatFrameUtil","C_ChatInfo","GetChannelName","JoinPermanentChannel","DEFAULT_CHAT_FRAME","GetRealZoneText","GetZoneText"}
 local saved={};for _,k in ipairs(keys) do saved[k]=_G[k] end
 local objects,M={},{}
 local function object(kind,parent)
@@ -77,7 +77,9 @@ DEFAULT_CHAT_FRAME={GetID=function() return 1 end,AddChannel=function() end,SetC
 ChatFrameUtil={OpenChat=function(text) chatOpened=text end}
 C_ChatInfo={InChatMessagingLockdown=function() return false end}
 local ns={};local function load(name) assert(loadfile("GuildLoom/"..name..".lua"))("GuildLoom",ns) end
-load("Locale"); load("Core");load("Model");assert(ns:Initialize());load("Features");load("Community");assert(ns.Features:Start())
+load("Locale"); load("Core");load("Model");assert(ns:Initialize())
+local peer=dofile("tests/access-fixture.lua")(ns,{role="admin"})
+load("Features");load("Community");assert(ns.Features:Start())
 ns.Transport={OpenChat=function(_,text) chatOpened=text;return true end,Status=function() return "Verbunden" end}
 load("Activities");load("UI");load("SuiteUI")
 ns.Services={Status=function() return "2 Gilden · Datenaustausch aktiv" end,Publish=function() end}
@@ -144,13 +146,14 @@ for i=1,28 do assert(F:PostNotice(string.format("Mitteilung %02d",i))) end
 S:Refresh();S.window.left.scripts.OnMouseWheel(S.window.left,-100)
 check(S.offset==17 and S.window.rows[11].item~=nil,"long list virtual scrolling clamps")
 S.window.search:SetText("Mitteilung 04");check(#S.items==1 and S.offset==0,"list search narrows real records")
-assert(F:Receive({kind="NOTICE",id="remote:1",owner="Foreign Captain-OtherRealm",guild="ZDF Fernsehgarten",created=clock,updated=clock,revision=1,fields={"NurFremd"}},"reported"))
+local author=peer("Foreign Captain-OtherRealm","ZDF Fernsehgarten")
+assert(F:Receive({kind="NOTICE",id="remote:1",owner="Foreign Captain-OtherRealm",guild="ZDF Fernsehgarten",created=clock,updated=clock,revision=1,fields={"NurFremd"}},"reported",author.name))
 S.window.search:SetText("NurFremd");S.window.rows[1].scripts.OnClick(S.window.rows[1])
 check(not action(ns.L["Save changes"],true):IsEnabled() and not action(ns.L["Delete my entry"],true):IsEnabled(),"reported foreign ownership never enables editing")
 check(S.window.detailSource:GetText():find(ns.L["reported"],1,true),"reported record provenance is visible")
 S:ShowTab("rooms");S.window.rows[1].scripts.OnClick(S.window.rows[1]);value(1,"Hallo Verbund");action(ns.L["Open room"])
 check(chatOpened=="Hallo Verbund","room action opens native input with message")
-check(S.window.sharing:GetText():find(ns.L["Public WoW channel · anyone can join"],1,true),"native chat message form must never be mislabeled as local-only")
+check(S.window.sharing:GetText():find(ns.L["WoW channel with network password · WoW manages access"],1,true),"native chat message form must never be mislabeled as local-only")
 local rows={{name="Test Captain",level=60,class="WARRIOR",zone="Orgrimmar",status="ONLINE"}}
 assert(ns.Model:Replace("stories",rows,"Test Captain",clock,"local"))
 S:ShowTab("map");S.window.rows[1].scripts.OnClick(S.window.rows[1]);action(ns.L["Player list"])
@@ -183,7 +186,8 @@ for _,style in ipairs({"modern","classic"}) do
     check(S.window.sharing:GetText():find(ns.L["Shared with the entire network"],1,true)~=nil,style.." public group form displays its recipients")
     local applicant="Candidate "..style.."-ForeverPvP"
     local request={kind="REQUEST",id="request:"..style,owner=applicant,guild="ZDF Fernsehgarten",created=clock,updated=clock,revision=1,fields={group.id,"pending","Heiler","Available",""}}
-    assert(F:Receive(request,"reported"));S:ShowTab("requests");S.selected.requests=request.id;S:Refresh()
+    peer(applicant,request.guild)
+    assert(F:Receive(request,"reported",applicant));S:ShowTab("requests");S.selected.requests=request.id;S:Refresh()
     local beforeInvite=partyInvited;action(ns.L["Confirm"])
     check(F:RequestState(request.id)=="accepted" and partyInvited==beforeInvite,style.." confirmation must not automatically invite")
     action(ns.L["Invite to group"]);check(partyInvited==applicant,style.." confirmed request requires a separate native invite click")
@@ -240,15 +244,10 @@ S:Refresh()
 check(S.controls[1].edit:GetText()=="" and not S.copy:IsShown() and S.copy.edit:GetText()=="",
     "changing networks clears unsent hub drafts and the previous export")
 S.window:Hide();S:ShowTab("office")
-ns.Access={
-    Active=function() return true end,
-    Can=function(_,category) return category=="groups" end,
-    Home=function() return "stories" end,
-    Peer=function() return nil end
-}
+ns.db.network=ns.Access.account.id
+dofile("tests/access-fixture.lua")(ns,{role="guest"})
 S:Toggle()
 check(S.tab=="groups" and S.window.tabs.groups:IsEnabled() and not S.window.tabs.office:IsEnabled(),
     "a guest opening the hub lands on an accessible page")
-ns.Access=nil
 for _,key in ipairs(keys) do _G[key]=saved[key] end
 print("Suite UI: "..checks.." checks passed (mock; real-client rendering required)")

@@ -272,11 +272,10 @@ do
     check(not ns.UI.hud:IsShown(),"the editor cannot expose a roster HUD to a chat-only guest")
     editing["EditMode.Exit"]()
     ns.UI:OpenSettings();local settings=ns.UI.settings
-    for _,key in ipairs({"network","channel","guilds"}) do check(not settings.fields[key].container:IsShown(),"production connection field is hidden") end
+    for _,key in ipairs({"network","channel","guilds"}) do check(not settings.fields[key],"membership fields must not be editable in display settings") end
     check(settings.fields.contacts.container:IsShown(),"fallback contacts are editable in the closed network")
     settings.fields.contacts:SetText("Friend Name-TestRealm")
     local network,channel=ns.db.network,ns.db.channel
-    settings.fields.network:SetText("tampered");settings.fields.channel:SetText("TamperedChannel");settings.fields.guilds:SetText("Unwanted Guild")
     local save
     for _,o in ipairs(objects) do if o.label and o.label:GetText()==ns.L["Save"] then save=o end end
     click(save)
@@ -294,7 +293,7 @@ do
     check(V.window.backdrop.edgeFile=="Interface\\Tooltips\\UI-Tooltip-Border" and V.title.font=="Fonts\\FRIZQT__.TTF","open access window updates both border and typography after style change")
     ns.Network={recipes={}};loadIn("NetworkUI",env,ns)
     ns.NetworkUI:Open("privacy")
-    check(ns.NetworkUI.tabs.profile.label:GetText()==ns.L["Access"] and not ns.NetworkUI.panels.profile.code,"production profile tab exposes access instead of public profile editor")
+    check(ns.NetworkUI.tabs.profile.label:GetText()==ns.L["Access"] and not ns.NetworkUI.panels.profile,"production profile tab exposes access instead of public profile editor")
     ns.NetworkUI:Open("profile")
     check(V.window:IsShown() and not ns.NetworkUI.window:IsShown(),"profile navigation redirects directly to access management")
     V.panels.members.search:SetText("")

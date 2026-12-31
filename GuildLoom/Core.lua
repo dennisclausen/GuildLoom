@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 local L = ns.L
-ns.VERSION = "1.6.0"
+ns.VERSION = "1.6.1"
 ns.PREFIX = "GLM4"
 ns.TARGET_BUILD = 71619
 -- Version 0.4 uses this literal to identify generated recipe batches on the
@@ -278,9 +278,9 @@ end
 function ns:ApplyConfig(candidate)
     local checked, err = self:ValidateConfig(candidate)
     if not checked then return nil, err end
-    if self.Access and not self.Access:Matches(checked) then return nil,L["Use Access to switch networks."] end
-    if self.Access then self.Access.account.label=checked.label end
-    if self.Access and self.Access.SavePreferences then self.Access:SavePreferences(checked) end
+    if not self.Access:Matches(checked) then return nil,L["Use Access to switch networks."] end
+    self.Access.account.label=checked.label
+    self.Access:SavePreferences(checked)
     local old = self.db
     self.db = checked
     GuildLoomDB = checked

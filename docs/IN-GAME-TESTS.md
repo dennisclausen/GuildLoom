@@ -4,6 +4,12 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Access and upgrades on 1.6.1
+
+- [ ] Pair 1.6.1 with a 1.6.0 member in another guild. Confirm the roster, a zone change, a shared notice and a chat line in both directions. Repeat with the other client hosting.
+- [ ] Update an existing account. Log in first on a guildless alt, then on the main. Check the saved role, personal settings and chat access without a new invitation.
+- [ ] Verify a chat-only guest can open permitted rooms while the roster and restricted hub data stay hidden. Check an account without a membership stops at setup.
+
 ## Window navigation on 1.6.0
 
 - [ ] Enable **Show only display names in chat**. Use an alt below 60 with a different class from its main. In native and EllesmereUI chat, check the alias color, gray level, clickable whisper target and item links. Check the same nickname on a level 60 character, then clear the nickname and verify the character is visible. Check persistence after a reload and the original format on a second client with the option off.

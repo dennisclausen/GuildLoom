@@ -1,5 +1,6 @@
--- Protocol and multi-client record-sync tests, independent of Features' policy
--- tests. The stub accepts reports without granting any native permission.
+-- Test the service transport with real Access permissions. Codec tests use
+-- an in-memory sink and integration tests load the actual hub.
+local setup=dofile("tests/access-fixture.lua")
 local checks=0
 local function check(value,message) checks=checks+1; assert(value,message) end
 local function size(t) local n=0; for _ in pairs(t) do n=n+1 end; return n end
@@ -15,24 +16,26 @@ local function worldNew()
         for _,link in ipairs(self.links) do
             local a,b=link[1],link[2]
             if a.active and b.active then
-                if a.guild==b.guild then
-                    a.ns.Transport.guildPeers[b.full]={last=self.now,gateway=next(b.ns.Transport.peers)~=nil}
-                    b.ns.Transport.guildPeers[a.full]={last=self.now,gateway=next(a.ns.Transport.peers)~=nil}
-                else
-                    a.ns.Transport.peers[b.full]={last=self.now,guild=b.guild,confirmed=link[3]~=false}
-                    b.ns.Transport.peers[a.full]={last=self.now,guild=a.guild,confirmed=link[3]~=false}
-                end
+                a.ns.Access.online[b.full:lower()].last=self.now
+                b.ns.Access.online[a.full:lower()].last=self.now
+                a.ns.Transport.peers[b.full]={last=self.now,guild=b.guild,confirmed=link[3]}
+                b.ns.Transport.peers[a.full]={last=self.now,guild=a.guild,confirmed=link[3]}
             end
         end
     end
-    function world:Link(a,b,confirmed) self.links[#self.links+1]={a,b,confirmed~=false}; self:RefreshPeers() end
+    function world:Link(a,b,confirmed)
+        assert(a.ns.db.network==b.ns.db.network)
+        a.peer(b.full,b.guild,b.ns.Access:Role())
+        b.peer(a.full,a.guild,a.ns.Access:Role())
+        self.links[#self.links+1]={a,b,confirmed~=false}
+        self:RefreshPeers()
+    end
     function world:Deliver()
         local messages=self.messages; self.messages={}
         for _,m in ipairs(messages) do
             if not self.drop or not self.drop(m) then
                 for _,client in ipairs(self.clients) do
-                    if client.active and ((m.distribution=="GUILD" and client.guild==m.from.guild)
-                        or (m.distribution=="WHISPER" and client.full==m.target)) then
+                    if client.active and client.full==m.target then
                         client.ns.Services:OnEvent("CHAT_MSG_ADDON",m.prefix,m.packet,m.distribution,m.from.full)
                     end
                 end
@@ -47,7 +50,7 @@ local function worldNew()
         end
     end
     function world:Add(name,guild)
-        local c={name=name,full=name.."-TestRealm",guild=guild,active=true,records={},received=0,nativePermission=false}
+        local c={name=name,full=name.."-TestRealm",guild=guild,active=true,records={},received=0}
         local env=setmetatable({}, {__index=_G}); c.env=env; env._G=env
         env.GetTime=function() return world.now end
         env.GetServerTime=function() return math.floor(world.now+1000000) end
@@ -62,8 +65,8 @@ local function worldNew()
             InChatMessagingLockdown=function() return c.blocked==true end,
             AreOutgoingAddonChatMessagesRestricted=function() return c.restrictedHint==true or c.blocked==true end,
             SendAddonMessage=function(prefix,packet,distribution,target)
-                assert(prefix=="GLMS1","wrong service prefix")
-                assert(distribution=="GUILD" or distribution=="WHISPER","service used public chat")
+                assert(prefix=="GLMS4" and packet:sub(1,3)=="S4|","wrong service protocol")
+                assert(distribution=="WHISPER" and c.ns.Access:Peer(target),"service requires a verified target")
                 assert(type(packet)=="string" and #packet<=240,"service packet exceeded 240 bytes")
                 if c.sendResult and c.sendResult~=0 then return c.sendResult end
                 local m={from=c,prefix=prefix,packet=packet,distribution=distribution,target=target}
@@ -73,20 +76,21 @@ local function worldNew()
         }
         local ns={}; c.ns=ns
         loadIn("GuildLoom/Locale.lua",env,ns); loadIn("GuildLoom/Core.lua",env,ns)
-        ns.db=ns.Copy(ns.DEFAULTS)
-        ns.Transport={peers={},guildPeers={}}
+        env.GuildLoomDB=false
+        assert(ns:Initialize())
+        ns.db.guilds={"stories","ZDF Fernsehgarten","Third"}
+        self.owner=self.owner or c.full
+        c.peer=setup(ns,{env=env,name=c.full,home=guild,owner=self.owner,role=self.owner==c.full and "admin" or "member"})
+        ns.Transport={peers={}}
         ns.Features={}
         function ns.Features:Self() return c.full,c.guild end
-        function ns.Features:AllRecords()
-            local result={}; for _,record in pairs(c.records) do result[#result+1]=ns.Copy(record) end
-            return result
-        end
         function ns.Features:OwnRecords()
             local result={}; for _,record in pairs(c.records) do if record.owner==c.full then result[#result+1]=ns.Copy(record) end end
             return result
         end
         function ns.Features:Find(id) return c.records[id] and ns.Copy(c.records[id]) end
-        function ns.Features:Receive(record,source)
+        function ns.Features:Receive(record,source,sender)
+            assert(source=="reported" and sender==record.owner and ns.Access:Peer(sender),"unverified report")
             if record.owner==c.full then return nil,"local owner" end
             if not ns:IsMemberGuild(record.guild) then return nil,"guild" end
             local previous=c.records[record.id]
@@ -113,13 +117,16 @@ local function worldNew()
     end
     return world
 end
-local function rawPacket(client,record,query)
+-- Build wire frames independently of the outbound gate so invalid author
+-- claims and half-open connections reach the receiver's own checks.
+local function rawPacket(client,record)
     local service=client.ns.Services
     local raw=assert(service.Codec.Encode(record))
-    local before=#service.queue
-    check(service:QueueRecord(raw,{distribution="GUILD"},query or "0"),"fixture record should enqueue")
-    local packets=service.queue[before+1].packets
-    service.frames=service.frames-#packets; table.remove(service.queue,before+1)
+    local token,total,packets=service:Token(),math.ceil(#raw/80),{}
+    for i=1,total do
+        local hex=raw:sub((i-1)*80+1,i*80):gsub(".",function(ch) return string.format("%02X",ch:byte()) end)
+        packets[i]=assert(service:Packet("R",{"0",token,i,total,hex}))
+    end
     return packets
 end
 
@@ -138,7 +145,8 @@ do
     check(codec.Decode("99999:x")==nil,"impossible length prefix rejected")
     check(codec.Decode(raw.."garbage")==nil,"trailing garbage rejected")
     check(codec.Decode(string.rep("x",4097))==nil,"incoming record bytes bounded")
-    check(a.registered=="GLMS1","separate addon prefix registered")
+    check(a.registered=="GLMS4" and a.ns.Access:Active(),"protected service prefix registered")
+    check(not a.ns.Services:DecodePacket("S1|"..a.ns.db.network.."|Q|token|1|A|*"),"reject old unverified wire formats")
 end
 
 -- Chunks may be reordered/duplicated; spoofed owners and unknown peers fail.
@@ -160,13 +168,17 @@ do
     check(a.records[forged.id]==nil,"remote packet must not overwrite the local owner's records")
     local fakeOffice=b:Record("office-claim",{"Alice Story-TestRealm","Administrator"},"OFFICE")
     for _,packet in ipairs(rawPacket(b,fakeOffice)) do a.ns.Services:Receive(packet,"WHISPER",b.full) end
-    check(a.records[fakeOffice.id] and not a.nativePermission,"reported office never grants native authority")
+    check(not a.records[fakeOffice.id],"a verified member cannot report a management title")
+    local office=a:Record("office",{"Birgit Garden-TestRealm","Administrator"},"OFFICE")
+    for _,packet in ipairs(rawPacket(a,office)) do b.ns.Services:Receive(packet,"WHISPER",a.full) end
+    check(b.records[office.id] and not b.ns.Access:Can("manage"),"an administrator's report never grants management rights")
     local unknown=b:Record("unknown-peer",{"x"})
     for _,packet in ipairs(rawPacket(b,unknown)) do a.ns.Services:Receive(packet,"WHISPER","Unknown-TestRealm") end
     check(a.records[unknown.id]==nil,"unknown whisper peer rejected")
-    local oldNetwork=b.ns.Services:Packet("R",{"0","unrelated",1,1,"00"})
-    a.ns.Services:Receive(oldNetwork,"CHANNEL",b.full)
-    check(size(a.ns.Services.incomplete)==0,"CHANNEL input is not a service transport")
+    for _,distribution in ipairs({"CHANNEL","GUILD"}) do
+        for _,packet in ipairs(rawPacket(b,unknown)) do a.ns.Services:Receive(packet,distribution,b.full) end
+        check(not a.records[unknown.id] and not next(a.ns.Services.incomplete),distribution.." cannot carry service records")
+    end
 end
 
 -- Half-open presence handshakes must never become feature-data endpoints.
@@ -185,7 +197,11 @@ do
     for _,message in ipairs(w.sent) do if message.distribution=="WHISPER" then whispers=whispers+1 end end
     check(whispers==0 and b.records["half-open-outgoing"]==nil,"half-open endpoints are not publication or discovery destinations")
     local raw=assert(a.ns.Services.Codec.Encode(a.records["half-open-outgoing"]))
-    assert(a.ns.Services:QueueRecord(raw,{distribution="WHISPER",target=b.full},"0"))
+    local route={distribution="WHISPER",target=b.full}
+    check(not a.ns.Services:QueueRecord(raw,route,"0"),"a half-open peer cannot enter the send queue")
+    a.ns.Transport.peers[b.full].confirmed=true
+    assert(a.ns.Services:QueueRecord(raw,route,"0"))
+    a.ns.Transport.peers[b.full].confirmed=false
     local before=#w.sent
     for _=1,10 do a.ns.Services:Pump() end
     check(#w.sent==before,"an endpoint losing confirmation cannot drain an already queued feature batch")
@@ -217,8 +233,8 @@ do
     check(b.received==before,"periodic maintenance must not loop duplicate records")
 end
 
--- An ordinary guild author reaches a foreign guild through its own endpoint.
--- A late guild member also receives cached third-party records while author is offline.
+-- Same-guild and cross-guild connections both require direct contact with
+-- the author. A late member cannot fetch a third party's cached copies.
 do
     local w=worldNew()
     local author=w:Add("Author Story","stories")
@@ -227,18 +243,20 @@ do
     w:Link(author,gateway); w:Link(gateway,partner)
     for i=1,12 do author:Record(string.format("relay-%02d",i),{"shared "..i}) end
     w:Start(); w:Advance(90)
-    check(size(partner.records)==12,"non-endpoint author's records must cross its guild endpoint")
-    check(partner.records["relay-01"].owner==author.full,"relay preserves original record ownership")
+    check(size(gateway.records)==12 and size(partner.records)==0,"same-guild peers receive records without relaying them")
+    w:Link(author,partner); w:Advance(30)
+    check(size(partner.records)==12 and partner.records["relay-01"].owner==author.full,"the author can share directly across guilds")
     author.active=false
     local late=w:Add("Late Garden","ZDF Fernsehgarten")
     w:Link(partner,late); late.ns.Services:Start()
     w:Advance(90)
-    check(size(late.records)==12,"late non-endpoint member receives cached reports while author is offline")
-    check(late.records["relay-01"].source=="reported","cached foreign claim remains reported after local relay")
-    check(next(late.ns.Transport.peers)==nil,"late-member fixture must not have a direct foreign link")
-    author.active=true; author:Record("relay-01",{},"NOTICE",true,true)
+    check(size(late.records)==0 and not late.ns.Access:Peer(author.full),"an offline author's cached records remain private")
+    check(not partner.ns.Services:Publish(partner.records["relay-01"]),"a peer cannot republish another author's record")
+    author.active=true; w:Link(author,late); w:Advance(30)
+    check(size(late.records)==12 and late.records["relay-01"].source=="reported","late joiner catches up directly from verified author")
+    author:Record("relay-01",{},"NOTICE",true,true)
     w:Advance(90)
-    check(partner.records["relay-01"].deleted and late.records["relay-01"].deleted,"tombstone must propagate through all hops")
+    check(partner.records["relay-01"].deleted and late.records["relay-01"].deleted,"direct recipients receive the author's tombstone")
     local sentBefore=#w.sent; w:Advance(20)
     check(#w.sent-sentBefore<200,"report forwarding must not create an unbounded relay loop")
 end
@@ -327,11 +345,13 @@ do
     check(size(a.ns.Services.incomplete)==0,"incomplete chunks expire after 30 seconds")
     local record=b:Record("old-network",{"old"})
     local old=rawPacket(b,record)
+    local original=a.ns.db.network
     a.ns.db.network="another-network"; a.records={}; a.ns.Services:Reconfigure()
     check(a.ns.Services.frames==0 and size(a.ns.Services.incomplete)==0 and size(a.ns.Services.requests)==0,"namespace reset clears old buffers")
+    check(not a.ns.Access:Active() and not a.ns.Services:DecodePacket(old[1]),"switching network invalidates membership and the old packet")
     for _,p in ipairs(old) do a.ns.Services:Receive(p,"WHISPER",b.full) end
     check(a.records[record.id]==nil,"old network packet cannot cross a reconfiguration")
-    a.ns.db.shareRoster=false; a.ns.Services:Reconfigure()
+    a.ns.db.network=original; a.ns.db.shareRoster=false; a.ns.Services:Reconfigure()
     a:Record("private-local",{"local only"},"NOTICE",false,true)
     local before=#w.sent; w:Advance(5)
     local fromA=0; for i=before+1,#w.sent do if w.sent[i].from==a then fromA=fromA+1 end end
@@ -375,6 +395,8 @@ do
     check(partner.ns.Features:Find(note.id),"non-private record still reaches the partner")
     author.ns.Services:Reconfigure(); w:Advance(35)
     author.active=false; late.active=true; w:Advance(60)
+    check(not late.ns.Features.store[note.id],"the partner cannot relay a cached notice to a late client")
+    author.active=true; w:Link(author,late); w:Advance(30)
     for _,c in ipairs({partner,late}) do
         check(c.ns.Features:Find(note.id) and not c.ns.Features:Find(book.id)
             and not c.ns.Features:Find(app.id) and not c.ns.Features:Find(decision.id),
@@ -387,10 +409,9 @@ do
     local relay=fullClient(w,"Relay","stories")
     local allowed=fullClient(w,"Allowed","ZDF Fernsehgarten")
     local other=fullClient(w,"Other","Third")
-    for _,c in ipairs(w.clients) do c.ns.db.guilds={"stories","ZDF Fernsehgarten","Third"} end
     author.ns.db.sharing.third={send={notices=false},receive={}}
     allowed.ns.db.sharing.stories={send={},receive={craft=false}}
-    w:Link(author,relay);w:Link(relay,allowed);w:Link(relay,other);w:Link(allowed,other);w:Start()
+    w:Link(author,relay);w:Link(author,allowed);w:Link(author,other);w:Link(relay,other);w:Link(allowed,other);w:Start()
     local f=author.ns.Features
     local notice=assert(f:PostNotice("restricted recipients"))
     local craft=assert(f:OfferCraft("Tailoring","Blue bag"))
@@ -399,8 +420,8 @@ do
     author.ns.db.shareRoster=true
     author.ns.Services:Reconfigure()
     w:Advance(65)
-    check(relay.ns.Features:Find(notice.id) and allowed.ns.Features:Find(notice.id),"own gateway preserves allowed recipient")
-    check(other.ns.Features:Find(craft.id) and not other.ns.Features:Find(notice.id),"gateway respects the author's original recipients per category")
+    check(relay.ns.Features:Find(notice.id) and allowed.ns.Features:Find(notice.id),"both allowed guilds receive a direct notice")
+    check(other.ns.Features:Find(craft.id) and not other.ns.Features:Find(notice.id),"direct replay respects the author's original recipients per category")
     check(not allowed.ns.Features:Find(craft.id),"independent receiving rule filters crafts")
     check(not relay.ns.Features:Find(never.id) and not allowed.ns.Features:Find(never.id),"turning exchange back on keeps muted creations local")
     author.active=false;relay.ns.Features:Reconfigure();relay.ns.Services:Reconfigure();w:Advance(70)

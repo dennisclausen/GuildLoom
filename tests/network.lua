@@ -1,4 +1,5 @@
 -- Isolated domain checks: real modules, mocked client boundaries, no live claims.
+local setup=dofile("tests/access-fixture.lua")
 local checks=0
 local function check(value,message) checks=checks+1;assert(value,message) end
 local function loadIn(name,env,ns)
@@ -7,10 +8,10 @@ local function loadIn(name,env,ns)
     else chunk,err=loadfile("GuildLoom/"..name..".lua","t",env) end
     assert(chunk,err);chunk("GuildLoom",ns)
 end
-local function client()
-    local c={time=100,joined=true,delayJoin=false,logs={},published={},timers={},chatMessages=0,waypoints=0,joinFrames={},name="Captain Tester",guild="stories"}
+local function client(newName,guild)
+    local c={time=100,joined=false,logs={},published={},timers={},chatMessages=0,waypoints=0,joinFrames={},name=newName or "Captain Tester",guild=guild or "stories"}
     local env=setmetatable({},{__index=_G});env._G=env;c.env=env
-    env.GuildLoomDB=false;env.GuildLoomData=false;env.GuildLoomPersonal=false
+    env.GuildLoomDB=false;env.GuildLoomData=false;env.GuildLoomPersonal=false;env.GuildLoomAccess=false
     env.GetTime=function() return c.time end;env.GetServerTime=function() return math.floor(1000000+c.time) end
     env.GetNormalizedRealmName=function() return "TestRealm" end;env.GetRealmName=env.GetNormalizedRealmName
     env.UnitFullName=function() return c.name,"TestRealm" end;env.UnitName=env.UnitFullName
@@ -31,9 +32,15 @@ local function client()
     env.DEFAULT_CHAT_FRAME=env.ChatFrame1;env.NUM_CHAT_WINDOWS=3
     c.titles={[1]="Allgemein",[2]="Gilde rechts",[3]=""}
     env.GetChatWindowInfo=function(id) return c.titles[id] end
-    env.GetChannelName=function() return c.joined and 7 or 0 end
-    env.GetNumDisplayChannels=function() return 0 end
-    env.JoinPermanentChannel=function(_,_,id) c.joinFrames[#c.joinFrames+1]=id;if not c.delayJoin then c.joined=true end end
+    env.GetChannelName=function(name) return c.joined and name==c.channel and 7 or 0 end
+    env.GetNumDisplayChannels=function() return c.joined and 1 or 0 end
+    env.GetChannelDisplayInfo=function() return c.channel,false,nil,7,1,true end
+    env.JoinTemporaryChannel=function(name,key,id)
+        c.channel,c.joinKey=name,key
+        c.joinFrames[#c.joinFrames+1]=id
+        c.joined=not c.delayJoin
+    end
+    env.SetChannelPassword=function(name,key) c.secured=name==c.channel and key==c.joinKey;return c.secured end
     env.LeaveChannelByName=function() c.joined=false end
     env.ChatFrameUtil={OpenChat=function(text,target) c.draft,c.draftFrame=text,target end}
     env.SendChatMessage=function() c.chatMessages=c.chatMessages+1 end
@@ -46,32 +53,52 @@ local function client()
     env.UiMapPoint={CreateFromCoordinates=function(map,x,y) return {map=map,x=x,y=y} end}
     for _,key in ipairs({"GetNumCrafts","GetCraftInfo","GetCraftDisplaySkillLine","GetNumTradeSkills","GetTradeSkillInfo","GetTradeSkillLine","IsTradeSkillLinked","C_TradeSkillUI"}) do env[key]=false end
     local ns={};c.ns=ns
-    for _,name in ipairs({"Locale","Core","Protocol","Model","RosterSync","Transport","Features","Community","Network"}) do loadIn(name,env,ns) end
-    assert(ns:Initialize());assert(ns.Features:Start())
+    for _,name in ipairs({"Locale","Core","Crypto","Access","ChatGuard","Protocol","Model","RosterSync","Transport","Features","Community","Network"}) do loadIn(name,env,ns) end
+    assert(ns:Initialize())
+    if newName then
+        ns.Access:Start()
+        assert(not ns.Access:Active() and ns.Access:EnsureSession())
+        return c
+    end
+    c.peer=setup(ns,{env=env,name=c.name.."-TestRealm",home=c.guild})
+    assert(ns.Access:Active() and ns.Features:Start())
     ns.Services={started=true,Publish=function(_,record) c.published[#c.published+1]=ns.Copy(record);return true end,Reconfigure=function() end}
     return c
 end
 
 do
-    local c=client();local ns=c.ns;local A=ns.Network
-    local profile=ns.Copy(ns.db);profile.label="Äther / Gildenbund";profile.network="new-network";profile.guilds={}
-    for i=1,32 do profile.guilds[i]=string.format("Gilde %02d / Äther",i) end
-    profile.contacts={"Hidden Contact-TestRealm"};profile.sharing={};profile.chatTab=2
-    ns.Model:SetNote("Captain Tester","Private Notiz geheim")
-    local code=A:Profile(profile);local parsed=assert(A:ReadProfile(code))
-    check(#parsed.guilds==32 and parsed.guilds[32]==profile.guilds[32] and parsed.label==profile.label,"profile preserves 32 guilds, UTF-8 bytes and embedded slash")
-    check(parsed.network==profile.network and parsed.channel==profile.channel,"profile preserves connection identity")
-    check(not code:find("Hidden Contact",1,true) and not code:find("Private Notiz",1,true),"profile never exports contacts or personal annotations")
-    check(#parsed.contacts==0 and parsed.chatTab==ns.db.chatTab,"foreign profile clears stale contacts and keeps local chat window")
-    local maximum=ns.Copy(profile);maximum.label=string.rep("x",48)
-    for i=1,32 do maximum.guilds[i]=string.format("%02d",i)..string.rep("g",62) end
-    local maximumParsed=assert(A:ReadProfile(A:Profile(maximum)))
-    check(#maximumParsed.guilds==32 and #maximumParsed.guilds[32]==64,"profile accommodates all legal maximum-length guild entries")
-    for _,bad in ipairs({"","GL2/4/1:x/1:y/1:z/1:q",code.."extra",code:sub(1,-2),"GL1/36/1:x","GL1/4/0:/1:x/1:y/1:z","GL1/4/999:x/1:y/1:z/1:q",string.rep("x",2401)}) do
-        check(not A:ReadProfile(bad),"malformed profile is rejected")
+    -- Check invitation boundaries through the same Access API as the setup guide.
+    local guilds={}
+    for i=1,32 do guilds[i]=string.format("%02d",i)..string.rep("g",62) end
+    local issuer=client("Captain Tester",guilds[1]).ns
+    local recipient=client("New Member",guilds[32]).ns
+    local master=issuer.Crypto.SHA256("offline network test")
+    check(not issuer.Access:Create("Bad|Label",guilds,master),"invalid markup cannot enter an invitation")
+    local label="Äther / Gildenbund"
+    label=label..string.rep("x",48-#label)
+    assert(issuer.Access:Create(label,guilds,master))
+    issuer.db.contacts={"Hidden Contact-TestRealm"}
+    assert(issuer.Model:SetNote("Captain Tester","Private Notiz geheim"))
+    local code=assert(issuer.Access:Invite("member"))
+    local raw=issuer.Crypto.Decode(assert(code:match("^GL4%.([^.]+)%.")))
+    check(not raw:find("Hidden Contact",1,true) and not raw:find("Private Notiz",1,true),"invitation omits contacts and personal annotations")
+    recipient.db.contacts={"Stale Contact-TestRealm"};recipient.db.chatTab=2
+    for _,bad in ipairs({"","GL1/4/4:Name/3:net/7:Channel/7:stories","GL2/4/1:x/1:y/1:z/1:q",
+        code.."extra",code:sub(1,-2),code:sub(1,120),string.rep("x",4097),string.rep("x",8193)}) do
+        check(not recipient.Access:Join(bad) and not recipient.Access:Active() and not recipient.Access.pending,
+            "legacy profiles and malformed invitations cannot grant access")
     end
-    local invalid=ns.Copy(ns.db);invalid.label="Bad|Label"
-    check(not A:ReadProfile(A:Profile(invalid)),"profile cannot smuggle text markup into saved settings")
+    assert(recipient.Access:Join(code))
+    local parsed=recipient.db
+    check(#parsed.guilds==32 and #parsed.guilds[32]==64 and parsed.guilds[32]==guilds[32],"invitation accommodates 32 maximum-length guild entries")
+    check(parsed.label==label and recipient.Access:Home()==guilds[32],"maximum UTF-8 label, slash and member home survive joining")
+    check(parsed.network==issuer.db.network and parsed.channel==issuer.db.channel,"invitation preserves connection identity")
+    check(#parsed.contacts==0 and parsed.chatTab==2,"joining clears stale contacts and keeps local chat window")
+    check(not recipient.Access:Invite("member"),"an ordinary member cannot export an invitation")
+end
+
+do
+    local c=client();local ns=c.ns
     local rules=ns.Copy(ns.db)
     rules.sharing.stories={send={craft=false,zone=false},receive={pvp=false}}
     assert(ns:ApplyConfig(rules));check(not ns:Allows("stories","craft","send") and not ns:Allows("stories","pvp","receive"),"direction-specific denies take effect")
@@ -86,7 +113,10 @@ end
 do
     local c=client();local ns=c.ns;local A,T=ns.Network,ns.Transport
     check(#A:ChatTabs()==3 and A:ChatTabs()[3].name:find("Gilde rechts",1,true),"only existing named chat windows are offered")
-    A:AttachChat();local channel=ns.db.channel
+    local channel=ns.db.channel
+    A:AttachChat()
+    check(not c.env.ChatFrame1.channels[channel],"an unconfirmed channel cannot be attached")
+    check(T:JoinChannel() and c.secured and c.joinKey==ns.Access:Password("all"),"chat enters a password-protected temporary channel")
     check(c.env.ChatFrame1.channels[channel],"default tab receives network channel")
     local nextConfig=ns.Copy(ns.db);nextConfig.chatTab=2
     local applied,connectionChanged=ns:ApplyConfig(nextConfig)
@@ -103,9 +133,12 @@ do
     check(c.chatMessages==0,"rejoin recovery does not submit user draft")
     c.titles[2]="";c.env.ChatFrame2=false;A:OnEvent("UPDATE_CHAT_WINDOWS")
     check(A:ChatFrame()==c.env.DEFAULT_CHAT_FRAME and c.env.ChatFrame1.channels[channel],"vanished tab falls back to native default")
-    T.peers.Partner={guild="ZDF Fernsehgarten",confirmed=true,last=c.time,version="0.2.2"}
+    local partner="Partner-TestRealm"
+    local peer=c.peer(partner,"ZDF Fernsehgarten")
+    peer.ready=false
+    ns.Access:Confirm(partner)
     local diagnostic,joined=A:Diagnostics()
-    check(joined and diagnostic.guilds[1].link==ns.L["Your guild"] and diagnostic.guilds[2].link==ns.L["Peer · older version"],"diagnostics distinguish joined channel local guild and legacy partner")
+    check(joined and diagnostic.guilds[1].link==ns.L["Home guild"] and diagnostic.guilds[2].link==ns.L["Peer responding"],"diagnostics distinguish home guild and verified partner")
     check(A:Statistics()[2].count==nil,"unknown guild is not reported as zero online")
     local rows={{name="Anna",level=20,class="MAGE",zone="Westfall",status="ONLINE"},
         {name="Bert",level=40,class="WARRIOR",zone="Westfall",status="AFK"},
@@ -199,28 +232,48 @@ do
         return {kind="HELP",id="help-1",owner=owner or "Partner-TestRealm",guild="ZDF Fernsehgarten",created=stamp,updated=stamp,revision=1,deleted=false,fields={"1413","300","400","help"}}
     end
     local remote=record()
-    check(A:ReceivePoint(remote) and #A:Points()==2 and c.waypoints==1,"received help point is visible without automatic waypoint")
-    check(not A:ReceivePoint(remote),"duplicate point cannot extend freshness")
+    check(not A:ReceivePoint(remote,remote.owner),"unverified senders cannot share map pins")
+    local peer=c.peer(remote.owner,remote.guild)
+    check(not A:ReceivePoint(remote) and not A:ReceivePoint(record("Spoofed-TestRealm"),remote.owner),"remote pins require the verified owner as sender")
+    check(not A:ReceivePoint(record(ns.Access.name),remote.owner),"a remote sender cannot post a local pin")
+    check(A:ReceivePoint(remote,remote.owner) and #A:Points()==2 and c.waypoints==1,"received help point is visible without automatic waypoint")
+    check(not A:ReceivePoint(remote,remote.owner),"duplicate point cannot extend freshness")
+    local received=A.points[remote.owner:lower()]
+    peer.role="guest"
+    check(#A:Points()==1 and not A:Waypoint(received) and c.waypoints==1,"revoking a sender's permission also invalidates cached waypoint actions")
+    peer.role="member"
+    c.peer("Invalid-TestRealm",remote.guild)
     for _,change in ipairs({function(r) r.fields[1]="0" end,function(r) r.fields[2]="-1" end,
         function(r) r.fields[3]="1001" end,function(r) r.fields[2]="0.5" end,
         function(r) r.fields[4]="unknown" end,function(r) r.revision=2 end,
         function(r) r.created=r.created+3;r.updated=r.created end,function(r) r.created=r.created-120;r.updated=r.created end,
         function(r) r.guild="Unknown Guild" end,function(r) r.deleted=true end}) do
         local invalid=record("Invalid-TestRealm");change(invalid)
-        check(not A:ReceivePoint(invalid),"malformed expired future or unapproved point is rejected")
+        check(not A:ReceivePoint(invalid,invalid.owner),"malformed expired future or unapproved point is rejected")
     end
     c.time=c.time+119
     check(#A:Points()==2,"map points remain live immediately before their two-minute expiry")
     c.time=c.time+1
     check(#A:Points()==0 and not A:Waypoint(point),"at two minutes points disappear and stale waypoint references are rejected")
     local rules=ns.Copy(ns.db);rules.sharing["zdf fernsehgarten"]={receive={pvp=false}}
-    assert(ns:ApplyConfig(rules));check(not A:ReceivePoint(record("Denied-TestRealm")),"point receive privacy deny is enforced")
+    assert(ns:ApplyConfig(rules))
+    local denied=record("Denied-TestRealm")
+    c.peer(denied.owner,denied.guild)
+    check(ns.Access:PeerCan(denied.owner,"pvp") and not A:ReceivePoint(denied,denied.owner),"point receive privacy deny is enforced for verified peers")
     c.lockdown=true
     check(not A:SendPoint(true),"client lockdown prevents new point publication")
     local bounded=client();local B=bounded.ns.Network
-    for i=1,100 do local r=record("Player"..i.."-TestRealm");r.created=bounded.env.GetServerTime();r.updated=r.created;check(B:ReceivePoint(r),"point capacity fixture admitted") end
-    local excess=record("OneTooMany-TestRealm");excess.created=bounded.env.GetServerTime();excess.updated=excess.created
-    check(not B:ReceivePoint(excess) and #B:Points()==100,"point memory is bounded at one hundred live senders")
+    local function submit(owner)
+        local r=record(owner.."-TestRealm")
+        r.created=bounded.env.GetServerTime();r.updated=r.created
+        bounded.peer(r.owner,r.guild)
+        return B:ReceivePoint(r,r.owner)
+    end
+    for i=1,100 do check(submit("Player"..i),"verified point capacity fixture admitted") end
+    check(not submit("OneTooMany") and #B:Points()==100,"point memory is bounded at one hundred live senders")
+    bounded.ns.Access:Leave()
+    check(#B:Points()==0 and not B:SendPoint(true),"inactive access hides cached points and blocks publication")
+    check(not B:Repair() and #B:Statistics()==0 and #B:Diagnostics().guilds==0,"inactive access blocks repairs and roster diagnostics")
 end
 
 print("Network logic/chat integration: "..checks.." assertions passed")

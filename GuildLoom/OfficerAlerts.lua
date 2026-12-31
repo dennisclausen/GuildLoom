@@ -29,7 +29,7 @@ function Alerts:Observe(previous, current, player, stamp)
     if not ns.db.officerSound or stamp < (self.nextSound or 0) or not player then return end
     if not previous or previous.expired or stamp-previous.time>=ns.Model.TTL
         or previous.source~=current.source or previous.guild~=current.guild then return end
-    if ns.Access and (not ns.Access:Can("roster") or ns.Access:Role()=="guest") then return end
+    if not ns.Access:Can("roster") or ns.Access:Role()=="guest" then return end
     local old = {}
     for _, row in ipairs(previous.rows) do old[row.name:lower()] = true end
     local selfKey = player:lower()

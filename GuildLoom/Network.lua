@@ -9,40 +9,7 @@ end
 local function integer(x,lo,hi) return type(x)=="number" and x>=lo and x<=hi and x==math.floor(x) end
 local function now() return GetTime and GetTime() or 0 end
 local function epoch() return GetServerTime and GetServerTime() or 0 end
-local function allowed(category) return not ns.Access or (ns.Access:Active() and ns.Access:Can(category)) end
 local function same(a,b) return type(a)=="string" and type(b)=="string" and a:lower()==b:lower() end
-
--- A profile contains only public connection details. Lengths are UTF-8 bytes.
-function A:Profile(config)
-    local c=config or ns.db
-    local values={c.label,c.network,c.channel}
-    for _,g in ipairs(c.guilds) do values[#values+1]=g end
-    local out={"GL1",tostring(#values)}
-    for _,v in ipairs(values) do out[#out+1]=#v..":"..v end
-    return table.concat(out,"/")
-end
-function A:ReadProfile(code)
-    if ns.Access then return nil,L["GL1 profiles do not grant network access. Use a valid personal invitation."] end
-    code=ns.Trim(code)
-    local count,pos=code:match("^GL1/(%d+)()")
-    count=tonumber(count)
-    if #code>2400 or not integer(count,4,35) then return nil,L["Invalid invitation code."] end
-    local values={}
-    for i=1,count do
-        local n,nextPos=code:sub(pos):match("^/(%d+)%:()")
-        n=tonumber(n)
-        if not integer(n,1,64) then return nil,L["Incomplete profile."] end
-        pos=pos+nextPos-1
-        values[i]=code:sub(pos,pos+n-1)
-        pos=pos+n
-    end
-    if pos~=#code+1 then return nil,L["Paste the entire code without any extra text."] end
-    local c=ns.Copy(ns.db)
-    c.label,c.network,c.channel,c.guilds=values[1],values[2],values[3],{}
-    for i=4,#values do c.guilds[#c.guilds+1]=values[i] end
-    if c.network~=ns.db.network or c.channel:lower()~=ns.db.channel:lower() then c.contacts={} end
-    return ns:ValidateConfig(c)
-end
 
 function A:ChatTabs()
     local tabs={{id=0,name=L["Default window"]}}
@@ -77,15 +44,13 @@ local function subscribed(frame,channel)
     return false
 end
 function A:AttachChat()
-    if ns.Access and (not ns.Access:Active() or not ns.ChatGuard) then return end
+    if not ns.Access:Active() then return end
     local frame=self:ChatFrame()
     if not frame or not frame.AddChannel or self.attaching then return end
     local channels={}
-    if ns.ChatGuard then
-        for _,id in ipairs({"all","group","trade"}) do
-            if ns.ChatGuard:Ready(id) then channels[#channels+1]=ns.ChatGuard:Channel(id) end
-        end
-    else channels[1]=ns.db.channel end
+    for _,id in ipairs({"all","group","trade"}) do
+        if ns.ChatGuard:Ready(id) then channels[#channels+1]=ns.ChatGuard:Channel(id) end
+    end
     if not channels[1] then return end
     self.attaching=true
     for _,channel in ipairs(channels) do
@@ -99,23 +64,18 @@ function A:AttachChat()
 end
 function A:SwitchTab(old)
     local prior=self.lastFrame or self:ChatFrame(old)
-    if ns.ChatGuard and old.channel==ns.db.channel then
+    if old.channel==ns.db.channel then
         self.lastFrame=prior
         self:AttachChat()
         return
     end
-    if prior and prior.RemoveChannel and (prior~=self:ChatFrame() or old.channel~=ns.db.channel) then
-        pcall(prior.RemoveChannel,prior,old.channel)
-    end
+    if prior and prior.RemoveChannel then pcall(prior.RemoveChannel,prior,old.channel) end
     self.lastFrame=nil
-    if old.channel==ns.db.channel then self:AttachChat() end
 end
 
 function A:Diagnostics()
-    local joined=not ns.ChatGuard or ns.ChatGuard:Ready("all")
-    local channel=joined and GetChannelName and GetChannelName(ns.db.channel)
-    joined=plain(channel) and type(channel)=="number" and channel>0
-    if not allowed("roster") then return {guilds={},fresh=0,total=0,online=0},joined end
+    local joined=ns.ChatGuard:Ready("all")
+    if not ns.Access:Can("roster") then return {guilds={},fresh=0,total=0,online=0},joined end
     local T=ns.Transport
     local age=now()
     local summary=ns.Model:Summary(age)
@@ -124,17 +84,17 @@ function A:Diagnostics()
         local s=ns.Model.snapshots[row.name:lower()]
         row.reporter=s and s.reporter or ""
         row.localGuild=row.name==own
-        row.link=row.localGuild and (ns.Access and L["Home guild"] or L["Your guild"]) or L["Searching"]
+        row.link=row.localGuild and L["Home guild"] or L["Searching"]
         if not row.localGuild then
-            local peer,old
+            local peer
             for _,p in pairs(T.peers or {}) do
                 if p.guild==row.name and p.confirmed and age-p.last<=150 then
                     peer=true
-                    if tostring(p.version):match("^0%.[12]%.") then old=true end
+                    break
                 end
             end
             if not ns:Allows(row.name,"roster","receive") then row.link=L["Receiving disabled"]
-            elseif peer then row.link=old and L["Peer · older version"] or L["Peer responding"]
+            elseif peer then row.link=L["Peer responding"]
             elseif row.fresh then row.link=L["Via guild contact"]
             elseif T.wasBlocked then row.link=L["Paused by WoW"] end
         end
@@ -142,7 +102,7 @@ function A:Diagnostics()
     return summary,joined
 end
 function A:Repair()
-    if ns.Access and not ns.Access:Active() then return nil,L["No active network access."] end
+    if not ns.Access:Active() then return nil,L["No active network access."] end
     -- Use the normal handshake, restriction, probe and queue limits.
     if ns.Transport.wasBlocked or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
         and C_ChatInfo.InChatMessagingLockdown()) then return nil,L["WoW has paused data sharing."] end
@@ -167,7 +127,7 @@ local function position()
     return id,math.floor(x*1000+.5),math.floor(y*1000+.5)
 end
 function A:SendPoint(help)
-    if not allowed("pvp") then return nil,L["You do not have permission to request PvP help."] end
+    if not ns.Access:Can("pvp") then return nil,L["You do not have permission to request PvP help."] end
     if not ns.db.shareRoster or not ns.Services or not ns.Services.started or not GetServerTime then return nil,L["Data sharing is off."] end
     if now()<(self.nextPoint or 0) then return nil,L["Please wait before sending another call for help."] end
     local owner,guild=ns.Features:Self()
@@ -187,15 +147,13 @@ function A:SendPoint(help)
     return true,L["Queued for two minutes. Delivery depends on your connection."]
 end
 function A:ReceivePoint(record,sender)
-    if not allowed("pvp") or type(record)~="table" or type(record.fields)~="table" then return false end
-    if ns.Access then
-        local me,home=ns.Features:Self()
-        if same(record.owner,me) then
-            if sender or not same(record.guild,home) then return false end
-        else
-            local peer=type(sender)=="string" and ns.Access:Peer(sender)
-            if not peer or not same(record.owner,sender) or not same(record.guild,peer.home) or not ns.Access:PeerCan(sender,"pvp") then return false end
-        end
+    if not ns.Access:Can("pvp") or type(record)~="table" or type(record.fields)~="table" then return false end
+    local me,home=ns.Features:Self()
+    if same(record.owner,me) then
+        if sender or not same(record.guild,home) then return false end
+    else
+        local peer=type(sender)=="string" and ns.Access:Peer(sender)
+        if not peer or not same(record.owner,sender) or not same(record.guild,peer.home) or not ns.Access:PeerCan(sender,"pvp") then return false end
     end
     local f=record.fields
     if record.deleted or #f~=4 or record.revision~=1 or record.created~=record.updated or
@@ -222,13 +180,13 @@ function A:ReceivePoint(record,sender)
 end
 function A:Points()
     local rows={}
-    if not allowed("pvp") then return rows end
+    if not ns.Access:Can("pvp") then return rows end
+    local me,home=ns.Features:Self()
     for k,p in pairs(self.points) do
         if epoch()-p.time>=120 then self.points[k]=nil
         elseif ns:Allows(p.guild,"pvp","receive") then
-            local me,home=ns.Features:Self()
-            local peer=ns.Access and ns.Access:Peer(p.owner)
-            if not ns.Access or (same(p.owner,me) and same(p.guild,home))
+            local peer=ns.Access:Peer(p.owner)
+            if (same(p.owner,me) and same(p.guild,home))
                 or (peer and same(p.guild,peer.home) and ns.Access:PeerCan(p.owner,"pvp")) then rows[#rows+1]=p end
         end
     end
@@ -236,11 +194,9 @@ function A:Points()
     return rows
 end
 function A:Waypoint(point)
-    if not allowed("pvp") then return nil,L["You do not have permission to request PvP help."] end
-    if ns.Access then
-        local visible=false;for _,p in ipairs(self:Points()) do if p==point then visible=true end end
-        if not visible then return nil,L["This source can no longer share map pins."] end
-    end
+    if not ns.Access:Can("pvp") then return nil,L["You do not have permission to request PvP help."] end
+    local visible=false;for _,p in ipairs(self:Points()) do if p==point then visible=true end end
+    if not visible then return nil,L["This source can no longer share map pins."] end
     if not point or self.points[point.owner:lower()]~=point or epoch()-point.time>=120 then return nil,L["This map pin has expired."] end
     if not C_Map or not C_Map.SetUserWaypoint or not UiMapPoint or not UiMapPoint.CreateFromCoordinates then
         return nil,L["This client does not support waypoints. See the list for coordinates."]
@@ -290,7 +246,7 @@ local function scan(craft)
     return profession,list
 end
 function A:Scan(craft)
-    if not allowed("craft") then return nil,L["You do not have permission to share professions."] end
+    if not ns.Access:Can("craft") then return nil,L["You do not have permission to share professions."] end
     local ok,profession,recipes=pcall(scan,craft)
     if not ok or not profession then return nil,L["Open your profession window and show the recipes."] end
     self.recipes[profession]=recipes
@@ -300,7 +256,7 @@ function A:Scan(craft)
 end
 local prefix=ns.RECIPE_PREFIX
 function A:PublishRecipes(profession)
-    if not allowed("craft") then return nil,L["You do not have permission to share professions."] end
+    if not ns.Access:Can("craft") then return nil,L["You do not have permission to share professions."] end
     local recipes=self.recipes[profession]
     if not recipes or #recipes==0 then return nil,L["Open your profession window first."] end
     local groups={}
@@ -344,7 +300,7 @@ function A:PublishRecipes(profession)
 end
 function A:RecipeRows(query)
     local hits={}
-    if not allowed("craft") then return hits end
+    if not ns.Access:Can("craft") then return hits end
     query=ns.Trim(query):lower()
     for profession,names in pairs(self.recipes) do
         for _,name in ipairs(names) do
@@ -367,7 +323,7 @@ function A:RecipeRows(query)
     return hits
 end
 function A:Statistics()
-    if not allowed("roster") then return {} end
+    if not ns.Access:Can("roster") then return {} end
     local rows=ns.Model:Rows(nil,nil,now())
     local out={}
     for _,g in ipairs(ns.db.guilds) do
