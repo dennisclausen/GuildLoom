@@ -220,7 +220,7 @@ Treat local SavedVariables, backups and invitations as sensitive. Anyone who obt
 
 ## Development
 
-Only the addon folder is needed to play. For local checks, run `npm ci`, `npm run check` and `npm test`. The latter runs English and German suites and tests the offline key generator. For native Lua 5.1 use `lua5.1 tests/run.lua` and `lua5.1 tests/run-de.lua`. Run `lua5.1 scripts/closed-benchmark.lua` for invite-only networks and `lua5.1 scripts/benchmark.lua` for the legacy transport comparison. Build the installable ZIP with PowerShell using `./scripts/package.ps1`.
+Only the addon folder is needed to play. For local checks, run `npm ci`, `npm run check` and `npm test`. The latter runs English and German suites and tests the offline key generator. For native Lua 5.1 use `lua5.1 tests/run.lua` and `lua5.1 tests/run-de.lua`. Both roster benchmarks use GL4 membership. Run `lua5.1 scripts/benchmark.lua` for changes in roster size and `lua5.1 scripts/closed-benchmark.lua` for multi-client and alt sessions. The [upgrade checks](docs/TEST-RESULTS.md#reproducing-the-gl4-upgrade-checks) exercise both host directions with earlier releases. Build the installable ZIP with PowerShell using `./scripts/package.ps1`.
 
 See the [requirements](docs/REQUIREMENTS.md), [implementation notes](docs/IMPLEMENTATION.md), [release workflow](docs/GIT-WORKFLOW.md), [test results](docs/TEST-RESULTS.md), [in-game checklist](docs/IN-GAME-TESTS.md) and [feature matrix](docs/FEATURE-MATRIX.md).
 

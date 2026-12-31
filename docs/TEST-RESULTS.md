@@ -70,20 +70,24 @@ Lua 5.1 passed 2,671 checks in each language, including interrupted construction
 
 # 1.0.0 test results
 
-The [release review](REVIEW-1.0.0.md) contains the results, comparison with 0.8.0 and remaining live checks. Run `lua5.1 scripts/closed-benchmark.lua` for direct roster traffic, `lua5.1 scripts/hub-benchmark.lua` for query counts and `lua5.1 scripts/soak.lua` for the one-hour simulation. The older `scripts/benchmark.lua` isolates the legacy transport.
+The [release review](REVIEW-1.0.0.md) contains the results, comparison with 0.8.0 and remaining live checks. Run `lua5.1 scripts/closed-benchmark.lua` for direct roster traffic, `lua5.1 scripts/hub-benchmark.lua` for query counts and `lua5.1 scripts/soak.lua` for the one-hour simulation. Since 1.6.1, `scripts/benchmark.lua` also runs with GL4 membership.
+
+## Reproducing the GL4 upgrade checks
 
 To reproduce the upgrade checks from the repository root, use a checkout with the published tags available. The following PowerShell commands export only the tracked addon folders to the ignored local test area. No user profiles are required.
 
 ```powershell
 New-Item -ItemType Directory -Force .tools | Out-Null
-foreach ($minor in 4..8) {
-    $folder = ".tools/upgrade-0.$minor.0"
-    git archive --format=zip -o "$folder.zip" "v0.$minor.0" GuildLoom
+foreach ($tag in (git tag --list 'v0.[4-8].0' 'v1.[0-6].0' 'v1.[0-3].1')) {
+    $folder = ".tools/upgrade-" + $tag.Substring(1)
+    git archive --format=zip -o "$folder.zip" $tag GuildLoom
     if ($LASTEXITCODE) { throw 'Missing release tag' }
     Expand-Archive -LiteralPath "$folder.zip" -DestinationPath $folder -Force
 }
 lua5.1 scripts/check-upgrade.lua
 ```
+
+To check a subset, pass unpacked version numbers as arguments, for example `lua5.1 scripts/check-upgrade.lua 0.4.0 1.0.0 1.6.0`. GitHub Actions checks those three releases on every pull request and merge to `main`.
 
 # 0.8.0 test results
 
