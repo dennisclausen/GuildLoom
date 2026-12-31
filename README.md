@@ -15,12 +15,12 @@ The roster and [welcome guide](docs/modern-guide.png) are offline previews with 
 
 ## Install or update
 
-1. Download **GuildLoom-1.9.0.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
+1. Download **GuildLoom-1.9.0.zip** from the release assets. Close WoW. Replace the old `GuildLoom` addon folder and extract **all eight folders side by side** in `World of Warcraft/_forever_/Interface/AddOns/`. Check for both `AddOns/GuildLoom/GuildLoom.toc` and `AddOns/GuildLoom_Games/GuildLoom_Games.toc`. Keep your `WTF` folder. GitHub's automatic source archives have a different layout.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
 3. **Updating from 0.4 through 1.8.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up an invite-only network. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
 
-Two internal Lua modules have new filenames in 1.2.0. Replace the whole addon folder. Your network keeps its name, keys and members. If you have already joined, skip setup.
+Expand **GuildLoom** under **AddOns** to see all seven modules. Open `/guildloom plugins` for the [plugin manager](docs/PLUGINS.md). Existing members can skip setup.
 
 ## Start playing
 
@@ -112,7 +112,7 @@ Type `/loom Hello` or `/bund Hello` and press Enter to run the command. The nati
 
 | Command | Alias | Action |
 | --- | --- | --- |
-| `/guildloom plugins` | | Manage integrations for the current network |
+| `/guildloom plugins` | | Manage seven plugins for the current network |
 | `/guildloom loot` | `/guildloom beute` | Open raid history, statistics and RCLootCouncil |
 | `/guildloom bis` | `/guildloom tmb` | Inspect priorities, import lists and export awards |
 | `/loom` | `/bund` | Network chat |
@@ -130,7 +130,8 @@ Use `/guildloom` alone to toggle the roster. Add one of these subcommands after 
 | `settings` | Edit the local network name, chat label, contacts, sharing, HUD and style |
 | `privacy` | Configure sending and receiving by guild and category, then click **Save** |
 | `diagnose` | Pick a chat tab, check channel membership and roster age, or reconnect |
-| `suite` | Open the network hub with all twelve sections |
+| `suite` | Open the network hub with enabled sections |
+| `polls`, `management` | Open polls or guild management |
 | `rooms`, `map`, `events` | Open chat rooms, the zone list or the event planner |
 | `leaderboard` or `rangliste` | Open the network chess leaderboard |
 | `games`, `chess` or `schach` | Open Games for local tic-tac-toe and chess, or jump straight to the chess board |
@@ -225,7 +226,7 @@ When reporting a problem, include your GuildLoom version, WoW build, language, s
 
 ## Raid loot and plugins
 
-Open `/guildloom plugins` to manage **Loot** and **That's My BiS**. Both are optional. A compatible EllesmereUI installation also exposes these switches in its settings.
+Open `/guildloom plugins` to search or enable **Loot**, **That's My BiS**, **Polls**, **Guild management**, **Crafting**, **PvP assistance** and **Games**. A compatible EllesmereUI installation also exposes these switches in its settings.
 
 - Before the raid, use `/guildloom bis` → **Import lists** to preview a website CSV or Gargul Raw JSON. Apply it locally and check item tooltips.
 - Use `/guildloom loot` → **RCLootCouncil** to link an event, open native voting or import history. Install RCLootCouncil for Forever separately for voting and live awards. Keep its loot history enabled.
@@ -272,7 +273,7 @@ Treat local SavedVariables, backups and invitations as sensitive. Anyone who obt
 
 ## Development
 
-Only the addon folder is needed to play. For local checks, run `npm ci`, `npm run check` and `npm test`. The latter runs English and German suites and tests the offline key generator. For native Lua 5.1 use `lua5.1 tests/run.lua` and `lua5.1 tests/run-de.lua`. Both roster benchmarks use GL4 membership. Run `lua5.1 scripts/benchmark.lua` for changes in roster size and `lua5.1 scripts/closed-benchmark.lua` for multi-client and alt sessions. The [upgrade checks](docs/TEST-RESULTS.md#reproducing-the-gl4-upgrade-checks) exercise both host directions with earlier releases. Build the installable ZIP with PowerShell using `./scripts/package.ps1`.
+The release ZIP contains the full suite. For local checks, run `npm ci`, `npm run check` and `npm test`. The latter runs English and German suites and tests the offline key generator. For native Lua 5.1 use `lua5.1 tests/run.lua` and `lua5.1 tests/run-de.lua`. Both roster benchmarks use GL4 membership. Run `lua5.1 scripts/benchmark.lua` for changes in roster size and `lua5.1 scripts/closed-benchmark.lua` for multi-client and alt sessions. The [upgrade checks](docs/TEST-RESULTS.md#reproducing-the-gl4-upgrade-checks) exercise both host directions with earlier releases. Build the installable ZIP with PowerShell using `./scripts/package.ps1`.
 
 See the [requirements](docs/REQUIREMENTS.md), [implementation notes](docs/IMPLEMENTATION.md), [release workflow](docs/GIT-WORKFLOW.md), [test results](docs/TEST-RESULTS.md), [in-game checklist](docs/IN-GAME-TESTS.md) and [feature matrix](docs/FEATURE-MATRIX.md).
 

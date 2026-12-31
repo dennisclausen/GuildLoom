@@ -1,5 +1,7 @@
 # Raid loot and plugins
 
+Install all eight [suite folders](PLUGINS.md) together. RCLootCouncil remains an optional separate addon.
+
 Open **Plugins** in the network hub or type `/guildloom plugins`. **Loot** and **That's My BiS** start enabled for members. You can switch either off without deleting its data. Alts share settings and records on the same account, game environment, faction and network. Guests have no plugin access.
 
 Both Classic and Modern work on their own. With a compatible [EllesmereUI plugin API](https://github.com/EllesmereGaming/EllesmereUI/blob/v10.2.9/PLUGINS_API.md), its GuildLoom page offers the same switches. GuildLoom uses WoW addon messages and manual copy and paste. It needs no companion server. Keep website credentials in your browser.

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **GL-PLUGINS, GL-TOOLS, GL-UI** – Install all eight folders from one ZIP. Expand GuildLoom in WoW AddOns or search seven plugins in the Classic or Modern plugin manager.
+- **GL-SUITE, GL-COMMUNITY, GL-ACCESS, GL-PRIVACY** – Switch Games, Crafting, PvP assistance, Guild management and Polls independently. Keep network permissions, stored data, events and chat. Finish an active chess match before turning off Games.
+- **GL-BIS, GL-LOOT, GL-AUTO** – Manage Loot and That's My BiS independently. Keep partial BiS transfers and open imports when toggling unrelated features.
+
 ## 1.9.0 – 2026-12-31
 
 - **GL-PLUGINS, GL-UI, GL-SUITE** – Manage optional extensions per network in GuildLoom or compatible EllesmereUI settings. Open the new loot pages in Classic and Modern.

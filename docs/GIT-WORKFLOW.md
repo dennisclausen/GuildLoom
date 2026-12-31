@@ -6,7 +6,7 @@ GuildLoom uses Semantic Versioning and Conventional Commits. The release path is
 
 Version 1.0.0 defines the compatibility surface as documented commands and aliases, the main binding, saved profile upgrades and access to GL4 networks. Use 1.0.1 for compatible fixes and 1.1.0 for compatible new features. Removing a public command, invalidating valid memberships or requiring an incompatible migration needs a major release, migration notes, `!` and a `BREAKING CHANGE:` footer. Internal Lua modules and visual layout may change.
 
-The TOC, Core, package metadata, lockfile and changelog must agree. Change the protocol and SavedVariables versions only when their formats require it. A change to a display label alone does not require either.
+All eight TOCs, Core, package metadata, lockfile and changelog must agree. Change the protocol and SavedVariables versions only when their formats require it. A change to a display label alone does not require either.
 
 ## Development and review
 
@@ -33,7 +33,7 @@ Tests: tests/ui.lua, tests/locale.lua
 
 | ID | Behavior | Relevant checks |
 | --- | --- | --- |
-| GL-PLUGINS | Module isolation, network lifecycle and optional EllesmereUI settings | `tests/plugins.lua`, `tests/loot-ui.lua` |
+| GL-PLUGINS | Module isolation, network lifecycle and optional EllesmereUI settings | `tests/plugins.lua`, `tests/plugins-ui.lua`, `tests/plugin-navigation.lua`, `tests/games-plugin.lua`, `tests/services-plugins.lua`, `tests/loot-ui.lua` |
 | GL-LOOT | Native RCLootCouncil, raid history, voting columns and officer snapshots | `tests/loot-council.lua`, `tests/loot-sync.lua` |
 | GL-BIS | Local wishlist import, tooltips and assignment export | `tests/bis.lua`, `tests/loot-ui.lua` |
 | GL-OFFI | New officer logins, local preference, preview and compatible partner sync | `tests/officer-sync.lua`, `tests/transport.lua`, `tests/ui.lua`, `scripts/verify-release.mjs` |
@@ -53,6 +53,6 @@ Use `git log --all --oneline --grep='Refs:.*GL-UI'` to trace a requirement. A do
 ## Checks and publication
 
 - Run `npm ci`, `npm run check` and `npm test`. CI checks Lua 5.1 syntax, the manifest, versions, localization, both offline suites, two roster benchmarks, the offline key generator and packaging.
-- Build with `./scripts/package.ps1`. Inspect the ZIP for exactly one installable `GuildLoom/` directory, the correct manifest, bindings and offline generator. Exclude developer tools, credentials and private data.
+- Build with `./scripts/package.ps1`. Inspect the ZIP for `GuildLoom/` and seven sibling `GuildLoom_*` plugin directories, the correct manifest, bindings and offline generator. Exclude developer tools, credentials and private data.
 - Tag the verified merge commit on `main` with an annotated tag such as `v1.0.0`. Publish one asset named `GuildLoom-1.0.0.zip`. Link the PR, commit, completed checks and tag in the public release. Verify the download against the local archive.
 - State pending live checks prominently. The [in-game checklist](IN-GAME-TESTS.md) covers multiple guilds, late joins, mixed locales, login and reload, permissions, roster age, instances, chat restrictions, both styles, minimap placement and key bindings. Mock clients cannot establish live behavior.
