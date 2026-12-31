@@ -119,7 +119,7 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
         -- and load order come from its manifest, including pre-1.2 clients.
         for line in io.lines(e.fixtureRoot.."GuildLoom.toc") do
             local module=line:match("^([%w_]+)%.lua%s*$")
-            if module and module~="Bootstrap" and module~="Welcome" and module~="Emoji" and not module:match("UI$") then
+            if module and module~="Bootstrap" and module~="Welcome" and module~="Emoji" and module~="EventPicker" and not module:match("UI$") then
                 loadIn(module,e,ns)
             end
         end
@@ -129,7 +129,7 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
         end
     end
     if fullUI then
-        for _,module in ipairs({"UI","EmojiUI","SuiteUI","NetworkUI","MasterKeyUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
+        for _,module in ipairs({"UI","EmojiUI","SuiteUI","EventPicker","NetworkUI","MasterKeyUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
     else
         ns.UI={Create=function() end,Toggle=function() c.main=true end,Refresh=function() end}
         ns.AccessUI={Open=function() c.prompt=true end,Refresh=function() end}

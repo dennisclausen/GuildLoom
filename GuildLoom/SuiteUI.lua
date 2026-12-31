@@ -109,12 +109,104 @@ local definitions={
     ledger={fields={L["Amount (+/- gold or g/s/c)"],L["Reason"],L["Reference (optional)"]},hint=L["Local ledger only. No bank balance or gold transfers. Guild ranks 0 and 1 can post entries. To correct an entry, post a reversal."]},
     map={fields={},hint=L["Zones come from recent reports. Only available maps can open. Exact positions and layers are unknown."]},
     games={fields={},hint=""},notice={fields={L["Notice"]},hint=L["Share notices with the network. You can edit and delete your own posts."]},
-    events={fields={L["Title"],"UTC: YYYY-MM-DD HH:MM",L["Meeting point"],L["My role (Tank/Healer/DPS/Flex)"],L["Public RSVP note"],L["Character to invite"]},hint=L["UTC events appear in date order. Sharing settings apply to roles and RSVPs. Click to invite."]},
+    events={fields={L["Title"],L["Pull (UTC)"],L["Meeting point"],L["My role (Tank/Healer/DPS/Flex)"],L["Public RSVP note"],L["Character to invite"]},hint=L["Set times in UTC. Invites are sent only when you click."]},
     craft={fields={L["Profession"],L["Offer / request"]},hint=L["Offers and requests are visible to the network. Use WoW chat to contact players."]},
     groups={fields={L["Activity / dungeon / raid"],L["Role (Tank/Healer/DPS/Flex)"],L["Open spots (1–40)"],L["Expires in minutes (1–1440)"],L["Public note"]},hint=L["Listings expire automatically. Sending or accepting a request does not send a group invite."]},
     requests={fields={L["Public reply"]},hint=L["The listing owner confirms requests. Once confirmed, click to send an invite. No one joins automatically."]},
     polls={fields={L["Question"],L["2–8 options separated by semicolons"],L["Duration in minutes"],L["My choice (number)"]},hint=L["One public vote per character. You can change your vote. Multiple characters can belong to one person."]},
 }
+local function inviteText(pull,lead)
+    local stamp=ns.Community.ParseUTC(pull)
+    if stamp then return ns.Community.FormatUTC(stamp-(lead or ns.Community.DEFAULT_INVITE_MINUTES)*60) end
+end
+
+function S:UpdateEventPreview()
+    if self.tab~="events" or self.changingTab then return end
+    local field=self.controls[2]
+    local pull=field.edit:GetText()
+    local invite=inviteText(pull,self.eventLead)
+    local caption=L["Pull (UTC)"]
+    if invite and not self.singleTime then
+        local time=invite:sub(1,10)==ns.Trim(pull):sub(1,10) and invite:sub(12) or invite
+        caption=caption.."  ·  "..string.format(L["Invite %s"],time)
+    elseif ns.Trim(pull)=="" then
+        caption=caption.."  ·  "..string.format(L["Invite %d min before pull"],self.eventLead or ns.Community.DEFAULT_INVITE_MINUTES)
+    end
+    field.title:SetText(caption)
+end
+
+local function eventControls(parent)
+    local f=S.window
+    f.calendar=button(parent,L["Calendar"],100,0,-57,function()
+        if S.tab~="events" or not S:AllowedTab() then return end
+        local edit=S.controls[2].edit
+        ns.EventPicker:Open(edit:GetText(),S.eventLead,function(pull,lead)
+            S.eventLead,S.singleTime=lead,nil
+            edit:SetText(pull)
+            S:UpdateEventPreview()
+        end)
+    end,"tab")
+    f.places={}
+    for i,option in ipairs({{L["Instance"],L["Instance"]},{"OG","Orgrimmar"},{"UC",L["Undercity"]}}) do
+        local value=option[2]
+        f.places[i]=button(parent,option[1],65,0,-99,function()
+            if S.tab=="events" and S:AllowedTab() then
+                S.controls[3].edit:ClearFocus()
+                S.controls[3].edit:SetText(value)
+            end
+        end)
+    end
+    S.controls[2].edit:SetScript("OnTextChanged",function(_,user)
+        if user and S.tab=="events" then S.singleTime=nil end
+        S:UpdateEventPreview()
+    end)
+end
+
+-- Keep all scheduling controls in the first three rows of the existing form.
+function S:LayoutEventFields()
+    local f=self.window
+    local shown=self.tab=="events"
+    local width=f.formChild:GetWidth()
+    local classic=ns.db.style=="classic"
+    local function arrange(b,x,y,w)
+        b:SetShown(shown)
+        if not shown then return end
+        b:ClearAllPoints();b:SetPoint("TOPLEFT",x,-y);b:SetSize(w,24)
+        b.label:SetWidth(w-4); b.label:SetFont(palette().font,classic and 11 or 12,"")
+    end
+    local calendar=classic and 86 or 110
+    self.controls[2].bg:SetWidth(shown and width-calendar-5 or width)
+    arrange(f.calendar,width-calendar,57,calendar)
+    if shown then W.skin(f.calendar,"tab",true) end
+    local city,instance=classic and 32 or 40,classic and 64 or 80
+    local first=width-2*city-instance-8
+    self.controls[3].bg:SetWidth(shown and first-5 or width)
+    arrange(f.places[1],first,99,instance)
+    arrange(f.places[2],width-2*city-4,99,city)
+    arrange(f.places[3],width-city,99,city)
+    self:UpdateEventPreview()
+end
+
+function S:SaveEvent(selected)
+    local v=self:Values()
+    local pull=ns.Trim(v[2])
+    local stamp=ns.Community.ParseUTC(pull)
+    local invite=not self.singleTime and inviteText(pull,self.eventLead) or nil
+    local saved=self:Action(function()
+        if not stamp and (self.eventLead or pull:match("^%d%d%d%d%-")) then
+            return nil,L["Use the calendar or enter a valid UTC date."]
+        end
+        if selected then return ns.Features:UpdateEvent(selected.id,v[1],pull,v[3],invite) end
+        if stamp then return ns.Features:AddRaidEvent(v[1],pull,v[3],180,invite) end
+        return ns.Features:AddEvent(v[1],pull,v[3])
+    end,selected and L["Entry updated."] or L["Event saved. Sharing follows the settings shown."])
+    if saved then
+        self.selected.events,self.editingEvent=saved.id,saved.id
+        self.window.search:SetText("")
+        self:Refresh()
+    end
+end
+
 function S:Values()
     local values={}; for i,control in ipairs(self.controls) do values[i]=control.edit:GetText() or "" end; return values
 end
@@ -125,12 +217,22 @@ function S:LoadFields(record)
     if self.tab=="groups" then fields={fields[2],fields[3],fields[4],tostring(math.max(1,math.ceil((tonumber(fields[5])-(GetServerTime and GetServerTime() or 0))/60))),fields[6]} end
     if self.tab=="requests" then fields={""} end
     if self.tab=="polls" then local options={};for i=3,#fields do options[#options+1]=fields[i] end;fields={fields[1],table.concat(options,"; "),"30",""} end
-    if self.tab=="events" then fields={fields[1],fields[2],fields[3],"","",""} end
+    if self.tab=="events" then
+        local pull,invite=ns.Community.EventTimes(record)
+        self.eventLead=invite and (ns.Community.ParseUTC(pull)-ns.Community.ParseUTC(invite))/60 or nil
+        self.singleTime=pull and not invite
+        self.editingEvent=own(record) and record.id or nil
+        fields={fields[1],pull or fields[2],fields[3],"","",""}
+        self.window.formScroll:SetVerticalScroll(0)
+    end
     for i,control in ipairs(self.controls) do control.edit:SetText(fields[i] or "") end
 end
 function S:ShowTab(id)
     if not byID[id] then id="office" end
     self.changingTab=true
+    if ns.EventPicker then ns.EventPicker:Close() end
+    self.eventLead,self.singleTime,self.editingEvent=nil,nil,nil
+    if id=="events" then self.selected.events=false end
     if self.copy then self.copy:Hide() end
     self.tab=id; self.offset=0; self.window.search:SetText("")
     local definition=definitions[id]; local _,guild=ns.Features:Self()
@@ -144,6 +246,7 @@ function S:ShowTab(id)
     self.window.formChild:SetHeight(math.max(ns.db.style=="modern" and 42 or 130,#definition.fields*42));self.window.formScroll:SetVerticalScroll(0)
     self.window.formScroll:SetShown(#definition.fields>0);self.window.sharing:SetShown(#definition.fields>0)
     self.changingTab=nil
+    self:LayoutEventFields()
     self.window.hint:SetText(definition.hint); self:Message(""); self:Refresh()
 end
 function S:GetItems()
@@ -232,6 +335,8 @@ function S:RefreshDetails()
     if detailKey~=self.detailKey then f.detailScroll:SetVerticalScroll(0); self.detailKey=detailKey end
     for _,b in ipairs(f.gameCells) do b:Hide() end
     if not self:AllowedTab() then
+        if ns.EventPicker then ns.EventPicker:Close() end
+        self.eventLead,self.singleTime,self.editingEvent=nil,nil,nil
         f.detailTitle:SetText(L["Access restricted"]);f.detailText:SetText(L["You need active network access and permission to use this section."])
         f.sharing:SetText(L["Permission required to share"]);f.formScroll:Hide()
         for _,control in ipairs(self.controls) do control.edit:SetText("") end
@@ -297,8 +402,14 @@ function S:RefreshDetails()
         add(L["New game"],function() S:Action(function() return ns.Activities:NewGame() end,L["Started a new local game."]) end)
         add(L["Copy game results"],function() S:ShowCopy(L["Tic-tac-toe – self-reported results"],ns.Features:ExportCSV("GAME")) end)
     elseif self.tab=="notice" then add(L["Post notice"],function() S:Action(function() return ns.Features:PostNotice(values()[1]) end,L["Notice saved. Sharing follows the settings shown."]) end)
-    elseif self.tab=="events" then add(L["Create event"],function() local v=values(); S:Action(function() return ns.Features:AddEvent(v[1],v[2],v[3]) end,L["Event saved. Sharing follows the settings shown."]) end)
-        add(L["Schedule raid (UTC)"],function() local v=values();S:Action(function() return ns.Features:AddRaidEvent(v[1],v[2],v[3],180) end,L["Raid scheduled in UTC for 180 minutes."]) end)
+    elseif self.tab=="events" then
+        if self.editingEvent then
+            add(L["Save changes"],function() S:SaveEvent(selected) end,
+                selected and selected.id==self.editingEvent and own(selected) or false)
+        else
+            add(L["Create event"],function() S:SaveEvent() end)
+        end
+        add(L["New event"],function() S:ShowTab("events");S.controls[1].edit:SetFocus() end)
         if selected then
             local attendance=ns.Features:EventRoster(selected.id);local lines={}
             for _,r in ipairs(attendance.players) do lines[#lines+1]=r.owner.." · "..(attendanceStates[r.fields[2]] or r.fields[2]).." · "..r.fields[3]..(r.fields[4]~="" and " · "..r.fields[4] or "") end
@@ -338,16 +449,21 @@ function S:RefreshDetails()
     elseif self.tab=="craft" then add(L["Post offer"],function() local v=values(); S:Action(function() return ns.Features:OfferCraft(v[1],v[2]) end,L["Crafting listing saved. Sharing follows the settings shown."]) end)
         add(L["Recipes & scan"],function() if ns.NetworkUI then ns.NetworkUI:Toggle("craft") end end)
     end
-    local editable=self.tab=="office" or self.tab=="notice" or self.tab=="events" or self.tab=="craft"
+    local editable=self.tab=="office" or self.tab=="notice" or self.tab=="craft"
     if editable then
         add(L["Save changes"],function()
             if not selected then return end local fields={}; local v=values(); for i=1,#definitions[S.tab].fields do fields[i]=v[i] end
             S:Action(function()
-                if S.tab=="events" then return ns.Features:UpdateEvent(selected.id,v[1],v[2],v[3]) end
                 return ns.Features:Update(selected.id,fields)
             end,L["Entry updated."])
         end,own(selected) or false)
-        add(L["Delete my entry"],function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,L["Your entry was deleted."]) end end,own(selected) or false)
+    end
+    if editable or self.tab=="events" then
+        add(L["Delete my entry"],function()
+            if selected and S:Action(function() return ns.Features:Delete(selected.id) end,L["Your entry was deleted."]) and S.tab=="events" then
+                S:ShowTab("events");S:Message(L["Your entry was deleted."])
+            end
+        end,own(selected) or false)
     end
     if selected and selected.kind and #actions<6 and self.tab~="games" then
         add(L["Copy details"],function()
@@ -493,6 +609,7 @@ function S:Refresh()
     f.status:SetTextColor(unpack(theme.muted))
     local fields=#definitions[self.tab].fields
     if reflow or self.lastTab~=self.tab then
+        self:LayoutEventFields()
         f.formScroll:SetHeight(modern and math.max(1,math.min(fields,3))*42 or 136)
         f.formChild:SetHeight(math.max(modern and 42 or 130,fields*42))
         local bar=f.formScroll.ScrollBar
@@ -531,6 +648,9 @@ function S:Refresh()
             row.title:SetTextColor(unpack(modern and selected and theme.accent or theme.text))
             if self.tab=="rooms" then row.title:SetText(display(item.label)); row.meta:SetText(display(item.description))
             elseif self.tab=="map" then row.title:SetText(display(item.zone)); row.meta:SetText(string.format(L["Players reported in this zone: %d"],item.count))
+            elseif self.tab=="events" then
+                row.title:SetText(single(item.fields[1]))
+                row.meta:SetText(single(ns.Community.EventSummary(item)))
             else row.title:SetText(display(rowTitle(item))); row.meta:SetText(single(item.owner).." · "..single(item.guild).." · "..source(item.source)) end
             row.meta:SetTextColor(unpack(palette().muted))
         end
@@ -589,6 +709,7 @@ function S:Create()
     f.formScroll=CreateFrame("ScrollFrame",nil,f.right,"UIPanelScrollFrameTemplate");f.formScroll:SetPoint("TOPLEFT",14,-190);f.formScroll:SetSize(258,136)
     f.formChild=CreateFrame("Frame",nil,f.formScroll);f.formChild:SetSize(254,252);f.formScroll:SetScrollChild(f.formChild)
     self.controls={}; for i=1,6 do self.controls[i]=field(f.formChild,i) end
+    eventControls(f.formChild)
     f.actions={}; for i=1,12 do local b=button(f.right,"",134,14,-336,function(self) if self.callback then self.callback() end end); b:Hide(); f.actions[i]=b end
     f.hint=label(f.right,10,14,-456,274,true); f.hint:SetHeight(25)
     f.gameCells={}; for i=1,9 do local cell=i

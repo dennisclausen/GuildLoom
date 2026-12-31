@@ -352,6 +352,7 @@ end
 -- Switch entire views, keeping only the existing frames as return targets.
 -- Never reopen a view from OnHide (Escape, UIParent hiding or loss of access).
 function UI:DismissPopups()
+    if ns.EventPicker then ns.EventPicker:Close() end
     if self.hover then self.hover:Hide() end
     if self.playerMenu then self.playerMenu:Hide() end
     if self.personalEditor then self.personalEditor:Hide() end
@@ -374,7 +375,8 @@ function UI:DialogOpen()
     local keys=ns.MasterKeyUI and ns.MasterKeyUI.dialog
     local invite=ns.AccessUI and ns.AccessUI.copy
     local export=ns.SuiteUI and ns.SuiteUI.copy
-    return keys and keys:IsShown() or invite and invite:IsShown() or export and export:IsShown()
+    local picker=ns.EventPicker and ns.EventPicker.dialog
+    return picker and picker:IsShown() or keys and keys:IsShown() or invite and invite:IsShown() or export and export:IsShown()
 end
 
 function UI:AddBackButton(frame,classicX,parent)

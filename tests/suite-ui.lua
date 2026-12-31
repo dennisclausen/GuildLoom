@@ -81,7 +81,7 @@ load("Locale"); load("Core");load("Model");assert(ns:Initialize())
 local peer=dofile("tests/access-fixture.lua")(ns,{role="admin"})
 load("Features");load("Community");assert(ns.Features:Start())
 ns.Transport={OpenChat=function(_,text) chatOpened=text;return true end,Status=function() return "Verbunden" end}
-load("Activities");load("UI");load("SuiteUI")
+load("Activities");load("UI");load("SuiteUI");load("EventPicker")
 ns.Services={Status=function() return "2 Gilden · Datenaustausch aktiv" end,Publish=function() end}
 local F,A,S=ns.Features,ns.Activities,ns.SuiteUI
 S:Create()
@@ -191,7 +191,7 @@ for _,style in ipairs({"modern","classic"}) do
     local beforeInvite=partyInvited;action(ns.L["Confirm"])
     check(F:RequestState(request.id)=="accepted" and partyInvited==beforeInvite,style.." confirmation must not automatically invite")
     action(ns.L["Invite to group"]);check(partyInvited==applicant,style.." confirmed request requires a separate native invite click")
-    S:ShowTab("events");value(1,"Raid "..style);value(2,"2027-01-01 20:00 UTC");value(3,"Orgrimmar");action(ns.L["Schedule raid (UTC)"])
+    S:ShowTab("events");value(1,"Raid "..style);value(2,"2027-01-01 20:00 UTC");value(3,"Orgrimmar");action(ns.L["Create event"])
     local event
     for _,r in ipairs(F:Events()) do if r.fields[1]=="Raid "..style then event=r end end
     check(event and #event.fields==5,style.." raid form creates an explicit UTC schedule")

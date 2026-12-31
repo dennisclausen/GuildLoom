@@ -11,7 +11,15 @@ local function id(s,empty) return txt(s,64,empty) and (s=="" and empty or s:matc
 local labels={pending=L["open"],accepted=L["confirmed"],declined=L["declined"],withdrawn=L["withdrawn"],expired=L["expired"],yes=L["Going"],no=L["Not going"],maybe=L["Maybe"]}
 function C.Validate(r)
     local f=r.fields
-    if r.kind=="EVENT" then return #f==5 and txt(f[1],256) and txt(f[2],256) and txt(f[3],256,true) and num(f[4],1,4102444800) and num(f[5],1,1440) end
+    if r.kind=="EVENT" then
+        if #f~=5 or not txt(f[1],256) or not txt(f[2],256) or not txt(f[3],256,true)
+            or not num(f[4],1,4102444800) or not num(f[5],1,1440) then return false end
+        if f[2]:match("^Invite ") then
+            local _,invite=C.EventTimes(r)
+            return invite~=nil
+        end
+        return true
+    end
     if r.kind=="GROUP" then return (f[1]=="looking" or f[1]=="need") and txt(f[2],128) and txt(f[3],64,true) and num(f[4],1,40) and num(f[5],r.created+1,r.created+86400) and txt(f[6],256,true) end
     if r.kind=="REQUEST" then return id(f[1]) and (f[2]=="pending" or f[2]=="accepted" or f[2]=="declined" or f[2]=="withdrawn") and txt(f[3],64,true) and txt(f[4],256,true) and id(f[5],f[2]=="pending") and (f[2]~="pending" or f[5]=="") end
     if r.kind=="RSVP" then return id(f[1]) and (f[2]=="yes" or f[2]=="no" or f[2]=="maybe") and txt(f[3],64,true) and txt(f[4],256,true) end
@@ -182,22 +190,88 @@ end
 function F:RespondEvent(eventID,status,role,note)
     return upsert("RSVP",{eventID,status,ns.Trim(role),ns.Trim(note)},function(r) return r.fields[1]==eventID end)
 end
+C.DEFAULT_INVITE_MINUTES=15
+-- UTC arithmetic is independent of the client's time zone and DST. Avoid
+-- os.time and date conversions that rely on a signed 32-bit timestamp.
+local function leap(year) return year%4==0 and (year%100~=0 or year%400==0) end
+local monthDays={31,28,31,30,31,30,31,31,30,31,30,31}
+local yearStart={[1970]=0.0}
+for y=1970,2099 do yearStart[y+1]=yearStart[y]+(leap(y) and 366 or 365) end
+function C.DaysInMonth(year,month)
+    if month==2 and leap(year) then return 29 end
+    return monthDays[month]
+end
 function C.ParseUTC(value)
     local y,m,d,h,minute=ns.Trim(value):match("^(%d%d%d%d)%-(%d%d)%-(%d%d) (%d%d):(%d%d)%s*UTC$")
     if not y then y,m,d,h,minute=ns.Trim(value):match("^(%d%d%d%d)%-(%d%d)%-(%d%d) (%d%d):(%d%d)$") end
     y,m,d,h,minute=tonumber(y),tonumber(m),tonumber(d),tonumber(h),tonumber(minute)
     if not y or y<1970 or y>2099 or m<1 or m>12 or d<1 or h>23 or minute>59 then return nil end
-    local function leap(year) return year%4==0 and (year%100~=0 or year%400==0) end
-    local monthDays={31,leap(y) and 29 or 28,31,30,31,30,31,31,30,31,30,31}
-    if d>monthDays[m] then return nil end
-    local days=0.0;for year=1970,y-1 do days=days+(leap(year) and 366 or 365) end
-    for month=1,m-1 do days=days+monthDays[month] end
+    if d>C.DaysInMonth(y,m) then return nil end
+    local days=yearStart[y]
+    for month=1,m-1 do days=days+C.DaysInMonth(y,month) end
     return (days+d-1)*86400+h*3600+minute*60
 end
-function F:AddRaidEvent(title,utcText,place,minutes)
+function C.FormatUTC(stamp)
+    stamp=tonumber(stamp)
+    if not stamp or stamp~=stamp or stamp<0 or stamp>=4102444800 then return nil end
+    local days=math.floor(stamp/86400)
+    local y,upper=1970,2100
+    while upper-y>1 do
+        local mid=math.floor((upper+y)/2)
+        if days<yearStart[mid] then upper=mid else y=mid end
+    end
+    local m=1
+    days=days-yearStart[y]
+    while days>=C.DaysInMonth(y,m) do days=days-C.DaysInMonth(y,m);m=m+1 end
+    return string.format("%04d-%02d-%02d %02d:%02d",y,m,days+1,math.floor(stamp/3600)%24,math.floor(stamp/60)%60)
+end
+
+-- Keep the five GL4 fields. Older clients display the English schedule in
+-- field 2 and use the pull timestamp in field 4 for sorting and expiry.
+local function validInvite(pull,invite)
+    return invite and invite>=0 and pull-invite>=60 and pull-invite<=86400
+end
+function C.EventTimes(record)
+    local f=record and record.fields
+    if not f or not f[4] then return nil end
+    local stamp=tonumber(f[4])
+    local pull=C.FormatUTC(stamp)
+    if not pull then return nil end
+    local invite,shown=f[2]:match("^Invite (.-) · Pull (.-) UTC$")
+    if shown==pull and stamp%60==0 and #invite==16 and validInvite(stamp,C.ParseUTC(invite)) then
+        return pull,invite
+    end
+    return pull
+end
+function C.EventSummary(record)
+    local pull,invite=C.EventTimes(record)
+    if not invite then return record.fields[2] end
+    if invite:sub(1,10)==pull:sub(1,10) then
+        return string.format(L["%s · Invite %s · Pull %s UTC"],pull:sub(1,10),invite:sub(12),pull:sub(12))
+    end
+    return string.format(L["Invite %s · Pull %s UTC"],invite,pull)
+end
+local function schedule(stamp,inviteUTC,event)
+    local invite
+    if inviteUTC~=nil then
+        invite=C.ParseUTC(inviteUTC)
+    elseif event and event.fields[4] then
+        local _,previous=C.EventTimes(event)
+        if not previous then return C.FormatUTC(stamp).." UTC" end
+        invite=stamp-(tonumber(event.fields[4])-C.ParseUTC(previous))
+    else
+        invite=stamp-C.DEFAULT_INVITE_MINUTES*60
+    end
+    if not validInvite(stamp,invite) then
+        return nil,L["Choose an invite time between 1 minute and 24 hours before the pull."]
+    end
+    return "Invite "..C.FormatUTC(invite).." · Pull "..C.FormatUTC(stamp).." UTC"
+end
+function F:AddRaidEvent(title,utcText,place,minutes,inviteUTC)
     local stamp,duration=C.ParseUTC(utcText),tonumber(minutes or 180)
     if not stamp or stamp<=now() or not duration or duration~=math.floor(duration) or duration<1 or duration>1440 then return nil,L["Enter a future raid time in YYYY-MM-DD HH:MM UTC format and a duration of 1–1440 minutes."] end
-    local shown=ns.Trim(utcText):gsub("%s*UTC$","").." UTC"
+    local shown,err=schedule(stamp,inviteUTC)
+    if not shown then return nil,err end
     return self:Create("EVENT",{ns.Trim(title),shown,ns.Trim(place),whole(stamp),whole(duration)})
 end
 function F:Events(search,includePast)
@@ -212,16 +286,22 @@ function F:Events(search,includePast)
     end)
     return rows
 end
-function F:UpdateEvent(eventID,title,whenText,place)
+function F:UpdateEvent(eventID,title,whenText,place,inviteUTC)
     local event=self:Find(eventID)
     if not event or event.kind~="EVENT" or event.deleted then return nil,L["Event not found."] end
+    if whenText==event.fields[2] and inviteUTC==nil then
+        local fields=event.fields
+        fields[1],fields[3]=ns.Trim(title),ns.Trim(place)
+        return self:Update(eventID,fields)
+    end
     local stamp=C.ParseUTC(whenText)
     if stamp then
         if stamp<=now() and whole(stamp)~=event.fields[4] then return nil,L["New event times must be in the future."] end
-        local shown=ns.Trim(whenText):gsub("%s*UTC$","").." UTC"
+        local shown,err=schedule(stamp,inviteUTC,event)
+        if not shown then return nil,err end
         return self:Update(eventID,{ns.Trim(title),shown,ns.Trim(place),whole(stamp),event.fields[5] or "180"})
     end
-    if event.fields[4] then return nil,L["Use YYYY-MM-DD HH:MM UTC to edit this event."] end
+    if event.fields[4] or inviteUTC~=nil then return nil,L["Use YYYY-MM-DD HH:MM UTC to edit this event."] end
     return self:Update(eventID,{ns.Trim(title),ns.Trim(whenText),ns.Trim(place)})
 end
 function F:EventRoster(eventID)

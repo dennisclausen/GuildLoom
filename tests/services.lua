@@ -434,15 +434,25 @@ do
     w:Link(a,b);w:Start()
     local f,g=a.ns.Features,b.ns.Features
     local group=assert(f:PostGroup("need","Stratholme","Heiler",1,30,"Test"))
-    local raid=assert(f:AddEvent("Raid","2027-01-03 20:00","Tor"))
+    local raid=assert(f:AddRaidEvent("Raid","2027-01-03 20:00","Tor",120,"2027-01-03 19:37"))
     local poll=assert(f:CreatePoll("Wann?",{"Heute","Morgen"},30))
     w:Advance(30)
     check(g:Find(group.id) and g:Find(poll.id) and g:Find(raid.id),"community kinds reach another guild")
+    local p,i=b.ns.Community.EventTimes(g:Find(raid.id))
+    check(p=="2027-01-03 20:00" and i=="2027-01-03 19:37","custom invite survives service exchange")
+    check(b.ns.Community.EventSummary(g:Find(raid.id))==string.format(b.ns.L["%s · Invite %s · Pull %s UTC"],
+        "2027-01-03","19:37","20:00"),"same-day dates are shown once in the recipient's locale")
     local req=assert(g:RequestGroup(group.id,"Heiler","bereit"))
     local vote=assert(g:CastVote(poll.id,2))
     local response=assert(g:RespondEvent(raid.id,"yes","Heiler",""))
     w:Advance(30)
     check(f:Find(req.id) and f:Find(vote.id) and f:Find(response.id),"community replies travel back")
+    assert(f:UpdateEvent(raid.id,"Raid","2027-01-04 00:10","UC"))
+    w:Advance(20)
+    local edited=g:Find(raid.id)
+    p,i=b.ns.Community.EventTimes(edited)
+    check(p=="2027-01-04 00:10" and i=="2027-01-03 23:47" and edited.fields[3]=="UC" and edited.fields[5]=="120"
+        and g:EventRoster(raid.id).yes==1,"cross-midnight edit keeps RSVP, gap, meeting point and duration on recipient")
     assert(f:RespondGroup(req.id,true,"OK"));w:Advance(20)
     check(g:RequestState(req.id)=="accepted","group confirmation reaches the applicant")
 end

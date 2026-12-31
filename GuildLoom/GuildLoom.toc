@@ -29,6 +29,7 @@ Network.lua
 UI.lua
 EmojiUI.lua
 SuiteUI.lua
+EventPicker.lua
 NetworkUI.lua
 MasterKeyUI.lua
 AccessUI.lua
