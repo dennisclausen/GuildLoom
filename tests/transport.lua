@@ -314,6 +314,24 @@ do
     w:Advance(2)
     check(sentTo(w,a,stale)==2,"explicit reconnect can retry a contact when the roster is unavailable")
 end
+do
+    local w=worldNew(true)
+    local list={row("Me"),row("Friend")}
+    local a=w:Add("Me","stories",list)
+    local b=w:Add("Friend","stories",list)
+    w:Start();w:Advance(10)
+    check(a.ns.Access:Peer(b.full),"native roster has a verified guildmate")
+    b.active=false
+    list[2].online=false
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    local before=#w.sent
+    w:Advance(12)
+    check(not a.ns.Access:Peer(b.full) and sentTo(w,a,b.full,before)==0,"native logout overrides a stale channel row")
+    list[2].online=true
+    a.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
+    w:Advance(6)
+    check(sentTo(w,a,b.full,before)>0,"native online status immediately allows rediscovery")
+end
 
 -- The longest allowed zone field must round-trip when the complete frame fits.
 do

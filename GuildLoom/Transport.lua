@@ -171,7 +171,7 @@ function T:ScanRoster()
                 status = status == 1 and "AFK" or status == 2 and "DND" or "ONLINE",
                 officer = ns.OfficerAlerts and plain(rank) and plain(index) and ns.OfficerAlerts:IsOfficer(rank,index) or false,
             }
-        else
+        elseif online==false then
             local full=normalize(name)
             if full then offline[full:lower()]=true end
         end
@@ -190,6 +190,9 @@ function T:ScanRoster()
     end
     local ok,previous,current=ns.Model:Replace(guild,rows,player,stamp,"local")
     if not ok then return false end
+    for key in pairs(self.offlineGuild or {}) do
+        if current.byName[key] then self:PeerArrived(key) end
+    end
     self.offlineGuild=offline
     -- A complete native roster can also report a logout during a lost
     -- channel notification. Drop the route before sending another batch.
