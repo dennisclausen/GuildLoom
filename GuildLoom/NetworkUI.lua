@@ -64,9 +64,9 @@ local function privacy()
     p.receiveLabel:SetJustifyH("CENTER")
     p.options,p.rows={},{}
     for i,item in ipairs(ns.Categories) do
-        local y=36+(i-1)*31
+        local y=36+(i-1)*28
         local row=CreateFrame("Frame",nil,p)
-        row:SetPoint("TOPLEFT",22,-y); row:SetSize(713,30)
+        row:SetPoint("TOPLEFT",22,-y); row:SetSize(713,27)
         note(row,item[2],10,6,440)
         p.rows[i]=row
         p.options[item[1]]={}

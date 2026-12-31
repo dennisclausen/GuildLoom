@@ -163,6 +163,8 @@ S:ShowTab("games");action(ns.L["New game"]);check(S.window.gameCells[1]:IsShown(
 S.window.gameCells[1].scripts.OnClick(S.window.gameCells[1]);check(A:GameState().board[1]=="X" and not S.window.gameCells[1]:IsEnabled(),"game click mutates real game and disables occupied square")
 check(S.window.detailOwner:GetText():find(ns.L["local"],1,true),"game locality is explicit")
 ns.db.style="classic";S:Refresh();check(S.window.backdrop.edgeFile=="Interface\\Tooltips\\UI-Tooltip-Border","classic theme applied to suite")
+check(S.window.title:GetText()==ns.L["Network hub"] and S.window.status:GetText():find(ns.db.label,1,true),
+    "classic title leaves room for loot actions and displays the network on the second line")
 S:ShowCopy("Test","one\ntwo");local marked=false
 for _,o in ipairs(objects) do if o.label and o.label:GetText()==ns.L["Select all"] then o.scripts.OnClick(o);marked=S.copy.edit.highlighted end end
 check(marked and S.copy.edit.focused,"copy dialog supports select all")

@@ -1,0 +1,169 @@
+-- Local loot belongs to the current network. History keys come from RCLC,
+-- never from a display name. Shared snapshots are kept separately.
+local _,ns=...
+local L,A=ns.L,ns.Access
+local M={}
+ns.Loot=M
+function M:Can(action)
+    if not ns.Plugins:Active() then return false end
+    if action=="publish" then return A:Can("invite") end
+    if action=="import" then return true end
+    return ns.LootCouncil.enabled and (action=="award" or action=="voting" or action=="council")
+end
+function M:Changed()
+    self.previous,self.history=nil,nil
+    if ns.BiS and ns.BiS.enabled then ns.BiS:Invalidate() end
+    local v=ns.LootUI
+    if v and v.window and v.window:IsShown() then ns:DataChanged() end
+end
+function M:Events()
+    local rows={}
+    if not self:Can("import") or not A:Can("events") then return rows end
+    for _,event in ipairs(ns.Features:Events("",true)) do
+        local f=event.fields
+        rows[#rows+1]={id=event.id,title=f[1],date=ns.Community.EventTimes(event) or f[2]}
+    end
+    return rows
+end
+function M:SelectedEvent()
+    local db=ns.LootCouncil.db
+    if not db or not db.event or not self:Can("import") then return end
+    local event=ns.Features:Find(db.event)
+    if event and event.kind=="EVENT" and not event.deleted and ns.Features:Visible(event) then return event.id end
+end
+function M:EventWindow()
+    local id=self:SelectedEvent()
+    if not id then return end
+    local f=ns.Features:Find(id).fields
+    local pull=tonumber(f[4])
+    -- Legacy events only have a free-form date.
+    if not pull then return nil,nil,id end
+    return pull-3600,pull+(tonumber(f[5]) or 180)*60+3600,id
+end
+function M:SelectEvent(id)
+    local db=ns.LootCouncil.db
+    if not db or not self:Can("import") then return nil,L["Access restricted"] end
+    if id then
+        local event=ns.Features:Find(id)
+        if not event or event.kind~="EVENT" or event.deleted or not ns.Features:Visible(event) then
+            return nil,L["Event not found."]
+        end
+    end
+    db.event=id
+    return true,id and L["Raid linked."] or L["Raid unlinked."]
+end
+local function valid(r)
+    if type(r)~="table" or (r.item~=nil and type(r.item)~="string")
+        or (r.response~=nil and type(r.response)~="string") then return false end
+    return type(r.id)=="string" and #r.id<=30 and r.id:match("^%d+%-%d+$")
+        and type(r.name)=="string" and ns:CanonicalName(r.name)==r.name and type(r.itemID)=="number"
+        and r.itemID>=1 and r.itemID<=100000000 and r.itemID%1==0 and type(r.time)=="number"
+        and r.time==tonumber(r.id:match("^%d+")) and r.time>0 and r.time<=GetServerTime()+300
+end
+local function newer(a,b)
+    if a.time~=b.time then return a.time>b.time end
+    return a.id>b.id
+end
+local function historyStore()
+    local db=ns.LootCouncil.db
+    if not db then return end
+    if type(db.awards)~="table" then db.awards={} end
+    return db.awards
+end
+function M:Record(row,source)
+    if not self:Can(source) or (source~="import" and source~="award") then return nil,"denied" end
+    if not valid(row) then return nil,"invalid" end
+    local awards=historyStore()
+    if not awards then return nil,"denied" end
+    if awards[row.id] then return nil,"duplicate" end
+    local first,last,eventID=self:EventWindow()
+    if first and (row.time<first or row.time>last) then
+        if source=="import" then return nil,"outside" end
+        eventID=nil
+    end
+    local count,oldest=0,nil
+    for id,entry in pairs(awards) do
+        if type(entry)~="table" or type(entry.time)~="number" or id~=entry.id then awards[id]=nil
+        else
+            count=count+1
+            if not oldest or newer(oldest,entry) then oldest=entry end
+        end
+    end
+    if count>=1000 then
+        if not newer(row,oldest) then return nil,"old" end
+        awards[oldest.id]=nil
+    end
+    local copy=ns.Copy(row)
+    copy.issuer,copy.event,copy.shared=A.name,eventID,false
+    awards[row.id]=copy
+    self.previous,self.history=nil,nil
+    if source=="award" then self:Changed() end
+    return true
+end
+function M:LocalHistory()
+    local list={}
+    if self:Can("import") then
+        for _,entry in pairs(historyStore() or {}) do
+            if valid(entry) then list[#list+1]=entry end
+        end
+        table.sort(list,newer)
+    end
+    return list
+end
+function M:History()
+    if not self:Can("voting") then return {} end
+    if self.history then return self.history end
+    local result=self:LocalHistory()
+    local seen={}
+    for _,row in ipairs(result) do seen[row.id]=true end
+    for _,row in ipairs(ns.LootSync:Rows("history")) do
+        if not seen[row.id] and valid(row) then
+            result[#result+1]=row;seen[row.id]=true
+        end
+    end
+    table.sort(result,newer)
+    self.history=result
+    return result
+end
+function M:Stats(rows)
+    local stats,order={},{}
+    for _,r in ipairs(rows or self:History()) do
+        local key=r.name:lower()
+        local player=stats[key]
+        if not player then
+            local known=A.account.known[key]
+            player={name=r.name,count=0,last=0,main=known and known.main or ns.Model:Main(r.name) or r.name}
+            stats[key]=player
+            order[#order+1]=player
+        end
+        player.last=math.max(player.last,r.time)
+        player.count=player.count+1
+    end
+    table.sort(order,function(x,y)
+        if x.count==y.count then return x.name<y.name end
+        return x.count>y.count
+    end)
+    return order
+end
+-- Columns render multiple times per candidate. Rebuild only on data changes.
+function M:Previous(name,itemID)
+    if not self:Can("voting") then return "" end
+    if not self.previous then
+        self.previous={}
+        for _,r in ipairs(self:History()) do
+            local key=r.name:lower()
+            local row=self.previous[key] or {last=r.time}
+            self.previous[key]=row
+            row[r.itemID]=(row[r.itemID] or 0)+1
+        end
+    end
+    local person=self.previous[name:lower()]
+    if not person then return "–" end
+    local days=math.max(0,math.floor((GetServerTime()-person.last)/86400))
+    local age=days==0 and L["Today"] or string.format(L["%d d ago"],days)
+    return person[itemID] and (person[itemID].."× · "..age) or age
+end
+function M:SharedRows() return ns.LootSync:Rows("bis") end
+function M:Publish(kind) return ns.LootSync:Publish(kind,false) end
+function M:Withdraw(kind) return ns.LootSync:Publish(kind,true) end
+function M:Published(kind) return ns.LootSync:Published(kind) end

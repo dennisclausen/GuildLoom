@@ -124,12 +124,12 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
             end
         end
     else
-        for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","GuildJoin","ChatGuard","Emoji","ChatStyle","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Chess","ChessMatch","ChessStandings","Services","Network"}) do
+        for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","GuildJoin","ChatGuard","Emoji","ChatStyle","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Chess","ChessMatch","ChessStandings","Services","Network","Plugins","Loot","LootSync","LootCouncil","BiS"}) do
             if fullUI or module~="Emoji" then loadIn(module,e,ns) end
         end
     end
     if fullUI then
-        for _,module in ipairs({"UI","EmojiUI","SuiteUI","EventPicker","ChessUI","ChessStandingsUI","NetworkUI","MasterKeyUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
+        for _,module in ipairs({"UI","PluginUI","LootUI","EmojiUI","SuiteUI","EventPicker","ChessUI","ChessStandingsUI","NetworkUI","MasterKeyUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
     else
         ns.UI={Create=function() end,Toggle=function() c.main=true end,Refresh=function() end}
         ns.AccessUI={Open=function() c.prompt=true end,Refresh=function() end}

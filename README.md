@@ -3,9 +3,9 @@
 
 GuildLoom connects guilds in the same region, game mode and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default guild network, **G‘schichten aus dem Fernsehgarten**, includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 
-[Download GuildLoom 1.8.0](https://github.com/dennisclausen/guildloom/releases/download/v1.8.0/GuildLoom-1.8.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
+[Download GuildLoom 1.9.0](https://github.com/dennisclausen/guildloom/releases/download/v1.9.0/GuildLoom-1.9.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.8.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Enable automatic guild access, copy a reusable key and compare chess results across the network. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#guild-access-and-standings-on-180) is pending.
+**Version 1.9.0** targets WoW Forever 1.60.1, build 71619, interface 16001. [Manage raid loot](docs/LOOT.md) with optional RCLootCouncil and That's My BiS integrations. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#raid-loot-on-190) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
@@ -15,9 +15,9 @@ The roster and [welcome guide](docs/modern-guide.png) are offline previews with 
 
 ## Install or update
 
-1. Download **GuildLoom-1.8.0.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
+1. Download **GuildLoom-1.9.0.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
-3. **Updating from 0.4 through 1.7.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
+3. **Updating from 0.4 through 1.8.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up an invite-only network. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
 
 Two internal Lua modules have new filenames in 1.2.0. Replace the whole addon folder. Your network keeps its name, keys and members. If you have already joined, skip setup.
@@ -112,6 +112,9 @@ Type `/loom Hello` or `/bund Hello` and press Enter to run the command. The nati
 
 | Command | Alias | Action |
 | --- | --- | --- |
+| `/guildloom plugins` | | Manage integrations for the current network |
+| `/guildloom loot` | `/guildloom beute` | Open raid history, statistics and RCLootCouncil |
+| `/guildloom bis` | `/guildloom tmb` | Inspect priorities, import lists and export awards |
 | `/loom` | `/bund` | Network chat |
 | `/loomgroup` | `/bundgruppe` | Group finder chat |
 | `/loomtrade` | `/bundhandel` | Trade and profession chat, subject to access |
@@ -219,6 +222,16 @@ One authorized character per guild must be online and sharing for a complete ros
 | A newly unblocked alt cannot sign in | Sign in on the main while the issuer is online so the updated rule can arrive, then try the alt again. |
 
 When reporting a problem, include your GuildLoom version, WoW build, language, style, steps and the exact error with private details removed. Keep invitations, chat history and SavedVariables out of public reports.
+
+## Raid loot and plugins
+
+Open `/guildloom plugins` to manage **Loot** and **That's My BiS**. Both are optional. A compatible EllesmereUI installation also exposes these switches in its settings.
+
+- Before the raid, use `/guildloom bis` → **Import lists** to preview a website CSV or Gargul Raw JSON. Apply it locally and check item tooltips.
+- Use `/guildloom loot` → **RCLootCouncil** to link an event, open native voting or import history. Install RCLootCouncil for Forever separately for voting and live awards. Keep its loot history enabled.
+- After the raid, use **Export awards** and paste the CSV into That's My BiS. Review before submitting on the site. No companion service or website token is required.
+
+[Full walkthrough, screenshot and plugin API](docs/LOOT.md) · [Who can publish](docs/ACCESS.md#optional-raid-loot)
 
 ## Activities and sharing
 

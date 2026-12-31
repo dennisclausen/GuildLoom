@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Raid loot on 1.9.0
+
+- [ ] Open `/guildloom plugins` on a member, an alt and a guest. Toggle each module independently with and without EllesmereUI. Confirm controls and window navigation on both locales and themes at UI scale 0.64.
+- [ ] With RCLootCouncil for Forever and its history enabled, link a scheduled raid before awarding an item. Check the original council and voting permissions on the master looter, voter and ordinary client. Change colors and restore. Verify one live record, import again, then inspect history and the character profile.
+- [ ] Paste a test guild's own CSV and Gargul Raw exports. Check priority, off-spec, received items and tooltip text. Disable BiS and verify the corresponding voting column disappears. Export one linked raid, load it in the website preview and verify item IDs, UTC times, recipients, off-spec and duplicates without submitting production changes.
+- [ ] Use two listed guilds. Verify local-only imports, confirmed publication, reconnect, withdrawal and disabled routes. Check that a guest and a blocked player cannot retrieve either snapshot. Watch for taint, throttling or whisper errors under actual raid load.
+
 ## Guild access and standings on 1.8.0
 
 - [ ] Use test accounts, a disposable network and guild leadership approval. Check **Invite → Reusable guild key** in both languages and styles. Copy the complete invitation privately, log the issuer out, redeem on one character in each guild, and reject first use on a guildless alt. Keep actual credentials out of evidence.

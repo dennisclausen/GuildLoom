@@ -33,6 +33,9 @@ Tests: tests/ui.lua, tests/locale.lua
 
 | ID | Behavior | Relevant checks |
 | --- | --- | --- |
+| GL-PLUGINS | Module isolation, network lifecycle and optional EllesmereUI settings | `tests/plugins.lua`, `tests/loot-ui.lua` |
+| GL-LOOT | Native RCLootCouncil, raid history, voting columns and officer snapshots | `tests/loot-council.lua`, `tests/loot-sync.lua` |
+| GL-BIS | Local wishlist import, tooltips and assignment export | `tests/bis.lua`, `tests/loot-ui.lua` |
 | GL-OFFI | New officer logins, local preference, preview and compatible partner sync | `tests/officer-sync.lua`, `tests/transport.lua`, `tests/ui.lua`, `scripts/verify-release.mjs` |
 | GL-EMOJI | Chat rendering, drafts, picker and sprite order | `tests/emoji.lua`, `tests/emoji-ui.lua`, `tests/chatguard.lua`, `scripts/emoji-atlas.mjs --check` |
 | GL-WELCOME | First login, tour, preferences, join and create paths, replay and deferral | `tests/welcome.lua`, `tests/access.lua`, `tests/access-ui.lua` |

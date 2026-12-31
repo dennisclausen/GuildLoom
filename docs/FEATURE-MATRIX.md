@@ -1,5 +1,13 @@
 # GuildLoom feature matrix and acceptance checks
 
+## Version 1.9.0
+
+| Area | Offline evidence | Live check |
+| --- | --- | --- |
+| GL-PLUGINS, GL-UI, GL-SUITE | [Plugin lifecycle](../tests/plugins.lua), [hub](../tests/suite-ui.lua) and [loot windows](../tests/loot-ui.lua) | [EllesmereUI, both styles and missing addons](IN-GAME-TESTS.md#raid-loot-on-190) |
+| GL-LOOT, GL-COMMUNITY, GL-TOOLS | [Voting, history and raid filters](../tests/loot-council.lua) | [Native client with a raid](IN-GAME-TESTS.md#raid-loot-on-190) |
+| GL-BIS, GL-ACCESS, GL-AUTO, GL-PRIVACY | [Imports and exports](../tests/bis.lua), [officer publications](../tests/loot-sync.lua) | [CSV round trip and two-guild delivery](IN-GAME-TESTS.md#raid-loot-on-190) |
+
 ## Version 1.8.0
 
 | Area | Offline evidence | Live check |

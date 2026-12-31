@@ -1,5 +1,11 @@
 # GuildLoom requirements
 
+## Version 1.9.0
+
+- **GL-PLUGINS, GL-ACCESS, GL-SUITE, GL-UI** – Enable independent modules per network. Offer the same switches through the optional EllesmereUI API. Keep other modules available if a dependency is missing.
+- **GL-LOOT, GL-COMMUNITY, GL-TOOLS** – Use native RCLootCouncil permissions, capture eligible awards, connect raids and player profiles, and show earlier awards and wishlist ranks when voting.
+- **GL-BIS, GL-PRIVACY, GL-AUTO** – Preview local That's My BiS imports, export local RCLC awards by raid and share confirmed officer snapshots directly with permitted members. Keep notes and votes out of network messages and exports.
+
 ## Version 1.8.0
 
 - **GL-ACCESS, GL-WELCOME, GL-PRIVACY** – Let one reusable invitation admit members of all listed guilds while the issuer is offline. Allow a guild to designate one online network issuer through a public marker. Verify guild membership, protect private invitations, honor cancellation and respect a previous departure.

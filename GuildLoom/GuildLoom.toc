@@ -4,8 +4,9 @@
 ## Notes: Shared chat, online roster and hover HUD for guild networks.
 ## Notes-deDE: Gemeinsamer Gildenchat, Online-Übersicht und Hover-HUD für Gildenverbünde.
 ## Author: Dennis Clausen
-## Version: 1.8.0
+## Version: 1.9.0
 ## SavedVariables: GuildLoomDB, GuildLoomRecovery, GuildLoomData, GuildLoomPersonal, GuildLoomAccess
+## OptionalDeps: EllesmereUI, RCLootCouncil
 ## X-Category: Guild
 ## X-Target-Build: 71619
 
@@ -30,7 +31,14 @@ ChessMatch.lua
 ChessStandings.lua
 Services.lua
 Network.lua
+Plugins.lua
+Loot.lua
+LootSync.lua
+LootCouncil.lua
+BiS.lua
 UI.lua
+PluginUI.lua
+LootUI.lua
 EmojiUI.lua
 SuiteUI.lua
 EventPicker.lua

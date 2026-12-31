@@ -416,6 +416,7 @@ function UI:Present(frame)
         if frame==self.window then
             history={}
         elseif not returning and (current==self.window or current==self.settingsFallback or current==self.settings
+            or ns.PluginUI and current==ns.PluginUI.window
             or ns.SuiteUI and current==ns.SuiteUI.window or ns.NetworkUI and current==ns.NetworkUI.window) then
             history[#history+1]=current
         end
@@ -1382,6 +1383,11 @@ local function createProfile()
         f.selected,f.page=nil,1
         edit:SetText("");renderChoices()
     end)
+    if ns.Plugins then
+        f.loot=button(f,L["Loot"],76,148,-466,function()
+            if ns.LootCouncil and ns.LootCouncil.enabled then ns.LootUI:Open("history",ns.Access.name) end
+        end)
+    end
     f.cancel=button(f,L["Cancel"],118,232,-466,function() UI:Back(f) end)
     local function saveProfile()
         if f.network~=ns.db.network or not ns.Access:Active() then f:Hide();return end
@@ -1405,6 +1411,7 @@ local function createProfile()
         title:SetFont(p.heading,21,"")
         for _,c in ipairs({subtitle,hint,page}) do c:SetTextColor(unpack(p.muted)) end
         self:RefreshChess()
+        if self.loot then self.loot:SetShown(ns.LootCouncil and ns.LootCouncil.enabled or false) end
         for _,c in ipairs({main,sample,edit.caption,f.chess}) do c:SetTextColor(unpack(p.accent)) end
         edit:SetFont(p.font,13,"")
         skin(edit.container,"input");skin(f.save,"primary")
@@ -1425,6 +1432,7 @@ local function createProfile()
         move(f.preview,"TOPLEFT",f,22,-363+space)
         move(f.message,"TOPLEFT",f,22,-404+space)
         move(f.reset,"TOPLEFT",f,22,-466+space)
+        if f.loot then move(f.loot,"TOPLEFT",f,148,-466+space) end
         move(f.cancel,"TOPLEFT",f,232,-466+space)
         move(f.save,"TOPLEFT",f,358,-466+space)
         fit(f);f:Restyle()

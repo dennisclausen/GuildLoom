@@ -1,5 +1,13 @@
 # Invite-only guild networks since 0.4.0
 
+## Optional raid loot
+
+The [loot plugins](LOOT.md) keep local lists, awards and received copies in GuildLoomPersonal by environment, faction and network. Disabling a plugin retains its local data. Guests have no plugin storage access. Only install third-party plugins you trust. They run in WoW's shared Lua environment.
+
+Importing a list and recording an award do not publish them. A network officer or administrator must confirm each snapshot. A snapshot includes the entire eligible local category for this network, including other characters and potentially visiting raiders. It excludes votes, notes and response text. The GLML1 addon whispers use the current peer session, role and guild sharing checks. They do not provide end-to-end encryption or a central source of truth. Recipients can retain or copy anything they receive.
+
+Withdraw **before** disabling a route. Recipients need to connect with the publisher to receive a withdrawal. Changing the filters, clearing local lists or editing the original RCLootCouncil award does not update a published copy. Review the manual CSV export separately before sharing it with the website.
+
 ## Getting access
 
 New players can use the [welcome guide](../README.md#first-login) or open `/guildloom access` to create or join a guild network, issue invitations or manage members. GuildLoom uses English by default. German clients (`deDE`) automatically show the German interface. Both `/guildloom zugang` and `/guildloom access` open the same window.

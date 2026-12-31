@@ -676,6 +676,7 @@ function A:Confirm(sender)
             self:Queue(sender,{"F",self.account.id,"chess1"})
         end
         if ns.ChessStandings then ns.ChessStandings:OnConnect(p) end
+        if ns.LootSync then ns.LootSync:OnConnect(p) end
         self:SendRules(sender)
         self:Presence(sender)
         local profile=self.account.profile
@@ -773,10 +774,12 @@ local function applyRule(sender,kind,name,value,stamp)
     a.rules[id]={time=stamp,kind=kind,name=name,value=value,author=sender}
     if kind=="O" then
         a.officers[k]=value or nil
+        if ns.Loot then ns.Loot:Changed() end
         local p=A.online[k]
         if p and p.native and same(p.main,p.name) then p.role=value and "officer" or "member" end
     else
         a.blocked[k]=value or nil
+        if ns.Loot then ns.Loot:Changed() end
         local standings=ns.ChessStandingsUI
         if standings and standings.window and standings.window:IsShown() then standings:Refresh() end
         if value then
