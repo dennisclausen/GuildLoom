@@ -171,7 +171,7 @@ for _,style in ipairs({"modern","classic"}) do
     check(not state.calls.Join and V.status:GetText():find("GL4.",1,true) and not V.status:GetText():find(master,1,true)
         and V.panels.join.code:GetText()=="",style.." a pasted master is cleared and explained without echoing or redeeming it")
     V.panels.join.code:SetText(state.marker);click(V.panels.join.join)
-    check(not state.calls.Join and V.status:GetText():find("Join via guild",1,true) and V.panels.join.code:GetText()=="",
+    check(not state.calls.Join and V.status:GetText():find(ns.L["Join via guild"],1,true) and V.panels.join.code:GetText()=="",
         style.." the public marker points to the guild route and cannot act as a private invitation")
     V.panels.join.code:SetText("private");click(V.panels.join.guild)
     check(#state.calls.GuildRetry==1 and not state.calls.Join and V.panels.join.code:GetText()=="" and V.status:GetText()=="No guild marker.",
