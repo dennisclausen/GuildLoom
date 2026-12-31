@@ -416,6 +416,7 @@ function UI:Present(frame)
         if frame==self.window then
             history={}
         elseif not returning and (current==self.window or current==self.settingsFallback or current==self.settings
+            or ns.PluginUI and current==ns.PluginUI.window
             or ns.SuiteUI and current==ns.SuiteUI.window or ns.NetworkUI and current==ns.NetworkUI.window) then
             history[#history+1]=current
         end

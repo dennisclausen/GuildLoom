@@ -17,6 +17,7 @@ function ns:AccessChanged(active)
     if ns.ChatStyle then ns.ChatStyle:RefreshEditor() end
     if ns.Emoji then ns.Emoji:Close() end
     if ns.Model then ns.Model:Reset() end
+    if ns.Plugins and not active then ns.Plugins:Stop() end
     if not active then
         if ns.Transport.started then ns.Transport:Reconfigure() end
         if ns.Services then ns.Services:Reconfigure() end
@@ -32,6 +33,7 @@ function ns:AccessChanged(active)
     end
     -- Apply the first-run sharing choice before any transport or HUD starts.
     if ns.Welcome then ns.Welcome:OnActivation() end
+    if ns.Plugins then ns.Plugins:Start() end
     if live then
         if ns.Features then ns.Features:Reconfigure() end
         ns.Transport:Reconfigure()
@@ -57,6 +59,7 @@ local function start()
         return
     end
     started = true
+    if ns.Plugins then ns.Plugins:RegisterOptions() end
     if ns.Emoji then ns.Emoji:Start() end
     if ns.ChatStyle then ns.ChatStyle:Start() end
     if not ns.Access:Start() then
@@ -72,7 +75,13 @@ end
 frame:RegisterEvent("ADDON_LOADED")
 frame:SetScript("OnEvent",function(_,event,...)
     if event == "ADDON_LOADED" then
-        if (...) ~= ADDON then return end
+        if (...) ~= ADDON then
+            if started and ns.Plugins then
+                if (...)=="EllesmereUI" then ns.Plugins:RegisterOptions() end
+                ns.Plugins:Dispatch("OnAddonLoaded",...)
+            end
+            return
+        end
         initialized = ns:Initialize()
         if not initialized then return end
         -- Some client variants omit individual channel events. A missing
@@ -92,6 +101,7 @@ frame:SetScript("OnEvent",function(_,event,...)
         if started then
             if event=="UPDATE_CHAT_WINDOWS" and ns.ChatStyle then ns.ChatStyle:WatchFrames() end
             if event=="PLAYER_LOGOUT" then
+                if ns.Plugins then ns.Plugins:Stop() end
                 pendingSlash=nil
                 if ns.ChessMatch then ns.ChessMatch:Stop() end
                 if ns.AccessUI.ClearSecrets then ns.AccessUI:ClearSecrets() end
@@ -180,6 +190,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns.NetworkUI:Toggle(command=="options" and "privacy" or command)
     elseif command == "connect" then ns.Transport:Connect(); ns:Print(ns:Status())
     elseif command == "refresh" then ns.Transport:RequestRefresh(); ns:Print(ns:Status())
+    elseif ns.Plugins and command=="plugins" then ns.Plugins:Open()
     elseif command == "suite" then if ns.SuiteUI then ns.SuiteUI:Toggle() end
     elseif command == "rooms" then if ns.SuiteUI then ns.SuiteUI:Toggle("rooms") end
     elseif (command=="leaderboard" or command=="rangliste") and ns.ChessStandingsUI then ns.ChessStandingsUI:Open()
@@ -192,7 +203,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print(L["HUD position and size reset."])
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|suite|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
+        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|plugins|suite|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
     end
 end
 SLASH_GUILDLOOMGROUP1="/loomgroup"

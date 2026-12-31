@@ -4,6 +4,16 @@ local _, ns = ...
 local translations = {}
 if GetLocale and GetLocale() == "deDE" then
     translations = {
+        ["%s stopped. Enable the plugin again to retry."] = "%s wurde angehalten. Aktiviere das Plugin für einen neuen Versuch.",
+        ["Plugins"] = "Plugins",
+        ["Disabling a plugin keeps its saved data."] = "Gespeicherte Daten bleiben beim Deaktivieren erhalten.",
+        ["Manage optional GuildLoom features for this network."] = "Verwalte optionale Funktionen von GuildLoom für diesen Verbund.",
+        ["Stopped after an error"] = "Nach Fehler angehalten",
+        ["RCLootCouncil not loaded"] = "RCLootCouncil nicht geladen",
+        ["Enabled"] = "Aktiviert",
+        ["Disabled"] = "Deaktiviert",
+        ["Enable"] = "Aktivieren",
+        ["Disable"] = "Deaktivieren",
         ["Guild access changed. Check your guild and try again."] = "Der Gildenzugang hat sich geändert. Prüfe deine Gilde und versuche es erneut.",
         ["Waiting for WoW to load your guild. Keep this window open."] = "Warte auf die Gildendaten von WoW. Lass dieses Fenster geöffnet.",
         ["Reusable guild key"] = "Allgemeiner Gildenschlüssel",
@@ -151,7 +161,7 @@ if GetLocale and GetLocale() == "deDE" then
         [" · Roster sharing disabled"] = " · Rosteraustausch deaktiviert",
         [" · Sync paused by WoW"] = " · Synchronisation durch WoW pausiert",
         ["\"Type\",\"ID\",\"Author\",\"Guild\",\"Time\",\"Source\",\"Content\""] = "\"Typ\",\"ID\",\"Autor\",\"Gilde\",\"Zeit\",\"Quelle\",\"Inhalt\"",
-        ["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|suite|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"] = "/bund [Text] – Enter sendet. /guildloom [hilfe|show|profil|zugang|suite|rooms|emoji|events|games|chess|rangliste|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]",
+        ["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|plugins|suite|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"] = "/bund [Text] – Enter sendet. /guildloom [hilfe|show|profil|zugang|plugins|suite|rooms|emoji|events|games|chess|rangliste|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]",
         ["%d min left"] = "%d Min. verbleibend",
         ["%s · %d moves · local game"] = "%s · %d Züge · lokale Partie",
         ["%s · Visible recipes saved locally: %d"] = "%s · Lokal erfasste sichtbare Rezepte: %d",

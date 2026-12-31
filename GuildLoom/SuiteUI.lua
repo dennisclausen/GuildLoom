@@ -508,7 +508,7 @@ function S:Layout(theme,modern)
     end
     for frame,role in pairs(self.surfaces) do W.skin(frame,role,frame.focused) end
     f.title:SetFont(modern and theme.heading or theme.font,modern and 25 or 22,"")
-    place(f.title,modern and 20 or 18,modern and 9 or 18,modern and 655 or 730)
+    place(f.title,modern and 20 or 18,modern and 9 or 18,f.plugins and 475 or (modern and 655 or 730))
     place(f.status,20,modern and 44 or 49,700)
     f.status:SetFont(theme.font,modern and 12 or 11,"")
     if modern then
@@ -604,6 +604,7 @@ function S:Refresh()
         self.appliedTheme,self.appliedScale,self.hudScale=theme,scale,ns.db.scale
         self:Layout(theme,modern)
     end
+    if f.plugins then f.plugins:SetShown(ns.Plugins:Active()) end
     f.title:SetText(modern and byID[self.tab].label or single(ns.db.label).." · "..L["Network hub"])
     f.title:SetTextColor(unpack(modern and theme.text or theme.accent))
     local status=ns.Services and ns.Services.Status and ns.Services:Status() or L["Starting sync"]
@@ -719,6 +720,9 @@ function S:Create()
         b:SetHeight(82); b.label:SetFont(palette().font,28,""); b:Hide(); f.gameCells[i]=b
     end
     f.message=label(c,12,20,-681,860,true); f.message:SetHeight(30)
+    if ns.Plugins then
+        f.plugins=button(c,L["Plugins"],110,625,-13,function() ns.Plugins:Open() end)
+    end
     f.sharingLink=button(c,L["Sharing"],90,740,-42,function() if ns.NetworkUI then ns.NetworkUI:Toggle("privacy") end end)
     f:RegisterEvent("UI_SCALE_CHANGED"); f:RegisterEvent("DISPLAY_SIZE_CHANGED"); f:SetScript("OnEvent",function() W.fit(f); S:Refresh() end)
     local elapsed=0
