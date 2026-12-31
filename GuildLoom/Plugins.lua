@@ -61,6 +61,7 @@ function P:Start()
     if type(personal.plugins)~="table" then personal.plugins={} end
     self.store,self.network,self.member=personal.plugins,ns.db.network,ns.Access.account.main
     for _,m in ipairs(self.list) do start(m) end
+    self:Dispatch("OnPluginsReady")
     if ns.LootSync then ns.LootSync:Start() end
 end
 function P:SetEnabled(id,enabled)
@@ -71,6 +72,7 @@ function P:SetEnabled(id,enabled)
     if enabled and not m.enabled then start(m)
     elseif not enabled then stop(m);m.failed=nil end
     if ns.LootSync then ns.LootSync:Start() end
+    self:Dispatch("OnPluginChanged",id)
     if ns.PluginUI then ns.PluginUI:Refresh() end
     return m.enabled==enabled
 end
