@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: GuildLoom - Guild management
+## Title-deDE: GuildLoom - Gildenverwaltung
+## Group: GuildLoom
+## Category: Guild
+## Category-deDE: Gilde
+## IconTexture: Interface\AddOns\GuildLoom\Media\GuildLoom.tga
+## Notes: Organize applications, decisions and the local guild ledger.
+## Notes-deDE: Bewerbungen, Entscheidungen und die lokale Gildenkasse verwalten.
+## Author: Dennis Clausen
+## Version: 1.9.0
+## Dependencies: GuildLoom
+## X-Target-Build: 71619
+## X-GuildLoom-Plugin: management
+
+Plugin.lua

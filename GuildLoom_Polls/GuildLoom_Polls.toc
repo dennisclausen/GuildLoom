@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: GuildLoom - Polls
+## Title-deDE: GuildLoom - Umfragen
+## Group: GuildLoom
+## Category: Guild
+## Category-deDE: Gilde
+## IconTexture: Interface\AddOns\GuildLoom\Media\GuildLoom.tga
+## Notes: Create network polls, cast votes and review results.
+## Notes-deDE: Umfragen im Verbund erstellen, abstimmen und Ergebnisse ansehen.
+## Author: Dennis Clausen
+## Version: 1.9.0
+## Dependencies: GuildLoom
+## X-Target-Build: 71619
+## X-GuildLoom-Plugin: polls
+
+Plugin.lua

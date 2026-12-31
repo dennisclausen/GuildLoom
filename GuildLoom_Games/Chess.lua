@@ -1,6 +1,9 @@
 -- Each game starts from New() and is reconstructed with legal coordinate
 -- moves. Uppercase pieces are white. board.side identifies the next player.
-local _,ns=...
+local addon=...
+if not GuildLoom_BundledPlugin then return end
+local ns=GuildLoom_BundledPlugin(addon)
+if not ns then return end
 local C={}
 ns.Chess=C
 

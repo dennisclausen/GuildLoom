@@ -3,7 +3,7 @@
 local versions={...}
 if #versions==0 then
     versions={"0.4.0","0.5.0","0.6.0","0.7.0","0.8.0","1.0.0","1.0.1","1.1.0",
-        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0","1.6.1","1.7.0","1.8.0"}
+        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0","1.6.1","1.7.0","1.8.0","1.9.0"}
 end
 
 -- Use the actual 1.6.1 formatter and service transport. Older players must
@@ -58,19 +58,29 @@ for _,v in ipairs(versions) do
         assert(old.ns:ApplyConfig(cfg))
         w:Advance(180)
         assert(#host.ns.Model:Rows()==2 and #partner.ns.Model:Rows()==2)
-        if v=="1.7.0" or v=="1.8.0" then
+        if v=="1.7.0" or v=="1.8.0" or v=="1.9.0" then
             assert(old.ns.Access:SetProfile("Mira",old.full))
             old.ns.Access.account.chess={elo=1216,wins=1,losses=0,draws=0}
+        end
+        if v=="1.9.0" then
+            local draft=assert(old.ns.BiS:Preview("type,name,item_id\nwishlist,QA Alt,19019"))
+            assert(old.ns.BiS:Apply(draft))
+            assert(old.ns.Plugins:SetEnabled("bis",false))
         end
         local profile=old:logout()
         w:Advance(2)
         local alt=login("QA Alt",nil,profile,nil,true,"deDE")
         assert(alt.ns.Access:Active() and alt.ns.Access:Role()=="twink" and alt.ns.db.style=="classic")
         assert(not alt.ns:Allows("stories","zone","send"))
-        if v=="1.7.0" or v=="1.8.0" then
+        if v=="1.7.0" or v=="1.8.0" or v=="1.9.0" then
             local board=alt.ns.ChessStandings:Rows()
             assert(#board==1 and board[1].mine and board[1].name==old.full and board[1].elo==1216)
             assert(alt.ns.Access:Profile()=="Mira")
+        end
+        if v=="1.9.0" then
+            assert(alt.ns.Plugins:IsInstalled("bis") and not alt.ns.Plugins:IsEnabled("bis"))
+            assert(alt.ns.Plugins:SetEnabled("bis",true) and #alt.ns.BiS:LocalRows()==1)
+            assert(alt.ns.Plugins:IsEnabled("games") and alt.ns.Plugins:IsEnabled("loot"))
         end
         local main=login(old.name,old.guild,alt:logout(),nil,true,"enUS")
         assert(main.ns.Access:Active() and main.ns.Access:Role()==(oldHost and "admin" or "officer"))

@@ -6,6 +6,10 @@ local V = { active="privacy", offset=0, controls={} }
 ns.NetworkUI=V
 local tabs={{"privacy",L["Sharing"]},{"diagnose",L["Chat & status"]},{"profile",L["Access"]},
     {"craft",L["Recipes"]},{"pvp",L["PvP & map"]},{"stats",L["Activity"]}}
+local function visible(id)
+    if id~="craft" and id~="pvp" then return true end
+    return not ns.Plugins or not ns.Plugins.IsEnabled or ns.Plugins:IsEnabled(id)
+end
 local function note(parent,value,x,y,width,size)
     local f=W.text(parent,size or 13,"TOPLEFT",x,-y,width)
     f:SetText(value)
@@ -324,14 +328,18 @@ function V:Layout()
         for _,row in ipairs(self.rows) do W.skin(row,"quiet") end
     end
     if changed or self.previousTab~=self.active then
-        for i,tab in ipairs(tabs) do
+        local slot=0
+        for _,tab in ipairs(tabs) do
             local id=tab[1]
             local b,selected=self.tabs[id],id==self.active
             if self.panels[id] then self.panels[id]:SetShown(selected) end
-            if modern then
-                W.rail(b,self.window,i,id,selected,ns.db.style)
-            else
-                b:ClearAllPoints(); b:SetPoint("TOPLEFT",22+(i-1)*122,-53)
+            local shown=visible(id)
+            b:SetShown(shown)
+            if shown then slot=slot+1 end
+            if shown and modern then
+                W.rail(b,self.window,slot,id,selected,ns.db.style)
+            elseif shown then
+                b:ClearAllPoints(); b:SetPoint("TOPLEFT",22+(slot-1)*122,-53)
                 b:SetSize(113,26); b.label:SetWidth(103)
                 b.label:SetTextColor(unpack(selected and theme.accent or theme.text))
             end
@@ -342,8 +350,18 @@ function V:Layout()
     self.caption:SetText(ns:SafeText(ns.db.label))
 end
 
+function V:OnPluginChanged(id)
+    if id~="craft" and id~="pvp" then return end
+    self.previousTab=nil
+    self:Refresh()
+end
 function V:Refresh(timer)
     if not self.window or not self.window:IsShown() then return end
+    if not visible(self.active) then
+        self.active,self.confirm,self.offset="privacy",nil,0
+        for _,row in ipairs(self.rows) do row.hovered=false;row.item=nil end
+        message(true,"")
+    end
     if timer and self.active~="diagnose" and self.active~="pvp" and self.active~="stats" then return end
     if self.configKey~=ns.db.network.."\031"..table.concat(ns.db.guilds,"\031") then
         self:LoadRules(); self.confirm=nil; self.offset=0
@@ -399,7 +417,7 @@ function V:Open(id)
     end
     if not self.window then self:Create() end
     if not self.window:IsShown() then self:LoadRules() end
-    self.active=self.panels[id] and id or "privacy"
+    self.active=self.panels[id] and visible(id) and id or "privacy"
     self.offset,self.confirm=0,nil
     for _,row in ipairs(self.rows) do row.hovered=nil end
     W.fit(self.window)

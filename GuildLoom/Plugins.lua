@@ -23,6 +23,7 @@ local function fault(m)
     ns:Print(string.format(L["%s stopped. Enable the plugin again to retry."],m.title))
 end
 local function start(m)
+    if m.installed==false then return end
     local settings=P.store[m.id]
     if type(settings)~="table" then settings={};P.store[m.id]=settings end
     if settings.enabled==false or (settings.enabled==nil and m.defaultEnabled==false) then return end
@@ -47,6 +48,23 @@ function P:Active()
     return self.store and ns.Access:Can("other") and self.network==ns.db.network
         and self.member==ns.Access.account.main or false
 end
+function P:IsInstalled(id)
+    local m=self.byID[id]
+    return m~=nil and m.installed~=false
+end
+function P:IsEnabled(id)
+    local m=self.byID[id]
+    return m~=nil and m.enabled==true and not not self:Active()
+end
+function P:Install(m)
+    if not m or self.byID[m.id]~=m or m.installed~=false then return end
+    m.installed=true
+    -- A load-on-demand manager can load a child after the main login event.
+    if self:Active() then
+        start(m)
+        self:Changed(m)
+    end
+end
 function P:Stop()
     if ns.LootUI and ns.LootUI.window then ns.LootUI:Close() end
     if ns.PluginUI and ns.PluginUI.window then ns.PluginUI.window:Hide() end
@@ -64,16 +82,34 @@ function P:Start()
     self:Dispatch("OnPluginsReady")
     if ns.LootSync then ns.LootSync:Start() end
 end
+function P:Changed(m)
+    local id=m.id
+    if id=="loot" or id=="bis" then
+        local v=ns.LootUI
+        if ns.LootSync and ns.LootSync.OnPluginChanged then ns.LootSync:OnPluginChanged(id) end
+        if v and v.window and v.window:IsShown() then v:Refresh() end
+    end
+    if ns.Network and ns.Network.OnPluginChanged then ns.Network:OnPluginChanged(id,m.enabled) end
+    if ns.Services and ns.Services.OnPluginChanged then ns.Services:OnPluginChanged(id,m.enabled) end
+    self:Dispatch("OnPluginChanged",id)
+    if ns.SuiteUI and ns.SuiteUI.OnPluginChanged then ns.SuiteUI:OnPluginChanged(id) end
+    if ns.NetworkUI and ns.NetworkUI.OnPluginChanged then ns.NetworkUI:OnPluginChanged(id) end
+    local profile=ns.UI and ns.UI.profile
+    if profile and profile:IsShown() and (id=="games" or id=="loot") then profile:Restyle() end
+    if ns.PluginUI then ns.PluginUI:Refresh() end
+end
 function P:SetEnabled(id,enabled)
     local m=self.byID[id]
     if not m or not self:Active() or type(enabled)~="boolean" then return false end
-    if ns.LootUI and ns.LootUI.window and ns.LootUI.window:IsShown() then ns.LootUI:Close() end
+    if not self:IsInstalled(id) then return false,L["Enable this plugin in WoW AddOns and reload the UI."] end
+    if m.enabled==enabled and not m.failed then return true end
+    if not enabled and m.enabled and m.CanDisable then
+        local ok,allowed,reason=call(m,"CanDisable")
+        if not ok or not allowed then return false,ok and reason or L["Action unavailable."] end
+    end
     self.store[id].enabled=enabled
-    if enabled and not m.enabled then start(m)
-    elseif not enabled then stop(m);m.failed=nil end
-    if ns.LootSync then ns.LootSync:Start() end
-    self:Dispatch("OnPluginChanged",id)
-    if ns.PluginUI then ns.PluginUI:Refresh() end
+    if enabled then start(m) else stop(m);m.failed=nil end
+    self:Changed(m)
     return m.enabled==enabled
 end
 function P:Dispatch(method,...)
@@ -106,9 +142,14 @@ function P:RegisterOptions()
                 if P:Active() then
                     for _,module in ipairs(P.list) do
                         local m=module
-                        _,height=w:Toggle(parent,m.title,y,function() return m.enabled end,
-                            function(v) P:SetEnabled(m.id,v==true) end)
-                        y=y-height
+                        if P:IsInstalled(m.id) then
+                            _,height=w:Toggle(parent,m.title,y,function() return m.enabled end,
+                                function(v)
+                                    local ok,err=P:SetEnabled(m.id,v==true)
+                                    if not ok and err then ns:Print(err) end
+                                end)
+                            y=y-height
+                        end
                     end
                 end
                 return math.abs(y)

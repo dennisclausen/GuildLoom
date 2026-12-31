@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: GuildLoom - Loot
+## Title-deDE: GuildLoom - Beute
+## Group: GuildLoom
+## Category: Guild
+## Category-deDE: Gilde
+## IconTexture: Interface\AddOns\GuildLoom\Media\GuildLoom.tga
+## Notes: Track raid loot and show wishlists and previous awards in RCLootCouncil.
+## Notes-deDE: Raidbeute erfassen und bisherige Vergaben im RCLootCouncil anzeigen.
+## Author: Dennis Clausen
+## Version: 1.9.0
+## Dependencies: GuildLoom
+## OptionalDeps: RCLootCouncil
+## X-Target-Build: 71619
+## X-GuildLoom-Plugin: loot
+
+LootCouncil.lua

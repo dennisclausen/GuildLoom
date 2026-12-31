@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: GuildLoom - Games
+## Title-deDE: GuildLoom - Spiele
+## Group: GuildLoom
+## Category: Guild
+## Category-deDE: Gilde
+## IconTexture: Interface\AddOns\GuildLoom\Media\GuildLoom.tga
+## Notes: Play chess or tic-tac-toe and follow network chess standings.
+## Notes-deDE: Schach oder Tic-Tac-Toe spielen und die Schachrangliste ansehen.
+## Author: Dennis Clausen
+## Version: 1.9.0
+## Dependencies: GuildLoom
+## X-Target-Build: 71619
+## X-GuildLoom-Plugin: games
+
+Chess.lua
+ChessMatch.lua
+ChessStandings.lua
+ChessUI.lua
+ChessStandingsUI.lua
+Plugin.lua

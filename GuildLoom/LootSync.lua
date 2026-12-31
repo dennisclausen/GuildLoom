@@ -180,6 +180,16 @@ function S:Reset()
     self.nextOffer,self.nextClean,self.nextSend=0,0,0
     ns.Loot.previous,ns.Loot.history=nil,nil
 end
+function S:OnPluginChanged(id)
+    if not self.running then self:Start();return end
+    local kind=id=="loot" and "history" or "bis"
+    for _,queue in ipairs({self.out,self.incoming}) do
+        for key,job in pairs(queue) do if job.kind==kind then queue[key]=nil end end
+    end
+    if not db("history") and not db("bis") then self:Reset();return end
+    ns.Loot:Changed()
+    if db(kind) then self:Announce(kind) end
+end
 function S:Start()
     self:Reset()
     if not db("history") and not db("bis") then return end

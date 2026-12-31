@@ -113,6 +113,21 @@ function A:Repair()
     return true,L["Checking the channel and connections again."]
 end
 
+local function available(kind)
+    if ns.Plugins and ns.Plugins.AllowsKind and not ns.Plugins:AllowsKind(kind) then return false end
+    return ns.Access:Can(ns:RecordCategory(kind))
+end
+function A:OnPluginChanged(id,enabled)
+    if enabled then return end
+    if id=="craft" then
+        -- Invalidate callbacks already scheduled by an open profession, even
+        -- if the player switches the module back on before the timer fires.
+        self.scanTicket=(self.scanTicket or 0)+1
+    elseif id=="pvp" then
+        self.points={}
+    end
+end
+
 -- Map points stay in memory and are never part of page sync or SavedVariables.
 local function position()
     if not C_Map or not C_Map.GetBestMapForUnit or not C_Map.GetPlayerMapPosition then return end
@@ -127,7 +142,7 @@ local function position()
     return id,math.floor(x*1000+.5),math.floor(y*1000+.5)
 end
 function A:SendPoint(help)
-    if not ns.Access:Can("pvp") then return nil,L["You do not have permission to request PvP help."] end
+    if not available("HELP") then return nil,L["You do not have permission to request PvP help."] end
     if not ns.db.shareRoster or not ns.Services or not ns.Services.started or not GetServerTime then return nil,L["Data sharing is off."] end
     if now()<(self.nextPoint or 0) then return nil,L["Please wait before sending another call for help."] end
     local owner,guild=ns.Features:Self()
@@ -147,7 +162,7 @@ function A:SendPoint(help)
     return true,L["Queued for two minutes. Delivery depends on your connection."]
 end
 function A:ReceivePoint(record,sender)
-    if not ns.Access:Can("pvp") or type(record)~="table" or type(record.fields)~="table" then return false end
+    if not available("HELP") or type(record)~="table" or type(record.fields)~="table" then return false end
     local me,home=ns.Features:Self()
     if same(record.owner,me) then
         if sender or not same(record.guild,home) then return false end
@@ -180,7 +195,7 @@ function A:ReceivePoint(record,sender)
 end
 function A:Points()
     local rows={}
-    if not ns.Access:Can("pvp") then return rows end
+    if not available("HELP") then return rows end
     local me,home=ns.Features:Self()
     for k,p in pairs(self.points) do
         if epoch()-p.time>=120 then self.points[k]=nil
@@ -194,7 +209,7 @@ function A:Points()
     return rows
 end
 function A:Waypoint(point)
-    if not ns.Access:Can("pvp") then return nil,L["You do not have permission to request PvP help."] end
+    if not available("HELP") then return nil,L["You do not have permission to request PvP help."] end
     local visible=false;for _,p in ipairs(self:Points()) do if p==point then visible=true end end
     if not visible then return nil,L["This source can no longer share map pins."] end
     if not point or self.points[point.owner:lower()]~=point or epoch()-point.time>=120 then return nil,L["This map pin has expired."] end
@@ -246,7 +261,7 @@ local function scan(craft)
     return profession,list
 end
 function A:Scan(craft)
-    if not ns.Access:Can("craft") then return nil,L["You do not have permission to share professions."] end
+    if not available("CRAFT") then return nil,L["You do not have permission to share professions."] end
     local ok,profession,recipes=pcall(scan,craft)
     if not ok or not profession then return nil,L["Open your profession window and show the recipes."] end
     self.recipes[profession]=recipes
@@ -256,7 +271,7 @@ function A:Scan(craft)
 end
 local prefix=ns.RECIPE_PREFIX
 function A:PublishRecipes(profession)
-    if not ns.Access:Can("craft") then return nil,L["You do not have permission to share professions."] end
+    if not available("CRAFT") then return nil,L["You do not have permission to share professions."] end
     local recipes=self.recipes[profession]
     if not recipes or #recipes==0 then return nil,L["Open your profession window first."] end
     local groups={}
@@ -300,7 +315,7 @@ function A:PublishRecipes(profession)
 end
 function A:RecipeRows(query)
     local hits={}
-    if not ns.Access:Can("craft") then return hits end
+    if not available("CRAFT") then return hits end
     query=ns.Trim(query):lower()
     for profession,names in pairs(self.recipes) do
         for _,name in ipairs(names) do
@@ -356,6 +371,7 @@ function A:OnEvent(event,unit)
         or event=="CHANNEL_ROSTER_UPDATE" or event=="CHANNEL_COUNT_UPDATE" then
         self:AttachChat()
     elseif event:find("^TRADE_SKILL_") or event:find("^CRAFT_") then
+        if not available("CRAFT") then return end
         self.scanTicket=(self.scanTicket or 0)+1
         if event:find("CLOSE$") then return end
         local ticket=self.scanTicket

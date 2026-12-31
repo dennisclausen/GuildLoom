@@ -51,6 +51,26 @@ foreach ($line in $toc) {
         }
     }
 }
+# Each bundled plugin has its own load boundary in the native AddOns list.
+# Only files explicitly declared in the corresponding TOC enter the ZIP.
+$files = @($files | ForEach-Object { "GuildLoom/$_" })
+$children = @('BiS','Crafting','Games','Loot','Management','Polls','PvP')
+foreach ($child in $children) {
+    $folder = "GuildLoom_$child"
+    $manifest = "$folder/$folder.toc"
+    $lines = Get-Content -LiteralPath (Join-Path $projectRoot $manifest)
+    foreach ($metadata in @("## Version: $addonVersion",'## Dependencies: GuildLoom','## Group: GuildLoom','## Interface: 16001','## Category: Guild')) {
+        if ($lines -cnotcontains $metadata) { throw "Missing $metadata in $manifest" }
+    }
+    $files += $manifest
+    $scripts = @($lines | Where-Object { $_ -and -not $_.StartsWith('#') })
+    if ($scripts.Count -eq 0) { throw "Empty plugin manifest $manifest" }
+    foreach ($scriptName in $scripts) {
+        $path = "$folder/$scriptName"
+        if ($scriptName -cnotmatch '^[a-zA-Z0-9_]+\.lua$' -or $path -in $files) { throw "Unexpected module path $path" }
+        $files += $path
+    }
+}
 $outputRoot = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
     [System.IO.Path]::GetFullPath($OutputDirectory)
 } else {
@@ -66,24 +86,24 @@ try {
     $zip = [System.IO.Compression.ZipFile]::Open($temporary, 'Create')
     try {
         foreach ($file in $files) {
-            $path = Join-Path $addonRoot $file
-            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $path, "GuildLoom/$file") | Out-Null
+            $path = Join-Path $projectRoot $file
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $path, $file) | Out-Null
         }
     } finally { $zip.Dispose() }
     $zip = [System.IO.Compression.ZipFile]::OpenRead($temporary)
     try {
         if ($zip.Entries.Count -ne $files.Count) { throw 'Unexpected ZIP contents.' }
         foreach ($file in $files) {
-            $stream = $zip.GetEntry("GuildLoom/$file").Open()
+            $stream = $zip.GetEntry($file).Open()
             try { $actual = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash }
             finally { $stream.Dispose() }
-            if ($actual -ne (Get-FileHash -LiteralPath (Join-Path $addonRoot $file) -Algorithm SHA256).Hash) {
+            if ($actual -ne (Get-FileHash -LiteralPath (Join-Path $projectRoot $file) -Algorithm SHA256).Hash) {
                 throw "ZIP mismatch: $file"
             }
         }
     } finally { $zip.Dispose() }
     Move-Item -LiteralPath $temporary -Destination $archivePath -Force
-    Write-Verbose "Verified $($files.Count) files in one addon folder."
+    Write-Verbose "Verified $($files.Count) files in GuildLoom and $($children.Count) grouped plugins."
 } finally {
     if (Test-Path -LiteralPath $temporary -PathType Leaf) { Remove-Item -LiteralPath $temporary }
 }

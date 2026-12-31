@@ -1,0 +1,37 @@
+-- Declare all supplied modules even when WoW skips their companion folders.
+-- Each child installs its own callbacks before PLAYER_LOGIN.
+local _,ns=...
+local L,P=ns.L,ns.Plugins
+local folders={}
+local function declare(id,addon,order,category,title,description)
+    local m=P:Register(id,{addon=addon,order=order,category=category,title=title,description=description,installed=false})
+    folders[addon]=m
+    return m
+end
+ns.LootCouncil=declare("loot","GuildLoom_Loot",10,L["Raid loot"],L["Loot"],
+    L["Track raid loot and show wishlists and previous awards in RCLootCouncil."])
+ns.BiS=declare("bis","GuildLoom_BiS",20,L["Raid loot"],L["That's My BiS"],
+    L["Import wishlists, priorities and item notes. Export awarded loot for That's My BiS."])
+declare("polls","GuildLoom_Polls",30,L["Community"],L["Polls"],
+    L["Create network polls, cast votes and review results."])
+declare("management","GuildLoom_Management",40,L["Community"],L["Guild management"],
+    L["Organize applications, decisions and the local guild ledger."])
+declare("craft","GuildLoom_Crafting",50,L["World"],L["Crafting"],
+    L["Scan professions, search recipes and share crafting offers."])
+declare("pvp","GuildLoom_PvP",60,L["World"],L["PvP assistance"],
+    L["Share temporary map pins, call for help and set waypoints."])
+declare("games","GuildLoom_Games",70,L["Games"],L["Games"],
+    L["Play chess or tic-tac-toe and follow network chess standings."])
+
+-- Only supplied dependencies use this bridge. Other addons keep using
+-- GuildLoom_RegisterPlugin and their own private addon tables.
+function GuildLoom_BundledPlugin(addon)
+    local module=folders[addon]
+    if module and not module.installed then return ns,module end
+end
+local kinds={GAME="games",CRAFT="craft",HELP="pvp",APPLICATION="management",
+    DECISION="management",LEDGER="management",POLL="polls",VOTE="polls"}
+function P:AllowsKind(kind)
+    local id=kinds[kind]
+    return not id or self:IsEnabled(id)
+end

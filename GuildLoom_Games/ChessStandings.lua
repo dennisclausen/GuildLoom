@@ -1,11 +1,17 @@
 -- Aggregate results only. The transport supplies the verified character,
 -- membership main and guild. A packet never gets to name the ranked player.
-local _,ns=...
+local addon=...
+if not GuildLoom_BundledPlugin then return end
+local ns=GuildLoom_BundledPlugin(addon)
+if not ns then return end
 local A=ns.Access
 local S={}
 ns.ChessStandings=S
 
 local MAX_PLAYERS=2000
+local function enabled()
+    return A:Can("other") and (not ns.ChessMatch or ns.ChessMatch:Enabled())
+end
 local function total(p)
     return p.wins+p.losses+p.draws
 end
@@ -17,7 +23,7 @@ local function valid(p)
         and count(p.losses,1e8) and count(p.draws,1e8) and total(p)>0
 end
 local function eligible(p,direction)
-    return p and A:Can("other") and A:PeerCan(p.name,"other")
+    return p and p.chess~=false and enabled() and A:PeerCan(p.name,"other")
         and p.main:lower()~=A.account.main:lower() and ns:Allows(p.home,"other",direction)
 end
 local function changed()
@@ -26,7 +32,7 @@ local function changed()
 end
 
 function S:OnResult()
-    if not A:Can("other") then return end
+    if not enabled() then return end
     for _,p in pairs(A.online) do
         if eligible(p,"send") then p.scorePending=true end
     end
@@ -80,7 +86,7 @@ local function add(rows,name,p,mine)
 end
 function S:Rows()
     local rows={}
-    if not A:Can("other") then return rows end
+    if not enabled() then return rows end
     local a=A.account
     if valid(a.chess) then add(rows,a.main,a.chess,true) end
     if type(a.chessStandings)=="table" and ns.db.shareRoster then

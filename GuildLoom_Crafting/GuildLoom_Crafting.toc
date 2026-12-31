@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: GuildLoom - Crafting
+## Title-deDE: GuildLoom - Handwerk
+## Group: GuildLoom
+## Category: Guild
+## Category-deDE: Gilde
+## IconTexture: Interface\AddOns\GuildLoom\Media\GuildLoom.tga
+## Notes: Scan professions, search recipes and share crafting offers.
+## Notes-deDE: Berufe einlesen, Rezepte suchen und Handwerksangebote teilen.
+## Author: Dennis Clausen
+## Version: 1.9.0
+## Dependencies: GuildLoom
+## X-Target-Build: 71619
+## X-GuildLoom-Plugin: craft
+
+Plugin.lua
