@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.10.0 – 2026-12-31
 
 - **GL-PLUGINS, GL-TOOLS, GL-UI** – Install all eight folders from one ZIP. Expand GuildLoom in WoW AddOns or search seven plugins in the Classic or Modern plugin manager.
 - **GL-SUITE, GL-COMMUNITY, GL-ACCESS, GL-PRIVACY** – Switch Games, Crafting, PvP assistance, Guild management and Polls independently. Keep network permissions, stored data, events and chat. Finish an active chess match before turning off Games.

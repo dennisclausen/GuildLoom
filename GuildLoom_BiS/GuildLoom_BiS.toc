@@ -8,7 +8,7 @@
 ## Notes: Import wishlists, priorities and item notes. Export awarded loot for That's My BiS.
 ## Notes-deDE: Wunschlisten und Prioritäten importieren und vergebene Beute exportieren.
 ## Author: Dennis Clausen
-## Version: 1.9.0
+## Version: 1.10.0
 ## Dependencies: GuildLoom
 ## X-Target-Build: 71619
 ## X-GuildLoom-Plugin: bis
