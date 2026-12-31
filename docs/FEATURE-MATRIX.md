@@ -1,5 +1,12 @@
 # GuildLoom feature matrix and acceptance checks
 
+## Version 1.7.0
+
+| Area | Offline evidence | Live check |
+| --- | --- | --- |
+| GL-COMMUNITY, GL-TOOLS, GL-UI | [Picker tests](../tests/event-picker.lua) cover both styles, dates, custom times and meeting presets. [Upgrade checks](../scripts/check-upgrade.lua) exercise older viewers. | [UTC scheduling and sign-ups](IN-GAME-TESTS.md#event-planning-and-chess-on-170) |
+| GL-ACCESS, GL-PRIVACY, GL-SUITE, GL-UI | [Chess rules](../tests/chess.lua) and [two-client matches](../tests/chess-match.lua) cover legal turns, clocks, reconnection limits and ratings. | [Chess in raid breaks](IN-GAME-TESTS.md#event-planning-and-chess-on-170) |
+
 ## Version 1.1.0
 
 | Area | Offline evidence | Live check |
@@ -81,14 +88,14 @@ GuildLoom was implemented independently. The [reference review](REFERENCE-REVIEW
 | Recruitment | Apply or use guild invite permissions to add a candidate to your guild. View, accept, decline or withdraw an application. Sending an invite takes a separate click and rechecks WoW permissions. | No automated JOIN whisper queue, mass outreach or recruiter handoff. Accepting an application never sends an invite automatically. WoW determines whether a player joins. | `tests/suite-ui.lua` covers forms, separate decisions and invitations, and permission checks. |
 | Finances | Guild ranks 0 and 1 can record income and expenses down to the copper. Review known entries and balances, correct mistakes with reversals and copy CSV data. | Remote ledgers display their source and remain read-only. No verified bank balance, trade or mail tracking, dues collection or gold transfers. | `tests/suite-ui.lua` covers amounts, invalid input and CSV. `tests/services.lua` covers stored revisions and provenance. |
 | Map | Group fresh reports by zone. View and copy names, guilds and levels. Open the world map and resolve known zones through the client’s map catalog. | No live pins, coordinates, layer data, leader markers or invented zone centers. Unresolved zones remain text. The map may stay on its current view. | `tests/suite-ui.lua` uses fresh roster data and a native map ID. Model and transport tests cover freshness. |
-| Games | Play local tic-tac-toe against a deterministic computer. Start a game, take valid turns, receive computer moves, finish, restart and view self-reported results. | The UI identifies the game as local. No multiplayer, invitations, tournaments, Farkle, lottery, spectators or gold betting. | `tests/suite-ui.lua` exercises the board and game state. Game rules and end states also need domain tests. |
+| Games | Play local tic-tac-toe or network chess with optional clocks. Inspect chess Elo in My profile. | No tournaments, spectators or stakes. | `tests/suite-ui.lua`, `tests/chess.lua` and `tests/chess-match.lua`. |
 
 ### Other workflows in 0.2
 
 | Area | Available workflow | Limits |
 | --- | --- | --- |
 | Notice board | Publish notices, edit and delete your own entries, inspect the source and author and copy details. | No privileged global announcements, sanctions or automatic raid warnings. |
-| Events | Publish a title, free-form time and meeting point. Edit or delete your own events. | No native calendar integration, RSVP, time-zone conversion or automatic reminders. |
+| Events | Pick UTC invite and pull times with an editable meeting point. Edit, sign up or invite manually. | No native calendar integration, local time conversion or automatic reminders. |
 | Crafting | Post professions, offers and requests. Manage your own listings. | No automatic recipe or skill scans, order acceptance, escrow, fees or payments. |
 | Network hub | Nine tabs with search, virtualized lists, details, forms, error messages and copyable exports. Both styles scale down on small screens. | Mock UI tests cannot verify native rendering. Controller and third-party chat addon compatibility remained unverified. |
 
@@ -107,7 +114,7 @@ GuildLoom was implemented independently. The [reference review](REFERENCE-REVIEW
 | Polls, moderation records, warnings and courts | Unavailable. |
 | Sightings, Wanted/Slayer, continuous searches and layer switching | The roster reports zones. It does not measure player positions. |
 | Portrait frames, nameplate badges, honors and profile effects | Original Classic and Modern UI without these extensions or reference assets. |
-| Multiplayer arena, duel tournaments, Farkle/Bones, lottery and spectators | Local tic-tac-toe only. |
+| Multiplayer arena, duel tournaments, Farkle/Bones, lottery and spectators | Local tic-tac-toe and head-to-head chess only. |
 | Discord verification, external web aggregator and private editor | Outside the project. GuildLoom has no hidden dependency on these services. |
 
 The review used the [Olympus README](https://github.com/dnl-gentile/olympus-addon/blob/d1b404ebe9b3af76591da80aa5f12e35426916f5/README.md), [ChatRooms](https://github.com/dnl-gentile/olympus-addon/blob/d1b404ebe9b3af76591da80aa5f12e35426916f5/Olympus/ChatRooms.lua), [Treasury](https://github.com/dnl-gentile/olympus-addon/blob/d1b404ebe9b3af76591da80aa5f12e35426916f5/Olympus/Treasury.lua) and [arena UI](https://github.com/dnl-gentile/olympus-addon/blob/d1b404ebe9b3af76591da80aa5f12e35426916f5/Olympus_Arena/PagesPlayer.lua) at the reviewed commit. GuildLoom excludes the reference artwork, named individuals and special community privileges.

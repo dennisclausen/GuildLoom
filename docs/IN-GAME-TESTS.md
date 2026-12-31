@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Event planning and chess on 1.7.0
+
+- [ ] On Forever 71619, pair two Horde members on EU PvP, one per guild. Use enUS Modern and deDE Classic, then swap. Check that the calendar fits at low UI scale and closing it restores the draft.
+- [ ] Schedule UBRS with a 00:05 UTC pull. Confirm the default invite at 23:50 on the previous day and test Instance, OG, UC and a custom place. Edit after a sign-up and verify both clients keep it. Check the manual invitation and a 1.6.1 viewer.
+- [ ] Open Games → Chess. Check correct board orientation, selection, promotion, resignation and rematch. Try untimed and 3, 5 and 10 minutes. Verify an invitation during combat leaves the game view undisturbed. Reopen after several turns and check the active clock.
+- [ ] Compare both results, then log in on a guildless alt to verify profile Elo. Disable game sharing for one guild, check that access ends and reconnect. Verify guests and pre-1.7.0 clients do not appear in the lobby.
+
 ## Access and upgrades on 1.6.1
 
 - [ ] Pair 1.6.1 with a 1.6.0 member in another guild. Confirm the roster, a zone change, a shared notice and a chat line in both directions. Repeat with the other client hosting.
