@@ -101,6 +101,8 @@ local function privacy()
     return p
 end
 function V:LoadRules()
+    -- A network change can restart plugins without an individual toggle.
+    self.previousTab=nil
     self.draft=ns.Copy(ns.db.sharing)
     self.index=math.min(self.index or 1,#ns.db.guilds)
     self.configKey=ns.db.network.."\031"..table.concat(ns.db.guilds,"\031")

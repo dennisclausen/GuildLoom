@@ -26,6 +26,12 @@ for _,style in ipairs({"modern","classic"}) do
     assert(P:SetEnabled("craft",false))
     check(V.active=="privacy" and not V.tabs.craft:IsShown() and not c.registered.TRADE_SKILL_SHOW
         and c.registered.CHAT_MSG_CHANNEL,"unsubscribe only profession events")
+    V.window:Hide()
+    -- Simulate a network restart while the same tab remains selected.
+    P.store.pvp.enabled=true
+    P:Start()
+    V:Open("privacy")
+    check(V.tabs.pvp:IsShown() and not V.tabs.craft:IsShown(),"redraw tabs after a plugin restart")
     ns.UI:OpenProfile()
     local profile=ns.UI.profile
     check(not profile.chess:IsShown() and profile.chess:GetText()=="","hide inactive game stats")
