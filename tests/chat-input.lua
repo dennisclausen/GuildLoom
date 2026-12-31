@@ -126,4 +126,56 @@ do
     local messages=reader.ns.Activities:History("all")
     check(#messages==1 and messages[1].text=="Hello" and messages[1].name==sender.full,"the other guild sees the confirmed network message once")
 end
+-- A network chat line always identifies the character who is playing. The
+-- profile's display name, access main and old fallback contact are not routes.
+do
+    local world,_,login=assert(loadfile("tests/access.lua"))("benchmark")
+    local env={region=3,pvp=true}
+    local function join(name,guild,account)
+        return login(name,guild,account,nil,false,"enUS","Horde",nil,env)
+    end
+    local reader=join("Mira North","stories")
+    local main=join("Roberto Blinko","ZDF Fernsehgarten")
+    local ns=reader.ns
+    assert(ns.Access:Create(ns.db.label,ns.db.guilds,ns.Crypto.SHA256("offline switch fixture")))
+    assert(main.ns.Access:Join(assert(ns.Access:Invite("member"))))
+    ns.db.contacts={main.full}
+    assert(main.ns.Access:SetProfile("Robert",main.full))
+    world:Advance(10)
+    check(ns.Access:Peer(main.full),"receiver knows the original character")
+    local saved=main:logout()
+    world:Advance(1)
+    local after=#world.sent
+    local alt=join("Hans Werneri",nil,saved)
+    world:Advance(12)
+    check(not ns.Access:Peer(main.full) and ns.Access:Peer(alt.full),"only the guildless alt is connected")
+    check(ns.Access:Profile(alt.full)=="Robert","the alt shares its saved name when connecting")
+    for i=1,3 do
+        reader:event("CHAT_MSG_CHANNEL","hello"..i,alt.full.."-Hidden",nil,nil,nil,nil,nil,7,reader.channel)
+        world:Advance(15)
+    end
+    local wrong,live=0,0
+    for i=after+1,#world.sent do
+        local m=world.sent[i]
+        if m.target==main.full or m.target=="Robert" then wrong=wrong+1 end
+        if m.target==alt.full then live=live+1 end
+    end
+    check(wrong==0 and live>0,"chat and background updates only reach the active character")
+    -- Simulate a lost logout announcement. A fresh handshake for the main
+    -- must retire the previous character even before its route times out.
+    local returned=alt:logout()
+    world.messages={}
+    check(ns.Access:Peer(alt.full),"the old endpoint survives a lost logout until another character authenticates")
+    local again=join(main.name,main.guild,returned)
+    world:Advance(12)
+    check(ns.Access:Peer(again.full) and not ns.Access:Peer(alt.full),"reconnecting on the main replaces the old alt")
+    after=#world.sent
+    reader:event("CHAT_MSG_CHANNEL","back",again.full,nil,nil,nil,nil,nil,7,reader.channel)
+    world:Advance(50)
+    local retired=0
+    for i=after+1,#world.sent do
+        if world.sent[i].target==alt.full then retired=retired+1 end
+    end
+    check(retired==0,"a previously connected alt does not receive later sync or discovery traffic")
+end
 print("Native slash editor: "..checks.." checks passed")

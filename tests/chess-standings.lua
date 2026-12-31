@@ -1,5 +1,5 @@
--- Three guilds on Forever. The third player watches both sides of a match
--- without ever receiving the moves or taking part in it.
+-- Three guilds on Forever. The third player follows the standings without
+-- receiving the moves or taking part in the games.
 local checks=0
 local function check(value,label) checks=checks+1;assert(value,label) end
 local world,_,login=assert(loadfile("tests/access.lua"))("benchmark")
@@ -99,7 +99,7 @@ pair(observer,1216,1184,0)
 pair(alt,1216,1184,0)
 local own=leaderboard(alt)
 check(own.rows[2].mine and own.rows[2].name:GetText()==member.full and own.summary:GetText():find("1184",1,true),
-    "Modern table highlights the account, not the public display main")
+    "Modern table identifies the active membership despite a custom display main")
 local x=alt.ns.ChessMatch
 assert(a:Challenge(alt.full,0));world:Advance(1)
 assert(x:Accept());world:Advance(1)
@@ -148,7 +148,18 @@ check(not leaked,"observer receives no private chess moves")
 -- Cached entries are still subject to the receiver's current sharing rules.
 observer.ns.db.sharing[member.guild:lower()]={receive={other=false}}
 check(#rows(observer)==1 and rows(observer)[1].name==host.full,"receive opt-out hides cached entries")
+local function deliver(from,data,distribution)
+    observer:event("CHAT_MSG_ADDON","GLA4","E|"..access.account.id.."|"..data,distribution or "WHISPER",from)
+end
+deliver(alt.full,"1216|2|1|1")
 observer.ns.db.sharing[member.guild:lower()]=nil
+check(rows(observer)[2].elo==1185,"no unseen updates stored during receive opt-out")
+local sent=published(alt,observer)
+alt.ns.ChessStandings:Queue(alt.ns.Access:Peer(observer.full))
+alt.ns.db.sharing[observer.guild:lower()]={send={other=false}}
+world:Advance(3)
+check(published(alt,observer)==sent,"queued publication respects a subsequent send opt-out")
+alt.ns.db.sharing[observer.guild:lower()]=nil
 local guest=client("Guest Player",nil)
 assert(guest.ns.Access:Join(assert(access:Invite("guest",guest.full,1,true,true))))
 world:Advance(15)
@@ -156,13 +167,11 @@ guest.ns.ChessStandingsUI:Open()
 check(guest.ns.Access:Can("roster") and #rows(guest)==0 and published(host,guest)==0 and published(alt,guest)==0
     and not (guest.ns.ChessStandingsUI.window and guest.ns.ChessStandingsUI.window:IsVisible()),
     "a roster-enabled guest receives no scores and cannot open the table")
-local function deliver(from,data,distribution)
-    observer:event("CHAT_MSG_ADDON","GLA4","E|"..access.account.id.."|"..data,distribution or "WHISPER",from)
-end
 deliver(guest.full,"1216|1|0|0")
 deliver("Unknown Player","1216|1|0|0")
-deliver(alt.full,"1216|2|1|0","GUILD")
-for _,bad in ipairs({"1184|0|1|0","1185|0|1|1","1200|1|1|1|Extra","1299|1|1|-1","0|0|0|0",
+deliver(alt.full,"1216|2|1|1","GUILD")
+observer:event("CHAT_MSG_ADDON","GLA4","E|other-network|1216|2|1|1","WHISPER",alt.full)
+for _,bad in ipairs({"1184|0|1|0","1185|0|1|1","1337|0|1|1","1200|1|1|1|Extra","1299|1|1|-1","0|0|0|0",
     "20000|3|1|1","1216|1|1.5|0","|3|1|0","malformed"}) do deliver(alt.full,bad) end
 pair(observer,1215,1185,1)
 guest:logout()
@@ -175,10 +184,16 @@ pair(observer,1215,1185,1)
 observer=client(observer.name,observer.guild,observer:logout(),"deDE")
 pair(observer,1215,1185,1)
 world:Advance(12)
+observer.e.SlashCmdList.GUILDLOOM("rangliste")
+local current=observer.ns.ChessStandingsUI.window
+check(current and current.rows[2]:IsVisible(),"German shortcut opens previously shared results")
 assert(access:Block(member.full,true))
 world:Advance(4)
 check(#rows(observer)==1 and rows(observer)[1].name==host.full,"blocked main removes the alt's shared result")
-observer.ns.ChessStandingsUI:Open()
+check(current:IsVisible() and not current.rows[2]:IsVisible(),"blocking an offline main updates the open table")
+observer.click(current.close)
+observer.e.SlashCmdList.GUILDLOOM("leaderboard")
+check(current:IsVisible(),"English shortcut reopens the table")
 assert(observer.ns.Access:Leave())
 check(#rows(observer)==0 and not observer.ns.ChessStandingsUI.window:IsVisible(),"leaving hides the leaderboard")
 assert(observer.ns.Access:Create("New network",guilds,observer.ns.Crypto.SHA256("unrelated standings")))

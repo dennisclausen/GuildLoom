@@ -591,6 +591,15 @@ function A:Confirm(sender)
         self:Queue(sender,{"V",self.account.id})
         remember(self.account,sender,p.main,p.role,p.expires)
         local t=ns.Transport
+        if t.PeerArrived then t:PeerArrived(sender) end
+        -- A disconnect can lose the old character's logout packet. Once
+        -- the new session is verified, stop transfers to the previous one.
+        for _,previous in pairs(self.online) do
+            if previous~=p and previous.ready and same(previous.main,p.main) then
+                if t.PeerLeft then t:PeerLeft(previous.name) end
+                self:Drop(previous.name)
+            end
+        end
         t.peers[sender]={last=p.last,guild=p.home,version=ns.VERSION,confirmed=true,native=p.native}
         t.nextPublish=0
         -- Advertise support separately so older peers still understand V.
@@ -704,6 +713,8 @@ local function applyRule(sender,kind,name,value,stamp)
         if p and p.native and same(p.main,p.name) then p.role=value and "officer" or "member" end
     else
         a.blocked[k]=value or nil
+        local standings=ns.ChessStandingsUI
+        if standings and standings.window and standings.window:IsShown() then standings:Refresh() end
         if value then
             for _,p in pairs(A.online) do
                 if same(p.main,name) or same(p.name,name) then
@@ -805,7 +816,9 @@ function A:Receive(message,distribution,sender)
         ns.Model:PersonalRow(sender,p.home,p.main,p.role,tonumber(f[3]),f[4],self:Can("zone") and ns:Allows(p.home,"zone","receive") and f[6] or "",f[5])
     elseif f[1]=="R" and #f==6 and (f[5]=="1" or f[5]=="0") and self:PeerCan(sender,"invite") then
         applyRule(sender,f[3],f[4],f[5]=="1",tonumber(f[6]))
-    elseif f[1]=="L" and #f==2 then self:Drop(sender)
+    elseif f[1]=="L" and #f==2 then
+        if ns.Transport.PeerLeft then ns.Transport:PeerLeft(p.name) end
+        self:Drop(p.name)
     elseif f[1]=="X" and #f==2 and same(sender,self.account.owner) then self:Leave(L["The network key has changed. Redeem a new invitation."]) end
 end
 
