@@ -1,3 +1,12 @@
+# 1.7.0 test results
+
+Lua 5.1 passed 3,978 checks per language in English and German, from source and again from the extracted 43-file ZIP. Syntax checks covered 58 Lua files. All 930 translation pairs, 34 mixed-version checks through 1.6.1 and the roster and hub benchmarks passed.
+
+- The [event picker](../tests/event-picker.lua) passed 196 checks covering both styles, both locales, leap day, midnight, presets and edits. The [upgrade fixture](../scripts/check-upgrade.lua) checks that a 1.6.1 viewer sees both times and can respond.
+- The [chess rules](../tests/chess.lua) passed 72 checks. The [two-client match suite](../tests/chess-match.lua) passed 118 checks including both board orientations, a dropped final move, simultaneous resignation, a delayed last-second move, revoked sharing and rating persistence across characters. The offline preview used simulated players.
+
+[Live tests on Forever build 71619](IN-GAME-TESTS.md#event-planning-and-chess-on-170) remain pending. The client simulations do not establish live chat restrictions or packet delays in a raid.
+
 # 1.6.1 test results
 
 [Issue #27](https://github.com/dennisclausen/guildloom/issues/27) identified four suites that ran without the Access module. The converted tests passed against an unmodified v1.6.0 archive before removing the fallback paths. Both that baseline and the updated code passed 863 Lua 5.1 checks per language across [transport](../tests/transport.lua), [hub records](../tests/features.lua), [services](../tests/services.lua) and [network](../tests/network.lua).
@@ -97,7 +106,7 @@ foreach ($tag in (git tag --list 'v0.[4-8].0' 'v1.[0-6].0' 'v1.[0-3].1')) {
 lua5.1 scripts/check-upgrade.lua
 ```
 
-To check a subset, pass unpacked version numbers as arguments, for example `lua5.1 scripts/check-upgrade.lua 0.4.0 1.0.0 1.6.0`. GitHub Actions checks those three releases on every pull request and merge to `main`.
+To check a subset, pass unpacked version numbers as arguments, for example `lua5.1 scripts/check-upgrade.lua 0.4.0 1.0.0 1.6.0 1.6.1`. GitHub Actions checks those four releases on every pull request and merge to `main`.
 
 # 0.8.0 test results
 
