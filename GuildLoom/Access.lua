@@ -114,10 +114,30 @@ local function profileCharacter(name)
     return validName(name) and profileText(name,96)==name
 end
 
--- Only logins to this membership populate the character picker. The access
--- main, credentials, other members and private roster notes stay separate.
+-- Personal() is account-wide and scoped by realm, faction and network.
+-- A renewed membership can restore display choices but never roles or keys.
+local function saveDisplay(a)
+    if a.guest or not ns.Model or not ns.Model.Personal then return end
+    local personal=ns.Model:Personal()
+    local profile=a.profile
+    if profile.nickname or profile.displayMain then
+        personal.display={nickname=profile.nickname,displayMain=profile.displayMain}
+    else
+        personal.display=nil
+    end
+end
 local function restoreProfile(a,current)
     local saved=type(a.profile)=="table" and a.profile or {}
+    local display
+    if not a.guest and ns.Model and ns.Model.Personal then
+        display=ns.Model:Personal().display
+        -- A partially restored character list can be present without its
+        -- account settings. Saving/clearing a field updates both locations.
+        if type(display)=="table" then
+            if saved.nickname==nil or saved.nickname=="" then saved.nickname=display.nickname end
+            if saved.displayMain==nil then saved.displayMain=display.displayMain end
+        end
+    end
     local characters,n={},0
     local function rememberOwn(name)
         if n>=128 or not profileCharacter(name) then return end
@@ -126,6 +146,7 @@ local function restoreProfile(a,current)
     end
     rememberOwn(current)
     rememberOwn(a.main)
+    if type(display)=="table" and display.displayMain==saved.displayMain then rememberOwn(display.displayMain) end
     if not a.guest and type(saved.characters)=="table" then
         if type(saved.displayMain)=="string" then rememberOwn(saved.characters[saved.displayMain:lower()]) end
         for _,name in pairs(saved.characters) do
@@ -182,6 +203,7 @@ function A:SetProfile(nickname,displayMain)
     if nickname=="" then nickname=nil end
     if nickname==profile.nickname and displayMain==profile.displayMain then return true end
     profile.nickname,profile.displayMain=nickname,displayMain
+    saveDisplay(self.account)
     -- Coalesce repeated saves before the next send, including explicit clears.
     for i=#self.outbox,1,-1 do
         if self.outbox[i].packet:sub(1,2)=="N|" then table.remove(self.outbox,i) end
@@ -316,6 +338,7 @@ function A:Activate(a,beforeCommit)
     self.store.accounts[self.scope]=a
     ns.db,GuildLoomDB=c,c
     restoreProfile(a,self.name)
+    saveDisplay(a)
     remember(a,self.name,a.main,self:Role(),a.expires)
     if ns.AccessChanged then ns:AccessChanged(true) end
     self:SavePreferences(ns.db)
@@ -841,7 +864,9 @@ function A:Tick()
         elseif t>=self.pending.nextTry and not restricted() then self:Claim() end
     end
     if self.account and not self:Active() then
-        if not environment() then return end
+        -- A transient faction change during loading must not erase the
+        -- membership and profile stored for the original scope.
+        if self.scope~=environment() then return end
         self:Leave(L["Access expired or blocked."]);return
     end
     if self:Active() and not restricted() then

@@ -1383,12 +1383,14 @@ local function createProfile()
         edit:SetText("");renderChoices()
     end)
     f.cancel=button(f,L["Cancel"],118,232,-466,function() UI:Back(f) end)
-    f.save=button(f,L["Save"],120,358,-466,function()
+    local function saveProfile()
         if f.network~=ns.db.network or not ns.Access:Active() then f:Hide();return end
         local ok,err=ns.Access:SetProfile(edit:GetText(),f.selected)
         if ok then UI:Back(f);return end
         f.message:SetText(safe(err));f.message:SetTextColor(1,.4,.32)
-    end)
+    end
+    f.save=button(f,L["Save"],120,358,-466,saveProfile)
+    edit:SetScript("OnEnterPressed",saveProfile)
     edit:SetScript("OnTextChanged",preview)
     edit:SetScript("OnEditFocusGained",function() skin(edit.container,"input",true) end)
     edit:SetScript("OnEditFocusLost",function() skin(edit.container,"input") end)
