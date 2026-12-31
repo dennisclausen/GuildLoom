@@ -260,6 +260,8 @@ function ns:Changed()
     if self.UI and self.UI.Refresh then self.UI:Refresh() end
     if self.SuiteUI and self.SuiteUI.window then self.SuiteUI:Refresh() end
     if self.NetworkUI then self.NetworkUI:Refresh() end
+    local standings=self.ChessStandingsUI
+    if standings and standings.window and standings.window:IsShown() then standings:Refresh() end
 end
 -- A burst of remote records should cost one redraw. Local actions and
 -- permission changes still redraw immediately and consume any pending work.

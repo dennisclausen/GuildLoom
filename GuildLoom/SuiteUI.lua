@@ -400,6 +400,7 @@ function S:RefreshDetails()
             b.label:SetTextColor(unpack(state and state.board[i]=="O" and palette().muted or palette().accent))
         end
         add(L["Chess"],function() ns.ChessUI:Open() end)
+        add(L["Chess leaderboard"],function() ns.ChessStandingsUI:Open() end)
         add(L["New game"],function() S:Action(function() return ns.Activities:NewGame() end,L["Started a new local game."]) end)
         add(L["Copy game results"],function() S:ShowCopy(L["Tic-tac-toe – self-reported results"],ns.Features:ExportCSV("GAME")) end)
     elseif self.tab=="notice" then add(L["Post notice"],function() S:Action(function() return ns.Features:PostNotice(values()[1]) end,L["Notice saved. Sharing follows the settings shown."]) end)

@@ -22,7 +22,7 @@ function ns:AccessChanged(active)
         if ns.Services then ns.Services:Reconfigure() end
         if ns.Network then ns.Network:Reset() end
         if ns.Activities then ns.Activities:Reconfigure() end
-        for _,module in pairs({ns.UI,ns.SuiteUI,ns.NetworkUI}) do
+        for _,module in pairs({ns.UI,ns.SuiteUI,ns.NetworkUI,ns.ChessStandingsUI}) do
             if module.window then module.window:Hide() end
             if module.copy then module.copy:Hide() end
         end
@@ -182,6 +182,7 @@ SlashCmdList.GUILDLOOM = function(text)
     elseif command == "refresh" then ns.Transport:RequestRefresh(); ns:Print(ns:Status())
     elseif command == "suite" then if ns.SuiteUI then ns.SuiteUI:Toggle() end
     elseif command == "rooms" then if ns.SuiteUI then ns.SuiteUI:Toggle("rooms") end
+    elseif (command=="leaderboard" or command=="rangliste") and ns.ChessStandingsUI then ns.ChessStandingsUI:Open()
     elseif (command=="chess" or command=="schach") and ns.ChessUI then ns.ChessUI:Open()
     elseif command=="events" and ns.SuiteUI then ns.SuiteUI:Toggle("events")
     elseif command == "games" then if ns.SuiteUI then ns.SuiteUI:Toggle("games") end
@@ -191,7 +192,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print(L["HUD position and size reset."])
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|suite|rooms|emoji|events|games|chess|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
+        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|suite|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
     end
 end
 SLASH_GUILDLOOMGROUP1="/loomgroup"

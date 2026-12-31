@@ -3,8 +3,7 @@ local L,A,C=ns.L,ns.Access,ns.Chess
 local M={PREFIX="GLMC1"}
 ns.ChessMatch=M
 
--- Only two verified members exchange chess packets. Nothing goes into the
--- replicated game history. The personal rating is local to this membership.
+-- Moves stay between the two players. Only aggregate results go to standings.
 local modes={[0]=true,[3]=true,[5]=true,[10]=true}
 local function natural(n,max)
     return type(n)=="number" and n>=0 and n<=max and n==math.floor(n)
@@ -98,6 +97,7 @@ local function finish(g,reason,result)
         local elo=math.max(0,math.min(9999,p.elo+math.floor(32*(score-expected)+.5)))
         g.delta,p.elo=elo-p.elo,elo
         A.account.chess=p
+        if ns.ChessStandings then ns.ChessStandings:OnResult() end
         if ns.UI.profile and ns.UI.profile:IsShown() then ns.UI.profile:RefreshChess() end
     end
     notify(L["Chess"].." · "..(result or L["Game over"]).." · /guildloom chess")

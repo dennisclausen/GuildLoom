@@ -26,6 +26,7 @@ Community.lua
 Activities.lua
 Chess.lua
 ChessMatch.lua
+ChessStandings.lua
 Services.lua
 Network.lua
 UI.lua
@@ -33,6 +34,7 @@ EmojiUI.lua
 SuiteUI.lua
 EventPicker.lua
 ChessUI.lua
+ChessStandingsUI.lua
 NetworkUI.lua
 MasterKeyUI.lua
 AccessUI.lua

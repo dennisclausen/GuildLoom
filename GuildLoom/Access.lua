@@ -577,6 +577,7 @@ function A:Verify(sender,f)
     if previous and previous.ready and previous.home==home and previous.native==p.native and previous.main==p.main then
         p.ready=true
         p.chess=previous.chess
+        p.scorePending=previous.scorePending or previous.scoreRetry
         p.profile,p.profilePending=previous.profile,previous.profilePending or previous.profileRetry
         if ns.Transport.peers[sender] then ns.Transport.peers[sender].last=p.last end
     end
@@ -602,6 +603,7 @@ function A:Confirm(sender)
             and ns:Allows(p.home,"other","send") and ns:Allows(p.home,"other","receive") then
             self:Queue(sender,{"F",self.account.id,"chess1"})
         end
+        if ns.ChessStandings then ns.ChessStandings:OnConnect(p) end
         self:SendRules(sender)
         self:Presence(sender)
         local profile=self.account.profile
@@ -777,7 +779,9 @@ function A:Receive(message,distribution,sender)
     if f[1]=="V" and #f==2 then self:Confirm(sender);return end
     local p=self:Peer(sender)
     if not p then return end
-    if f[1]=="N" and #f==4 and allowProfile(p,"receive") then
+    if f[1]=="E" and ns.ChessStandings then
+        ns.ChessStandings:Receive(p,f)
+    elseif f[1]=="N" and #f==4 and allowProfile(p,"receive") then
         -- The WoW whisper sender is the only subject. Older clients ignore N.
         local nickname=self:Nickname(f[3])
         local main=f[4]~="" and f[4] or nil
@@ -834,15 +838,22 @@ function A:Tick()
             -- preference (including a clear) if the same peer is still online.
             local kind=b.packet:sub(1,1)
             local profilePeer=kind=="N" and self.online[b.target:lower()]
+            local packet=b.packet
+            local scorePeer=kind=="E" and self.online[b.target:lower()]
+            if kind=="E" then
+                packet=ns.ChessStandings:Packet(scorePeer)
+                if scorePeer and t-b.created>35 then scorePeer.scorePending=true end
+            end
             if profilePeer and t-b.created>35 then profilePeer.profilePending=true end
             if t-b.created>35 or (kind=="Y" and not self:PeerCan(b.target,"roster"))
                 or (kind=="N" and not allowProfile(profilePeer,"send"))
-                or send(b.packet,b.target) then table.remove(self.outbox,1)
+                or not packet or send(packet,b.target) then table.remove(self.outbox,1)
             else
                 b.retries=(b.retries or 0)+1
                 if b.retries>3 then
                     -- Wait for the next peer verification before retrying a failed update.
                     if profilePeer then profilePeer.profileRetry=true end
+                    if scorePeer then scorePeer.scoreRetry=true end
                     table.remove(self.outbox,1)
                 end
             end
@@ -866,6 +877,8 @@ function A:Tick()
                 self:Queue(p.name,{"N",self.account.id,profile.nickname or "",profile.displayMain or ""})
             end
             p.profilePending=nil
+        elseif p.scorePending and #self.outbox<32 and not restricted() then
+            ns.ChessStandings:Queue(p)
         end
     end
     if not restricted() and t>=(self.nextPresence or 0) then
