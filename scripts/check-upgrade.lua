@@ -3,7 +3,7 @@
 local versions={...}
 if #versions==0 then
     versions={"0.4.0","0.5.0","0.6.0","0.7.0","0.8.0","1.0.0","1.0.1","1.1.0",
-        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0","1.6.1","1.7.0"}
+        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0","1.6.1","1.7.0","1.8.0"}
 end
 
 -- Use the actual 1.6.1 formatter and service transport. Older players must
@@ -58,7 +58,7 @@ for _,v in ipairs(versions) do
         assert(old.ns:ApplyConfig(cfg))
         w:Advance(180)
         assert(#host.ns.Model:Rows()==2 and #partner.ns.Model:Rows()==2)
-        if v=="1.7.0" then
+        if v=="1.7.0" or v=="1.8.0" then
             assert(old.ns.Access:SetProfile("Mira",old.full))
             old.ns.Access.account.chess={elo=1216,wins=1,losses=0,draws=0}
         end
@@ -67,7 +67,7 @@ for _,v in ipairs(versions) do
         local alt=login("QA Alt",nil,profile,nil,true,"deDE")
         assert(alt.ns.Access:Active() and alt.ns.Access:Role()=="twink" and alt.ns.db.style=="classic")
         assert(not alt.ns:Allows("stories","zone","send"))
-        if v=="1.7.0" then
+        if v=="1.7.0" or v=="1.8.0" then
             local board=alt.ns.ChessStandings:Rows()
             assert(#board==1 and board[1].mine and board[1].name==old.full and board[1].elo==1216)
             assert(alt.ns.Access:Profile()=="Mira")

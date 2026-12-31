@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **GL-PLUGINS, GL-UI, GL-SUITE** – Manage optional extensions per network in GuildLoom or compatible EllesmereUI settings. Open the new loot pages in Classic and Modern.
+- **GL-LOOT, GL-TOOLS, GL-COMMUNITY** – Link a raid, review player awards and display priorities and previous loot in RCLootCouncil. Native voting and raid permissions stay with RCLootCouncil.
+- **GL-BIS, GL-ACCESS, GL-PRIVACY, GL-AUTO** – Preview local That's My BiS CSV and Gargul Raw imports. Export local awards in batches of 150. Officers can publish snapshots to allowed guilds after confirmation. No external service is required.
+
 ## 1.8.0 – 2026-12-31
 
 - **GL-ACCESS, GL-WELCOME, GL-PRIVACY** – Create and copy one reusable key for every listed guild. Wait for delayed WoW guild data. Set up optional automatic admission through a public guild marker and a designated online network officer or administrator.

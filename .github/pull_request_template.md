@@ -8,6 +8,9 @@
 
 | Requirement | Commit | Tests and observed results |
 | --- | --- | --- |
+| GL-PLUGINS | | |
+| GL-LOOT | | |
+| GL-BIS | | |
 | GL-OFFI | | |
 | GL-EMOJI | | |
 | GL-WELCOME | | |

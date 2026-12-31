@@ -112,6 +112,9 @@ Type `/loom Hello` or `/bund Hello` and press Enter to run the command. The nati
 
 | Command | Alias | Action |
 | --- | --- | --- |
+| `/guildloom plugins` | | Manage integrations for the current network |
+| `/guildloom loot` | `/guildloom beute` | Open raid history, statistics and RCLootCouncil |
+| `/guildloom bis` | `/guildloom tmb` | Inspect priorities, import lists and export awards |
 | `/loom` | `/bund` | Network chat |
 | `/loomgroup` | `/bundgruppe` | Group finder chat |
 | `/loomtrade` | `/bundhandel` | Trade and profession chat, subject to access |
@@ -219,6 +222,16 @@ One authorized character per guild must be online and sharing for a complete ros
 | A newly unblocked alt cannot sign in | Sign in on the main while the issuer is online so the updated rule can arrive, then try the alt again. |
 
 When reporting a problem, include your GuildLoom version, WoW build, language, style, steps and the exact error with private details removed. Keep invitations, chat history and SavedVariables out of public reports.
+
+## Raid loot and plugins
+
+Open `/guildloom plugins` to manage **Loot** and **That's My BiS**. Both are optional. A compatible EllesmereUI installation also exposes these switches in its settings.
+
+- Before the raid, use `/guildloom bis` → **Import lists** to preview a website CSV or Gargul Raw JSON. Apply it locally and check item tooltips.
+- Use `/guildloom loot` → **RCLootCouncil** to link an event, open native voting or import history. Install RCLootCouncil for Forever separately for voting and live awards. Keep its loot history enabled.
+- After the raid, use **Export awards** and paste the CSV into That's My BiS. Review before submitting on the site. No companion service or website token is required.
+
+[Full walkthrough, screenshot and plugin API](docs/LOOT.md) · [Who can publish](docs/ACCESS.md#optional-raid-loot)
 
 ## Activities and sharing
 
