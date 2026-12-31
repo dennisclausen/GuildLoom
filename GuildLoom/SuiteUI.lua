@@ -608,10 +608,10 @@ function S:Refresh()
         f.plugins:SetShown(ns.Plugins:Active())
         f.loot:SetShown(ns.Plugins:Active() and ns.LootCouncil and ns.LootCouncil.enabled or false)
     end
-    f.title:SetText(modern and byID[self.tab].label or single(ns.db.label).." · "..L["Network hub"])
+    f.title:SetText(modern and byID[self.tab].label or L["Network hub"])
     f.title:SetTextColor(unpack(modern and theme.text or theme.accent))
     local status=ns.Services and ns.Services.Status and ns.Services:Status() or L["Starting sync"]
-    f.status:SetText((modern and single(ns.db.label).." · " or "")..single(status))
+    f.status:SetText(single(ns.db.label).." · "..single(status))
     f.status:SetTextColor(unpack(theme.muted))
     local fields=#definitions[self.tab].fields
     if reflow or self.lastTab~=self.tab then
