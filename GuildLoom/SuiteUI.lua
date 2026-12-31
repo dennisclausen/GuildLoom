@@ -18,7 +18,7 @@ function S:TabCategory(id)
     return kind and ns.Features:Category(kind) or (id=="map" and "roster" or id=="rooms" and "groups" or "other")
 end
 function S:AllowedTab(id)
-    return not ns.Access or (ns.Access:Active() and ns.Access:Can(self:TabCategory(id)))
+    return ns.Access:Can(self:TabCategory(id))
 end
 local function palette() return W.theme() end
 local function display(value) return (tostring(value or ""):gsub("|","||"):gsub("[%z\1-\9\11-\31\127]"," ")) end
@@ -243,9 +243,9 @@ function S:RefreshDetails()
         add(L["Assign office"],function() local v=values(); S:Action(function() return ns.Features:AssignOffice(v[1],v[2]) end,L["Office assigned."]) end,ns.Features:CanManage(guild))
     elseif self.tab=="rooms" then
         local room=selected
-        f.sharing:SetText(room and room.id=="officer" and L["Your guild's officer chat"] or (ns.Access and L["WoW channel with network password · WoW manages access"] or L["Public WoW channel · anyone can join"]))
+        f.sharing:SetText(room and room.id=="officer" and L["Your guild's officer chat"] or L["WoW channel with network password · WoW manages access"])
         f.detailTitle:SetText(room and display(room.label) or L["Select a chat room"]); f.detailOwner:SetText(L["Use the standard WoW chat controls"])
-        f.detailSource:SetText(room and room.id=="officer" and L["Officer chat · your guild only"] or (ns.Access and L["WoW chat · network password required"] or L["Visible channel · privacy is not guaranteed"]))
+        f.detailSource:SetText(room and room.id=="officer" and L["Officer chat · your guild only"] or L["WoW chat · network password required"])
         f.detailText:SetText(room and display(room.description) or L["Select a room on the left."])
         add(L["Open room"],function() if not room then return end local v=values(); S:Action(function() return ns.Activities:OpenRoom(room.id,v[1]) end,L["Chat opened. Press Enter to send your message."]) end,room~=nil)
         add(L["Copy history"],function()
@@ -510,11 +510,9 @@ function S:Refresh()
         end
     end
     self.lastTab=self.tab
-    if ns.Access then
-        if self.copy and self.copy:IsShown() and (not ns.Access:Active() or not ns.Access:Can(self.copyCategory)
-            or (self.copyRecord and self.copyRecord.kind and not ns.Features:Visible(self.copyRecord))) then
-            self.copy.edit:SetText("");self.copy:Hide()
-        end
+    if self.copy and self.copy:IsShown() and (not ns.Access:Active() or not ns.Access:Can(self.copyCategory)
+        or (self.copyRecord and self.copyRecord.kind and not ns.Features:Visible(self.copyRecord))) then
+        self.copy.edit:SetText("");self.copy:Hide()
     end
     self.items=self:GetItems() or {}
     if self.selected[self.tab]==nil and self.items[1] then self.selected[self.tab]=self.items[1].id or self.items[1].zone end
@@ -602,9 +600,8 @@ function S:Create()
     f:RegisterEvent("UI_SCALE_CHANGED"); f:RegisterEvent("DISPLAY_SIZE_CHANGED"); f:SetScript("OnEvent",function() W.fit(f); S:Refresh() end)
     local elapsed=0
     f:SetScript("OnUpdate",function(_,dt)
-        if ns.Access or S.tab=="groups" or S.tab=="requests" or S.tab=="polls" or S.tab=="events" then
-            elapsed=elapsed+dt;if elapsed>=1 then elapsed=0;S:Refresh() end
-        end
+        elapsed=elapsed+dt
+        if elapsed>=1 then elapsed=0;S:Refresh() end
     end)
     f:SetScript("OnShow",function() W.fit(f); S:Refresh() end)
     f:SetScript("OnHide",function() ns.UI:DismissPopups();if S.copy then S.copy:Hide() end end)

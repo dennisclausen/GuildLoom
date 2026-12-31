@@ -11,17 +11,12 @@ end
 S:Reset()
 
 function S:Expire(stamp)
-    for k,v in pairs(self.sent) do if stamp-v.full >= 120 then self.sent[k]=nil end end
+    for k,v in pairs(self.sent) do if stamp-v.sent >= 120 then self.sent[k]=nil end end
     for k,v in pairs(self.pending) do if stamp-v.started >= 150 then self.pending[k]=nil end end
     for k,v in pairs(self.cooldown) do if stamp-v >= 15 then self.cooldown[k]=nil end end
     for _,sources in pairs(self.received) do
         for name,s in pairs(sources) do if stamp-s.time>=ns.Model.TTL then sources[name]=nil end end
     end
-end
-
-function S:Compatible(version)
-    local major,minor = tostring(version):match("^(%d+)%.(%d+)%.")
-    return major and (tonumber(major)>0 or tonumber(minor)>=3)
 end
 
 function S:WithoutZones(rows)
@@ -149,7 +144,7 @@ local function packets(guild,id,base,generated,data)
 end
 
 local function route(guild,target)
-    return guild.."\031"..(target or "GUILD")
+    return guild.."\031"..target
 end
 
 function S:DiscardSent(guild,target)
@@ -165,77 +160,53 @@ function S:Forget(name)
     for k,item in pairs(self.pending) do if item.sender==name then self.pending[k]=nil end end
 end
 
-function S:Send(guild,rows,generated,target,batchKey,legacy,reporter)
+function S:Send(guild,rows,generated,target,batchKey)
     local t,stamp=ns.Transport,GetTime()
+    local peer=ns.Access:Peer(target)
+    if not peer then return false end
     local key=route(guild,target)
     local last=self.sent[key]
-    if last and stamp-last.full>=120 then last=nil end
-    local frames,state
-    if legacy then
-        frames=t:MakeSnapshot(guild,rows,reporter,nil,generated)
-    else
-        t.sequence=(t.sequence or 0)+1
-        local id=(t.session or "0")..":"..t.sequence
-        local routePeer=target and t.peers[target]
-        local peer=target and ns.Access and ns.Access:Peer(target)
-        local flags=routePeer and routePeer.officerFlags and peer and peer.role~="guest" or false
-        local realm=peer and GetNormalizedRealmName and GetNormalizedRealmName()
-        if realm and target:match("%-([^-]+)$")~=realm then realm=nil end
-        local data,current=serialize(rows,last and last.rows or {},flags,realm)
-        if last and data=="" and stamp-last.sent<10 then return true end
-        frames=packets(guild,id,last and last.id or "0",generated,data)
-        -- A closed route has a single receiver which can request repair. Keep
-        -- extending the baseline while active instead of flooding every peer
-        -- with a fresh full copy at the same two-minute boundary.
-        state={id=id,rows=current,full=not peer and last and last.full or stamp,sent=stamp}
-    end
+    if last and stamp-last.sent>=120 then last=nil end
+    t.sequence=(t.sequence or 0)+1
+    local id=(t.session or "0")..":"..t.sequence
+    local routePeer=t.peers[target]
+    local flags=routePeer and routePeer.officerFlags and peer.role~="guest" or false
+    local realm=GetNormalizedRealmName and GetNormalizedRealmName()
+    if realm and target:match("%-([^-]+)$")~=realm then realm=nil end
+    local data,current=serialize(rows,last and last.rows or {},flags,realm)
+    if last and data=="" and stamp-last.sent<10 then return true end
+    local frames=packets(guild,id,last and last.id or "0",generated,data)
     if not frames then t.problem=L["Roster too large to send"]; return false end
-    if not t:QueuePackets(frames,target and "WHISPER" or "GUILD",target,batchKey) then return false end
-    self.sent[key]=state
+    if not t:QueuePackets(frames,"WHISPER",target,batchKey) then return false end
+    -- A single receiver can request repair. Extend the baseline on every
+    -- send instead of flooding every peer with another full snapshot.
+    self.sent[key]={id=id,rows=current,sent=stamp}
     return true
 end
 
-function S:Relay(guild,snapshot,own)
-    local t=ns.Transport
-    if not next(t.guildPeers) or not ns:Allows(own,"roster","send") then return end
-    local legacy=false
-    for _,peer in pairs(t.guildPeers) do if not self:Compatible(peer.version) then legacy=true; break end end
-    local rows=ns:Allows(own,"zone","send") and snapshot.rows or self:WithoutZones(snapshot.rows)
-    self:Send(guild,rows,snapshot.generated,nil,"relay:"..guild,legacy,snapshot.reporter)
-end
-
-function S:Repair(guild,sender,distribution,stamp)
+function S:Repair(guild,sender,stamp)
     local key="ask:"..route(guild,sender)
     if self.cooldown[key] then return end
     self.cooldown[key]=stamp
-    ns.Transport:Queue("Q",{guild,sender},distribution,distribution=="WHISPER" and sender or nil,key)
+    ns.Transport:Queue("Q",{guild,sender},"WHISPER",sender,key)
 end
 
-function S:Respond(guild,sender,distribution,stamp,own)
+function S:Respond(guild,sender,stamp,own)
     local t=ns.Transport
-    local direct=distribution=="WHISPER"
-    local key="reply:"..route(guild,direct and sender or nil)
+    local key="reply:"..route(guild,sender)
     if self.cooldown[key] then return end
-    if direct then
-        local peer=t.peers[sender]
-        if guild~=own or not peer or not peer.confirmed or stamp-peer.last>150 or not ns:Allows(peer.guild,"roster","send") then return end
-        self.cooldown[key]=stamp
-        self.sent[route(guild,sender)]=nil
-        t:Publish(true,sender)
-    elseif guild~=own and t.guildPeers[sender] and ns:Allows(guild,"roster","receive") then
-        local snapshot=ns.Model.snapshots[guild:lower()]
-        if not snapshot or not snapshot.generated or stamp-snapshot.time>=ns.Model.TTL then return end
-        self.cooldown[key]=stamp
-        self.sent[route(guild)]=nil
-        self:Relay(guild,snapshot,own)
-    end
+    local peer=t.peers[sender]
+    if guild~=own or not peer or not peer.confirmed or stamp-peer.last>150 or not ns:Allows(peer.guild,"roster","send") then return end
+    self.cooldown[key]=stamp
+    self.sent[route(guild,sender)]=nil
+    t:Publish(sender)
 end
 
 local function integer(x,max)
     local n=tonumber(x)
     if n and n>=1 and n<=max and n==math.floor(n) then return n end
 end
-function S:Receive(fields,guild,sender,distribution,stamp,own)
+function S:Receive(fields,guild,sender,stamp)
     if #fields~=7 or not GetServerTime then return end
     local id,base=fields[2],fields[3]
     local generated=integer(fields[4],4294967295)
@@ -246,7 +217,7 @@ function S:Receive(fields,guild,sender,distribution,stamp,own)
     if age < -5 or age>=ns.Model.TTL then return end
     local key=route(guild,sender).."\031"..id
     local snap=ns.Model.snapshots[guild:lower()]
-    -- Direct and relayed streams have independent revision chains. Retain a
+    -- Different reporters have independent revision chains. Retain a
     -- bounded baseline per route so alternating reporters do not trigger Q loops.
     local sources=self.received[guild] or {}
     local prior=sources[sender]
@@ -254,8 +225,8 @@ function S:Receive(fields,guild,sender,distribution,stamp,own)
     if base~="0" and (not prior or prior.syncID~=base or stamp-prior.time>=ns.Model.TTL) then
         -- Only four independent baselines are retained. If the guild is
         -- already covered, more reporters should not start a repair storm.
-        if not (ns.Access and snap and snap.reporter~=sender and stamp-snap.time<60) then
-            self:Repair(guild,sender,distribution,stamp)
+        if not (snap and snap.reporter~=sender and stamp-snap.time<60) then
+            self:Repair(guild,sender,stamp)
         end
         return
     end
@@ -275,14 +246,14 @@ function S:Receive(fields,guild,sender,distribution,stamp,own)
     p.count=p.count+1
     if p.count~=total then return end
     self.pending[key]=nil
-    if ns.Access and base~="0" and prior==snap and total==1 and p.chunks[1]=="" then
+    if base~="0" and prior==snap and total==1 and p.chunks[1]=="" then
         -- Heartbeats extend the existing, validated snapshot. Do not copy
         -- every row and rebuild the UI solely for a new revision number.
         snap.syncID,snap.generated,snap.time=id,generated,stamp-math.max(0,age)
         return
     end
-    local allowOfficers=ns.Access and ns.Access:Role()~="guest" and distribution=="WHISPER"
-    local allowZones=ns:Allows(guild,"zone","receive") and (not ns.Access or ns.Access:Can("zone"))
+    local allowOfficers=ns.Access:Role()~="guest"
+    local allowZones=ns:Allows(guild,"zone","receive") and ns.Access:Can("zone")
     local rows=parse(table.concat(p.chunks),base~="0" and prior.rows or {},allowZones,allowOfficers)
     if not rows then return end
     local ok,previous,current=ns.Model:Replace(guild,rows,sender,stamp-math.max(0,age),"remote")
@@ -299,5 +270,4 @@ function S:Receive(fields,guild,sender,distribution,stamp,own)
         if count>=4 then sources[oldest]=nil end
     end
     sources[sender],self.received[guild]=snap,sources
-    if distribution=="WHISPER" then self:Relay(guild,snap,own) end
 end

@@ -6,7 +6,7 @@ local function check(value, label) checks=checks+1; assert(value, label) end
 local globals = { "CreateFrame", "UIParent", "Minimap", "UISpecialFrames", "Settings", "C_Timer",
     "EventRegistry", "EditModeManagerFrame", "EllesmereUI",
     "ChatFrameUtil", "ChatFrame_SendTell", "ChatFrame_OpenChat", "GameTooltip", "RAID_CLASS_COLORS",
-    "GuildLoomDB", "GuildLoomPersonal", "GetTime", "GetNormalizedRealmName", "GetRealZoneText", "GetZoneText", "UnitFactionGroup", "LOCALIZED_CLASS_NAMES_MALE", "C_GuildInfo" }
+    "GuildLoomDB", "GuildLoomAccess", "GetServerTime", "GetGuildInfo", "GuildLoomPersonal", "GetTime", "GetNormalizedRealmName", "GetRealZoneText", "GetZoneText", "UnitFactionGroup", "LOCALIZED_CLASS_NAMES_MALE", "C_GuildInfo" }
 local original = {}
 for _, key in ipairs(globals) do original[key] = _G[key] end
 local objects, Methods = {}, {}
@@ -151,6 +151,7 @@ local ns={}
 assert(loadfile("GuildLoom/Locale.lua"))("GuildLoom",ns); assert(loadfile("GuildLoom/Core.lua"))("GuildLoom",ns)
 assert(loadfile("GuildLoom/Model.lua"))("GuildLoom",ns)
 assert(ns:Initialize())
+dofile("tests/access-fixture.lua")(ns,{role="admin"})
 ns.Transport={Status=function() return "Network ready" end,
     Connect=function() connects=connects+1 end,
     OpenChat=function() chats=chats+1 end,
@@ -251,7 +252,7 @@ end
 ui:OpenSettings()
 check(settingsOpened==7,"native settings opens category id")
 ui.settings:Show()
-check(ui.settings.fields.network:GetText()=="stories-zdf","settings loads saved config")
+check(ui.settings.fields.label:GetText()==ns.db.label and ui.settings.fields.displayNameOnly,"settings loads saved config")
 check(ui.settings.fields.chatEmoji:GetChecked() and ui.window.emoji:IsShown(),"emoji enabled on first use")
 assert(loadfile("tests/emoji-ui.lua"))(ns,check,object)
 local roster={}
@@ -386,7 +387,7 @@ do
     local originalChannel=ns.db.channel
     label:SetText("Gärtner")
     compact:SetChecked(false);click(compact)
-    check(panel.chatPreview:GetText()==ns.L["Using WoW channel names"] and ns.db.compactChat and ns.db.chatLabel=="",
+    check(panel.chatPreview:GetText():find(ns.L["Using WoW channel names"],1,true) and ns.db.compactChat and ns.db.chatLabel=="",
         "disabling the preview does not apply the changes")
     click(save);reopen()
     check(not compact:GetChecked() and label:GetText()=="Gärtner" and ns.db.chatLabel=="Gärtner" and ns.db.chatEmoji,
@@ -452,7 +453,7 @@ end
 local labelCaption,localHint=false,false
 for _,obj in ipairs(objects) do
     if obj.kind=="FontString" and obj:GetText()==ns.L["Network name"] then labelCaption=true end
-    if obj.kind=="FontString" and obj:GetText()==ns.L["Your local display name (up to 48 bytes) is independent of the connection. All guilds must use the same network ID, channel and guild list."] then localHint=true end
+    if obj.kind=="FontString" and obj:GetText()==ns.L["Your invitation sets up guilds and channels. The network name and appearance apply only to you. Manage membership and keys under Access."] then localHint=true end
 end
 check(labelCaption and localHint,"network name field explains independent local display name")
 local priorNetwork,priorChannel,priorGuilds=ns.db.network,ns.db.channel,table.concat(ns.db.guilds,";")
@@ -484,9 +485,9 @@ check(ns.db.style=="classic" and ns.db.scale==1.25 and not ns.db.shareRoster,"se
 check(not ui.hud:IsShown() and not ui.hover:IsShown(),"HUD hide closes hover")
 check(ui.window.backdrop.edgeFile=="Interface\\Tooltips\\UI-Tooltip-Border","classic theme uses native border")
 check(connects==1,"valid settings connect once")
-ui.settings.fields.network:SetText("invalid network")
+ui.settings.fields.scale:SetText("invalid scale")
 save.scripts.OnClick(save)
-check(connects==1 and ns.db.network=="stories-zdf" and ui.settings.error:GetText()~="","invalid settings stay unapplied")
+check(connects==1 and ns.db.network==priorNetwork and ns.db.scale==1.25 and ui.settings.error:GetText()~="","invalid settings stay unapplied")
 currentTime=281
 ns.Model:Expire(currentTime)
 check(ui.window.guildSummary:GetText():find(ns.L["? = no recent update. The roster is incomplete."],1,true) and not ui.window.rows[1]:IsShown(),"stale roster excluded with visible coverage warning")
@@ -690,7 +691,7 @@ do
         local color=client.ChatStyle:Color("all",style or settings.pendingStyle)
         return preview:GetText():find("|cff"..color.."[1. "..label.."]|r",1,true)
     end
-    check(fields.chatLabel.maxLetters==16 and fields.chatLabel.container:IsShown() and not fields.channel.container:IsShown(),
+    check(fields.chatLabel.maxLetters==16 and fields.chatLabel.container:IsShown() and not fields.channel,
         "local chat label replaces the hidden channel address in settings")
     check(previewHas("G‘schichten") and not preview:GetText():find(client.db.channel,1,true),
         "automatic preview shows the local label and keeps the channel address private")

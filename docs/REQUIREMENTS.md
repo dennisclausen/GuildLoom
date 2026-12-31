@@ -1,5 +1,9 @@
 # GuildLoom requirements
 
+## Version 1.6.1
+
+- **GL-ACCESS, GL-AUTO, GL-PRIVACY** – Require the Access module at startup and use its membership and peer checks for every network operation. Exercise the same policy in the four core suites. Preserve earlier GL4 memberships and mixed-version communication. [Issue #27](https://github.com/dennisclausen/guildloom/issues/27)
+
 ## Version 1.6.0
 
 - **GL-TOOLS, GL-UI** – Offer a local switch to show only an explicit display name in GuildLoom chat. Keep the active speaker's class color, level and player link in WoW and EllesmereUI. Preserve the existing default, main-only format, roster and HUD.

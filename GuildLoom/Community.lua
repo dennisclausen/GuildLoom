@@ -24,7 +24,7 @@ function C.Validate(r)
     return false
 end
 function F:CanLeadGroup()
-    if ns.Access and not ns.Access:Active() then return false end
+    if not ns.Access:Active() then return false end
     if not IsInGroup or not IsInGroup() then return true end
     return (UnitIsGroupLeader and UnitIsGroupLeader("player")==true) or (UnitIsGroupAssistant and UnitIsGroupAssistant("player")==true) or false
 end
@@ -106,15 +106,16 @@ local function later(a,b)
 end
 function C:RequestIndex()
     -- Access expiry/revocation changes visibility without changing the store.
-    if ns.Access or not self.requestCache or self.requestCache.store~=F.store or self.requestCache.serial~=F.changeSerial then
-        local cache={store=F.store,serial=F.changeSerial,originals={},responses={}}
-        for _,r in ipairs(F:List("REQUEST")) do
-            if r.fields[2]=="pending" then cache.originals[#cache.originals+1]=r
-            else local key=r.fields[5];cache.responses[key]=cache.responses[key] or {};cache.responses[key][#cache.responses[key]+1]=r end
+    local index={originals={},responses={}}
+    for _,r in ipairs(F:List("REQUEST")) do
+        if r.fields[2]=="pending" then index.originals[#index.originals+1]=r
+        else
+            local key=r.fields[5]
+            index.responses[key]=index.responses[key] or {}
+            index.responses[key][#index.responses[key]+1]=r
         end
-        self.requestCache=cache
     end
-    return self.requestCache
+    return index
 end
 local function requestState(r,g,index)
     if tonumber(g.fields[5])<=now() then return "expired" end
@@ -160,8 +161,8 @@ function F:GroupState(groupID)
 end
 function F:InviteParty(name,category)
     name=ns:CanonicalName(name)
-    if ns.Access and (not ns.Access:Active() or not ns.Access:Can(category or "groups")
-        or not ns.Access:Peer(name) or not ns.Access:PeerCan(name,category or "groups")) then return nil,L["You do not have permission to send this group invitation."] end
+    if not ns.Access:Can(category or "groups")
+        or not ns.Access:PeerCan(name,category or "groups") then return nil,L["You do not have permission to send this group invitation."] end
     local me=self:Self();if same(name,me) then return nil,L["You cannot invite yourself."] end
     if not name or not self:CanLeadGroup() or (InCombatLockdown and InCombatLockdown()) then return nil,L["To invite someone, leave combat and check your group permissions and the character name."] end
     local invite=C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit

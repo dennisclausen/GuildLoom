@@ -1,5 +1,5 @@
 -- Run from the repository root with Lua 5.1. Same scenarios as the initial
--- 0.2.0 comparison, using the current multi-client fixture and no throttling.
+-- 0.2.0 comparison, now counting GL4 verification and roster whispers together.
 local worldNew,row=assert(loadfile("tests/transport.lua"))("benchmark")
 local function probe(k, n, change, clients)
     clients=clients or 1
@@ -14,6 +14,7 @@ local function probe(k, n, change, clients)
     local ready, prev, gaps, fullSeconds, high = nil, false, 0, 0, 0
     local arrival
     world:Start()
+    for _,c in ipairs(world.clients) do assert(c.ns.Access:Active(), "benchmark requires GL4 membership") end
     for i=1,300 do
         if clients>1 and i%18==0 then
             world.clients[1].roster[n].zone="Thunder Bluff "..i

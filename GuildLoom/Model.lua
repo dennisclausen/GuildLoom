@@ -54,12 +54,12 @@ function M:ChatLevel(name)
     if (issecretvalue and issecretvalue(name)) or type(name)~="string" or not ns.db then return end
     local key = name:lower()
     local access = ns.Access
-    if access and access.name and key==access.name:lower() then
+    if access.name and key==access.name:lower() then
         local class
         if UnitClass then class=select(2,UnitClass("player")) end
         return chatStats(UnitLevel and UnitLevel("player"),class)
     end
-    if not ns.db.shareRoster or (access and not access:Can("roster")) then return end
+    if not ns.db.shareRoster or not access:Can("roster") then return end
     local now = nowValue()
     local individual = self.individuals[key]
     if individual and now-individual.time<110 and ns:Allows(individual.guild,"roster","receive") then
@@ -86,7 +86,7 @@ end
 function M:Rows(search, guildFilter, now, unsorted)
     now, search = nowValue(now), tostring(search or ""):lower()
     local rows, seen = {}, {}
-    if ns.Access and not ns.Access:Can("roster") then return rows end
+    if not ns.Access:Can("roster") then return rows end
     for k,row in pairs(self.individuals) do
         if now-row.time<110 and (not guildFilter or guildFilter=="" or guildFilter==row.guild) and
             (search=="" or (row.name.." "..row.guild.." "..row.main.." "..row.zone):lower():find(search,1,true)) then
@@ -120,7 +120,7 @@ function M:Summary(now)
     -- The HUD needs a unique count, not a copied and sorted roster.
     local seen = {}
     local result = { online=0, guilds={}, fresh=0, total=#ns.db.guilds, oldestAge=0 }
-    if ns.Access and not ns.Access:Can("roster") then return result end
+    if not ns.Access:Can("roster") then return result end
     for key,row in pairs(self.individuals) do
         if now-row.time<110 then result.online=result.online+1;seen[key]=true end
     end
@@ -240,13 +240,13 @@ function M:RosterRows(options,now,unsorted)
     local personal=self:Personal()
     local keys={}
     local access=ns.Access
-    local me=access and access.name and access.name:lower()
+    local me=access.name and access.name:lower()
     for _,row in ipairs(rows) do
         local identity=row.name:lower()
         row.favorite=personal.favorites[identity]==true
         local note=personal.notes[identity]
         row.note=type(note)=="string" and note or ""
-        if access and access.Profile and (identity==me or access.online[identity]) then
+        if identity==me or access.online[identity] then
             row.nickname,row.displayMain=access:Profile(row.name)
             row.alias=self:ProfileLabel(row.name,row.nickname,row.displayMain)
         end

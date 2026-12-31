@@ -215,7 +215,7 @@ do
     check(a.chatCalls == 0 and b.chatCalls == 0, "no automatic plain-text chat may be sent")
     b.roster = { row("Birgit Garden", 43, "DRUID", "Ironforge") }
     b.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
-    b.ns.Transport:Publish(true)
+    b.ns.Transport:Publish()
     world:Advance(15)
     check(modelCount(a, b.guild) == 1, "complete replacement must remove logged-out foreign members")
     foreign = a.ns.Model:Rows(nil, b.guild, world.now)
@@ -246,7 +246,7 @@ do
     check(z.ns.Access:Peer(b.full) and modelCount(z,b.guild)==2, "adding a contact establishes a separate route")
     b.roster[1].level=45
     b.ns.Transport:OnEvent("GUILD_ROSTER_UPDATE")
-    b.ns.Transport:Publish(true,z.full)
+    b.ns.Transport:Publish(z.full)
     world:Advance(0.5)
     check(z.ns.Model:Rows(nil,b.guild,world.now)[1].level==45,"a targeted update reaches the requested member")
     check(a.ns.Model:Rows(nil,b.guild,world.now)[1].level~=45,"no guild-wide forwarding of targeted updates")
@@ -386,9 +386,10 @@ do
     world.now = world.now + 2
     a.ns.Transport:Pump(world.now)
     check(a.ns.Transport.queuedFrames == queued - 1, "accepted send must advance exactly one frame")
+    local sent=#world.sent
     a.ns.Access.account.blocked[b.full:lower()]=true
     a.ns.Transport:Pump(world.now+1)
-    check(a.ns.Transport.queuedFrames == queued - 2 and a.ns.Transport.queue[1].key=="batch3",
+    check(#world.sent==sent and a.ns.Transport.queuedFrames == queued - 2 and a.ns.Transport.queue[1].key=="batch3",
         "revocation removes an already queued batch at send time")
 end
 

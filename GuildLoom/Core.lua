@@ -278,9 +278,9 @@ end
 function ns:ApplyConfig(candidate)
     local checked, err = self:ValidateConfig(candidate)
     if not checked then return nil, err end
-    if self.Access and not self.Access:Matches(checked) then return nil,L["Use Access to switch networks."] end
-    if self.Access then self.Access.account.label=checked.label end
-    if self.Access and self.Access.SavePreferences then self.Access:SavePreferences(checked) end
+    if not self.Access:Matches(checked) then return nil,L["Use Access to switch networks."] end
+    self.Access.account.label=checked.label
+    self.Access:SavePreferences(checked)
     local old = self.db
     self.db = checked
     GuildLoomDB = checked

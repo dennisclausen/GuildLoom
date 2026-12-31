@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **GL-ACCESS, GL-AUTO, GL-PRIVACY** – Exercise the shipped GL4 membership checks in the transport, service, feature and network tests. Remove unreachable public chat, roster relay and profile setup paths. Keep the existing GL4 protocol, memberships and settings. [#27](https://github.com/dennisclausen/guildloom/issues/27)
+
 ## 1.6.0 – 2026-12-30
 
 - **GL-TOOLS, GL-UI** – Enable **Show only display names in chat** to replace the visible character name when a player has a display name. Keep the active character's class color, level and clickable player link. This local option starts off.

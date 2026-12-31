@@ -104,4 +104,13 @@ do
     event("ADDON_LOADED","GuildLoom")
     check(ns.UI.created==0 and env.GuildLoomDB.marker=="keep","newer schema stops startup safely")
 end
+do
+    local _,ns,_,event=scenario(true)
+    ns.Access=nil
+    event("ADDON_LOADED","GuildLoom")
+    event("PLAYER_LOGIN")
+    event("PLAYER_ENTERING_WORLD")
+    check(ns.UI.created==0 and ns.Transport.started==0 and not ns.Emoji.started,
+        "an incomplete installation cannot start without Access")
+end
 print("Bootstrap: "..checks.." checks passed")

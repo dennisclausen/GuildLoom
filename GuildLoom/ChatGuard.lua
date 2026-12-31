@@ -19,7 +19,7 @@ local function channelID(name)
     if plain(id) and type(id)=="number" and id>0 then return id end
 end
 local function can(room)
-    return rights[room] and ns.Access and ns.Access:Active() and ns.Access:Can("chat")
+    return rights[room] and ns.Access:Active() and ns.Access:Can("chat")
         and (room=="all" or ns.Access:Can(rights[room]))
 end
 local function password(room)
@@ -64,7 +64,7 @@ end
 -- Old permanent subscriptions belong to each character. Remember the old
 -- names once, before the first private setup replaces the account's profile.
 function G:Migrate()
-    if not ns.db or not ns.Access or type(GuildLoomAccess)~="table" then return end
+    if not ns.db or type(GuildLoomAccess)~="table" then return end
     local names=GuildLoomAccess.legacyChannels
     if type(names)~="table" then names={};GuildLoomAccess.legacyChannels=names end
     if not next(names) and not ns.Access:Active() then
@@ -298,7 +298,7 @@ function G:OnEvent(event,...)
     end
 end
 function G:Status()
-    if not ns.Access or not ns.Access:Active() then return L["No active network access."] end
+    if not ns.Access:Active() then return L["No active network access."] end
     if locked() then return L["WoW has paused chat."] end
     if not JoinTemporaryChannel or not GetChannelName or not LeaveChannelByName then
         return L["The WoW API for temporary channels is unavailable."]

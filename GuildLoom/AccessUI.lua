@@ -5,10 +5,10 @@ local V={page="join",offset=0,kind="member",days=7}
 ns.AccessUI=V
 local roles={admin=L["Administrator"],officer=L["Officer"],member=L["Member"],twink=L["Alt"],guest=L["Guest"]}
 local function safe(value) return ns:SafeText(tostring(value or "")) end
-local function api() return ns.Access end
-local function active() return api() and api():Active()==true end
-local function role() return api() and api():Role() end
-local function can(permission) return active() and api():Can(permission)==true end
+local access=ns.Access
+local function active() return access:Active()==true end
+local function role() return access:Role() end
+local function can(permission) return active() and access:Can(permission)==true end
 local function widgets() return ns.UI.Widgets end
 local function surface(kind,name,parent,role)
     local f=widgets().surface(kind,name,parent)
@@ -170,7 +170,7 @@ end
 function V:Close()
     if self.closing then return end;self.closing=true
     if ns.Welcome and ns.Welcome.step then ns.Welcome:Exit() end
-    if api() and api().pending then api():CancelClaim() end
+    if access.pending then access:CancelClaim() end
     self.waiting=nil
     self:ClearSecrets()
     for _,edit in ipairs(self.inputs or {}) do edit:SetText("");edit:ClearFocus() end
@@ -182,10 +182,10 @@ function V:Close()
     self.lastActive=nil;self.selected=nil;self.offset=0;self.closing=nil
 end
 function V:Call(method,...)
-    if not api() or type(api()[method])~="function" then self:Message(false,L["Access management is not available yet."]);return end
-    local ok,message=api()[method](api(),...)
+    if type(access[method])~="function" then self:Message(false,L["Access management is not available yet."]);return end
+    local ok,message=access[method](access,...)
     self:Refresh()
-    if not (ok and (api().pending or ns.Welcome and ns.Welcome.step and active())) then
+    if not (ok and (access.pending or ns.Welcome and ns.Welcome.step and active())) then
         self:Message(ok,message or (ok and L["Saved."] or L["Action failed."]))
     end
     return ok,message
@@ -214,7 +214,7 @@ function V:ShowCode()
     self.copy.edit:SetFocus();self.copy.edit:HighlightText()
 end
 function V:Go(page)
-    if api() and api().pending then return end
+    if access.pending then return end
     self:ClearSecrets();self.selected=nil;self.offset=0;self.page=page
     self:Message(true,"");self:Refresh()
 end
@@ -332,7 +332,7 @@ function V:Create()
             end
         else target="" end
         V:InvalidateCode()
-        local code,err=api():Invite(V.kind,target,V.days,V.kind=="guest" and V.allowRoster==true,V.kind=="guest" and V.allowEvents==true)
+        local code,err=access:Invite(V.kind,target,V.days,V.kind=="guest" and V.allowRoster==true,V.kind=="guest" and V.allowEvents==true)
         V.pendingCode=type(code)=="string" and code or nil;V:Refresh()
         V:Message(V.pendingCode~=nil,V.pendingCode and L["Key issued. Click “Reveal key” to view it. Share it privately."] or err)
     end,"primary")
@@ -425,7 +425,7 @@ function V:Refresh(localNavigation)
     if self.page=="invite" and not can("invite") then self.page="members" end
     if guide then guide:Refresh(colors);self.page=guide.step
     else
-        local pending=api() and api().pending
+        local pending=access.pending
         local panel=self.panels.join
         panel.join.label:SetText(pending and L["Waiting for confirmation"] or L["Join"])
         panel.join:SetEnabled(not pending)
@@ -437,7 +437,7 @@ function V:Refresh(localNavigation)
             self:Message(true,L["Waiting for the issuer to confirm. Keep this window open for up to one minute. Closing cancels the request."])
         elseif self.waiting then
             self.waiting=nil
-            self:Message(enabled,api():Status())
+            self:Message(enabled,access:Status())
         end
         local tip=self.panels.invite.tip
         tip:ClearAllPoints()
@@ -468,7 +468,7 @@ function V:Refresh(localNavigation)
             b:ClearAllPoints();b:SetPoint("BOTTOMLEFT",self.window,"BOTTOMLEFT",9,53)
         end
     end
-    local summary=safe(api() and api():Status() or L["Access management unavailable"])
+    local summary=safe(access:Status())
     if enabled then summary=summary.." · "..(roles[role()] or L["No active access"]) end
     self.summary:SetText(summary)
     local name=safe(ns.db.label or "GuildLoom")
@@ -479,7 +479,7 @@ function V:Refresh(localNavigation)
     -- Search, selection and paging operate on the last sorted snapshot. Access
     -- changes and incoming peer updates always request a fresh list.
     if not localNavigation or not self.members then
-        self.members=enabled and self.page=="members" and api():Members() or {}
+        self.members=enabled and self.page=="members" and access:Members() or {}
     end
     local panel=self.panels.members;local query=(panel.search:GetText() or ""):lower();local rows={}
     for _,member in ipairs(self.members) do
@@ -510,7 +510,7 @@ function V:Refresh(localNavigation)
     end
     local selected=self:Selected()
     panel.selection:SetText(selected and string.format(L["Selected: %s"],safe(selected.name)) or L["Select a member to see available actions."])
-    local other=selected and selected.name~=api().name and selected.role~="admin"
+    local other=selected and selected.name~=access.name and selected.role~="admin"
     local officer=selected and selected.role=="officer"
     panel.block:SetShown(can("invite"));panel.block:SetEnabled(other and can("invite") and (not officer or can("manage")) or false)
     panel.block.label:SetText(selected and selected.blocked and L["Unblock"] or L["Block"])

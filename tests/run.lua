@@ -45,6 +45,7 @@ do
         "preserve a deliberately restored generic name on 0.2.1")
     check(upgrade({schema=1,labelVersion=1,label="Eigener Name"})=="Eigener Name",
         "preserve a custom 0.2.1 label")
+    dofile("tests/access-fixture.lua")(ns)
     local restored=ns.Copy(ns.db); restored.label=previous
     check(ns:ApplyConfig(restored) and ns:Initialize() and ns.db.label==previous,
         "an explicit choice of the earlier spelling survives reload")
@@ -80,20 +81,26 @@ local normalized = ns:ValidateConfig(candidate)
 check(normalized and #normalized.contacts == 1,"canonical contacts deduped")
 check(ns:SafeText("|cff00ff00name\n") == "||cff00ff00name ","UI text escapes")
 local P = ns.Protocol
-local encoded = assert(P.Encode("stories-zdf","R",{"ZDF Fernsehgarten","First Surname-Realm", "zone|with%delimiter", ""}))
+local encoded = assert(P.Encode("stories-zdf","D",{"ZDF Fernsehgarten","First Surname-Realm", "zone|with%delimiter", ""}))
 local decoded = assert(P.Decode(encoded))
-check(decoded.network == "stories-zdf" and decoded.kind == "R" and #decoded.fields == 4,"packet structure")
+check(decoded.network == "stories-zdf" and decoded.kind == "D" and #decoded.fields == 4,"packet structure")
 check(decoded.fields[3] == "zone|with%delimiter" and decoded.fields[4] == "","escaped delimiter and empty field roundtrip")
-check(not P.Decode("2|stories-zdf|H"),"reject protocol version")
+check(not P.Decode("2|stories-zdf|Q"),"reject protocol version")
 check(not P.Decode("1|stories-zdf|X"),"reject packet kind")
-check(not P.Decode("1|stories-zdf|H|bad%0"),"reject invalid escape")
-check(not P.Decode("1|stories-zdf|H|bad%00"),"reject embedded NUL")
-check(not P.Decode("1|stories-zdf|H|raw\ncontrol"),"reject raw control")
+for _,kind in ipairs({"H","B","R","E"}) do
+    check(not P.Decode("1|stories-zdf|"..kind) and not P.Encode("stories-zdf",kind,{}),
+        "retired public roster frame stays unavailable: "..kind)
+end
+check(P.Decode(assert(P.Encode("stories-zdf","Q",{"stories","Test Player"}))).kind=="Q","snapshot request roundtrip")
+check(not P.Decode("1|stories-zdf|Q|bad%0"),"reject invalid escape")
+check(not P.Decode("1|stories-zdf|Q|bad%00"),"reject embedded NUL")
+check(not P.Decode("1|stories-zdf|Q|raw\ncontrol"),"reject raw control")
 check(not P.Decode(string.rep("x",241)),"incoming size limit")
-check(not P.Encode("stories-zdf","R",{string.rep("x",160),string.rep("y",160)}),"outgoing size limit")
-check(not P.Encode("stories-zdf","R",{"\0"}),"outgoing NUL rejection")
+check(not P.Encode("stories-zdf","D",{string.rep("x",160),string.rep("y",160)}),"outgoing size limit")
+check(not P.Encode("stories-zdf","D",{"\0"}),"outgoing NUL rejection")
 local many = {}; for i=1,13 do many[i]="x" end
-check(not P.Encode("stories-zdf","R",many),"field count limit")
+check(not P.Encode("stories-zdf","D",many),"field count limit")
+dofile("tests/access-fixture.lua")(ns)
 local M = ns.Model
 local function row(name,level) return {name=name,level=level or 35,class="MAGE",zone="Westfall",status="ONLINE"} end
 check(M:Replace("stories",{row("Anna")},"Reporter",100,"local"),"local snapshot")
@@ -127,6 +134,7 @@ check(ns:Initialize() and not ns.db.shareRoster and GuildLoomRecovery=="damaged"
 GuildLoomDB = { schema=1, scale=99 }
 check(ns:Initialize() and GuildLoomRecovery.scale==99 and ns.db.scale==1,"bad config backed up")
 local resets,reconnects=0,0
+dofile("tests/access-fixture.lua")(ns)
 local savedModel=ns.Model
 ns.Model={Reset=function() resets=resets+1 end}
 ns.Transport={Reconfigure=function() reconnects=reconnects+1 end}
@@ -136,9 +144,20 @@ local rename=ns.Copy(ns.db); rename.label="  Zwei Gilden  "
 check(ns:ApplyConfig(rename) and ns.db.label=="Zwei Gilden" and resets==0 and reconnects==0,"renaming preserves the live connection")
 local connection=ns.Copy(ns.db);connection.channel="GuildLoomChanged"
 local applied,changed=ns:ApplyConfig(connection)
-check(applied and changed and resets==1 and reconnects==1,"network changes reconfigure transport and data once")
+check(not applied and changed==ns.L["Use Access to switch networks."] and resets==0 and reconnects==0,
+    "only Access may replace the configured channel")
+connection=ns.Copy(ns.db);connection.contacts={"First Surname"}
+applied,changed=ns:ApplyConfig(connection)
+check(applied and changed and resets==1 and reconnects==1,"contact changes reconfigure transport and data once")
+assert(M:Replace("stories",{row("Anna")},"Reporter",100,"local"))
+check(M:Summary().online==1,"visible before losing membership")
+ns.Access.account.disabled=true
+check(not ns:ApplyConfig(connection) and #M:Rows()==0 and M:Summary().online==0 and #M:Summary().guilds==0,
+    "an inactive membership cannot save settings or view the roster")
+ns.Access.account.disabled=nil
 ns.Model=savedModel;ns.Transport=nil
 print("Core/protocol/model: "..checks.." checks passed")
+GuildLoomAccess,GetServerTime,GetGuildInfo,UnitFactionGroup=nil,nil,nil,nil
 dofile("tests/transport.lua")
 dofile("tests/ui.lua")
 dofile("tests/bootstrap.lua")

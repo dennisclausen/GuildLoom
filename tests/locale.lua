@@ -19,6 +19,8 @@ local function client(locale)
         chunk("GuildLoom",ns)
     end
     ns.db=ns.Copy(ns.DEFAULTS)
+    env.GetNormalizedRealmName=function() return "TestRealm" end
+    dofile("tests/access-fixture.lua")(ns,{env=env})
     return ns
 end
 

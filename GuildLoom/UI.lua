@@ -386,7 +386,7 @@ end
 
 function UI:Present(frame)
     local current=self.currentView
-    local sameNetwork=self.viewNetwork==ns.db.network and (not ns.Access or ns.Access:Active())
+    local sameNetwork=self.viewNetwork==ns.db.network and ns.Access:Active()
     if current==frame and frame:IsShown() and sameNetwork then
         if frame~=self.settings then frame:Raise() end
         return
@@ -430,8 +430,8 @@ end
 function UI:Back(frame)
     if frame~=self.currentView or not frame:IsShown() then return end
     local previous=self.history[#self.history]
-    if not previous or self.viewNetwork~=ns.db.network or (ns.Access and
-        (not ns.Access:Active() or previous==self.window and not ns.Access:Can("roster"))) then
+    if not previous or self.viewNetwork~=ns.db.network or not ns.Access:Active()
+        or (previous==self.window and not ns.Access:Can("roster")) then
         frame:Hide()
         return
     end
@@ -485,7 +485,7 @@ end
 
 function UI:ShowHover(summary)
     if self.hud.editing or self.hud.moving or self:DialogOpen() then return end
-    if ns.Access and (not ns.Access:Active() or not ns.Access:Can("roster")) then if self.hover then self.hover:Hide() end;return end
+    if not ns.Access:Can("roster") then if self.hover then self.hover:Hide() end;return end
     if not self.hover then
         self.hover = surface("Frame", nil, UIParent)
         self.hover:SetWidth(610)
@@ -1031,10 +1031,8 @@ local function createMain()
     f.settings=button(f, L["Settings"], 122, 312, -534, function() UI:OpenSettings() end)
     f.hub=button(f, L["Network hub"], 138, 444, -534, function() if ns.SuiteUI then ns.SuiteUI:Toggle() end end)
     f.options=button(f,L["Network options"],148,592,-534,openNetworkOptions)
-    if ns.Access then
-        f.access=button(f,L["Access"],110,594,-17,function() if ns.AccessUI then ns.AccessUI:Open() end end)
-        f.profile=button(f,L["My profile"],110,476,-17,function() UI:OpenProfile() end)
-    end
+    f.access=button(f,L["Access"],110,594,-17,function() if ns.AccessUI then ns.AccessUI:Open() end end)
+    f.profile=button(f,L["My profile"],110,476,-17,function() UI:OpenProfile() end)
     f.brand = text(f, 11, "TOPRIGHT", -20, -507, 180)
     f.brand:SetJustifyH("RIGHT")
     f.brand:SetText("GuildLoom " .. tostring(ns.VERSION or ""))
@@ -1429,7 +1427,7 @@ local function createProfile()
 end
 
 function UI:OpenProfile()
-    if not ns.Access or not ns.Access:Active() then
+    if not ns.Access:Active() then
         if ns.AccessUI then ns.AccessUI:Open() end
         return
     end
@@ -1483,58 +1481,47 @@ local function createSettings()
     title:SetText("GuildLoom")
     local intro = text(c, 12, "TOPLEFT", 18, -48, 590)
     intro:SetWordWrap(true)
-    intro:SetText(ns.Access and L["Your invitation sets up guilds and channels. The network name and appearance apply only to you. Manage membership and keys under Access."]
-        or L["Your local display name (up to 48 bytes) is independent of the connection. All guilds must use the same network ID, channel and guild list."])
+    intro:SetText(L["Your invitation sets up guilds and channels. The network name and appearance apply only to you. Manage membership and keys under Access."])
     intro:SetHeight(36)
     panel.fields = {}
     local fields = panel.fields
     fields.label = input(c, L["Network name"], 18, -96, 290, 28)
     fields.label:SetMaxLetters(48)
-    fields.network = input(c, L["Network ID (e.g. stories-zdf)"], 326, -96, 290, 28)
-    fields.channel = input(c, L["Shared WoW channel"], 326, -158, 290, 28)
     fields.chatLabel = input(c, L["Chat label (up to 16 characters)"], 18, -158, 290, 28)
     fields.chatLabel:SetMaxLetters(16)
     local chatHint = text(c, 11, "TOPLEFT", 18, -209, 290)
     chatHint:SetText(L["Leave blank for an automatic label. Only you see this change."])
     chatHint:SetWordWrap(true)
     chatHint:SetHeight(26)
-    fields.guilds = input(c, L["Guilds – one name per line"], 18, -238, 290, 62, true)
     fields.contacts = input(c, L["Contacts – one full name per line"], 326, -238, 290, 62, true)
-    local accessEntry,previewTitle
-    if ns.Access then
-        panel.profile=button(c,L["My profile"],140,326,-116,function() UI:OpenProfile() end)
-        accessEntry=button(c,L["Manage access"],142,474,-116,function() if ns.AccessUI then ns.AccessUI:Open() end end)
-        previewTitle=text(c,12,"TOPLEFT",326,-158,290)
-        previewTitle:SetText(L["Chat preview"])
-        fields.displayNameOnly=checkbox(c,L["Show only display names in chat"],18,-237)
-        fields.displayNameOnly:SetScript("OnEnter",function(self)
-            if not GameTooltip then return end
-            GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
-            GameTooltip:SetText(L["Show only display names in chat"])
-            GameTooltip:AddLine(L["When available, the display name takes the current character's class color. Their level and whisper link stay the same. Only your view changes."],.8,.85,.9,true)
-            GameTooltip:Show()
-        end)
-        fields.displayNameOnly:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end end)
-        local contactsHint=text(c,11,"TOPLEFT",18,-261,290)
-        contactsHint:SetWordWrap(true);contactsHint:SetHeight(59)
-        contactsHint:SetText(L["Missing a guild? Check Chat & status. You can also add an online member from that guild here. Both players should add each other."])
-    end
-    panel.chatPreview=text(c,12,"TOPLEFT",326,ns.Access and -178 or -209,290)
-    panel.chatPreview:SetHeight(ns.Access and 52 or 26)
-    panel.chatPreview:SetWordWrap(ns.Access~=nil)
+    panel.profile=button(c,L["My profile"],140,326,-116,function() UI:OpenProfile() end)
+    local accessEntry=button(c,L["Manage access"],142,474,-116,function() if ns.AccessUI then ns.AccessUI:Open() end end)
+    local previewTitle=text(c,12,"TOPLEFT",326,-158,290)
+    previewTitle:SetText(L["Chat preview"])
+    fields.displayNameOnly=checkbox(c,L["Show only display names in chat"],18,-237)
+    fields.displayNameOnly:SetScript("OnEnter",function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+        GameTooltip:SetText(L["Show only display names in chat"])
+        GameTooltip:AddLine(L["When available, the display name takes the current character's class color. Their level and whisper link stay the same. Only your view changes."],.8,.85,.9,true)
+        GameTooltip:Show()
+    end)
+    fields.displayNameOnly:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end end)
+    local contactsHint=text(c,11,"TOPLEFT",18,-261,290)
+    contactsHint:SetWordWrap(true);contactsHint:SetHeight(59)
+    contactsHint:SetText(L["Missing a guild? Check Chat & status. You can also add an online member from that guild here. Both players should add each other."])
+    panel.chatPreview=text(c,12,"TOPLEFT",326,-178,290)
+    panel.chatPreview:SetHeight(52)
+    panel.chatPreview:SetWordWrap(true)
     local function previewChat()
         local compact=fields.compactChat:GetChecked()
-        if not compact and not fields.displayNameOnly then
-            panel.chatPreview:SetText(L["Using WoW channel names"])
-            return
-        end
         local chat=ns.ChatStyle
         local label=chat and chat:Label("all",fields.chatLabel:GetText(),fields.label:GetText()) or "GuildLoom"
         local color=chat and chat:Color("all",panel.pendingStyle) or "40ff40"
         local prefix=chat and chat:ShortPreview() and "" or "1. "
         local channel=compact and ("|cff"..color.."["..prefix..safe(label).."]|r ") or (L["Using WoW channel names"].."\n")
         local sender,level="|cff3FC7EBMira|r",""
-        if chat and fields.displayNameOnly then
+        if chat then
             sender=chat:SenderLabel("Mira","Hansi",nil,sender,fields.displayNameOnly:GetChecked(),"MAGE")
             level=chat:LevelText(19)
         end
@@ -1542,8 +1529,7 @@ local function createSettings()
     end
     local hint = text(c, 11, "TOPLEFT", 18, -326, 598)
     hint:SetWordWrap(true)
-    hint:SetText(ns.Access and L["Keep access keys private. Never include them in WoW chat, public profiles, screenshots or bug reports."]
-        or L["If automatic discovery fails, add one online GuildLoom user from each partner guild as a contact. Guild names reported by other clients are unverified."])
+    hint:SetText(L["Keep access keys private. Never include them in WoW chat, public profiles, screenshots or bug reports."])
     hint:SetHeight(45)
     fields.style = button(c, L["Modern style"], 190, 18, -385, function(self)
         panel.pendingStyle = panel.pendingStyle == "classic" and "modern" or "classic"
@@ -1560,9 +1546,7 @@ local function createSettings()
     fields.chatEmoji = checkbox(c, L["Show emoji in GuildLoom chat"], 18, -498)
     fields.compactChat = checkbox(c, L["Short channel names"], 326, -498)
     fields.compactChat:SetScript("OnClick",function(self) self:Restyle();previewChat() end)
-    if fields.displayNameOnly then
-        fields.displayNameOnly:SetScript("OnClick",function(self) self:Restyle();previewChat() end)
-    end
+    fields.displayNameOnly:SetScript("OnClick",function(self) self:Restyle();previewChat() end)
     fields.chatLabel:SetScript("OnTextChanged",previewChat)
     fields.label:SetScript("OnTextChanged",previewChat)
     fields.officerSound = checkbox(c, L["Play “Achtung!” on officer login"], 18, -524)
@@ -1589,11 +1573,6 @@ local function createSettings()
     local save=button(c, L["Save"], 194, 18, -663, function()
         local candidate = copyConfig(ns.db)
         candidate.label = fields.label:GetText()
-        if not ns.Access then
-            candidate.network = fields.network:GetText()
-            candidate.channel = fields.channel:GetText()
-            candidate.guilds = lines(fields.guilds:GetText())
-        end
         candidate.contacts = lines(fields.contacts:GetText())
         candidate.style = panel.pendingStyle
         local scaleText = (fields.scale:GetText() or ""):gsub(",", ".")
@@ -1605,7 +1584,7 @@ local function createSettings()
         candidate.shareRoster = fields.shareRoster:GetChecked() and true or false
         candidate.chatEmoji = fields.chatEmoji:GetChecked() and true or false
         candidate.compactChat = fields.compactChat:GetChecked() and true or false
-        if fields.displayNameOnly then candidate.displayNameOnly=fields.displayNameOnly:GetChecked() and true or false end
+        candidate.displayNameOnly=fields.displayNameOnly:GetChecked() and true or false
         candidate.chatLabel = fields.chatLabel:GetText()
         candidate.officerSound = fields.officerSound:GetChecked() and true or false
         candidate.hudAnchor = fields.hudDock:GetChecked() and "minimap" or "free"
@@ -1659,7 +1638,7 @@ local function createSettings()
         for _,label in ipairs({intro,hint,chatHint,soundHint,explanation}) do
             label:SetTextColor(unpack(wide and p.muted or p.text))
         end
-        if previewTitle then previewTitle:SetTextColor(unpack(wide and p.accent or p.text)) end
+        previewTitle:SetTextColor(unpack(wide and p.accent or p.text))
         previewChat()
         for _,field in pairs(fields) do
             if field.Restyle then field:Restyle() end
@@ -1669,18 +1648,12 @@ local function createSettings()
             end
         end
         skin(save,"primary")
-        if accessEntry then skin(accessEntry,"tab",wide) end
+        skin(accessEntry,"tab",wide)
     end
     function panel:LoadSettings()
         if not ns.db then return end
         fields.label:SetText(ns.db.label)
-        fields.network:SetText(ns.db.network)
-        fields.channel:SetText(ns.db.channel)
-        fields.guilds:SetText(table.concat(ns.db.guilds, "\n"))
         fields.contacts:SetText(table.concat(ns.db.contacts or {}, "\n"))
-        if ns.Access then
-            for _,key in ipairs({"network","channel","guilds"}) do fields[key].container:Hide();fields[key].caption:Hide() end
-        end
         fields.scale:SetText(string.format("%.2f", ns.db.scale))
         fields.hud:SetChecked(ns.db.hud)
         fields.compactHUD:SetChecked(ns.db.compactHUD)
@@ -1689,7 +1662,7 @@ local function createSettings()
         fields.shareRoster:SetChecked(ns.db.shareRoster)
         fields.chatEmoji:SetChecked(ns.db.chatEmoji)
         fields.compactChat:SetChecked(ns.db.compactChat ~= false)
-        if fields.displayNameOnly then fields.displayNameOnly:SetChecked(ns.db.displayNameOnly==true) end
+        fields.displayNameOnly:SetChecked(ns.db.displayNameOnly==true)
         fields.chatLabel:SetText(ns.db.chatLabel or "")
         fields.officerSound:SetChecked(ns.db.officerSound ~= false)
         fields.hudDock:SetChecked(ns.db.hudAnchor=="minimap")
@@ -1780,7 +1753,7 @@ function UI:Refresh()
         end
         self.window.scroll:GetThumbTexture():SetVertexColor(unpack(p.accent))
     end
-    if ns.Access and (not ns.Access:Active() or not ns.Access:Can("roster")) then
+    if not ns.Access:Can("roster") then
         self.hud:Hide();self.window:Hide()
         if self.hover then self.hover:Hide() end
         if self.playerMenu then self.playerMenu:Hide() end
@@ -1812,7 +1785,7 @@ function UI:Refresh()
 end
 
 function UI:Toggle()
-    if ns.Access and (not ns.Access:Active() or not ns.Access:Can("roster")) then if ns.AccessUI then ns.AccessUI:Open() end;return end
+    if not ns.Access:Can("roster") then if ns.AccessUI then ns.AccessUI:Open() end;return end
     if not self.window then self:Create() end
     if self.window then
         if self.window:IsShown() then self.window:Hide() else self:Present(self.window) end

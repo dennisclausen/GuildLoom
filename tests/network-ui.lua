@@ -2,8 +2,14 @@ local ns, check = ...
 -- Callbacks for the additional network panels share the frame fixture in ui.lua.
 local function click(b) assert(b.scripts.OnClick)(b) end
 local function load(name) assert(loadfile("GuildLoom/"..name..".lua"))("GuildLoom",ns) end
-ns.db=ns.Copy(ns.DEFAULTS)
+assert(ns.Access:Active())
+local prefs=ns.Copy(ns.db)
+prefs.shareRoster,prefs.sharing=true,{}
+assert(ns:ApplyConfig(prefs))
 ns.Model:Reset()
+local previousAccessUI=ns.AccessUI
+local opened=0
+ns.AccessUI={Open=function() opened=opened+1 end}
 ns.Features={Reconfigure=function() end, Self=function() return "Player-ForeverPvE","stories" end,
     List=function() return {{owner="Team-ForeverPvE",guild="stories",fields={"Schmied","Dolch"}}} end}
 load("Network")
@@ -23,19 +29,11 @@ for _,style in ipairs({"modern","classic"}) do
     click(p.save)
     check(ns:Allows(guild,"zone","send")~=before and ns:Allows(guild,"zone","receive"),"save per-direction option")
     click(v.tabs.diagnose)
-    check(v.rows[1].item[2]==ns.L["Your guild"] and v.rows[2].item[3]:find("?"),"connection details distinguish unknown")
+    check(v.rows[1].item[2]==ns.L["Home guild"] and v.rows[2].item[3]:find("?"),"connection details distinguish unknown")
+    local beforeOpen=opened
     click(v.tabs.profile)
-    local editor=v.panels.profile
-    click(editor.copy)
-    check(editor.code:GetText()==a:Profile(),"copy exports active network only")
-    local new=ns.Copy(ns.db);new.label=style.." Verbund"
-    editor.code:SetText(a:Profile(new));click(editor.apply)
-    check(ns.db.label~=new.label and v.pending,"profile preview precedes applying")
-    editor.code:SetText("bad")
-    click(editor.apply)
-    check(not v.pending and ns.db.label~=new.label,"editing invalidates approval")
-    editor.code:SetText(a:Profile(new));click(editor.apply);click(editor.apply)
-    check(ns.db.label==new.label,"explicit profile approval changes config")
+    check(v.tabs.profile.label:GetText()==ns.L["Access"] and opened==beforeOpen+1,"the network profile tab opens Access management")
+    check(v.active=="diagnose","opening Access preserves the active network tab")
     click(v.tabs.craft)
     v.panels.craft.search:SetText("Dolch")
     check(v.rows[1].item[1]=="Dolch" and v.rows[1].item.action,"craft provider search links to whispers")
@@ -67,3 +65,4 @@ do
     check(v.offset==16 and row.item[1]=="Recipe 17","last partial page remains reachable")
     v.window:Hide();a.RecipeRows=current
 end
+ns.AccessUI=previousAccessUI

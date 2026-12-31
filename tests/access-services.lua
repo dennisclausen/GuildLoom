@@ -48,7 +48,11 @@ local function worldNew()
             local p=self:Peer(name)
             return p and type(category)=="string" and (not c.peerPermissions[p.name] or c.peerPermissions[p.name][category]~=false) or false
         end
-        ns.Transport={peers={},guildPeers={}}
+        ns.Transport={peers={}}
+        function ns.Access:Drop(name)
+            c.identities[name]=nil
+            ns.Transport.peers[name]=nil
+        end
         for _,module in ipairs({"Features","Community","Network","Services"}) do loadIn(module,e,ns) end
         assert(ns.Features:Start());ns.Services:Start()
         function c:Record(id,text,owner,guild)
@@ -163,7 +167,6 @@ do
     check(host.ns.Features.isolated[ledger.id]~=nil and host.env.GuildLoomData==saved,"foreign local sensitive history is isolated without deletion")
     host.name="Host";host.full="Host-TestRealm";assert(host.ns.Features:Reconfigure())
     check(host.ns.Features:Find(ledger.id)~=nil and not host.ns.Features.isolated[ledger.id],"returning original character recovers its own isolated local history")
-    check(host.ns.Network:ReadProfile(host.ns.Network:Profile())==nil,"legacy GL1 import is rejected in closed mode")
     host.permissions.craft=false
     check(host.ns.Network:Scan()==nil and #host.ns.Network:RecipeRows("")==0,"craft APIs enforce current category permission")
     host.permissions.pvp=false
@@ -202,6 +205,10 @@ for _,result in ipairs({12,9}) do
     w:Advance(15)
     check(c.ns.Features:Find(note.id) and not b.ns.Features:Find(note.id),"another recipient remains reachable")
     check(attempts==(result==12 and 1 or 3) and a.ns.Services.frames==0,"refusals have bounded retries and release the entire batch")
+    if result==12 then
+        check(not a.ns.Access:Peer(b.full),"an offline recipient must be verified again")
+        w:Link(a,b)
+    end
     local sent
     assert(a.ns.Services:Queue({"stub","never"},"WHISPER",b.full,nil,function(ok) sent=ok end))
     w:Advance(15)

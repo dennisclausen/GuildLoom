@@ -4,7 +4,7 @@ local A, W = ns.Network, ns.UI.Widgets
 local unpack = unpack or table.unpack
 local V = { active="privacy", offset=0, controls={} }
 ns.NetworkUI=V
-local tabs={{"privacy",L["Sharing"]},{"diagnose",L["Chat & status"]},{"profile",L["Invitation"]},
+local tabs={{"privacy",L["Sharing"]},{"diagnose",L["Chat & status"]},{"profile",L["Access"]},
     {"craft",L["Recipes"]},{"pvp",L["PvP & map"]},{"stats",L["Activity"]}}
 local function note(parent,value,x,y,width,size)
     local f=W.text(parent,size or 13,"TOPLEFT",x,-y,width)
@@ -122,43 +122,6 @@ local function makeChat()
     p.state=note(p,"",24,32,710,12); wrap(p.state,38)
     return p
 end
-local function profile()
-    local p=panel()
-    if ns.Access then
-        p.accessText=note(p,L["Manage memberships and private keys under Access. Public GL1 profile codes no longer grant access."],24,6,710,13)
-        wrap(p.accessText,65)
-        btn(p,L["Open access"],24,94,260,function() if ns.AccessUI then ns.AccessUI:Open() end end,"primary")
-        return p
-    end
-    p.code=input(p,22,0,437,2400)
-    p.code:SetScript("OnTextChanged",function()
-        V.pending=nil
-        V.offset=0
-        p.apply.label:SetText(L["Preview"])
-        V:Refresh()
-    end)
-    p.copy=btn(p,L["My code"],472,1,128,function()
-        p.code:SetText(A:Profile())
-        if p.code.SetFocus then p.code:SetFocus() end
-        if p.code.HighlightText then p.code:HighlightText() end
-        message(true,L["Press Ctrl+C to copy the code. Your private settings are excluded."])
-    end)
-    p.apply=btn(p,L["Preview"],612,1,119,function()
-        local code=p.code:GetText()
-        local candidate,err=A:ReadProfile(code)
-        if not candidate then return message(false,err) end
-        if V.pending~=code then
-            V.pending=code; V.offset=0; p.apply.label:SetText(L["Apply"])
-            V:Refresh()
-            return message(true,L["Review all guilds. Applying replaces the profile. Changing the network or chat channel clears your contacts."])
-        end
-        local ok,why=ns:ApplyConfig(candidate)
-        if ok then V.pending=nil; V:LoadRules(); p.apply.label:SetText(L["Preview"]); V:Refresh() end
-        message(ok,ok and L["Profile applied. The code does not verify membership."] or why)
-    end,"primary")
-    p.details=note(p,"",24,33,710,12); wrap(p.details,38)
-    return p
-end
 local function craft()
     local p=panel()
     p.search=input(p,22,0,255,90)
@@ -224,7 +187,7 @@ function V:Create()
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomNetworkWindow" end
     frame:EnableMouseWheel(true)
     frame:SetScript("OnMouseWheel",function(_,d) if V.table:IsShown() then move(-d*PAGE) end end)
-    frame:SetScript("OnHide",function() V.pending=nil; V.confirm=nil;ns.UI:DismissPopups() end)
+    frame:SetScript("OnHide",function() V.confirm=nil;ns.UI:DismissPopups() end)
     local c=CreateFrame("Frame",nil,frame)
     self.content=c
     self.title=note(c,"",23,16,683,17)
@@ -233,9 +196,9 @@ function V:Create()
     self.tabs={}
     for i,t in ipairs(tabs) do
         local id=t[1]
-        self.tabs[id]=btn(c,id=="profile" and ns.Access and L["Access"] or t[2],22+(i-1)*122,53,113,function() V:Open(id) end)
+        self.tabs[id]=btn(c,t[2],22+(i-1)*122,53,113,function() V:Open(id) end)
     end
-    self.panels={privacy=privacy(),diagnose=makeChat(),profile=profile(),pvp=pvp(),craft=craft(),stats=panel()}
+    self.panels={privacy=privacy(),diagnose=makeChat(),pvp=pvp(),craft=craft(),stats=panel()}
     self.panels.stats.summary=note(self.panels.stats,"",23,0,700,14)
     self.panels.stats.hint=note(self.panels.stats,L["Showing the latest complete rosters. A question mark indicates missing data."],23,32,710,12)
     self.table=panel()
@@ -292,16 +255,6 @@ function V:Data(p)
             rows[#rows+1]={r.name,r.link,r.fresh and age or "? · "..age, r.reporter~="" and r.reporter or "–"}
         end
         return {L["Guild"],L["Connection"],L["Last valid roster"],L["Reported by"]},rows
-    elseif self.active=="profile" then
-        if ns.Access then
-            p.accessText:SetText(ns:SafeText(ns.Access:Status().." · "..L["Manage private keys and members under Access."]))
-            return {"","","",""},{}
-        end
-        local c=self.pending and A:ReadProfile(self.pending) or ns.db
-        p.code:SetFont(W.theme().font,13,"")
-        p.details:SetText(ns:SafeText((self.pending and L["Preview"] or L["Current profile"]).." · "..c.label.." · "..c.network.." · "..c.channel.."\n"..L["Paste and review the code. New guilds start with the default sharing settings."]))
-        for i,g in ipairs(c.guilds) do rows[#rows+1]={g,string.format(L["Guild %d"],i),ns:IsMemberGuild(g) and L["Already in profile"] or L["New guild"],""} end
-        return {L["Guild name"],L["Order"],"Status",""},rows
     elseif self.active=="craft" then
         p.search:SetFont(W.theme().font,13,"")
         p.prof.label:SetText(ns:SafeText(A.lastProfession or L["No profession"]))
@@ -374,7 +327,7 @@ function V:Layout()
         for i,tab in ipairs(tabs) do
             local id=tab[1]
             local b,selected=self.tabs[id],id==self.active
-            self.panels[id]:SetShown(selected)
+            if self.panels[id] then self.panels[id]:SetShown(selected) end
             if modern then
                 W.rail(b,self.window,i,id,selected,ns.db.style)
             else
@@ -393,13 +346,13 @@ function V:Refresh(timer)
     if not self.window or not self.window:IsShown() then return end
     if timer and self.active~="diagnose" and self.active~="pvp" and self.active~="stats" then return end
     if self.configKey~=ns.db.network.."\031"..table.concat(ns.db.guilds,"\031") then
-        self:LoadRules(); self.confirm=nil; self.pending=nil; self.offset=0
+        self:LoadRules(); self.confirm=nil; self.offset=0
         for _,row in ipairs(self.rows) do row.hovered=nil end
         message(true,"")
     end
     self:Layout()
     local p=self.panels[self.active]
-    self.table:SetShown(self.active~="privacy" and not (self.active=="profile" and ns.Access))
+    self.table:SetShown(self.active~="privacy")
     if self.active=="privacy" then
         local guild=ns.db.guilds[self.index]
         p.guild:SetText(ns:SafeText(guild.."  ·  "..self.index.."/"..#ns.db.guilds))
@@ -440,15 +393,14 @@ function V:Refresh(timer)
     self.range:SetText(#items==0 and L["No entries"] or string.format(L["%d–%d of %d"],self.offset+1,math.min(#items,self.offset+PAGE),#items))
 end
 function V:Open(id)
-    if ns.Access and (id=="profile" or not ns.Access:Active()) then
-        if ns.AccessUI then ns.AccessUI:Open() end
+    if id=="profile" or not ns.Access:Active() then
+        ns.AccessUI:Open()
         return
     end
     if not self.window then self:Create() end
     if not self.window:IsShown() then self:LoadRules() end
     self.active=self.panels[id] and id or "privacy"
-    self.offset,self.confirm,self.pending=0,nil,nil
-    if self.panels.profile.apply then self.panels.profile.apply.label:SetText(L["Preview"]) end
+    self.offset,self.confirm=0,nil
     for _,row in ipairs(self.rows) do row.hovered=nil end
     W.fit(self.window)
     ns.UI:Present(self.window)
