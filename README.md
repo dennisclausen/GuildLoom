@@ -3,9 +3,9 @@
 
 GuildLoom connects guilds in the same region, game mode and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default guild network, **G‘schichten aus dem Fernsehgarten**, includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 
-[Download GuildLoom 1.7.0](https://github.com/dennisclausen/guildloom/releases/download/v1.7.0/GuildLoom-1.7.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
+[Download GuildLoom 1.8.0](https://github.com/dennisclausen/guildloom/releases/download/v1.8.0/GuildLoom-1.8.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.7.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Plan invite and pull times together or play chess between pulls. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#event-planning-and-chess-on-170) is pending.
+**Version 1.8.0** targets WoW Forever 1.60.1, build 71619, interface 16001. Enable automatic guild access, copy a reusable key and compare chess results across the network. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#guild-access-and-standings-on-180) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
@@ -15,7 +15,7 @@ The roster and [welcome guide](docs/modern-guide.png) are offline previews with 
 
 ## Install or update
 
-1. Download **GuildLoom-1.7.0.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
+1. Download **GuildLoom-1.8.0.zip** from the release assets. With WoW closed, extract the `GuildLoom` folder to `World of Warcraft/_forever_/Interface/AddOns/`, replacing the old addon folder. Check that the file path ends in `AddOns/GuildLoom/GuildLoom.toc`. GitHub's automatic source archives have a different layout.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
 3. **Updating from 0.4 through 1.7.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up an invite-only network. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.

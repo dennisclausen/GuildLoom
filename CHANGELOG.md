@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.8.0 – 2026-12-31
 
 - **GL-ACCESS, GL-WELCOME, GL-PRIVACY** – Create and copy one reusable key for every listed guild. Wait for delayed WoW guild data. Set up optional automatic admission through a public guild marker and a designated online network officer or administrator.
 - **GL-AUTO, GL-TOOLS, GL-UI** – Stop sending addon whispers to known offline characters after a character switch. Restore the saved display name and main when opening an alt's profile. Enter now saves the display name.

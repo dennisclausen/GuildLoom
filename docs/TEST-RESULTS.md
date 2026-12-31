@@ -1,3 +1,13 @@
+# 1.8.0 test results
+
+Lua 5.1 passed over 4,200 checks per language in English and German from source and again from the extracted 46-file ZIP. Syntax checks covered 64 Lua files. All 959 translation pairs, 36 mixed-version checks through 1.7.0 and the roster and hub benchmarks passed. The unthrottled roster simulation had no gaps after initial synchronization. The 1.7.0 upgrade checks include viewing a saved display name and chess rating from a guildless alt.
+
+- [Guild sign-in](../tests/guild-join.lua) passed 53 checks including the designated officer in a second guild, changed guild information, cancellation, rejection and retry. [Reusable keys](../tests/member-key.lua) passed 32 checks including an offline issuer and delayed guild data.
+- [Chat](../tests/chat-input.lua) and [transport](../tests/transport.lua) covered switching characters and a missed logout. [Profile UI](../tests/profile-ui.lua) passed 126 checks including the first view on a guildless alt and an intentional reset.
+- [Chess standings](../tests/chess-standings.lua) passed 80 checks including three guilds, tied scores, offline rows, character switches, duplicate updates and permission changes.
+
+[Live tests on Forever build 71619](IN-GAME-TESTS.md#guild-access-and-standings-on-180) remain pending. The simulated clients cannot confirm guild information availability, addon whisper delivery, chat errors or actual rendering in WoW.
+
 # 1.7.0 test results
 
 Lua 5.1 passed 3,978 checks per language in English and German, from source and again from the extracted 43-file ZIP. Syntax checks covered 58 Lua files. All 930 translation pairs, 34 mixed-version checks through 1.6.1 and the roster and hub benchmarks passed.
@@ -97,7 +107,7 @@ To reproduce the upgrade checks from the repository root, use a checkout with th
 
 ```powershell
 New-Item -ItemType Directory -Force .tools | Out-Null
-foreach ($tag in (git tag --list 'v0.[4-8].0' 'v1.[0-6].0' 'v1.[0-3].1')) {
+foreach ($tag in (git tag --list 'v0.[4-8].0' 'v1.[0-7].0' 'v1.[0-3].1')) {
     $folder = ".tools/upgrade-" + $tag.Substring(1)
     git archive --format=zip -o "$folder.zip" $tag GuildLoom
     if ($LASTEXITCODE) { throw 'Missing release tag' }
@@ -106,7 +116,7 @@ foreach ($tag in (git tag --list 'v0.[4-8].0' 'v1.[0-6].0' 'v1.[0-3].1')) {
 lua5.1 scripts/check-upgrade.lua
 ```
 
-To check a subset, pass unpacked version numbers as arguments, for example `lua5.1 scripts/check-upgrade.lua 0.4.0 1.0.0 1.6.0 1.6.1`. GitHub Actions checks those four releases on every pull request and merge to `main`.
+To check a subset, pass unpacked version numbers as arguments, for example `lua5.1 scripts/check-upgrade.lua 0.4.0 1.0.0 1.6.0 1.6.1 1.7.0`. GitHub Actions checks those five releases on every pull request and merge to `main`.
 
 # 0.8.0 test results
 
