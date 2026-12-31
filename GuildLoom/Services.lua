@@ -66,9 +66,12 @@ local function addressed(record,guild)
     return guild and (record.audience==nil or
         record.audience:find("\031"..guild:lower().."\031",1,true)~=nil)
 end
+local function enabled(kind)
+    return not ns.Plugins or not ns.Plugins.AllowsKind or ns.Plugins:AllowsKind(kind)
+end
 local function deliverable(record,route)
     local category=ns:RecordCategory(record.kind)
-    if not category then return false end
+    if not category or not enabled(record.kind) then return false end
     if record.kind=="HELP" and (not GetServerTime or GetServerTime()-record.created>=120) then return false end
     local name,guild=own()
     if not guild then return false end
@@ -180,7 +183,7 @@ function S:Queue(packets, distribution, target, key, done)
     self.frames=self.frames+#packets
     return true
 end
-function S:QueueRecord(raw, route, query)
+function S:QueueRecord(raw, route, query, page)
     local record=Codec.Decode(raw)
     if not record or not deliverable(record,route) then return false end
     local token=self:Token()
@@ -192,7 +195,19 @@ function S:QueueRecord(raw, route, query)
         packets[#packets+1]=packet
     end
     local ok=self:Queue(packets,route.distribution,route.target)
-    if ok then self.queue[#self.queue].record=record end
+    if ok then
+        local batch=self.queue[#self.queue]
+        batch.record=record
+        if page then
+            -- A module may be turned off after a page is queued. Only count
+            -- complete deliveries in its marker so other modules keep syncing.
+            page.pending=(page.pending or 0)+1
+            batch.done=function(sent)
+                page.pending=page.pending-1
+                if sent then page.sentRecords=(page.sentRecords or 0)+1 end
+            end
+        end
+    end
     return ok
 end
 function S:Routes()
@@ -209,6 +224,7 @@ function S:Routes()
     return routes
 end
 function S:Schedule(record, raw)
+    if not enabled(record.kind) then return false end
     local category=ns:RecordCategory(record.kind)
     local name,guild=own()
     if not category or not same(record.owner,name) or not same(record.guild,guild) or not ns.Access:Can(category) then return false end
@@ -228,6 +244,7 @@ function S:Publish(record)
     if not self.queue then self:Reconfigure() end
     local name=own()
     if not same(record and record.owner,name) then return nil,"owner" end
+    if not enabled(record.kind) then return nil,"permission" end
     local category=ns:RecordCategory(record.kind)
     if not category then return true end -- local-only
     record.audience=audience(category)
@@ -241,11 +258,36 @@ function S:Publish(record)
     self:Schedule(record,raw)
     return true
 end
-local function discardBatch(self,b)
-    self.problem=L["Peer unavailable. Saved data will sync again"]
+local function discardBatch(self,b,index)
+    if not index then self.problem=L["Peer unavailable. Saved data will sync again"] end
     self.frames=self.frames-(#b.packets-b.index+1)
-    table.remove(self.queue,1)
+    table.remove(self.queue,index or 1)
     if b.done then b.done(false) end
+end
+function S:OnPluginChanged(_,active)
+    if not self.started then return end
+    if active then
+        -- Only ask authors whose records were skipped. Do not restart a sync
+        -- with the entire network on each toggle or interrupt an active page.
+        for key,kinds in pairs(self.skipped) do
+            for kind in pairs(kinds) do
+                if enabled(kind) then
+                    kinds[kind]=nil
+                    if self.requests[key] then self.requests[key].again=true
+                    else self.syncDue[key]=nil end
+                end
+            end
+            if not next(kinds) then self.skipped[key]=nil end
+        end
+        return
+    end
+    for key,task in pairs(self.tasks) do
+        if not enabled(task.record.kind) then self.tasks[key]=nil end
+    end
+    for i=#self.queue,1,-1 do
+        local batch=self.queue[i]
+        if batch.record and not enabled(batch.record.kind) then discardBatch(self,batch,i) end
+    end
 end
 function S:Pump()
     if blocked() or not self.queue[1] or not C_ChatInfo or not C_ChatInfo.SendAddonMessage then return end
@@ -281,7 +323,7 @@ local function recordsFor(route)
     local records=ns.Features:OwnRecords()
     local available={}
     for _,r in ipairs(records or {}) do
-        if ns:RecordCategory(r.kind) and (not route or deliverable(r,route)) then available[#available+1]=r end
+        if ns:RecordCategory(r.kind) and enabled(r.kind) and (not route or deliverable(r,route)) then available[#available+1]=r end
     end
     records=available
     table.sort(records,function(a,b)
@@ -313,7 +355,8 @@ function S:Reply(sender, distribution, token, cursor)
     if count(self.replies)>=MAX_REPLIES then return end -- requester retains its cursor and retries
     local route={distribution=distribution,target=sender}
     local all=recordsFor(route)
-    if cursor>#all+1 then return end
+    -- If a toggle shrank the author's list, close obsolete cursors with
+    -- an empty final page instead of making the reader retry forever.
     local records={}
     for i=cursor,math.min(#all,cursor+PAGE_SIZE-1) do
         local raw=Codec.Encode(all[i])
@@ -383,6 +426,14 @@ function S:Receive(packet, distribution, rawSender)
         -- later pages from this author. Never cache or relay those contents.
         self:PageProgress(sender,distribution,pending.query,record)
         if not ns:Allows(record.guild,category,"receive") then return end
+        if not enabled(record.kind) then
+            if record.kind~="HELP" then
+                local kinds=self.skipped[rateKey] or {}
+                kinds[record.kind]=true
+                self.skipped[rateKey]=kinds
+            end
+            return
+        end
         local keyRecord=recordKey(record)
         if self.seen[keyRecord] then return end
         local accepted
@@ -413,11 +464,11 @@ function S:Work()
                     -- Revocation must neither leak a stale page nor pin one
                     -- of the bounded reply slots until permissions return.
                     reply.index=reply.index+1
-                elseif self:QueueRecord(reply.records[reply.index],reply.route,reply.token) then
-                    reply.sentRecords=(reply.sentRecords or 0)+1;reply.index=reply.index+1
+                elseif self:QueueRecord(reply.records[reply.index],reply.route,reply.token,reply) then
+                    reply.index=reply.index+1
                 else break end
             end
-            if not reply.records[reply.index] then
+            if not reply.records[reply.index] and (reply.pending or 0)==0 then
                 local packet=self:Packet("P",{reply.token,reply.cursor,reply.nextCursor,reply.sentRecords or 0})
                 if packet and self:Queue({packet},reply.route.distribution,reply.route.target) then self.replies[key]=nil end
             end
@@ -428,7 +479,7 @@ function S:Work()
             self.requests[key]=nil; self.syncDue[key]=now()+30
         elseif job.expected and count(job.received)>=job.expected then
             if job.nextCursor>0 then self:Request(job.peer,job.nextCursor,job.mode)
-            else self.requests[key]=nil; self.syncDue[key]=now()+SYNC_INTERVAL end
+            else self.requests[key]=nil; self.syncDue[key]=job.again and 0 or now()+SYNC_INTERVAL end
         elseif not job.queued and job.sentAt and now()-job.sentAt>=QUERY_WAIT then
             self:Request(job.peer,job.cursor,job.mode,job.token)
         end
@@ -450,6 +501,7 @@ function S:Discover()
     for _,route in ipairs(routes) do peers[#peers+1]={name=route.target,distribution="WHISPER"} end
     table.sort(peers,function(a,b) return a.distribution..a.name<b.distribution..b.name end)
     for _,peer in ipairs(peers) do known[peer.distribution..":"..peer.name:lower()]=true end
+    for key in pairs(self.skipped) do if not known[key] then self.skipped[key]=nil end end
     for key,due in pairs(self.syncDue) do if not known[key] and now()-due>600 then self.syncDue[key]=nil end end
     if #peers==0 then return end
     local launched=0
@@ -486,6 +538,7 @@ function S:Tick()
 end
 function S:Reconfigure()
     self.queue,self.tasks,self.incomplete,self.seen={},{},{},{}
+    self.skipped={}
     self.frames=0
     self.requests,self.replies,self.rates,self.syncDue={},{},{},{}
     self.replay,self.replayDirty=nil,true

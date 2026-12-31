@@ -128,6 +128,13 @@ local function winner(board)
     return "draw"
 end
 local memo={}
+local function gamesEnabled()
+    return not ns.Plugins or not ns.Plugins.IsEnabled or ns.Plugins:IsEnabled("games")
+end
+function A:StopGame()
+    self.game=nil
+    memo={}
+end
 local function evaluate(board,turn)
     local done=winner(board)
     if done then return done=="O" and 1 or done=="X" and -1 or 0 end
@@ -141,6 +148,7 @@ local function evaluate(board,turn)
     memo[key]=best;return best
 end
 function A:NewGame()
+    if not gamesEnabled() then return nil,L["Access restricted"] end
     self.game={board={"","","","","","","","",""},turn="X",status="playing",wins=0,losses=0,draws=0}
     if ns.Features.saved then
         local stats=type(ns.Features.saved.gameStats)=="table" and ns.Features.saved.gameStats or {}
@@ -149,10 +157,12 @@ function A:NewGame()
     return self:GameState()
 end
 function A:GameState()
+    if not gamesEnabled() then return end
     if not self.game then self:NewGame() end
     return ns.Copy(self.game)
 end
 function A:FinishGame()
+    if not gamesEnabled() or not self.game then return false end
     local result=winner(self.game.board)
     if not result then return false end
     self.game.status=result=="X" and "won" or result=="O" and "lost" or "draw"
@@ -166,6 +176,7 @@ function A:FinishGame()
     return true
 end
 function A:Play(cell)
+    if not gamesEnabled() then return nil,L["Access restricted"] end
     if not self.game then self:NewGame() end
     if type(cell)~="number" or cell~=math.floor(cell) or cell<1 or cell>9 then return nil,L["Invalid square."] end
     if self.game.status~="playing" then return nil,L["The game is over. Start a new game."] end
@@ -183,4 +194,7 @@ function A:Play(cell)
     end
     ns:Changed();return true
 end
-function A:GameScores() return ns.Features:List("GAME") end
+function A:GameScores()
+    if not gamesEnabled() then return {} end
+    return ns.Features:List("GAME")
+end

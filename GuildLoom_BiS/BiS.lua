@@ -1,11 +1,10 @@
 -- That's My BiS snapshots are local. Only the loot module can publish a selection.
-local _, ns = ...
-local L = ns.L
-local B = {
-    title=L["That's My BiS"],
-    description=L["Import wishlists, priorities and item notes. Export awarded loot for That's My BiS."],
-    Open=function() ns.LootUI:Open("bis") end,
-}
+local addon=...
+if not GuildLoom_BundledPlugin then return end
+local ns,B=GuildLoom_BundledPlugin(addon)
+if not B then return end
+local L=ns.L
+function B:Open() ns.LootUI:Open("bis") end
 local MAX_BYTES, MAX_ROWS, PAGE = 2097152, 10000, 150
 local kinds = { prio=1, wishlist=2, received=3, note=4 }
 local function active()
@@ -548,4 +547,4 @@ function B:Disable()
     self.pending=nil
     self:Invalidate()
 end
-ns.BiS=ns.Plugins:Register("bis",B)
+ns.Plugins:Install(B)

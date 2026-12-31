@@ -19,8 +19,9 @@ for (const [,key,value] of locale.matchAll(/^\s*\[("(?:[^"\\]|\\.)*")\]\s*=\s*("
 }
 
 const used = new Set();
-for (const file of readdirSync('GuildLoom').filter(f => f.endsWith('.lua') && f !== 'Locale.lua')) {
-  const source = read(file);
+const addons = readdirSync('.').filter(dir => /^GuildLoom(?:_\w+)?$/.test(dir));
+for (const dir of addons) for (const file of readdirSync(dir).filter(f => f.endsWith('.lua') && f !== 'Locale.lua')) {
+  const source = readFileSync(dir+'/'+file,'utf8');
   for (const [,key] of source.matchAll(/\bL\[("(?:[^"\\]|\\.)*")\]/g)) {
     const en = JSON.parse(key);
     assert(translations.has(en), file + ' has no German translation for ' + en);

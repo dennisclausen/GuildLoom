@@ -26,11 +26,12 @@ local function client(locale,legacy)
     if legacy then env.TooltipDataProcessor=false end
     local ns,personal={},{}
     local function load(name)
-        local path="GuildLoom/"..name..".lua"
+        local addon=name=="BiS" and "GuildLoom_BiS" or name=="LootCouncil" and "GuildLoom_Loot" or "GuildLoom"
+    local path=addon.."/"..name..".lua"
         local chunk
         if setfenv then chunk=assert(loadfile(path));setfenv(chunk,env)
         else chunk=assert(loadfile(path,"t",env)) end
-        chunk("GuildLoom",ns)
+        chunk(addon,ns)
     end
     load("Locale");load("Core")
     ns.db={network="test"}
@@ -42,7 +43,7 @@ local function client(locale,legacy)
     function loot:History() return self.awards end
     function loot:Can() return ns.Plugins:Active() end
     ns.Loot=loot
-    load("Plugins");load("BiS")
+    load("Plugins");load("Bundled");load("BiS")
     ns.Plugins:Start()
     return ns,tooltip,hooks
 end

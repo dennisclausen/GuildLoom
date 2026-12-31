@@ -6,14 +6,19 @@ local events = { "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "GUIL
     "PLAYER_GUILD_UPDATE", "CHAT_MSG_ADDON", "CHAT_MSG_CHANNEL", "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_OFFICER", "CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE", "CHANNEL_UI_UPDATE",
     "CHANNEL_ROSTER_UPDATE", "CHANNEL_COUNT_UPDATE", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED",
     "PLAYER_LEVEL_UP", "PLAYER_FLAGS_CHANGED", "PLAYER_REGEN_ENABLED" }
+-- Profession events are owned by the Crafting plugin, separate from chat.
+function ns:WatchProfessions(enable)
+    local operation=enable and frame.RegisterEvent or frame.UnregisterEvent
+    if not operation then return end
+    for _,name in ipairs({"TRADE_SKILL_SHOW","TRADE_SKILL_LIST_UPDATE","TRADE_SKILL_UPDATE",
+        "TRADE_SKILL_CLOSE","CRAFT_SHOW","CRAFT_UPDATE","CRAFT_CLOSE"}) do
+        pcall(operation,frame,name)
+    end
+end
 local live=false
 local pendingSlash
 function ns:AccessChanged(active)
     pendingSlash=nil
-    if ns.ChessMatch then
-        ns.ChessMatch:Stop()
-        if active then ns.ChessMatch:Start() end
-    end
     if ns.ChatStyle then ns.ChatStyle:RefreshEditor() end
     if ns.Emoji then ns.Emoji:Close() end
     if ns.Model then ns.Model:Reset() end
@@ -89,12 +94,7 @@ frame:SetScript("OnEvent",function(_,event,...)
         for _, name in ipairs(events) do pcall(frame.RegisterEvent,frame,name) end
         pcall(frame.RegisterEvent,frame,"CHAT_MSG_CHANNEL_NOTICE_USER")
         pcall(frame.RegisterEvent,frame,"CHANNEL_PASSWORD_REQUEST")
-        if ns.Network then
-            for _, name in ipairs({"TRADE_SKILL_SHOW","TRADE_SKILL_LIST_UPDATE","TRADE_SKILL_UPDATE",
-                "TRADE_SKILL_CLOSE","CRAFT_SHOW","CRAFT_UPDATE","CRAFT_CLOSE","UPDATE_CHAT_WINDOWS"}) do
-                pcall(frame.RegisterEvent,frame,name)
-            end
-        end
+        if ns.Network then pcall(frame.RegisterEvent,frame,"UPDATE_CHAT_WINDOWS") end
         if IsLoggedIn and IsLoggedIn() then start() end
     elseif initialized then
         if event == "PLAYER_LOGIN" then start() end
@@ -103,7 +103,6 @@ frame:SetScript("OnEvent",function(_,event,...)
             if event=="PLAYER_LOGOUT" then
                 if ns.Plugins then ns.Plugins:Stop() end
                 pendingSlash=nil
-                if ns.ChessMatch then ns.ChessMatch:Stop() end
                 if ns.AccessUI.ClearSecrets then ns.AccessUI:ClearSecrets() end
             end
             if event=="PLAYER_GUILD_UPDATE" or event=="PLAYER_FLAGS_CHANGED" then
@@ -177,6 +176,8 @@ end
 SLASH_GUILDLOOMCHAT1 = "/loom"
 SLASH_GUILDLOOMCHAT2 = "/bund"
 SlashCmdList.GUILDLOOMCHAT = function(text) chatCommand("all",text) end
+local pluginCommands={craft="craft",pvp="pvp",games="games",chess="games",schach="games",
+    leaderboard="games",rangliste="games",management="management",polls="polls"}
 SLASH_GUILDLOOM1 = "/guildloom"
 SlashCmdList.GUILDLOOM = function(text)
     local command = ns.Trim(text):lower()
@@ -186,6 +187,10 @@ SlashCmdList.GUILDLOOM = function(text)
     if started and (command=="access" or command=="zugang") then ns.AccessUI:Open();return end
     if started and (command=="profile" or command=="profil") then ns.UI:OpenProfile();return end
     if not ready() then return end
+    local id=pluginCommands[command]
+    if id and ns.Plugins and ns.Plugins.IsEnabled and not ns.Plugins:IsEnabled(id) then
+        ns.Plugins:Open(id);return
+    end
     if command == "" or command == "show" then ns.UI:Toggle()
     elseif (command == "emoji" or command == "emojis") and ns.Emoji then ns.Emoji:Toggle()
     elseif command == "settings" or command == "config" then ns.UI:OpenSettings()
@@ -197,6 +202,7 @@ SlashCmdList.GUILDLOOM = function(text)
     elseif ns.Plugins and (command=="loot" or command=="beute") then ns.Plugins:Open("loot")
     elseif ns.Plugins and (command=="bis" or command=="tmb") then ns.Plugins:Open("bis")
     elseif ns.Plugins and command=="plugins" then ns.Plugins:Open()
+    elseif ns.Plugins and (command=="management" or command=="polls") then ns.Plugins:Open(command)
     elseif command == "suite" then if ns.SuiteUI then ns.SuiteUI:Toggle() end
     elseif command == "rooms" then if ns.SuiteUI then ns.SuiteUI:Toggle("rooms") end
     elseif (command=="leaderboard" or command=="rangliste") and ns.ChessStandingsUI then ns.ChessStandingsUI:Open()
@@ -209,7 +215,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print(L["HUD position and size reset."])
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|plugins|loot|bis|suite|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
+        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|plugins|loot|bis|suite|polls|management|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
     end
 end
 SLASH_GUILDLOOMGROUP1="/loomgroup"

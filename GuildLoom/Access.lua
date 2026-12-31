@@ -640,11 +640,29 @@ function A:Verify(sender,f)
     if previous and previous.ready and previous.home==home and previous.native==p.native and previous.main==p.main then
         p.ready=true
         p.chess=previous.chess
+        p.chessChanged=previous.chessChanged
         p.scorePending=previous.scorePending or previous.scoreRetry
         p.profile,p.profilePending=previous.profile,previous.profilePending or previous.profileRetry
         if ns.Transport.peers[sender] then ns.Transport.peers[sender].last=p.last end
     end
     self:Queue(sender,{"V",a.id})
+end
+local function chessAllowed(p)
+    return p and A:Can("other") and A:PeerCan(p.name,"other")
+        and ns:Allows(p.home,"other","send") and ns:Allows(p.home,"other","receive")
+end
+-- Leave unrelated GL4 traffic and office sharing intact. Use the regular
+-- per-peer budget to announce a live toggle, even in a very large network.
+function A:GamesChanged(enabled)
+    for i=#self.outbox,1,-1 do
+        local packet=self.outbox[i].packet
+        if packet:sub(1,2)=="E|" or packet:match("^F|%x+|chess[01]$") then table.remove(self.outbox,i) end
+    end
+    for _,p in pairs(self.online) do
+        p.scorePending,p.scoreRetry=nil,nil
+        p.chessChanged=ns.ChessMatch and chessAllowed(p) and (enabled and ns.ChessMatch.ready and "chess1" or "chess0") or nil
+        if enabled and ns.ChessStandings then ns.ChessStandings:OnConnect(p) end
+    end
 end
 function A:Confirm(sender)
     local p=self.online[sender:lower()]
@@ -671,8 +689,7 @@ function A:Confirm(sender)
             and ns:Allows(p.home,"roster","receive") then
             self:Queue(sender,{"F",self.account.id,"officer"})
         end
-        if ns.ChessMatch and ns.ChessMatch.ready and self:Can("other") and self:PeerCan(sender,"other")
-            and ns:Allows(p.home,"other","send") and ns:Allows(p.home,"other","receive") then
+        if ns.ChessMatch and ns.ChessMatch.ready and chessAllowed(p) then
             self:Queue(sender,{"F",self.account.id,"chess1"})
         end
         if ns.ChessStandings then ns.ChessStandings:OnConnect(p) end
@@ -874,8 +891,17 @@ function A:Receive(message,distribution,sender)
         if (previous and previous.nickname)==nickname and (previous and previous.displayMain)==main then return end
         p.profile=(nickname or main) and {nickname=nickname,displayMain=main} or nil
         ns:DataChanged()
-    elseif f[1]=="F" and #f==3 and f[3]=="chess1" and self:PeerCan(sender,"other") then
-        p.chess=true
+    elseif f[1]=="F" and #f==3 and (f[3]=="chess1" or f[3]=="chess0") and self:PeerCan(sender,"other") then
+        -- Remember capabilities even if our own lobby is closed. This lets
+        -- older clients be discovered when Games is enabled after login.
+        local previous=p.chess
+        p.chess=f[3]=="chess1"
+        if not p.chess then p.scorePending,p.scoreRetry=nil,nil end
+        if ns.ChessMatch and ns.ChessMatch.ready and p.chess~=previous then
+            if p.chess and ns.ChessStandings then ns.ChessStandings:OnConnect(p) end
+            -- Coalesce a burst of capabilities into one lobby refresh.
+            if not ns.ChessMatch.game then self.chessLobbyChanged=true end
+        end
     elseif f[1]=="F" and #f==3 and f[3]=="officer" and p.role~="guest" and self:PeerCan(sender,"roster") then
         local peer=ns.Transport.peers[sender]
         if peer and not peer.officerFlags then
@@ -941,12 +967,13 @@ function A:Tick()
             local packet=b.packet
             local scorePeer=kind=="E" and self.online[b.target:lower()]
             if kind=="E" then
-                packet=ns.ChessStandings:Packet(scorePeer)
+                packet=ns.ChessStandings and ns.ChessStandings:Packet(scorePeer)
                 if scorePeer and t-b.created>35 then scorePeer.scorePending=true end
             end
             if profilePeer and t-b.created>35 then profilePeer.profilePending=true end
             if t-b.created>35 or (kind=="D" and not ns.GuildJoin:MayIssue(b.target,guild()))
                 or (kind=="Y" and not self:PeerCan(b.target,"roster"))
+                or (kind=="F" and packet:match("|chess[01]$") and not chessAllowed(self:Peer(b.target)))
                 or (kind=="N" and not allowProfile(profilePeer,"send"))
                 or not packet or send(packet,b.target) then table.remove(self.outbox,1)
             else
@@ -962,6 +989,11 @@ function A:Tick()
     end
     if t<(self.nextCheck or 0) then return end
     self.nextCheck=t+1
+    if self.chessLobbyChanged then
+        self.chessLobbyChanged=nil
+        local ui=ns.ChessUI
+        if ui and ui.window and ui.window:IsShown() and not ns.ChessMatch.game then ui:Refresh() end
+    end
     for k,r in pairs(self.rates) do if t-r.at>=20 then self.rates[k]=nil end end
     for k,p in pairs(self.challenges) do if t-p.time>=40 then self.challenges[k],self.waiting[k]=nil,nil end end
     if not self:Active() then return end
@@ -978,7 +1010,10 @@ function A:Tick()
                 self:Queue(p.name,{"N",self.account.id,profile.nickname or "",profile.displayMain or ""})
             end
             p.profilePending=nil
-        elseif p.scorePending and #self.outbox<32 and not restricted() then
+        elseif p.chessChanged and #self.outbox<32 and not restricted() then
+            if chessAllowed(p) then self:Queue(p.name,{"F",self.account.id,p.chessChanged}) end
+            p.chessChanged=nil
+        elseif p.scorePending and ns.ChessStandings and #self.outbox<32 and not restricted() then
             ns.ChessStandings:Queue(p)
         end
     end

@@ -1,9 +1,8 @@
-local _,ns=...
+local addon=...
+if not GuildLoom_BundledPlugin then return end
+local ns,C=GuildLoom_BundledPlugin(addon)
+if not C then return end
 local L=ns.L
-local C={
-    title=L["Loot"],
-    description=L["Track raid loot and show wishlists and previous awards in RCLootCouncil."],
-}
 local LIMIT=300
 local HISTORY_EVENT="RCMLLootHistorySend"
 local function plain(v) return not (issecretvalue and issecretvalue(v)) end
@@ -351,4 +350,4 @@ function C:Disable()
     detach(self)
     self.network,self.player=nil,nil
 end
-ns.LootCouncil=ns.Plugins:Register("loot",C)
+ns.Plugins:Install(C)

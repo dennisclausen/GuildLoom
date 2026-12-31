@@ -1,5 +1,13 @@
 # GuildLoom feature matrix and acceptance checks
 
+## Version 1.10.0
+
+| Area | Acceptance check |
+| --- | --- |
+| GL-PLUGINS, GL-UI, GL-TOOLS | One parent, seven child manifests, one ZIP. All seven cards fit in both styles. Search and categories combine. |
+| GL-SUITE, GL-COMMUNITY, GL-PRIVACY, GL-ACCESS | Disabled domains disappear and stop syncing. Core chat and calendar survive a core-only login. Alts recover settings. A pending chess result prevents disabling Games. |
+| GL-LOOT, GL-BIS, GL-AUTO | Disable Loot during a partial BiS transfer. The receiver requests only the missing chunk. |
+
 ## Version 1.9.0
 
 | Area | Offline evidence | Live check |

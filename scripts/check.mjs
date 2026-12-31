@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import luaparse from 'luaparse';
 import './verify-release.mjs';
-const folders = ['GuildLoom', 'tests'];
+const folders = [...fs.readdirSync('.').filter(dir => /^GuildLoom(?:_\w+)?$/.test(dir)), 'tests'];
 let count = 0;
 for (const folder of folders) {
   if (!fs.existsSync(folder)) continue;

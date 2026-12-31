@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: GuildLoom - That's My BiS
+## Title-deDE: GuildLoom - That's My BiS
+## Group: GuildLoom
+## Category: Guild
+## Category-deDE: Gilde
+## IconTexture: Interface\AddOns\GuildLoom\Media\GuildLoom.tga
+## Notes: Import wishlists, priorities and item notes. Export awarded loot for That's My BiS.
+## Notes-deDE: Wunschlisten und Prioritäten importieren und vergebene Beute exportieren.
+## Author: Dennis Clausen
+## Version: 1.10.0
+## Dependencies: GuildLoom
+## X-Target-Build: 71619
+## X-GuildLoom-Plugin: bis
+
+BiS.lua

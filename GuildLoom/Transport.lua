@@ -451,7 +451,7 @@ function T:Tick()
     if not self.started or not ns.db then return end
     if not ns.Access:Active() then return end
     local stamp, restricted = now(), blocked()
-    if ns.ChessMatch then ns.ChessMatch:Tick(stamp) end
+    if ns.ChessMatch and ns.ChessMatch.ready then ns.ChessMatch:Tick(stamp) end
     if not restricted and ns.LootSync and ns.LootSync.running then ns.LootSync:Tick(stamp) end
     if restricted and not self.wasBlocked then
         self.wasBlocked, self.pausedPeers = true, {}

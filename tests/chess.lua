@@ -1,6 +1,10 @@
 -- Engine-only tests. The board and history belong to a single match.
 local ns={}
-assert(loadfile("GuildLoom/Chess.lua"))("GuildLoom",ns)
+local f=assert(loadfile("GuildLoom_Games/Chess.lua"))
+local old=GuildLoom_BundledPlugin
+GuildLoom_BundledPlugin=function() return ns end
+f("GuildLoom_Games",{})
+GuildLoom_BundledPlugin=old
 local C=ns.Chess
 local checks=0
 local function check(ok,label)

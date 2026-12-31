@@ -17,8 +17,12 @@ function S:TabCategory(id)
     local kind=byID[id] and byID[id].kind
     return kind and ns.Features:Category(kind) or (id=="map" and "roster" or id=="rooms" and "groups" or "other")
 end
+local function hasModule(id)
+    local tab=byID[id]
+    return not tab or not tab.kind or not ns.Plugins or not ns.Plugins.AllowsKind or ns.Plugins:AllowsKind(tab.kind)
+end
 function S:AllowedTab(id)
-    return ns.Access:Can(self:TabCategory(id))
+    return hasModule(id or self.tab) and ns.Access:Can(self:TabCategory(id))
 end
 local function palette() return W.theme() end
 local function display(value) return (tostring(value or ""):gsub("|","||"):gsub("[%z\1-\9\11-\31\127]"," ")) end
@@ -229,6 +233,7 @@ function S:LoadFields(record)
 end
 function S:ShowTab(id)
     if not byID[id] then id="office" end
+    if not hasModule(id) then id="groups" end
     self.changingTab=true
     if ns.EventPicker then ns.EventPicker:Close() end
     self.eventLead,self.singleTime,self.editingEvent=nil,nil,nil
@@ -518,11 +523,6 @@ function S:Layout(theme,modern)
     else
         place(f.sharingLink,740,42,90,26)
         f.sharingLink.label:SetWidth(80)
-        for i,tab in ipairs(tabs) do
-            local b=f.tabs[tab.id]
-            place(b,18+((i-1)%6)*143,78+math.floor((i-1)/6)*31,139,26)
-            b.label:SetWidth(129)
-        end
     end
     local leftWidth=modern and 475 or 548
     local rightWidth=modern and 375 or 302
@@ -585,8 +585,14 @@ function S:Layout(theme,modern)
     f.hint:SetWidth(width)
     f.hint:SetFont(theme.font,modern and 11 or 10,"")
 end
+function S:OnPluginChanged()
+    self.lastTab=nil
+    if not self.window then return end
+    if not hasModule(self.tab) then self:ShowTab("groups") else self:Refresh() end
+end
 function S:Refresh()
     if not self.window or not self.window:IsShown() or self.refreshing or self.changingTab then return end
+    if not hasModule(self.tab) then return self:ShowTab("groups") end
     if self.network~=ns.db.network then
         local previous=self.network
         self.network=ns.db.network
@@ -622,14 +628,23 @@ function S:Refresh()
         if bar and bar.SetShown then bar:SetShown(f.formChild:GetHeight()>f.formScroll:GetHeight()) end
     end
     f.empty:SetText((fields==0 or not self:AllowedTab()) and L["No entries"] or L["No matching entries. Use the form on the right to create an entry."])
-    for i,tab in ipairs(tabs) do
+    local slot=0
+    for _,tab in ipairs(tabs) do
         local b=f.tabs[tab.id]
-        local enabled=self:AllowedTab(tab.id)
-        if reflow or self.lastTab~=self.tab or b.allowed~=enabled then
-            b.allowed=enabled
-            b:SetEnabled(enabled)
-            if modern then W.rail(b,f,i,tab.id,tab.id==self.tab,ns.db.style)
-            else b.label:SetTextColor(unpack(tab.id==self.tab and theme.accent or theme.text)) end
+        local visible=hasModule(tab.id)
+        if visible then slot=slot+1 end
+        local enabled=visible and ns.Access:Can(self:TabCategory(tab.id))
+        if reflow or self.lastTab~=self.tab or b.allowed~=enabled or b.slot~=slot or b.loomVisible~=visible then
+            b.allowed,b.slot,b.loomVisible=enabled,slot,visible
+            b:SetShown(visible);b:SetEnabled(enabled)
+            if visible then
+                if modern then W.rail(b,f,slot,tab.id,tab.id==self.tab,ns.db.style)
+                else
+                    place(b,18+((slot-1)%6)*143,78+math.floor((slot-1)/6)*31,139,26)
+                    b.label:SetWidth(129)
+                    b.label:SetTextColor(unpack(tab.id==self.tab and theme.accent or theme.text))
+                end
+            end
         end
     end
     self.lastTab=self.tab

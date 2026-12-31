@@ -1,5 +1,9 @@
 # Invite-only guild networks since 0.4.0
 
+## Plugin availability
+
+A [plugin setting](PLUGINS.md) controls local availability. Network membership, guild policies and sharing checks still apply. Disabling a plugin preserves saved data. It cannot revoke records already received by other members. WoW must load the corresponding child addon before the in-game setting can take effect.
+
 ## Optional raid loot
 
 The [loot plugins](LOOT.md) keep local lists, awards and received copies in GuildLoomPersonal by environment, faction and network. Disabling a plugin retains its local data. Guests have no plugin storage access. Only install third-party plugins you trust. They run in WoW's shared Lua environment.

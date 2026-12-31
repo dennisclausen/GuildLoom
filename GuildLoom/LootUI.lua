@@ -678,8 +678,18 @@ function V:Refresh()
         end
     end
     f.network:SetText(safe(ns.db.label))
-    for section,b in pairs(f.tabs) do
-        b:SetEnabled(not not enabled(section));W.skin(b,"tab",tab==section)
+    local slot=0
+    for _,section in ipairs(sections) do
+        local b=f.tabs[section[1]]
+        local visible=not not enabled(section[1])
+        b:SetShown(visible);b:SetEnabled(visible)
+        if visible then
+            if b.lootSlot~=slot then
+                b.lootSlot=slot
+                b:ClearAllPoints();b:SetPoint("TOPLEFT",18+slot*151,-54)
+            end
+            W.skin(b,"tab",tab==section[1]);slot=slot+1
+        end
     end
     local list=tab=="history" or tab=="stats" or tab=="bis"
     local transfer=tab=="import" or tab=="export"

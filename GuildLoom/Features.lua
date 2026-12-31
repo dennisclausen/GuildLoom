@@ -15,6 +15,9 @@ local function integer(v,min,max) return type(v)=="number" and v==v and v==math.
 local function same(a,b) return type(a)=="string" and type(b)=="string" and a:lower()==b:lower() end
 function F:Category(kind) return localKinds[kind] and "local" or ns:RecordCategory(kind) end
 function F:CanUse(kind)
+    -- Check the record kind, not its shared permission category. In particular,
+    -- games use the same permission as offices, and crafting shares trade chat.
+    if ns.Plugins and ns.Plugins.AllowsKind and not ns.Plugins:AllowsKind(kind) then return false end
     return ns.Access:Can(self:Category(kind))
 end
 local function nativeGuild()
@@ -35,14 +38,14 @@ function F:CanManage(guild)
     return plain(rank) and rank==0
 end
 function F:CanInvite(targetGuild)
-    if not ns.Access:Can("invite") then return false end
+    if not self:CanUse("APPLICATION") or not ns.Access:Can("invite") then return false end
     local guild=nativeGuild();if not guild or (targetGuild and ns:GuildName(targetGuild)~=guild) then return false end
     if CanGuildInvite then return CanGuildInvite()==true end
     if C_GuildInfo and C_GuildInfo.CanInvite then return C_GuildInfo.CanInvite()==true end
     return self:CanManage(guild)
 end
 function F:CanBook(targetGuild)
-    if not ns.Access:Can("local") then return false end
+    if not self:CanUse("LEDGER") then return false end
     local guild=nativeGuild();if not guild or (targetGuild and ns:GuildName(targetGuild)~=guild) then return false end
     local _,_,rank=GetGuildInfo("player")
     return plain(rank) and type(rank)=="number" and (rank==0 or rank==1)
@@ -182,7 +185,7 @@ function F:OwnRecords()
     return selectRecords(self,nil,true)
 end
 function F:List(kind,search)
-    if not kinds[kind] then return {} end
+    if not kinds[kind] or not self:CanUse(kind) then return {} end
     return selectRecords(self,kind,false,ns.Trim(search):lower())
 end
 function F:Visible(r,name,home)

@@ -1,4 +1,7 @@
-local _,ns=...
+local addon=...
+if not GuildLoom_BundledPlugin then return end
+local ns=GuildLoom_BundledPlugin(addon)
+if not ns then return end
 local L,W=ns.L,ns.UI.Widgets
 local unpack=unpack or table.unpack
 local V={minutes=5,page=1}
@@ -389,7 +392,7 @@ end
 function V:Refresh()
     local f=self.window
     if not f or not f:IsShown() then return end
-    if not ns.Access:Can("other") then f:Hide();return end
+    if not ns.Access:Can("other") or not ns.ChessMatch:Enabled() then f:Hide();return end
     local g,p=ns.ChessMatch.game,W.theme()
     local phase=g and g.phase
     local ply=g and g.board and g.board.ply
@@ -413,6 +416,7 @@ end
 
 function V:Open()
     if not ns.Access:Can("other") then ns:Print(L["Access restricted"]);return end
+    if not ns.ChessMatch:Enabled() then ns.Plugins:Open("games");return end
     if not self.window then build() end
     ns.UI:Present(self.window)
     self:Refresh()

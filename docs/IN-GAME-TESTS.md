@@ -4,6 +4,14 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Bundled plugins on 1.10.0
+
+- [ ] Extract the release with WoW closed. In AddOns, check the GuildLoom parent, seven children, shared icons and localized labels on build 71619.
+- [ ] Disable Games in WoW, reload and use `/guildloom chess`. Check the manager's instructions. Restore the addon and reload. Open both styles and filter for Elo, TMB and RCLC.
+- [ ] Disable each module from the manager. Verify tab reflow, shortcuts, inactive sync and restored settings on an alt. Check optional EllesmereUI toggles.
+- [ ] Confirm an active chess match blocks the in-game toggle. Finish it, disable Games and check the other player's lobby. Re-enable and verify Elo.
+- [ ] Check chat, roster, events, group finder and a trade room with all modules disabled. Test BiS independently of Loot and repeat with only Loot loaded.
+
 ## Raid loot on 1.9.0
 
 - [ ] Open `/guildloom plugins` on a member, an alt and a guest. Toggle each module independently with and without EllesmereUI. Confirm controls and window navigation on both locales and themes at UI scale 0.64.

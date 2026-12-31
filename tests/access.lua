@@ -28,7 +28,7 @@ function world:Advance(seconds)
         end
     end
 end
-local function login(name,guild,account,roster,fullUI,locale,faction,version,regional)
+local function login(name,guild,account,roster,fullUI,locale,faction,version,regional,disabled)
     local c={ns={},playing=true,account=account or {},name=name,full=name.."-TestRealm",guild=guild,zone="Thunder Bluff",tickers={},joins=0,roster=roster or {name}}
     local e=setmetatable({},{__index=_G})
     e._G=e;e.SlashCmdList={};c.e=e
@@ -110,8 +110,10 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
         c.tickers[#c.tickers+1]={interval=interval,fn=fn,next=world.time+interval}
         return c.tickers[#c.tickers]
     end}
+    c.registered={}
     e.CreateFrame=function()
-        return {RegisterEvent=function() end,SetScript=function(_,ev,fn) if ev=="OnEvent" then c.event=fn end end}
+        return {RegisterEvent=function(_,name) c.registered[name]=true end,
+            UnregisterEvent=function(_,name) c.registered[name]=nil end,SetScript=function(_,ev,fn) if ev=="OnEvent" then c.event=fn end end}
     end
     local ns=c.ns
     if version then
@@ -124,12 +126,12 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
             end
         end
     else
-        for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","GuildJoin","ChatGuard","Emoji","ChatStyle","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Chess","ChessMatch","ChessStandings","Services","Network","Plugins","Loot","LootSync","LootCouncil","BiS"}) do
+        for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","GuildJoin","ChatGuard","Emoji","ChatStyle","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Network","Plugins","Bundled","Loot","LootSync"}) do
             if fullUI or module~="Emoji" then loadIn(module,e,ns) end
         end
     end
     if fullUI then
-        for _,module in ipairs({"UI","PluginUI","LootUI","EmojiUI","SuiteUI","EventPicker","ChessUI","ChessStandingsUI","NetworkUI","MasterKeyUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
+        for _,module in ipairs({"UI","PluginUI","LootUI","EmojiUI","SuiteUI","EventPicker","NetworkUI","MasterKeyUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
     else
         ns.UI={Create=function() end,Toggle=function() c.main=true end,Refresh=function() end}
         ns.AccessUI={Open=function() c.prompt=true end,Refresh=function() end}
@@ -148,6 +150,29 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
         return self.account
     end
     c:event("ADDON_LOADED","GuildLoom")
+    if not version then
+        -- A child gets its own private table in WoW. Exercise the bridge and
+        -- child load order even in the JS test runtime, where io.lines is absent.
+        local files={loot={"LootCouncil"},bis={"BiS"},
+            games={"Chess","ChessMatch","ChessStandings","ChessUI","ChessStandingsUI","Plugin"}}
+        function c:loadChild(id)
+            local addon=ns.Plugins.byID[id].addon
+            local private={}
+            for _,name in ipairs(files[id] or {"Plugin"}) do
+                if fullUI or not name:match("UI$") then
+                    local path=addon.."/"..name..".lua"
+                    local chunk
+                    if setfenv then chunk=setfenv(assert(loadfile(path)),e)
+                    else chunk=assert(loadfile(path,"t",e)) end
+                    chunk(addon,private)
+                end
+            end
+            c:event("ADDON_LOADED",addon)
+        end
+        for _,m in ipairs(ns.Plugins.list) do
+            if m.addon and not (disabled and disabled[m.id]) then c:loadChild(m.id) end
+        end
+    end
     c:event("PLAYER_LOGIN")
     return c
 end

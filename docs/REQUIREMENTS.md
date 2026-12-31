@@ -1,5 +1,11 @@
 # GuildLoom requirements
 
+## Version 1.10.0
+
+- **GL-PLUGINS, GL-UI, GL-TOOLS** – Ship seven optional modules in one ZIP. Group them under GuildLoom in WoW and expose one searchable manager in both styles and locales.
+- **GL-SUITE, GL-COMMUNITY, GL-ACCESS, GL-PRIVACY** – Keep core activities available, preserve per-network preferences across alts, respect existing permissions and protect ongoing chess games.
+- **GL-AUTO, GL-BIS, GL-LOOT** – Stop disabled work independently and preserve unrelated transfers and drafts.
+
 ## Version 1.9.0
 
 - **GL-PLUGINS, GL-ACCESS, GL-SUITE, GL-UI** – Enable independent modules per network. Offer the same switches through the optional EllesmereUI API. Keep other modules available if a dependency is missing.

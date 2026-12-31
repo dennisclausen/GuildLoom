@@ -18,7 +18,7 @@ jobs:
       - name: Install Lua 5.1
         run: sudo apt-get update && sudo apt-get install -y lua5.1
       - name: Check Lua syntax
-        run: find GuildLoom tests -name '*.lua' -print0 | xargs -0 -n1 luac5.1 -p
+        run: find GuildLoom GuildLoom_* tests -name '*.lua' -print0 | xargs -0 -n1 luac5.1 -p
       - name: Check versions and keybinding packaging
         run: node scripts/verify-release.mjs
       - name: Check translation coverage and format arguments
@@ -31,13 +31,13 @@ jobs:
         run: lua5.1 tests/run-de.lua
       - name: Verify upgrades from released GL4 clients
         run: |
-          for version in 0.4.0 1.0.0 1.6.0 1.6.1 1.7.0 1.8.0
+          for version in 0.4.0 1.0.0 1.6.0 1.6.1 1.7.0 1.8.0 1.9.0
           do
             git fetch --no-tags --depth=1 origin "refs/tags/v$version"
             mkdir -p ".tools/upgrade-$version"
             git archive FETCH_HEAD GuildLoom | tar -x -C ".tools/upgrade-$version"
           done
-          lua5.1 scripts/check-upgrade.lua 0.4.0 1.0.0 1.6.0 1.6.1 1.7.0 1.8.0
+          lua5.1 scripts/check-upgrade.lua 0.4.0 1.0.0 1.6.0 1.6.1 1.7.0 1.8.0 1.9.0
       - name: Simulate large network rosters
         run: lua5.1 scripts/benchmark.lua
       - name: Check authenticated roster and alt sessions

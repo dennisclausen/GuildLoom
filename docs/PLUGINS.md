@@ -1,0 +1,31 @@
+# GuildLoom plugins
+
+Close WoW and extract the [release ZIP](https://github.com/dennisclausen/guildloom/releases/latest) into `_forever_/Interface/AddOns/`. Keep the eight folders side by side. Install the same version of all eight together, including when upgrading from a single-folder release. Leave your saved variables in `WTF` untouched.
+
+## Where to switch a plugin
+
+1. **WoW → AddOns → GuildLoom** controls which folders the client loads. Expand the GuildLoom group to see the seven plugins. Keep the parent enabled. Reload after changing a native setting. If a folder is missing, reinstall the complete ZIP with the client closed.
+2. **GuildLoom → Plugins** or `/guildloom plugins` controls the loaded plugins for your membership. Search by name or feature, or choose a category. Alts on the same account and network share these switches. A compatible EllesmereUI also exposes the loaded modules in its settings.
+
+The in-game switches take effect immediately. All seven default to on for new members. WoW's loading choices take precedence. Switching a feature off preserves its records and personal settings. Access and guild sharing rules still apply. Guests cannot manage plugins.
+
+![English Modern plugin manager, offline rendering](plugins.png)
+
+## What each folder provides
+
+| Folder | Features | Shortcut |
+| --- | --- | --- |
+| `GuildLoom` | Access, profiles, chat, roster, HUD, calendar, groups, notices, offices, requests, map and settings | `/guildloom` |
+| `GuildLoom_Loot` | Award history and [RCLootCouncil integration](LOOT.md) | `/guildloom loot` |
+| `GuildLoom_BiS` | That's My BiS wishlists, priorities and notes | `/guildloom bis` |
+| `GuildLoom_Polls` | Polls, votes and results | `/guildloom polls` |
+| `GuildLoom_Management` | Guild applications, decisions and the local ledger | `/guildloom management` |
+| `GuildLoom_Crafting` | Profession scanning, recipes and crafting offers | `/guildloom craft` |
+| `GuildLoom_PvP` | Help requests, temporary map pins and waypoints | `/guildloom pvp` |
+| `GuildLoom_Games` | Chess, ratings, leaderboard and tic-tac-toe | `/guildloom games` |
+
+Finish a chess match and wait for confirmation before turning Games off. A player on an earlier version may still see a disabled opponent in the lobby until reconnecting. Disabling Crafting leaves trade chat available. Install RCLootCouncil separately for native loot voting. GuildLoom can import wishlists without that addon.
+
+## Packaging
+
+The parent and all children use `Group: GuildLoom` with the exact parent folder name, following [Forever's AddOnList implementation](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_AddOnList/AddonList.lua#L419-L482). Each child depends on the parent. Shared storage, permissions, routing and UI infrastructure stay in the core. Child addons register their own lifecycle callbacks. See the [extension API](LOOT.md) for additional integrations.

@@ -1375,7 +1375,9 @@ local function createProfile()
     end
     f.chess=caption("",13,440)
     function f:RefreshChess()
-        if not ns.ChessMatch then return end
+        local visible=ns.ChessMatch and (not ns.Plugins or not ns.Plugins.IsEnabled or ns.Plugins:IsEnabled("games"))
+        self.chess:SetShown(not not visible)
+        if not visible then self.chess:SetText("");return end
         local p=ns.ChessMatch:Profile()
         self.chess:SetText(string.format(L["Chess · %d Elo · %d wins · %d losses · %d draws"],p.elo,p.wins,p.losses,p.draws))
     end

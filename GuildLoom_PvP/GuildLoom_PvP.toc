@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: GuildLoom - PvP assistance
+## Title-deDE: GuildLoom - PvP-Hilfe
+## Group: GuildLoom
+## Category: Guild
+## Category-deDE: Gilde
+## IconTexture: Interface\AddOns\GuildLoom\Media\GuildLoom.tga
+## Notes: Share temporary map pins, call for help and set waypoints.
+## Notes-deDE: Kurzzeitig Kartenmarkierungen teilen, Hilfe rufen und Wegpunkte setzen.
+## Author: Dennis Clausen
+## Version: 1.10.0
+## Dependencies: GuildLoom
+## X-Target-Build: 71619
+## X-GuildLoom-Plugin: pvp
+
+Plugin.lua

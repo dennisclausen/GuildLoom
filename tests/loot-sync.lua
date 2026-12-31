@@ -71,6 +71,10 @@ end
 import(a,27,3);assert(a.Loot:Publish("bis"))
 world:Advance(5)
 check(lost and #b.BiS:Rows()==25 and b.BiS:Rows()[1].rank==2,"incomplete replacement preserves last complete list")
+-- An unrelated toggle or cycling Loot must not discard partial BiS transfers.
+assert(b.Plugins:SetEnabled("polls",false))
+assert(b.Plugins:SetEnabled("loot",false))
+assert(b.Plugins:SetEnabled("loot",true))
 world:Advance(15)
 check(#b.BiS:Rows()==27 and b.BiS:Rows()[1].rank==3,"missing part retried")
 check(packets==math.ceil(#a.BiS.db.publication.data/144)+1,"only the missing packet is sent twice")

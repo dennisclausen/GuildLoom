@@ -10,11 +10,12 @@ env._G=env
 env.GameTooltip,env.ItemRefTooltip,env.TooltipDataProcessor={},{},{}
 local ns={L=setmetatable({},{__index=function(_,key) return key end})}
 local function load(name)
-    local path="GuildLoom/"..name..".lua"
+    local addon=name=="BiS" and "GuildLoom_BiS" or name=="LootCouncil" and "GuildLoom_Loot" or "GuildLoom"
+    local path=addon.."/"..name..".lua"
     local chunk
     if setfenv then chunk=setfenv(assert(loadfile(path)),env)
     else chunk=assert(loadfile(path,"t",env)) end
-    chunk("GuildLoom",ns)
+    chunk(addon,ns)
 end
 local clock,player,guild=1799630000,"Mira North","stories"
 local secret={}
@@ -56,8 +57,9 @@ ns.Loot={
         return true
     end,
 }
-ns.BiS={Priority=function(_,name,id) return name=="Verified Friend" and id==18803 and "P1" or "" end}
-load("Plugins")
+load("Plugins");load("Bundled")
+ns.BiS.Priority=function(_,name,id) return name=="Verified Friend" and id==18803 and "P1" or "" end
+ns.BiS.enabled=nil
 load("LootCouncil")
 local C=ns.LootCouncil
 ns.Plugins:Start()

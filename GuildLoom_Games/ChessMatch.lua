@@ -1,7 +1,14 @@
-local _,ns=...
+local addon=...
+if not GuildLoom_BundledPlugin then return end
+local ns=GuildLoom_BundledPlugin(addon)
+if not ns then return end
 local L,A,C=ns.L,ns.Access,ns.Chess
 local M={PREFIX="GLMC1"}
 ns.ChessMatch=M
+
+function M:Enabled()
+    return not ns.Plugins or not ns.Plugins.IsEnabled or ns.Plugins:IsEnabled("games")
+end
 
 -- Moves stay between the two players. Only aggregate results go to standings.
 local modes={[0]=true,[3]=true,[5]=true,[10]=true}
@@ -22,6 +29,7 @@ local function peer(name)
 end
 function M:Opponents()
     local list={}
+    if not self:Enabled() then return list end
     for _,p in pairs(A.online or {}) do
         if p.chess and peer(p.name) then list[#list+1]=p.name end
     end
@@ -58,14 +66,38 @@ local function clear()
 end
 function M:Start()
     clear()
-    if not self.ready and C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and C_ChatInfo.SendAddonMessage then
+    -- Prefix registration survives plugin toggles until UI reload.
+    if not self.registered and C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and C_ChatInfo.SendAddonMessage then
         local ok,result=pcall(C_ChatInfo.RegisterAddonMessagePrefix,self.PREFIX)
-        self.ready=ok and (result==0 or result==true)
+        self.registered=ok and (result==0 or result==true)
     end
+    self.ready=self.registered==true
 end
 function M:Stop()
     clear()
+    self.ready=false
     if ns.ChessUI and ns.ChessUI.window then ns.ChessUI.window:Hide() end
+    if ns.ChessStandingsUI and ns.ChessStandingsUI.window then ns.ChessStandingsUI.window:Hide() end
+end
+function M:CanDisable()
+    local phase=self.game and self.game.phase
+    if phase=="playing" or phase=="confirming" then
+        return false,L["Finish the chess game before disabling Games."]
+    end
+    return true
+end
+function M:EnablePlugin()
+    self:Start()
+    A:GamesChanged(true)
+end
+function M:DisablePlugin()
+    -- Cancel outstanding invitations once while the transport is still live.
+    -- Logout and membership loss always stop games, even in mid-match.
+    local g=self.game
+    if g and (g.phase=="incoming" or g.phase=="outgoing") then transmit(g,"D") end
+    self:Stop()
+    if ns.Activities then ns.Activities:StopGame() end
+    A:GamesChanged(false)
 end
 
 function M:Seconds(side)
@@ -126,7 +158,7 @@ end
 function M:Challenge(name,minutes)
     if self.game then return nil,L["Finish the current game first."] end
     local p=peer(name)
-    if not p or not p.chess or not modes[minutes] or not available() then return nil,L["Chess is unavailable for this player."] end
+    if not self:Enabled() or not p or not p.chess or not modes[minutes] or not available() then return nil,L["Chess is unavailable for this player."] end
     local stamp=clock()
     local id=tostring(stamp)..string.format("%06d",math.random(0,999999))
     local g=newGame(p.name,id,minutes,"outgoing",stamp)
@@ -230,6 +262,7 @@ local function invitation(name,id,body)
 end
 
 function M:Receive(packet,distribution,sender)
+    if not self:Enabled() then return end
     if issecretvalue and (issecretvalue(packet) or issecretvalue(distribution) or issecretvalue(sender)) then return end
     if distribution~="WHISPER" or type(packet)~="string" or #packet>100 or type(sender)~="string"
         or not available() or not A:Active() then return end
