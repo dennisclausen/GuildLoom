@@ -8,7 +8,7 @@
 ## Notes: Play chess or tic-tac-toe and follow network chess standings.
 ## Notes-deDE: Schach oder Tic-Tac-Toe spielen und die Schachrangliste ansehen.
 ## Author: Dennis Clausen
-## Version: 1.11.0
+## Version: 1.12.0
 ## Dependencies: GuildLoom
 ## X-Target-Build: 71619
 ## X-GuildLoom-Plugin: games

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0 – 2027-01-01
+
+- **GL-REPORTS, GL-UI** – Members can describe any problem with `/guildloom bug`. Review the exact text and choose whether to include a system snapshot or the latest local Lua error. The owner can read, copy, resolve, reopen and delete reports in `/guildloom reports`.
+- **GL-ACCESS, GL-PRIVACY** – Send only to the authenticated network owner through addon whispers. Retain the queue across reloads for up to seven days. Confirm delivery after the receiver assembles a complete report. Omit the sender field from copied text.
+- **GL-PLUGINS, GL-TOOLS** – Add the optional Bug reports plugin to the full suite. Use `/guildloom errors` for local diagnostics during setup. Upgrade all nine folders together.
+
 ## 1.11.0 – 2027-01-01
 
 - **GL-TOOLS, GL-UI** – Set up an optional floating WoW window named **Privat** with `/guildloom privat` or **Chat & status**. Reuse an existing window and preserve its layout. Include party, raid, guild, whispers, instance chat and GuildLoom.
