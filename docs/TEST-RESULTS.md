@@ -1,3 +1,13 @@
+# 1.13.0 test results
+
+Lua 5.1 passed 5,419 checks per language in English and German from source and again from the extracted ZIP. All 73 packaged files matched. Static checks covered 99 Lua files, all nine manifests, 1,183 translations and 32 emoji. The 40 historical upgrade cases and the roster and hub benchmarks passed.
+
+- [Suggestions](../tests/suggestions.lua) passed 22 checks including delivery, UTF-8 limits, receipt identity, role enforcement, text-only payloads and preservation of old bug titles. All 59 [network report checks](../tests/network-reports.lua) also passed.
+- [Inbox and form](../tests/inbox-ui.lua) passed 212 checks including separate drafts, slash commands, filtering before pagination, owner notes, deletion confirmation and account opt-out. Twenty offline previews covered English and German in both Classic and Modern.
+- 51 additional mixed-version checks ran against the 1.12.0 release with the new source and again with the extracted 1.13.0 ZIP. Verified old pending reports, suggestions sent to older owners, lost receipts and recovery of the category after upgrading.
+
+[Live tests on Forever build 71619](IN-GAME-TESTS.md#suggestions-on-1130) remain pending. Only the game can verify native chat delivery, clipboard shortcuts and rendering.
+
 # 1.12.0 test results
 
 Lua 5.1 passed 5,325 checks per language in English and German from source and again from the extracted ZIP. All 73 packaged files matched. The JavaScript Lua runner passed both locales. Checks covered 98 Lua files, all nine manifests, 1,166 translations, 32 emoji and the offline key generator. The 40 historical upgrade cases and the roster and hub benchmarks passed.

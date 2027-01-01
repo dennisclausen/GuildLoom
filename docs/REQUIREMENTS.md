@@ -1,5 +1,10 @@
 # GuildLoom requirements
 
+## Version 1.13.0
+
+- **GL-REPORTS, GL-UI, GL-TOOLS** – Provide an improvement form with its own draft and preview. Filter the owner's inbox and the sender's history by category. Keep types visible when copying and reloading.
+- **GL-PLUGINS, GL-ACCESS, GL-PRIVACY** – Rename the existing plugin to Bugs & suggestions. Deliver suggestions as text only through the existing verified owner route. Retain the identity of pending 1.12.0 reports and make suggestions readable to older recipients.
+
 ## Version 1.12.0
 
 - **GL-REPORTS, GL-UI** – Members can report a problem without a Lua exception. Show the final report and recipient before sending. Give the owner a private inbox with copy, resolve, reopen and delete actions in both visual styles and languages.
