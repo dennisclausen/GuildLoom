@@ -1,3 +1,11 @@
+# 1.10.1 test results
+
+The new checks in [profile UI](../tests/profile-ui.lua), [window navigation](../tests/windows.lua) and [EllesmereUI chat](../tests/ellesmere.lua) reproduced a switch that changed the preview but reverted on close. All three passed after the fix. The suites now cover immediate updates in both directions, closing without Save, unrelated drafts, alt logins and the next line in both chat renderers.
+
+Lua 5.1 passed 4,884 checks per language in English and German from source and again from the extracted ZIP. All 66 files matched. Syntax and localization checks covered 86 Lua files and 1,107 translation pairs. All 40 historical upgrade cases and the roster and hub benchmarks passed. Two additional offline upgrades from 1.10.0 verified both previous switch states, a change on a guildless alt and the return to the main.
+
+[Live testing on Forever build 71619](IN-GAME-TESTS.md#chat-display-names-on-1101) remains pending.
+
 # 1.10.0 test results
 
 Lua 5.1 passed 4,867 checks per language in English and German from source and again from a fresh extraction of the ZIP. All 66 files across eight folders matched the sources byte for byte. Static checks covered 86 Lua files, all eight manifests, the binding loader and 1,107 translation pairs. All 40 mixed-version cases through 1.9.0 passed.

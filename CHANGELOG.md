@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.10.1 – 2027-01-01
 
 - **GL-UI, GL-TOOLS** – The display-name switch now saves on click for new GuildLoom messages in WoW and EllesmereUI. Closing settings without pressing Save keeps your choice on every character. Other drafts stay untouched.
 
