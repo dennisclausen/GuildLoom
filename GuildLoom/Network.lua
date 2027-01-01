@@ -11,24 +11,105 @@ local function now() return GetTime and GetTime() or 0 end
 local function epoch() return GetServerTime and GetServerTime() or 0 end
 local function same(a,b) return type(a)=="string" and type(b)=="string" and a:lower()==b:lower() end
 
-function A:ChatTabs()
-    local tabs={{id=0,name=L["Default window"]}}
-    for id=1,math.min(50,NUM_CHAT_WINDOWS or 10) do
-        local frame=_G["ChatFrame"..id]
-        if frame and frame.AddChannel then
-            local title=GetChatWindowInfo and GetChatWindowInfo(id)
-            if goodText(title,128) then tabs[#tabs+1]={id=id,name=id.." · "..title} end
+local function windowCount()
+    local limit=Constants and Constants.ChatFrameConstants and Constants.ChatFrameConstants.MaxChatWindows
+    return math.min(50,limit or NUM_CHAT_WINDOWS or 10)
+end
+local function window(id)
+    local f=_G["ChatFrame"..id]
+    if not f or not f.AddChannel or f.isTemporary or f==COMBATLOG then return end
+    if f~=DEFAULT_CHAT_FRAME and IsBuiltinChatWindow and IsBuiltinChatWindow(f) then return end
+    local get=GetChatWindowInfo or FCF_GetChatWindowInfo
+    if not get then return f end
+    local title,_,_,_,_,_,shown,_,docked=get(id)
+    if not plain(shown) or not plain(docked) or shown==false and not docked then return end
+    if goodText(title,128) then return f,title end
+end
+-- WoW can assign a different slot on another character or rebuild. Never
+-- route to an unrelated tab just because it took the previous slot.
+local function resolve(id,title)
+    if not id or id==0 then return end
+    local f,name=window(id)
+    if not title or title=="" then return f,id end
+    if same(name,title) then return f,id end
+    local match,index
+    for i=1,windowCount() do
+        local other,otherName=window(i)
+        if same(otherName,title) then
+            if match then return end
+            match,index=other,i
         end
+    end
+    return match,index
+end
+function A:ChatTabs()
+    local tabs={{id=0,name=L["Default window"],title=""}}
+    for id=1,windowCount() do
+        local _,title=window(id)
+        if title then tabs[#tabs+1]={id=id,name=id.." · "..title,title=title} end
     end
     return tabs
 end
 function A:ChatFrame(config)
-    local id=(config or ns.db).chatTab
-    if id and id>0 then
-        local frame=_G["ChatFrame"..id]
-        if frame and frame.AddChannel and (not GetChatWindowInfo or goodText(GetChatWindowInfo(id),128)) then return frame end
+    local c=config or ns.db
+    local f,id=resolve(c.chatTab,c.chatTabName)
+    if f then return f,id end
+    return DEFAULT_CHAT_FRAME,0
+end
+function A:SelectTab(id,title)
+    local c=ns.Copy(ns.db)
+    c.chatTab,c.chatTabName=id,title or ""
+    for slot,name in pairs(c.chatCopies) do
+        if same(name,title) then c.chatCopies[slot]=nil end
     end
-    return DEFAULT_CHAT_FRAME
+    local ok,err=ns:ApplyConfig(c)
+    if not ok then return nil,err end
+    self:AttachChat()
+    return true,L["Chat tab saved. Click again to select the next tab."]
+end
+function A:UsePrivateChat()
+    if not ns.Access:Active() then return nil,L["No active network access."] end
+    local frame,id=ns.PrivateChat:Prepare()
+    if not frame then return nil,id end
+    local ok,err=self:SelectTab(id,"Privat")
+    if not ok then return nil,err end
+    self:WatchChatTabs()
+    return true,L["Privat is your GuildLoom chat window."]
+end
+
+-- Native checkboxes call SetChannelEnabled. Automatic joins and rebuilds
+-- use AddChannel directly, so they must never overwrite a user's choice.
+local watched=setmetatable({},{__mode="k"})
+local function channelToggled(frame,channel,enabled)
+    if not plain(channel) or not plain(enabled) or not ns.db or not same(channel,ns.db.channel)
+        or not ns.Access:Active() or A.attaching or not frame.GetID then return end
+    local id=frame:GetID()
+    if not integer(id,1,windowCount()) then return end
+    local current,title=window(id)
+    if current~=frame or not title then return end
+    local copies=ns.db.chatCopies
+    for slot,name in pairs(copies) do
+        if same(name,title) then copies[slot]=nil end
+    end
+    local target=A:ChatFrame()
+    if enabled and frame~=target then
+        copies[id]=title
+    elseif not enabled and frame==target then
+        for slot,name in pairs(copies) do
+            local other,resolved=resolve(slot,name)
+            if other and other~=frame then A:SelectTab(resolved,name);return end
+        end
+        if frame~=DEFAULT_CHAT_FRAME then A:SelectTab(0,"") end
+    end
+end
+function A:WatchChatTabs()
+    if not hooksecurefunc then return end
+    for id=1,windowCount() do
+        local frame=_G["ChatFrame"..id]
+        if frame and frame.SetChannelEnabled and not watched[frame] then
+            watched[frame]=pcall(hooksecurefunc,frame,"SetChannelEnabled",channelToggled)
+        end
+    end
 end
 -- AddChannel appends to the native frame's list. A channel can already be
 -- present after a join, or disappear when WoW rebuilds the same chat tab.
@@ -48,18 +129,52 @@ function A:AttachChat()
     local frame=self:ChatFrame()
     if not frame or not frame.AddChannel or self.attaching then return end
     local channels={}
-    for _,id in ipairs({"all","group","trade"}) do
+    local main=ns.ChatGuard:Ready("all")
+    if main then channels[1]=ns.db.channel end
+    for _,id in ipairs({"group","trade"}) do
         if ns.ChatGuard:Ready(id) then channels[#channels+1]=ns.ChatGuard:Channel(id) end
     end
     if not channels[1] then return end
     self.attaching=true
-    for _,channel in ipairs(channels) do
-        if self.lastFrame and self.lastFrame~=frame and self.lastFrame.RemoveChannel then
-            pcall(self.lastFrame.RemoveChannel,self.lastFrame,channel)
+    local keep={}
+    local function attach(target,channel)
+        -- A tab configured for guild or party alone may not yet listen
+        -- for channel events, even when its channel list is populated.
+        if target~=DEFAULT_CHAT_FRAME and target.ContainsMessageGroup and target.AddMessageGroup then
+            local ok,enabled=pcall(target.ContainsMessageGroup,target,"CHANNEL")
+            if not ok or not plain(enabled) then return false end
+            if not enabled then
+                if not pcall(target.AddMessageGroup,target,"CHANNEL") then return false end
+                ok,enabled=pcall(target.ContainsMessageGroup,target,"CHANNEL")
+                if not ok or not plain(enabled) or not enabled then return false end
+            end
         end
-        if not subscribed(frame,channel) then pcall(frame.AddChannel,frame,channel) end
+        if subscribed(target,channel) then return true end
+        local ok=pcall(target.AddChannel,target,channel)
+        return ok and (not (target.channelList or target.ContainsChannel) or subscribed(target,channel))
     end
-    self.lastFrame=frame
+    for slot,title in pairs(ns.db.chatCopies or {}) do
+        local copy=resolve(slot,title)
+        if main and copy and copy~=frame then
+            keep[copy]=true
+            attach(copy,ns.db.channel)
+        end
+    end
+    local prior=self.lastFrame
+    local function detach(old,channel)
+        if old and old~=frame and old.RemoveChannel and not (keep[old] and channel==ns.db.channel) then
+            if old==prior or subscribed(old,channel) then pcall(old.RemoveChannel,old,channel) end
+        end
+    end
+    for _,channel in ipairs(channels) do
+        -- A late join can auto-subscribe General. Wait until the selected
+        -- frame actually holds the room before removing that fallback.
+        if attach(frame,channel) then
+            if channel==ns.db.channel or not main then self.lastFrame=frame end
+            detach(prior,channel)
+            if prior~=DEFAULT_CHAT_FRAME then detach(DEFAULT_CHAT_FRAME,channel) end
+        end
+    end
     self.attaching=nil
 end
 function A:SwitchTab(old)
@@ -366,8 +481,10 @@ function A:Reset()
     self.scanTicket=(self.scanTicket or 0)+1
 end
 function A:OnEvent(event,unit)
+    if event=="UPDATE_CHAT_WINDOWS" or event=="PLAYER_ENTERING_WORLD" then self:WatchChatTabs() end
     if event=="PLAYER_GUILD_UPDATE" and (unit==nil or unit=="player") then self:Reset()
-    elseif event=="UPDATE_CHAT_WINDOWS" or event=="CHAT_MSG_CHANNEL_NOTICE"
+    elseif event=="UPDATE_CHAT_WINDOWS" or event=="PLAYER_ENTERING_WORLD" or event=="CHANNEL_UI_UPDATE"
+        or event=="CHAT_MSG_CHANNEL_NOTICE"
         or event=="CHANNEL_ROSTER_UPDATE" or event=="CHANNEL_COUNT_UPDATE" then
         self:AttachChat()
     elseif event:find("^TRADE_SKILL_") or event:find("^CRAFT_") then
@@ -382,14 +499,16 @@ end
 function A:Start()
     if self.started then return end
     self.started=true
+    self:WatchChatTabs()
     self.lastFrame=self:ChatFrame()
     if C_Timer and C_Timer.NewTicker then
         self.timer=C_Timer.NewTicker(5,function()
             if next(A.points) then A:Points() end
             if ns.NetworkUI then ns.NetworkUI:Refresh(true) end
             -- A late owner check can finish without a second channel notice.
+            if not ns.Access:Active() or ns.ChatGuard:IsLocked() then return end
             local frame=A:ChatFrame()
-            if A.lastFrame~=frame or (frame and (frame.channelList or frame.ContainsChannel)
+            if A.lastFrame~=frame or next(ns.db.chatCopies) or (frame and (frame.channelList or frame.ContainsChannel)
                 and not subscribed(frame,ns.db.channel)) then A:AttachChat() end
         end)
     end

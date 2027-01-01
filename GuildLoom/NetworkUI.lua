@@ -114,17 +114,29 @@ end
 local function makeChat()
     local p=panel()
     note(p,L["Chat tab for /loom"],24,6,155)
-    p.tab=btn(p,"",184,0,316,function()
+    p.tab=btn(p,"",180,0,206,function()
         local options=A:ChatTabs()
-        local nextID=0
+        local _,id=A:ChatFrame()
+        local nextTab=options[1]
         for i,t in ipairs(options) do
-            if ns.db.chatTab==t.id then nextID=options[i%#options+1].id end
+            if id==t.id then nextTab=options[i%#options+1] end
         end
-        local c=ns.Copy(ns.db); c.chatTab=nextID
-        local ok,err=ns:ApplyConfig(c)
-        message(ok,ok and L["Chat tab saved. Click again to select the next tab."] or err)
+        message(A:SelectTab(nextTab.id,nextTab.title))
+        V:Refresh()
     end)
-    p.repair=btn(p,L["Check connection"],533,0,198,function() message(A:Repair()); V:Refresh() end,"primary")
+    p.private=btn(p,L["Set up Privat"],395,0,146,function()
+        message(A:UsePrivateChat())
+        V:Refresh()
+    end,"primary")
+    p.private:SetScript("OnEnter",function(b)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(b,"ANCHOR_RIGHT")
+        GameTooltip:SetText(L["Set up Privat"])
+        GameTooltip:AddLine(L["Create or reuse a WoW window for party, raid, guild, whispers and GuildLoom. Other chat filters stay unchanged."],.8,.85,.9,true)
+        GameTooltip:Show()
+    end)
+    p.private:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end end)
+    p.repair=btn(p,L["Check connection"],550,0,187,function() message(A:Repair()); V:Refresh() end,"primary")
     p.state=note(p,"",24,32,710,12); wrap(p.state,38)
     return p
 end
@@ -253,7 +265,10 @@ function V:Data(p)
     if self.active=="diagnose" then
         local summary,joined=A:Diagnostics()
         local label=L["Default chat tab (fallback)"]
-        for _,t in ipairs(A:ChatTabs()) do if t.id==ns.db.chatTab then label=t.name end end
+        local _,id=A:ChatFrame()
+        for _,t in ipairs(A:ChatTabs()) do
+            if t.id==id and (id~=0 or ns.db.chatTab==0) then label=t.name end
+        end
         p.tab.label:SetText(ns:SafeText(label))
         p.state:SetText(ns:SafeText((joined and L["Joined channel"] or L["Channel unavailable"]).." · "..ns.db.channel.." · "..ns:Status()))
         for _,r in ipairs(summary.guilds) do

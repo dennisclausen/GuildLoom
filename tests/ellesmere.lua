@@ -20,7 +20,11 @@ local ns,e=c.ns,c.e
 local level=60
 e.UnitLevel=function() return level end
 assert(ns.Access:Create(ns.db.label,ns.db.guilds,ns.Crypto.SHA256("offline display fixture")))
-ns.db.chatLabel="GF"
+ns.UI:OpenSettings()
+local label=ns.UI.settings.fields.chatLabel
+label:SetText("GF")
+label.scripts.OnTextChanged(label,true)
+ns.UI.settingsFallback:Hide()
 local function setDisplayOnly(enabled)
     ns.UI:OpenSettings()
     local toggle=ns.UI.settings.fields.displayNameOnly
@@ -38,6 +42,7 @@ e.hooksecurefunc=function(f,key,fn)
     f[key]=function(...) prior(...);fn(...) end
 end
 local native,cf,mirror=frame(),frame(),frame()
+local wins={}
 e.DEFAULT_CHAT_FRAME=native
 ns.ChatStyle:Start()
 local stamp="12:34 "
@@ -48,22 +53,23 @@ local function formatter() end
 local lineID=40
 local function deliver(f,opts)
     opts=opts or {}
-    lineID=lineID+1
+    lineID=opts.lineID or lineID+1
     local name=opts.name or c.channel
     local a=pack(opts.text or "Blue item",opts.sender or "Mira North","","7. "..name,nil,"",0,7,name,0,lineID,"Player-1",nil,false)
     local result=pack(filter(f,event,unpack(a,1,a.n)))
     assert(not result[1],"native message suppressed")
     local text=stamp..link.."["..(result[5] or a[4]).."]"..(opts.body or body)
     f:AddMessage(text,1,.75,.75,57,nil,83,event,a,formatter)
-    if f==cf then
+    local win=wins[f]
+    if win then
         -- EUI shortens the stored hyperlink and sends its display copy to
         -- the mirror. Both events carry the same line ID in different slots.
         local display=opts.secret and secret or text
         if not opts.secret and not opts.full then
             display=text:gsub("(|Hchannel:channel:(%d+)|h)%[.-%]|h","%1[%2]|h",1)
         end
-        cf.latest.message=display
-        mirror:AddMessage(display,1,.75,.75,57,opts.mismatch and lineID+1 or lineID,event)
+        f.latest.message=display
+        win.smf:AddMessage(display,1,.75,.75,57,opts.mismatch and lineID+1 or lineID,event)
     end
     return f.latest
 end
@@ -79,7 +85,8 @@ native.channelList={c.channel}
 cf.channelList={"General",c.channel:lower()}
 local original=deliver(native)
 check(numbered(original) and green(original),"native numbered link and guild RGB")
-e.EllesmereUI={_ModuleNS={EllesmereUIChat={_chatWins={[cf]={cf=cf,smf=mirror}}}}}
+wins[cf]={cf=cf,smf=mirror}
+e.EllesmereUI={_ModuleNS={EllesmereUIChat={_chatWins=wins}}}
 local first=deliver(cf)
 check(first.message==stamp..link.."|cff40ff40[GF]|r"..body,"only the abbreviated channel link changes")
 check(mirror.latest.message==first.message and green(first) and green(mirror.latest),"aligned links and guild RGB")
@@ -109,7 +116,7 @@ unchanged({},"unavailable moderation state")
 e.C_ChatInfo.IsChatLineCensored=function() return false end
 local previous=mirror
 mirror=frame()
-e.EllesmereUI._ModuleNS.EllesmereUIChat._chatWins[cf].smf=mirror
+wins[cf].smf=mirror
 local moved=deliver(cf)
 check(mirror.hooks==1 and previous.hooks==1 and moved.message==mirror.latest.message
     and moved.message==custom.message,"replacement display picked up without duplicate hooks")
@@ -150,6 +157,26 @@ do
     local shortName=deliver(cf,{body=raw,sender=c.full.."-Hidden"})
     check(ends(shortName,aliasLine) and mirror.latest.message==shortName.message and shortName.message:find("[GF]",1,true),
         "Ellesmere and native agree on alias, color, channel label and hit zones")
+    local second,extra=frame(),frame()
+    second.channelList={c.channel}
+    wins[second]={cf=second,smf=extra}
+    local mainCount=mirror.lines
+    local same=deliver(second,{body=raw,sender=c.full.."-Hidden",lineID=lineID})
+    check(same.message==shortName.message and extra.latest.message==same.message and extra.latest.r==.2
+        and extra.latest.g==.6 and extra.latest.b==1 and mirror.latest.extraData[2]==extra.latest.extraData[2],
+        "the same line keeps its label, alias, level and guild color in two subscribed windows")
+    check(extra.lines==1 and second.lines==1 and mirror.lines==mainCount and extra.hooks==1,
+        "each subscribed window receives its own line once")
+    local replacement=frame()
+    replacement.channelList={c.channel}
+    wins[second]=nil
+    wins[replacement]={cf=replacement,smf=extra}
+    local rebound=deliver(replacement,{body=raw})
+    check(rebound.message==shortName.message and rebound.message==extra.latest.message
+        and rebound.r==.2 and extra.latest.g==.6 and extra.latest.b==1,
+        "a reused display follows its replacement native frame")
+    check(extra.hooks==1 and extra.lines==2 and replacement.lines==1 and second.latest==same,
+        "reusing a mirror leaves the old frame alone without adding a second hook")
     check(ends(deliver(cf,{body=aliasLine}),aliasLine),"replayed display names keep a single color and level")
     level=60
     check(ends(deliver(cf,{body=raw}),"|h "..aliasLink..": "..payload),"max level stays hidden in display name only mode")

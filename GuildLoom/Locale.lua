@@ -4,6 +4,12 @@ local _, ns = ...
 local translations = {}
 if GetLocale and GetLocale() == "deDE" then
     translations = {
+        ["Set up Privat"] = "Privat einrichten",
+        ["Create or reuse a WoW window for party, raid, guild, whispers and GuildLoom. Other chat filters stay unchanged."] = "Erstellt oder nutzt das Fenster „Privat“ für Gruppe, Schlachtzug, Gilde, Flüstern und GuildLoom. Die Filter anderer Fenster bleiben erhalten.",
+        ["Privat is your GuildLoom chat window."] = "Dein GuildLoom-Chatfenster ist jetzt „Privat“.",
+        ["Set up the Privat chat window after combat."] = "Richte das Fenster „Privat“ nach dem Kampf ein.",
+        ["No free chat window. Close an unused chat tab and try again."] = "Kein freies Chatfenster. Schließe einen ungenutzten Chat-Reiter und versuche es erneut.",
+        ["Could not set up Privat. Check your WoW chat settings."] = "„Privat“ konnte nicht eingerichtet werden. Prüfe deine WoW-Chateinstellungen.",
         ["All plugins"] = "Alle Plugins",
         ["Other plugins"] = "Weitere Plugins",
         ["Open plugin"] = "Öffnen",
@@ -272,7 +278,8 @@ if GetLocale and GetLocale() == "deDE" then
         ["Saves immediately for new messages on your screen. Display names use the current character's class color. Their level and whisper link stay the same."] = "Wird sofort gespeichert und gilt für neue Nachrichten in deinem Chat. Anzeigenamen nutzen die Klassenfarbe des aktiven Charakters. Stufe und Flüsterziel bleiben gleich.",
         ["Chat label (up to 16 characters)"] = "Chatkürzel (bis zu 16 Zeichen)",
         ["Chat preview"] = "Chatvorschau",
-        ["Leave blank for an automatic label. Only you see this change."] = "Lass das Feld für ein automatisches Kürzel leer. Nur du siehst die Änderung.",
+        ["Saves as you type. Clear for an automatic label."] = "Speichert sofort. Leer lassen für ein automatisches Kürzel.",
+        ["Invalid label. The last valid label is still in use."] = "Ungültiges Kürzel. Das letzte gültige bleibt aktiv.",
         ["Using WoW channel names"] = "WoW zeigt die normalen Kanalnamen an",
         ["Hi!"] = "Hallo!",
         ["Your invitation sets up guilds and channels. The network name and appearance apply only to you. Manage membership and keys under Access."] = "Die Einladung richtet Gilden und Kanäle ein. Verbundname und Darstellung gelten nur für dich. Mitglieder und Schlüssel verwaltest du unter Zugang.",
@@ -299,7 +306,7 @@ if GetLocale and GetLocale() == "deDE" then
         [" · Roster sharing disabled"] = " · Rosteraustausch deaktiviert",
         [" · Sync paused by WoW"] = " · Synchronisation durch WoW pausiert",
         ["\"Type\",\"ID\",\"Author\",\"Guild\",\"Time\",\"Source\",\"Content\""] = "\"Typ\",\"ID\",\"Autor\",\"Gilde\",\"Zeit\",\"Quelle\",\"Inhalt\"",
-        ["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|plugins|loot|bis|suite|polls|management|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"] = "/bund [Text] – Enter sendet. /guildloom [hilfe|show|profil|zugang|plugins|loot|bis|suite|polls|management|rooms|emoji|events|games|chess|rangliste|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]",
+        ["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|plugins|loot|bis|suite|polls|management|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|private|connect|refresh|status|reset]"] = "/bund [Text] – Enter sendet. /guildloom [hilfe|show|profil|zugang|plugins|loot|bis|suite|polls|management|rooms|emoji|events|games|chess|rangliste|map|settings|privacy|craft|stats|pvp|diagnose|privat|connect|refresh|status|reset]",
         ["%d min left"] = "%d Min. verbleibend",
         ["%s · %d moves · local game"] = "%s · %d Züge · lokale Partie",
         ["%s · Visible recipes saved locally: %d"] = "%s · Lokal erfasste sichtbare Rezepte: %d",

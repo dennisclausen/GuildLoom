@@ -1,3 +1,13 @@
+# 1.11.0 test results
+
+Lua 5.1 passed 4,974 checks per language in English and German from source and again from the extracted ZIP. All 67 files matched. Syntax and localization checks covered 89 Lua files and 1,114 translation pairs. All 40 historical upgrade cases and the roster and hub benchmarks passed. Two additional offline upgrades from 1.10.1 verified both saved and empty labels, editing on a guildless alt, an invalid paste, returning to the main and clearing before reload.
+
+- [Window creation](../tests/private-chat.lua) passed 24 checks including movement, reuse, combat and full chat layouts. The adapter follows Forever's [native window creation](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_ChatFrameBase/Mainline/FloatingChatFrame.lua#L706-L754).
+- [Routing](../tests/chat-windows.lua) passed 42 checks including late windows, changing slot numbers and additional selections through [WoW channel checkboxes](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_ChatFrameBase/Shared/ChatFrame.lua#L139-L187).
+- [Chat style](../tests/chat-style.lua) passed 184 checks. [EllesmereUI chat](../tests/ellesmere.lua) passed 49 checks including simultaneous live display and a reused mirror. A separate local fixture using the 10.2.8 chat engine passed 112 checks.
+
+[Live tests on Forever build 71619](IN-GAME-TESTS.md#chat-windows-and-labels-on-1110) remain pending. Only a live client can verify native placement, persisted WoW layouts, chat restrictions and third-party rendering.
+
 # 1.10.1 test results
 
 The new checks in [profile UI](../tests/profile-ui.lua), [window navigation](../tests/windows.lua) and [EllesmereUI chat](../tests/ellesmere.lua) reproduced a switch that changed the preview but reverted on close. All three passed after the fix. The suites now cover immediate updates in both directions, closing without Save, unrelated drafts, alt logins and the next line in both chat renderers.

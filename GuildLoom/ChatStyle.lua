@@ -202,7 +202,8 @@ local function watchOutput(frame,base)
     if not frame or not hooksecurefunc or not frame.historyBuffer then return end
     local mirror=mirrorFor(frame)
     local target=mirror or frame
-    if observed[target] or not target.AddMessage or not target.historyBuffer then return end
+    local owner=observed[target]
+    if owner==frame or not target.AddMessage or not target.historyBuffer then return end
     -- Blizzard visits filters on other tabs before deciding where to display
     -- a message. Avoid installing observers on those tabs or the combat log.
     if type(frame.channelList)=="table" then
@@ -212,7 +213,11 @@ local function watchOutput(frame,base)
         end
         if not subscribed then return end
     end
-    if pcall(hooksecurefunc,target,"AddMessage",mirror and onMirror or onNative) then
+    -- A rebuilt tab can reuse a hooked EllesmereUI mirror. Follow the
+    -- subscribed replacement frame without installing another callback.
+    if owner then
+        if mirror then observed[target]=frame end
+    elseif pcall(hooksecurefunc,target,"AddMessage",mirror and onMirror or onNative) then
         observed[target]=frame
     end
 end

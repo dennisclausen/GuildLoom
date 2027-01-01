@@ -214,10 +214,54 @@ local function client(locale)
     box:UpdateHeader()
     check(receive(native)==native and box.header.text=="Native channel","chat restrictions respected")
     e.C_ChatInfo.InChatMessagingLockdown=function() return false end
+    local ui=ns.UI
+    ui:OpenSettings()
+    local panel=ui.settings
+    local field=panel.fields.chatLabel
+    local function typeLabel(value)
+        field:SetText(value)
+        field.scripts.OnTextChanged(field,true)
+    end
+    local before=c.joins
+    local preferences=ns.Access.account.preferences
+    panel.fields.scale:SetText("unfinished")
+    typeLabel("  Gärten  ")
+    check(ns.db.chatLabel=="Gärten" and e.GuildLoomDB.chatLabel=="Gärten" and preferences.chatLabel=="Gärten",
+        "typing updates the live label and membership without Save")
+    check(visible(box.header.text)=="[Gärten] " and visible(receive(native)[4])=="7. Gärten"
+        and box.target==7 and box.text=="Testing" and box.cursor==3,"refresh the header and next line without changing the route or draft")
+    check(panel.fields.scale:GetText()=="unfinished" and ns.db.scale==1 and c.joins==before,
+        "an unrelated invalid draft does not block the label or trigger a reconnect")
+    local hint=panel.chatHint:GetText()
+    typeLabel("[Fake]")
+    check(panel.chatHint:GetText()~=hint and ns.db.chatLabel=="Gärten" and preferences.chatLabel=="Gärten"
+        and visible(panel.chatPreview:GetText()):find("Gärten",1,true),"invalid input leaves the last valid label in the preview and chat")
+    field:SetFocus()
+    typeLabel("Team")
+    field.scripts.OnEnterPressed(field)
+    ui.settingsFallback:Hide()
+    ui:OpenSettings()
+    check(field:GetText()=="Team" and panel.chatHint:GetText()==hint,"Enter and reopen keep the label and clear warnings")
+    local network=panel.labelNetwork
+    panel.labelNetwork="previous-network"
+    typeLabel("Wrong")
+    check(ns.db.chatLabel=="Team" and preferences.chatLabel=="Team","stale panels cannot change another membership")
+    panel.labelNetwork=network
+    typeLabel("GF")
+    ui.settingsFallback:Hide()
+    check(ns.db.chatLabel=="GF" and c.joins==before,"no Enter or Save required")
     local invitation=assert(ns.Access:Invite("member"))
     local account=c:logout()
     local alt=login("Mira South",nil,account,nil,true,locale,"Horde",nil,{region=3,pvp=true})
     check(alt.ns.Access:Active() and alt.ns.ChatStyle:Label("all")=="GF","label restored on a guildless alt")
+    alt.ns.UI:OpenSettings()
+    local other=alt.ns.UI.settings.fields.chatLabel
+    check(other:GetText()=="GF","the edit box itself restores the label on an alt")
+    other:SetText("")
+    other.scripts.OnTextChanged(other,true)
+    local reloaded=login("Mira South",nil,alt:logout(),nil,true,locale,"Horde",nil,{region=3,pvp=true})
+    check(reloaded.ns.db.chatLabel=="" and reloaded.ns.Access.account.preferences.chatLabel==""
+        and reloaded.ns.ChatStyle:Label("all")=="G‘schichten","clearing before reload restores automatic mode")
     local guest=login("Lina Oak","stories",nil,nil,true,locale,"Horde",nil,{region=3,pvp=true})
     assert(guest.ns.Access:Join(invitation))
     check(guest.ns.ChatStyle:Label("all")=="G‘schichten","personal alias is not sent in an invitation")

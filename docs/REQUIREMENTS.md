@@ -1,5 +1,11 @@
 # GuildLoom requirements
 
+## Version 1.11.0
+
+- **GL-TOOLS, GL-UI** – Offer a native, movable Privat window for social chat and GuildLoom. Keep manual window selection, native player links and EllesmereUI rendering.
+- **GL-AUTO, GL-PRIVACY** – Restore the named window and additional selected channel subscriptions. Keep existing WoW filters in other windows and never replay chat messages.
+- **GL-ACCESS** – Remember valid local chat labels for the current network across character and faction changes. Explicit clearing restores the automatic label.
+
 ## Version 1.10.0
 
 - **GL-PLUGINS, GL-UI, GL-TOOLS** – Ship seven optional modules in one ZIP. Group them under GuildLoom in WoW and expose one searchable manager in both styles and locales.

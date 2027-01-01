@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.0 – 2027-01-01
+
+- **GL-TOOLS, GL-UI** – Set up an optional floating WoW window named **Privat** with `/guildloom privat` or **Chat & status**. Reuse an existing window and preserve its layout. Include party, raid, guild, whispers, instance chat and GuildLoom.
+- **GL-AUTO, GL-PRIVACY** – Restore the selected tab by name after reconnecting or renumbering. Remember additional windows checked in WoW for the main GuildLoom channel. Restore custom labels and class colors when EllesmereUI reuses a display.
+
+- **GL-UI, GL-TOOLS, GL-ACCESS** – Save valid edits to the local chat label as you type. Keep each network's label across reloads and alts. Clearing the field restores the automatic label. Invalid input leaves the last valid value in use.
+
 ## 1.10.1 – 2027-01-01
 
 - **GL-UI, GL-TOOLS** – The display-name switch now saves on click for new GuildLoom messages in WoW and EllesmereUI. Closing settings without pressing Save keeps your choice on every character. Other drafts stay untouched.

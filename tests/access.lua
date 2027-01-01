@@ -126,7 +126,7 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
             end
         end
     else
-        for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","GuildJoin","ChatGuard","Emoji","ChatStyle","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Network","Plugins","Bundled","Loot","LootSync"}) do
+        for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","GuildJoin","ChatGuard","Emoji","ChatStyle","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Network","PrivateChat","Plugins","Bundled","Loot","LootSync"}) do
             if fullUI or module~="Emoji" then loadIn(module,e,ns) end
         end
     end
@@ -344,18 +344,23 @@ main.e.SlashCmdList.GUILDLOOM("access")
 main.click(v.nav.leave);main.click(v.panels.leave.apply);main.click(v.panels.leave.apply)
 check(not main.ns.Access:Active() and not main.channel and not main.ns.UI.hud:IsShown(),"real leave tears down UI and transport")
 do
-    local c=login("Privacy","stories")
+    local c=login("Privacy","stories",nil,nil,true)
     local api=c.ns.Access
     assert(api:Create("Local",{"stories"},crypto.SHA256("horde profile")))
     local cfg=c.ns.Copy(c.ns.db)
     cfg.contacts={"Old Friend-TestRealm"}
     cfg.sharing={stories={send={zone=false}}}
     assert(c.ns:ApplyConfig(cfg))
+    c.ns.UI:OpenSettings()
+    local label=c.ns.UI.settings.fields.chatLabel
+    label:SetText("Garden")
+    label.scripts.OnTextChanged(label,true)
     local stored=c:logout()
     local another=login("Other Faction","Guild B",stored,nil,false,nil,"Alliance")
     check(not another.ns.Access:Active(),"factions require separate memberships")
     assert(another.ns.Access:Create("Other",{"Guild B"},crypto.SHA256("network profile")))
     check(#another.ns.db.contacts==0,"another network does not inherit contacts")
+    check(another.ns.db.chatLabel=="","another membership does not inherit a personal chat label")
     local back=login("Privacy","stories",another:logout(),nil,true,nil,false)
     check(not back.ns.Access:Active() and not back.ns.AccessUI.window and not back.channel,"missing faction delays setup and all access")
     back.faction="Horde"
@@ -363,6 +368,7 @@ do
     check(back.ns.Access:Active() and not back.ns.AccessUI.window and back.ns.Access:Role()=="admin","late faction restores the correct membership without a reload")
     check(back.ns.db.contacts[1]=="Old Friend-TestRealm" and back.ns.db.shareRoster and not back.ns:Allows("stories","zone","send"),
         "settings saved after activation survive a round trip through another faction")
+    check(back.ns.db.chatLabel=="Garden","returning to the original network restores the live chat label")
     local saved=back:logout()
     local damaged=c.ns.Copy(saved)
     damaged.GuildLoomDB={schema="bad"}
