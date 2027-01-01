@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **GL-AUTO, GL-ACCESS, GL-PRIVACY** – An online member of your listed guild can help you join while officers are away. Choose the offer to join. Existing networks keep their permissions until the owner enables **Guild discovery** and **All members can help** under **Access → Guilds**. Manual invitation keys still require an officer or the owner.
+- **GL-WELCOME** – Fresh installs start with your own guild and a neutral setup. Existing networks, credentials, chat labels and profiles stay in place.
+- **GL-UI, GL-OFFI** – A fine gold line under the HUD count and a **waiting** label on hover identify missing reports. New arrivals slide in beside the HUD. Officers get a gold crown and a short burst of stars. Preview or disable animations independently of the officer sound in Settings.
+
 ## 1.16.0 – 2027-01-01
 
 - **GL-WELCOME, GL-UI** – Create a network with a name and a list of guilds. GuildLoom suggests your current guild and prepares a private key locally as you move your mouse. You can still supply your own key.

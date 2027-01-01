@@ -1,5 +1,11 @@
 # GuildLoom requirements
 
+## Version 1.17.0
+
+- **GL-ACCESS, GL-AUTO, GL-PRIVACY** – Allow opt-in assistance by members in the same listed guild. Check the applicant, issuer, block list and policy through redemption. Never grant general invitation or management powers. Keep existing access, pins, opt-outs and cross-version data intact.
+- **GL-WELCOME** – Start fresh installations without a specific network or partner guild. Keep historical defaults only for migration.
+- **GL-UI, GL-OFFI** – Distinguish stale reports from zero counts on the HUD. Animate new arrivals after a fresh baseline with a separate officer treatment, silent preview and persistent switch. Avoid repeated notifications, initial login bursts and idle animation work.
+
 ## Version 1.16.0
 
 - **GL-WELCOME, GL-UI** – Start a new network with a blank name, only the current guild prefilled and local key preparation. Retain the manual key path. Show the network, guild, owner and offering character before a player accepts a discovered network.
