@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.1 – 2027-01-01
+
+- **GL-TOOLS, GL-PLUGINS** – WowUp can identify the complete suite for WoW Forever by its versioned `-forever.zip` filename. In **Get Addons → Install from URL**, enter `https://github.com/dennisclausen/guildloom` once. You can then turn on **Auto Update** for GuildLoom. The in-game features, membership and saved data are unchanged.
+
 ## 1.14.0 – 2027-01-01
 
 - **GL-REPORTS, GL-ACCESS** – The network owner can choose one member or officer main under **Access → Members → Assign feedback recipient**. That main receives new suggestions without gaining invitation or management rights. Bug reports and optional diagnostics still go to the owner.

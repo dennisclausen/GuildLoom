@@ -4,6 +4,12 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## WowUp on 1.14.1
+
+- [ ] In WowUp, select the live Forever installation. Use **Get Addons → Install from URL** with `https://github.com/dennisclausen/guildloom`. Confirm that GitHub is the provider and all nine addon folders install side by side.
+- [ ] Repeat over an existing 1.14.0 manual install. Confirm that GuildLoom loads on build 71619, the membership and chat settings survive and the eight plugins appear under the parent.
+- [ ] Enable **Auto Update** on GuildLoom. On the next release, confirm the new version is installed for the entire suite. Repeat with **Check Updates** and **Update**.
+
 ## Feedback recipient on 1.14.0
 
 - [ ] Use three accounts in Horde EU PvP on build 71619. From the owner main, choose **Access → Members → Assign feedback recipient**. Check the full name on both guilds after connecting to the owner. Confirm that the recipient cannot invite or change access.

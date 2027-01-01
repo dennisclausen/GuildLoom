@@ -53,5 +53,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: GuildLoom
-          path: dist/GuildLoom-*.zip
+          path: dist/GuildLoom-*-forever.zip
           if-no-files-found: error

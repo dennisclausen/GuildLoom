@@ -1,6 +1,6 @@
 # GuildLoom plugins
 
-Close WoW and extract the [release ZIP](https://github.com/dennisclausen/guildloom/releases/latest) into `_forever_/Interface/AddOns/`. Keep the nine folders side by side. Install the same version of all nine together, including when upgrading from a single-folder release. Leave your saved variables in `WTF` untouched.
+[Set up automatic updates in WowUp](../README.md#install-or-update) for the whole suite. For manual installs, close WoW and extract the `-forever.zip` asset from the [latest release](https://github.com/dennisclausen/guildloom/releases/latest) into `_forever_/Interface/AddOns/`. Keep the nine folders side by side. Install the same version of all nine together, including when upgrading from a single-folder release. Leave your saved variables in `WTF` untouched.
 
 ## Where to switch a plugin
 

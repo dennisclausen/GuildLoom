@@ -1,5 +1,9 @@
 # GuildLoom requirements
 
+## Version 1.14.1
+
+- **GL-TOOLS, GL-PLUGINS** – Install and update the full suite through one GitHub repository URL in WowUp. Ship one versioned Forever ZIP per release and give manual installers a stable link to the latest release.
+
 ## Version 1.14.0
 
 - **GL-REPORTS, GL-ACCESS, GL-PLUGINS** – Allow the owner to appoint, replace or revoke a single main as suggestion recipient. Keep bug reports, optional diagnostics, invitation and administration privileges separate.
