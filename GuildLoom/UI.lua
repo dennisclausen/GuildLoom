@@ -1525,7 +1525,7 @@ local function createSettings()
         if not GameTooltip then return end
         GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
         GameTooltip:SetText(L["Show only display names in chat"])
-        GameTooltip:AddLine(L["When available, the display name takes the current character's class color. Their level and whisper link stay the same. Only your view changes."],.8,.85,.9,true)
+        GameTooltip:AddLine(L["Saves immediately for new messages on your screen. Display names use the current character's class color. Their level and whisper link stay the same."],.8,.85,.9,true)
         GameTooltip:Show()
     end)
     fields.displayNameOnly:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end end)
@@ -1568,7 +1568,13 @@ local function createSettings()
     fields.chatEmoji = checkbox(c, L["Show emoji in GuildLoom chat"], 18, -498)
     fields.compactChat = checkbox(c, L["Short channel names"], 326, -498)
     fields.compactChat:SetScript("OnClick",function(self) self:Restyle();previewChat() end)
-    fields.displayNameOnly:SetScript("OnClick",function(self) self:Restyle();previewChat() end)
+    fields.displayNameOnly:SetScript("OnClick",function(self)
+        -- Chat reads this account-wide preference on each new line. Leave
+        -- the rest of the form as a draft until the user chooses Save.
+        ns.db.displayNameOnly=not not self:GetChecked()
+        self:Restyle()
+        previewChat()
+    end)
     fields.chatLabel:SetScript("OnTextChanged",previewChat)
     fields.label:SetScript("OnTextChanged",previewChat)
     fields.officerSound = checkbox(c, L["Play “Achtung!” on officer login"], 18, -524)
@@ -1606,7 +1612,6 @@ local function createSettings()
         candidate.shareRoster = fields.shareRoster:GetChecked() and true or false
         candidate.chatEmoji = fields.chatEmoji:GetChecked() and true or false
         candidate.compactChat = fields.compactChat:GetChecked() and true or false
-        candidate.displayNameOnly=fields.displayNameOnly:GetChecked() and true or false
         candidate.chatLabel = fields.chatLabel:GetText()
         candidate.officerSound = fields.officerSound:GetChecked() and true or false
         candidate.hudAnchor = fields.hudDock:GetChecked() and "minimap" or "free"

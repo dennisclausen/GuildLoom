@@ -141,6 +141,9 @@ do
     c.click(ui.window.settings)
     check(panel:IsVisible() and not ui.window:IsShown() and panel.loomBack:IsVisible(),"native settings take over")
     panel.fields.chatLabel:SetText("Draft")
+    local toggle=panel.fields.displayNameOnly
+    toggle:SetChecked(true);c.click(toggle)
+    check(ns.db.displayNameOnly and ns.db.chatLabel~="Draft","native category commits only the chat toggle")
     blocked=true
     c.click(panel.profile)
     check(panel:IsVisible() and not ui.profile:IsShown(),"blocked handoff does not stack a profile")
@@ -153,7 +156,18 @@ do
     check(panel:IsVisible() and panel.fields.chatLabel:GetText()=="Draft","native category resumes its draft")
     c.click(panel.loomBack)
     check(ui.window:IsVisible() and not env.SettingsPanel:IsShown(),"native back returns to roster")
+    ui:OpenSettings()
+    check(toggle:GetChecked() and panel.fields.chatLabel:GetText()~="Draft","native close retains the toggle alone")
+    c.click(panel.loomBack)
     ns.Welcome:Open()
     check(ns.Welcome.step and ns.AccessUI.window:IsVisible() and not ui.window:IsShown(),"guide retry succeeds")
+    local alt=login("Mira West",nil,c:logout(),nil,true,"enUS","Horde",nil,{region=3,pvp=true})
+    alt.ns.UI:OpenSettings()
+    check(alt.ns.db.displayNameOnly and alt.ns.UI.settings.fields.displayNameOnly:GetChecked(),
+        "the account preference survives login on a guildless alt")
+    local second=alt.ns.UI.settings.fields.displayNameOnly
+    second:SetChecked(false);alt.click(second)
+    local main=login("Mira North","stories",alt:logout(),nil,true,"enUS","Horde",nil,{region=3,pvp=true})
+    check(not main.ns.db.displayNameOnly,"switching off on the alt survives a return to the main")
 end
 print("Window navigation: "..checks.." checks passed")

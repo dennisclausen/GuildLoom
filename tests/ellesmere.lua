@@ -15,12 +15,18 @@ local function frame()
 end
 
 local _,_,login=assert(loadfile("tests/access.lua"))("benchmark")
-local c=login("Mira North","stories",nil,nil,false,"enUS","Horde",nil,{region=3,pvp=true})
+local c=login("Mira North","stories",nil,nil,true,"enUS","Horde",nil,{region=3,pvp=true})
 local ns,e=c.ns,c.e
 local level=60
 e.UnitLevel=function() return level end
 assert(ns.Access:Create(ns.db.label,ns.db.guilds,ns.Crypto.SHA256("offline display fixture")))
 ns.db.chatLabel="GF"
+local function setDisplayOnly(enabled)
+    ns.UI:OpenSettings()
+    local toggle=ns.UI.settings.fields.displayNameOnly
+    toggle:SetChecked(enabled);c.click(toggle)
+    ns.UI.settingsFallback:Hide()
+end
 local event,filter,secret="CHAT_MSG_CHANNEL",nil,{}
 e.ChatTypeInfo={GUILD={r=.25,g=1,b=.25,id=4},CHANNEL7={r=1,g=.75,b=.75,id=57}}
 e.issecretvalue=function(x) return x==secret end
@@ -132,7 +138,7 @@ do
         "player choices are independent of short channel names and guild tint")
     local late=frame()
     check(ends(deliver(late,{body=raw}),decorated) and late.hooks==1,"native observer installs even with compact labels off")
-    ns.db.displayNameOnly=true
+    setDisplayOnly(true)
     local aliasLink="|Hplayer:Mira North:55:CHANNEL:7|h[|cff3fc7ebHansi|r]|h"
     local aliasLine="|h "..aliasLink..": |cff999999(19)|r "..payload
     local hidden=deliver(native,{body=raw})
@@ -156,7 +162,9 @@ do
     e.C_ChatInfo.IsChatLineCensored=function() return true end
     unchanged({},"profile skipped on censored messages")
     e.C_ChatInfo.IsChatLineCensored=function() return false end
-    ns.db.displayNameOnly=false
+    setDisplayOnly(false)
+    check(ends(deliver(native,{body=raw}),decorated) and ends(deliver(cf,{body=raw}),decorated),
+        "turning off the toggle restores both names on the next native and Ellesmere lines")
     level=60
     check(ends(deliver(cf,{body=raw}),"|h "..display..": "..payload),"an alias survives reaching the cap")
     level=secret
@@ -176,7 +184,7 @@ do
         if name=="Lina Oak" then return nickname,"Mira North" end
         return originalProfile(self,name)
     end
-    ns.db.displayNameOnly=true
+    setDisplayOnly(true)
     check(ends(deliver(cf,{sender="Lina Oak",body=remote..payload}),
         "|h |Hplayer:Lina Oak|h[Mira North · Lina Oak]|h: |cff999999(6)|r "..payload),
         "a remote main label keeps the speaking alt's name, level and whisper target")
@@ -196,7 +204,7 @@ do
         "|h |Hplayer:Lina Oak|h[|cff7dafffLini|r]|h: "..payload),"no hidden roster lookup when sharing is off")
     ns.Access.Profile=originalProfile
     check(ends(deliver(cf,{sender="Lina Oak",body=remote..payload}),remote..payload),"no remote level with sharing off")
-    ns.db.displayNameOnly=false
+    setDisplayOnly(false)
     ns.db.shareRoster=true
 end
 ns.ChatGuard.rooms.all.failed=true;unchanged({},"unavailable room")

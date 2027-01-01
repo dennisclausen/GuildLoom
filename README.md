@@ -159,7 +159,7 @@ Both players need 1.5.0 or later and permission to exchange roster data to see s
 
 ### Display names in chat
 
-Open `/guildloom settings`, enable **Show only display names in chat** under the chat label and click **Save**. The [preview](docs/chat-display-name.png) updates as you toggle the option. It starts off and affects new GuildLoom messages on your own client.
+Open `/guildloom settings` and toggle **Show only display names in chat** under the chat label. This switch saves immediately for your account, including alts. The [preview](docs/chat-display-name.png) and new GuildLoom messages on your own client reflect the change. Earlier lines keep their original text. The option starts off. Use **Save** for other form edits.
 
 | Speaker | Default | Option enabled |
 | --- | --- | --- |

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **GL-UI, GL-TOOLS** – The display-name switch now saves on click for new GuildLoom messages in WoW and EllesmereUI. Closing settings without pressing Save keeps your choice on every character. Other drafts stay untouched.
+
 ## 1.10.0 – 2026-12-31
 
 - **GL-PLUGINS, GL-TOOLS, GL-UI** – Install all eight folders from one ZIP. Expand GuildLoom in WoW AddOns or search seven plugins in the Classic or Modern plugin manager.
