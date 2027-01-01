@@ -8,7 +8,7 @@
 ## Notes: Create network polls, cast votes and review results.
 ## Notes-deDE: Umfragen im Verbund erstellen, abstimmen und Ergebnisse ansehen.
 ## Author: Dennis Clausen
-## Version: 1.14.2
+## Version: 1.15.0
 ## Dependencies: GuildLoom
 ## X-Target-Build: 71619
 ## X-GuildLoom-Plugin: polls

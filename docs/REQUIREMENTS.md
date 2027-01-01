@@ -1,5 +1,10 @@
 # GuildLoom requirements
 
+## Version 1.15.0
+
+- **GL-UI, GL-WELCOME, GL-SUITE** – Offer Horizon, Obsidian, Ember and Classic during setup and in Settings. Preserve existing layouts and memberships. Update shared controls, HUD and windows on Save. Explain incomplete counts when hovering over the HUD.
+- **GL-UI, GL-ACCESS, GL-PRIVACY, GL-AUTO** – Mark the local character and directly confirmed clients in the roster. Show a version only when reported for that character and session. Respect per-guild roster permissions, guests and blocks. Keep discovery compatible with older clients and avoid polling guild members.
+
 ## Version 1.14.2
 
 - **GL-TOOLS, GL-UI** – Set up Privat in WoW's existing chat dock. Restore the selected tab and editor after creation. Reuse an existing Privat window in its current position.

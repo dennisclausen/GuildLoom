@@ -1,3 +1,11 @@
+# 1.15.0 test results
+
+- Native Lua 5.1 passed 5,686 checks per locale in English and German, from source and again from the extracted Forever ZIP. All 73 files in the core addon and eight plugins matched the workspace. The 40 historical upgrade cases and the roster and hub benchmarks passed.
+- [Roster and settings](../tests/ui.lua) and [welcome guide](../tests/welcome.lua) covered swatch selection, live palette changes, cancellation, retained layout, the missing-report explanation and recycled roster rows. The review caught and corrected a stale close-button font size and a narrow German scale caption. Seventy-two offline views across four themes and both languages produced no layout warnings. These previews use mock frames and approximate the Classic font and native tooltip.
+- [Access](../tests/access.lua) and [transport](../tests/transport.lua) covered guest permissions, alts, stale or malformed versions, blocked sharing and retries. The [largest simulation](../scripts/closed-benchmark.lua) delivered all 156 directed reports once each among 13 clients in two 500-member guilds over five simulated minutes. The first complete roster took 127 simulated seconds, the same as in 1.14.2.
+- Four additional offline scenarios used both extracted 1.14.2 and 1.15.0 ZIPs, alternating the host in both locales. The old client appeared with an unknown version. After upgrading, both peers reported 1.15.0. The profile and saved theme survived switching to a guildless alt and back.
+- [In-game verification on Forever build 71619](IN-GAME-TESTS.md#themes-and-roster-on-1150) is pending.
+
 # 1.14.2 test results
 
 - Lua 5.1 passed 5,621 checks per locale from source. All 73 files in the Forever ZIP matched the workspace. The 40 historical upgrade cases and the roster and hub benchmarks passed.

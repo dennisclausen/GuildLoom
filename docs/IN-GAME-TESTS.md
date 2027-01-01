@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Themes and roster on 1.15.0
+
+- [ ] Upgrade 1.14.2 on Forever build 71619 with both existing layouts. Check that Modern opens as Horizon and Classic is unchanged. Preview all choices in the welcome guide, cancel and confirm the saved appearance is intact.
+- [ ] Save each theme via `/guildloom settings` in English and German. Check the selection mark, swatches, banner, sidebar, filters, hub, access, plugin dialogs and both HUD sizes at different UI scales. Confirm the choice survives a reload and an alt login without losing the chat tab or profile.
+- [ ] Start with only one guild reporting. Hover over the counter to see the missing guild and the explanation. Connect a sharing player from the other guild. Confirm the question mark disappears and returns if reports expire.
+- [ ] Compare two 1.15.0 clients with one 1.14.2 client and one player running no addon. Verify badges and versions for the exact online characters, including a guildless alt. Check permission changes, reconnects, search and scrolling. Hovering must leave whispers and right-click actions intact.
+
 ## Privat and Games on 1.14.2
 
 - [ ] On Forever build 71619 with default chat, then EllesmereUI, run `/guildloom privat` out of combat. Confirm a single tab appears next to the standard tabs. The previous chat selection and an open draft should survive setup via **Chat & status**.

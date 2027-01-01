@@ -35,7 +35,7 @@ function W:Exit()
         ns.Access:CancelClaim()
         ns:Print(L["Open the guide with /guildloom welcome or manage access with /guildloom access."])
     end
-    self.step,self.path,self.style,self.waiting = nil,nil,nil,nil
+    self.step,self.path,self.style,self.theme,self.waiting = nil,nil,nil,nil,nil
     self.showHUD,self.share,self.topic = nil,nil,nil
     self.header:Hide()
     self.footer:Hide()
@@ -56,7 +56,7 @@ function W:Open()
     if not v.window then v:Create() end
     if v.window:IsShown() then v:Close() end
     if not self.header then v:BuildGuide() end
-    self.style,self.showHUD,self.share = ns.db.style,ns.db.hud,ns.db.shareRoster
+    self.style,self.theme,self.showHUD,self.share = ns.db.style,ns.db.theme,ns.db.hud,ns.db.shareRoster
     self.step = a:Active() and "finish" or a.pending and "join" or "intro"
     self.path = self.step=="join" and "join" or nil
     v.title:Hide()
@@ -71,14 +71,19 @@ function W:Open()
     if not v.window:IsShown() then self:Exit() end
 end
 
+-- A draft palette is scoped to the guide, including dialogs opened from it.
+function W:Palette()
+    return self.style=="classic" and "classic" or self.theme
+end
+
 function W:OnActivation()
     local a = ns.Access
     if not a:Active() then return end
     remember()
     if self.step~="join" and self.step~="create" then return end
     -- Activate has already validated and installed the profile. Apply only
-    -- these three local preferences, before starting the first connection.
-    ns.db.style,ns.db.hud,ns.db.shareRoster = self.style,self.showHUD,self.share
+    -- local preferences before starting the first connection.
+    ns.db.style,ns.db.theme,ns.db.hud,ns.db.shareRoster = self.style,self.theme,self.showHUD,self.share
     self.waiting = nil
     self.step = self.step=="create" and a:Can("invite") and "invite" or "finish"
     if self.step=="invite" then ns.AccessUI.kind="member" end
@@ -232,8 +237,11 @@ function W:Build(v,surface,label,button)
     local options=self.pages.options
     options.heading=caption(options,L["Make GuildLoom yours"],24,0,812,24)
     options.lead=caption(options,L["Preview a style and choose what to share. Your choices take effect only after setup succeeds."],24,38,807,14,43,"muted")
-    self.modern=button(options,L["Modern style"],24,93,191,function() W.style="modern";v:Refresh() end)
-    self.classic=button(options,L["Classic style"],226,93,191,function() W.style="classic";v:Refresh() end)
+    self.themes=ns.UI.Widgets.themePicker(options,24,-93,393,function(style,id)
+        W.style=style
+        if style=="modern" then W.theme=id end
+        v:Refresh()
+    end)
     self.hud=button(options,"",24,143,393,function() W.showHUD=not W.showHUD;v:Refresh() end)
     self.sharing=button(options,"",24,185,393,function() W.share=not W.share;v:Refresh() end)
     local sample=section(options,442,90,394,131)
@@ -305,7 +313,7 @@ end
 
 local function highlight(button,colors)
     if W.style=="modern" then
-        ns.UI.Widgets.skin(button,"primary",true,W.style)
+        ns.UI.Widgets.skin(button,"primary",true,W:Palette())
         return
     end
     local c=colors.accent
@@ -374,14 +382,14 @@ function W:Progress(colors)
                     element.destination=i==1 and "intro" or "options"
                 end
                 element.nav.label:SetText(labels[i])
-                widgets.rail(element.nav,v.window,i,icons[i],i==current,self.style)
+                widgets.rail(element.nav,v.window,i,icons[i],i==current,self:Palette())
                 element.nav:EnableMouse(element.destination~=nil)
             end
         end
     end
     for _,item in ipairs(self.features) do
         local icon=modern and item.icon~=nil
-        if item.icon then item.icon:SetShown(modern) end
+        if item.icon then item.icon:SetShown(modern);item.icon:SetVertexColor(unpack(colors.accent)) end
         item.line:SetShown(not icon)
         anchor(item.title,item.x+(icon and 30 or 14),96)
         anchor(item.hint,item.x+(icon and 0 or 14),modern and 125 or 121)
@@ -407,7 +415,7 @@ function W:Refresh(colors)
         self.notes:SetWidth(modern and 812 or 579)
         for i,b in ipairs(self.tabs) do
             if modern then
-                ns.UI.Widgets.rail(b,v.window,i,icons[i],i==self.topic,self.style)
+                ns.UI.Widgets.rail(b,v.window,i,icons[i],i==self.topic,self:Palette())
             else
                 anchor(b,24,9+(i-1)*60)
                 b:SetSize(213,26);b.label:SetWidth(203)
@@ -447,19 +455,16 @@ function W:Refresh(colors)
     highlight(primary,colors)
     if self.step=="options" then
         self.example:SetText(ns:SafeText(ns.db.label))
+        self.themes:Refresh(self.style,self.theme)
         if self.style=="modern" then
             local skin=ns.UI.Widgets.skin
-            skin(self.modern,"tab",true,self.style)
-            skin(self.classic,"tab",false,self.style)
-            skin(self.hud,"toggle",self.showHUD,self.style)
-            skin(self.sharing,"toggle",self.share,self.style)
-        else
-            highlight(self.classic,colors)
+            skin(self.hud,"toggle",self.showHUD,self:Palette())
+            skin(self.sharing,"toggle",self.share,self:Palette())
         end
         if self.sampleIcon then self.sampleIcon:SetVertexColor(unpack(colors.accent)) end
         self.hud.label:SetText(self.showHUD and L["HUD visible"] or L["HUD hidden"])
         self.sharing.label:SetText(self.share and L["Data sharing on"] or L["Data sharing off · chat only"])
-        self.disclosure:SetText(self.share and L["Authorized players can see your guild roster, including names, levels, classes, zones, online status and officer flags. Guildless alts share their main character. Published activities can also be shared."]
+        self.disclosure:SetText(self.share and L["Authorized players can see your GuildLoom version and guild roster, including names, levels, classes, zones, online status and officer flags. Guildless alts share their main character. Published activities can also be shared."]
             or L["Chat still works. Your addon will not exchange rosters or activities with other players. Another guild member may still report your character in the guild roster."])
     elseif self.step=="join" then
         if a.pending then

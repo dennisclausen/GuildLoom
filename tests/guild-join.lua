@@ -242,7 +242,7 @@ do
     local create=client(names[3],owner.guild,nil,names)
     local manual=client(names[4],owner.guild,nil,names)
     join.click(join.ns.Welcome.join)
-    join.click(join.ns.Welcome.classic)
+    join.click(join.ns.Welcome.themes.classic)
     create.click(create.ns.Welcome.create)
     manual.click(manual.ns.Welcome.join)
     manual.click(manual.ns.Welcome.next)

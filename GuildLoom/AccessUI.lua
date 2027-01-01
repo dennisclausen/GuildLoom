@@ -36,10 +36,9 @@ end
 local function band(parent,top,height)
     local fill=parent:CreateTexture(nil,"BACKGROUND")
     fill:SetPoint("TOPLEFT",10,-top);fill:SetSize(830,height)
-    fill:SetColorTexture(.14,.18,.23,1)
+    fill.loomFill=true
     local rule=parent:CreateTexture(nil,"ARTWORK")
     rule:SetPoint("TOPLEFT",10,-top);rule:SetSize(830,1)
-    rule:SetColorTexture(.26,.35,.43,1)
     V.bands[#V.bands+1]=fill
     V.bands[#V.bands+1]=rule
 end
@@ -432,11 +431,11 @@ end
 function V:Selected()
     for _,member in ipairs(self.members or {}) do if member.name==self.selected then return member end end
 end
--- The guide can preview either palette without changing the saved UI style.
+-- The guide can preview any palette without changing the saved UI style.
 -- Keep the credential widgets in place and move only their containing panel.
 function V:Style(style,guide)
     local W=widgets()
-    local c,modern=W.theme(style),style=="modern"
+    local c,modern=W.theme(style),style~="classic"
     self.style=style
     W.shell(self.window,self.content,860,650,"access",guide and L["Welcome guide"] or L["Access"],style)
     for _,font in ipairs(self.fonts) do
@@ -446,7 +445,10 @@ function V:Style(style,guide)
     end
     for _,edit in ipairs(self.inputs) do edit:SetFont(c.font,13,"") end
     for _,f in ipairs(self.frames) do W.skin(f,f.accessRole,false,style) end
-    for _,strip in ipairs(self.bands) do strip:SetShown(modern) end
+    for _,strip in ipairs(self.bands) do
+        strip:SetShown(modern)
+        if modern then strip:SetColorTexture(unpack(strip.loomFill and c.tones.card or c.border)) end
+    end
     self.divider:SetShown(modern and not guide)
     self.divider:SetColorTexture(unpack(c.border))
     self.status:SetTextColor(unpack(self.error and {1,.49,.42,1} or c.accent))
@@ -469,7 +471,7 @@ function V:Refresh(localNavigation)
     end
     local guide=ns.Welcome and ns.Welcome.step and ns.Welcome
     if self.guideButton then self.guideButton:SetShown(not guide) end
-    local style=guide and guide.style or ns.db.style
+    local style=guide and guide:Palette() or ns.db.style
     local colors=widgets().theme(style);local classic=style=="classic"
     self:Style(style,guide)
     if self.lastActive~=enabled then self:ClearSecrets();self.page=enabled and "members" or "join";self.lastActive=enabled end

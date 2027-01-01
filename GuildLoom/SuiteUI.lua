@@ -549,7 +549,7 @@ function S:Layout(theme,modern)
     end
     local leftWidth,rightWidth=f.left:GetWidth(),f.right:GetWidth()
     f.searchBG:SetWidth(leftWidth-28)
-    if f.searchIcon then f.searchIcon:SetShown(modern) end
+    if f.searchIcon then f.searchIcon:SetShown(modern);f.searchIcon:SetVertexColor(unpack(theme.muted)) end
     local inset=modern and f.searchIcon and 34 or 8
     place(f.search,inset,5)
     f.search:SetPoint("BOTTOMRIGHT",-8,5)

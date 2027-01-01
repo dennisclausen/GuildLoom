@@ -337,7 +337,7 @@ function V:Layout()
         privacy.receiveLabel:SetTextColor(unpack(modern and theme.accent or theme.text))
         for i,row in ipairs(privacy.rows) do W.stripe(row,i,false,ns.db.style) end
         local craft=self.panels.craft
-        if craft.searchIcon then craft.searchIcon:SetShown(modern) end
+        if craft.searchIcon then craft.searchIcon:SetShown(modern);craft.searchIcon:SetVertexColor(unpack(theme.muted)) end
         if craft.search.SetTextInsets then craft.search:SetTextInsets(modern and 34 or 7,7,0,0) end
         for _,panel in pairs(self.panels) do
             if panel.hint then panel.hint:SetTextColor(unpack(modern and theme.muted or theme.text)) end

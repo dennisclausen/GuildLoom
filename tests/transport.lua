@@ -197,6 +197,7 @@ do
     local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", {
         row("Birgit Garden", 42, "DRUID", "Duskwood", 2), row("Silent Garden", 11, "WARRIOR", "Elwynn"),
     })
+    b.ns.VERSION="11.22.33"
     world:Start()
     world:Advance(8)
     check(modelCount(a, b.guild) == 2, "discovery must deliver the entire foreign roster")
@@ -204,6 +205,12 @@ do
     check(a.ns.Model:Summary(world.now).fresh == 2, "both guilds must have fresh snapshots")
     local foreign = a.ns.Model:Rows(nil, b.guild, world.now)
     check(foreign[1].status == "DND" and foreign[1].zone == "Duskwood", "status and zone must survive the wire")
+    local own,localVersion=a.ns.Access:AddonStatus(a.full)
+    local active,version=a.ns.Access:AddonStatus(b.full:lower())
+    check(own and localVersion==a.ns.VERSION and active and version==b.ns.VERSION
+        and a.ns.Transport.peers[b.full].version==version,"each character reports its own running version")
+    check(not a.ns.Access:AddonStatus("Silent Story-TestRealm") and not a.ns.Access:AddonStatus(foreign[2].name),
+        "neither local nor remote roster entries inherit the reporter's badge")
     check(a.ns.Transport:OpenChat("Hallo") and a.openedChat == "/7 Hallo", "chat must use native channel input")
     local line="Good run! ❤️ :joy: :)"
     check(a.ns.Transport:OpenChat(line) and a.openedChat=="/7 Good run! :heart: :joy: :)", "only shortcodes go into the native draft")
@@ -222,8 +229,81 @@ do
     check(foreign[1].level == 43 and foreign[1].zone == "Ironforge", "level and zone updates must propagate")
     b.active = false
     world:Advance(185)
+    check(not a.ns.Access:AddonStatus(b.full),"an expired endpoint loses its badge even without a logout")
     check(modelCount(a, b.guild) == 0, "an offline reporter must not leave permanently-online foreign names")
     check(a.ns.Model:Summary(world.now).fresh == 1, "expired foreign roster must be distinct from fresh local roster")
+end
+
+-- A verified client may predate the optional version announcement. The
+-- capability belongs to a single live sender and cannot refresh its lease.
+do
+    local world=worldNew(true)
+    local a=world:Add("Reader","stories",{row("Reader")})
+    local b=world:Add("Sender","ZDF Fernsehgarten",{row("Sender")})
+    local access=a.ns.Access
+    local prefix="F|"..access.account.id.."|version|"
+    local packet=prefix..b.ns.Access.session.."|"
+    local announcements=0
+    world.drop=function(m)
+        if m.prefix=="GLA4" and m.packet:sub(1,#prefix)==prefix then
+            announcements=announcements+1
+            return m.from==b
+        end
+    end
+    world:Start()
+    access:Receive(packet.."1.2.3","WHISPER",b.full)
+    check(not access:AddonStatus(b.full),"a version announcement alone cannot establish a peer")
+    world:Advance(8)
+    local active,version=access:AddonStatus(b.full)
+    check(active and not version and not a.ns.Transport.peers[b.full].version,"older peers have an unknown version")
+    local before=access:Peer(b.full).last
+    access:Receive(packet.."1.2.3","GUILD",b.full)
+    access:Receive(prefix..access.session.."|1.2.3","WHISPER",b.full)
+    for _,bad in ipairs({"1.2","01.2.3","1.2.3|extra","1.2.3%","|cff00ff00Green","1.2.33333333333"}) do
+        access:Receive(packet..bad,"WHISPER",b.full)
+    end
+    check(not access:Peer(b.full).version,"ignore stale sessions, public, malformed and oversized version reports")
+    a.ns.db.sharing[b.guild:lower()]={receive={roster=false}}
+    access:Receive(packet.."1.2.3","WHISPER",b.full)
+    check(not access:AddonStatus(b.full) and not access:Peer(b.full).version,"receive opt-out hides badges and rejects incoming versions")
+    a.ns.db.sharing={}
+    access:Receive(packet.."1.2.3","WHISPER",b.full)
+    access:Receive(packet.."2.0.0","WHISPER",b.full)
+    check(access:Peer(b.full).version=="1.2.3" and access:Peer(b.full).last==before,
+        "one self-report per session cannot extend peer expiry")
+    world:Advance(90)
+    check(announcements==2 and select(2,access:AddonStatus(b.full))=="1.2.3",
+        "proof renewals preserve the version without repeated messages")
+    local p=access:Peer(b.full)
+    p.versionPending=true
+    access.nextCheck=0
+    access:Tick()
+    check(not p.versionPending and access.outbox[#access.outbox].packet:find("|version|",1,true),
+        "version publication uses the existing bounded queue")
+    a.ns.db.sharing[b.guild:lower()]={send={roster=false}}
+    world:Advance(3)
+    check(announcements==2,"per-guild send restrictions also apply to already queued capabilities")
+end
+
+do
+    local world=worldNew(true)
+    local a=world:Add("First","stories",{row("First")})
+    local b=world:Add("Second","ZDF Fernsehgarten",{row("Second")})
+    local send,attempts=b.env.C_ChatInfo.SendAddonMessage,0
+    b.env.C_ChatInfo.SendAddonMessage=function(prefix,data,...)
+        if prefix=="GLA4" and data:find("|version|",1,true) then
+            attempts=attempts+1
+            if attempts<=4 then return 1 end
+        end
+        return send(prefix,data,...)
+    end
+    world:Start()
+    world:Advance(10)
+    local active,version=a.ns.Access:AddonStatus(b.full)
+    check(active and not version and attempts==4,"a failed version send stops retrying without affecting authentication")
+    world:Advance(125)
+    check(select(2,a.ns.Access:AddonStatus(b.full))==b.ns.VERSION and attempts==5,
+        "the next peer verification retries once after a failed announcement")
 end
 
 -- A configured contact can start mutual authentication without a full

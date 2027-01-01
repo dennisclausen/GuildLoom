@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 local L = ns.L
-ns.VERSION = "1.14.2"
+ns.VERSION = "1.15.0"
 ns.PREFIX = "GLM4"
 ns.TARGET_BUILD = 71619
 -- Version 0.4 uses this literal to identify generated recipe batches on the
@@ -10,7 +10,7 @@ ns.DEFAULTS = {
     schema = 1, network = "stories-zdf",
     label = "G‘schichten aus dem Fernsehgarten", labelVersion = 2,
     channel = "GuildLoomStoriesZDF", guilds = { "stories", "ZDF Fernsehgarten" },
-    contacts = {}, style = "modern", locked = true, scale = 1, hud = true,
+    contacts = {}, style = "modern", theme = "horizon", locked = true, scale = 1, hud = true,
     shareRoster = true, hudAnchor = "minimap", sharing = {}, chatTab = 0, chatTabName = "", chatCopies = {}, chatEmoji = true, officerSound = true,
     compactChat = true, chatLabel = "", displayNameOnly = false, compactHUD = true, fadeHUD = true,
     position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 },
@@ -241,6 +241,8 @@ function ns:ValidateConfig(candidate)
     end
     c.contacts = contacts
     if c.style ~= "modern" and c.style ~= "classic" then return nil, L["Choose the Modern or Classic style."] end
+    -- Bad or missing cosmetic preferences must never discard a working profile.
+    if c.theme~="obsidian" and c.theme~="ember" then c.theme=self.DEFAULTS.theme end
     c.hudAnchor=c.hudAnchor or "minimap"
     if c.hudAnchor~="minimap" and c.hudAnchor~="free" then return nil,L["Invalid HUD anchor."] end
     c.scale = tonumber(c.scale)

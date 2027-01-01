@@ -173,6 +173,15 @@ end
 local function allowProfile(p,direction)
     return p and A:Can("roster") and A:PeerCan(p.name,"roster") and ns:Allows(p.home,"roster",direction)
 end
+-- A guild snapshot identifies its reporter, not the clients of all its
+-- members. Only the player and a live, verified character can be marked.
+function A:AddonStatus(name)
+    if not plain(name) or type(name)~="string" then return false end
+    if same(name,self.name) then return true,ns.VERSION end
+    local peer=self.online[name:lower()]
+    if allowProfile(peer,"receive") then return true,peer.version end
+    return false
+end
 function A:Profile(name)
     if name==nil then name=self.name end
     if not plain(name) or type(name)~="string" then return nil,nil end
@@ -712,6 +721,7 @@ function A:Verify(sender,f)
         p.feedbackPending=previous.feedbackPending or previous.feedbackRetry
         p.feedbackSent=previous.feedbackSent
         p.profile,p.profilePending=previous.profile,previous.profilePending or previous.profileRetry
+        p.version,p.versionPending=previous.version,previous.versionPending or previous.versionRetry
         if ns.Transport.peers[sender] then ns.Transport.peers[sender].last=p.last end
     end
     self:Queue(sender,{"V",a.id})
@@ -750,7 +760,7 @@ function A:Confirm(sender)
                 self:Drop(previous.name)
             end
         end
-        t.peers[sender]={last=p.last,guild=p.home,version=ns.VERSION,confirmed=true,native=p.native}
+        t.peers[sender]={last=p.last,guild=p.home,confirmed=true,native=p.native}
         t.nextPublish=0
         -- Advertise support separately so older peers still understand V.
         -- This is a receiver capability, independent of the local mute setting.
@@ -768,6 +778,7 @@ function A:Confirm(sender)
         self:Presence(sender)
         local profile=self.account.profile
         if profile.nickname or profile.displayMain then p.profilePending=true end
+        if allowProfile(p,"send") then p.versionPending=true end
         ns:Changed()
         if ns.AccessUI then ns.AccessUI:Refresh() end
     end
@@ -973,6 +984,15 @@ function A:Receive(message,distribution,sender)
         if (previous and previous.nickname)==nickname and (previous and previous.displayMain)==main then return end
         p.profile=(nickname or main) and {nickname=nickname,displayMain=main} or nil
         ns:DataChanged()
+    elseif f[1]=="F" and #f==5 and f[3]=="version" and p.session==f[4] and not p.version
+        and #f[5]<=14 and f[5]:match("^%d+%.%d+%.%d+$") and not ("."..f[5]):match("%.0%d")
+        and allowProfile(p,"receive") then
+        -- Self-reported once per login. Never trust a delayed capability
+        -- from the character's previous session or use it for permissions.
+        p.version=f[5]
+        local peer=ns.Transport.peers[p.name]
+        if peer then peer.version=p.version end
+        ns:DataChanged()
     elseif f[1]=="F" and #f==3 and (f[3]=="chess1" or f[3]=="chess0") and self:PeerCan(sender,"other") then
         -- Remember capabilities even if our own lobby is closed. This lets
         -- older clients be discovered when Games is enabled after login.
@@ -1047,6 +1067,8 @@ function A:Tick()
             local kind=b.packet:sub(1,1)
             local profilePeer=kind=="N" and self.online[b.target:lower()]
             local packet=b.packet
+            local versionPacket=kind=="F" and packet:find("|version|",1,true)
+            local versionPeer=versionPacket and self.online[b.target:lower()]
             local feedbackPeer=kind=="H" and self:Peer(b.target)
             if kind=="H" then
                 local f=self.account.feedback
@@ -1061,8 +1083,10 @@ function A:Tick()
                 if scorePeer and t-b.created>35 then scorePeer.scorePending=true end
             end
             if profilePeer and t-b.created>35 then profilePeer.profilePending=true end
+            if versionPeer and t-b.created>35 then versionPeer.versionPending=true end
             if t-b.created>35 or (kind=="D" and not ns.GuildJoin:MayIssue(b.target,guild()))
                 or (kind=="Y" and not self:PeerCan(b.target,"roster"))
+                or (versionPacket and not allowProfile(versionPeer,"send"))
                 or (kind=="F" and packet:match("|chess[01]$") and not chessAllowed(self:Peer(b.target)))
                 or (kind=="N" and not allowProfile(profilePeer,"send"))
                 or not packet then table.remove(self.outbox,1)
@@ -1074,6 +1098,7 @@ function A:Tick()
                 if b.retries>3 then
                     -- Wait for the next peer verification before retrying a failed update.
                     if profilePeer then profilePeer.profileRetry=true end
+                    if versionPeer then versionPeer.versionRetry=true end
                     if feedbackPeer then feedbackPeer.feedbackRetry=true end
                     if scorePeer then scorePeer.scoreRetry=true end
                     table.remove(self.outbox,1)
@@ -1115,6 +1140,13 @@ function A:Tick()
             p.chessChanged=nil
         elseif p.scorePending and ns.ChessStandings and #self.outbox<32 and not restricted() then
             ns.ChessStandings:Queue(p)
+        elseif p.versionPending and #self.outbox<32 and not restricted() then
+            -- Optional capability, behind roster, profile and game traffic.
+            -- Previous releases ignore it and still complete the GL4 handshake.
+            if allowProfile(p,"send") then
+                self:Queue(p.name,{"F",self.account.id,"version",self.session,ns.VERSION})
+            end
+            p.versionPending=nil
         end
     end
     if not restricted() and t>=(self.nextPresence or 0) then
