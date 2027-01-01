@@ -4,6 +4,14 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Feedback recipient on 1.14.0
+
+- [ ] Use three accounts in Horde EU PvP on build 71619. From the owner main, choose **Access → Members → Assign feedback recipient**. Check the full name on both guilds after connecting to the owner. Confirm that the recipient cannot invite or change access.
+- [ ] Log out the owner. Send a suggestion to the assigned main and confirm receipt, copy, resolution and reopening. Send a separate bug with sample diagnostics and check that only the returning owner receives it. Test all three inbox filters in Classic and Modern, in English and German.
+- [ ] Switch the recipient to an alt, queue a suggestion and reload the sender. Confirm delivery only on the assigned main. Disable the plugin or sharing on either side and test the seven-day limit.
+- [ ] Replace or revoke the recipient while a preview is open and again with a message queued. Reconnect both players with the owner. Check that the old inbox is hidden, the new main gets no automatic copy and **Review again** requires approval.
+- [ ] Test an older sender using 1.13.0, upgrade all nine folders together and verify that the old recipient and the assignment learned from the owner are shown correctly.
+
 ## Suggestions on 1.13.0
 
 - [ ] In both styles on English and German clients, open **Bugs & suggestions** and try `/guildloom suggest`, `/guildloom vorschlag` and `/guildloom idee`. Check the intended recipient before sending.

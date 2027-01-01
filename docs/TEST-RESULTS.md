@@ -1,3 +1,14 @@
+# 1.14.0 test results
+
+Lua 5.1 passed 5,592 checks per language in English and German from source and again from the extracted ZIP. All 73 packaged files matched. Static checks covered 101 Lua files, all nine manifests, 1,192 translations and 32 emoji. The 40 historical upgrade cases, offline key generator and roster and hub benchmarks passed.
+
+- [Feedback access](../tests/access-feedback.lua) passed 27 checks. These cover assignment and reset, owner-only authority, officer and guest restrictions, account persistence, blocking, backpressure, retries and both layouts.
+- [Feedback delivery](../tests/feedback-delivery.lua) passed 32 checks. Three simulated players verified recipient-only delivery, owner absence, account alts, stale approvals, rejection of diagnostic attachments, stopped submissions and the order of updates during reconnection.
+- [Inbox and forms](../tests/inbox-ui.lua) passed 326 checks. Reviewed the recipient name, explicit resubmission, draft retention and clearing the inbox after revocation in both languages and styles. Sixteen offline previews of four views across the styles and locales produced no layout warnings.
+- 30 additional mixed-version checks ran against the 1.13.0 release with the new source and again with the extracted ZIP. Reverting to the older addon did not send a pending delegated suggestion to the owner. Reinstalling the current version resumed delivery to the intended contact. The 51 older 1.12.0 compatibility checks also passed.
+
+[Live tests on Forever build 71619](IN-GAME-TESTS.md#feedback-recipient-on-1140) remain pending. The simulated sessions cannot verify actual WoW whisper delivery or rendering.
+
 # 1.13.0 test results
 
 Lua 5.1 passed 5,419 checks per language in English and German from source and again from the extracted ZIP. All 73 packaged files matched. Static checks covered 99 Lua files, all nine manifests, 1,183 translations and 32 emoji. The 40 historical upgrade cases and the roster and hub benchmarks passed.

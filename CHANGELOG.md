@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.0 – 2027-01-01
+
+- **GL-REPORTS, GL-ACCESS** – The network owner can choose one member or officer main under **Access → Members → Assign feedback recipient**. That main receives new suggestions without gaining invitation or management rights. Bug reports and optional diagnostics still go to the owner.
+- **GL-UI, GL-TOOLS** – The form, preview and sent list identify the recipient. Open `/guildloom reports` to read, copy or resolve suggestions. Choose **Review again** to approve a new destination for a stopped suggestion.
+- **GL-PRIVACY, GL-PLUGINS** – The existing Bugs & suggestions plugin checks the assigned character and appointment before sending. No forwarding or extra copy. Install the full suite on all clients. Older senders still use the owner inbox. Changes reach members when they connect directly to the owner.
+
 ## 1.13.0 – 2027-01-01
 
 - **GL-REPORTS, GL-UI** – Use `/guildloom suggest`, `/guildloom vorschlag` or `/guildloom idee` to send an improvement idea to the owner. The new form keeps its own draft and sends no diagnostic attachment.

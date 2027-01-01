@@ -3,9 +3,9 @@
 
 GuildLoom connects guilds in the same region, game mode and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default guild network, **G‘schichten aus dem Fernsehgarten**, includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 
-[Download GuildLoom 1.13.0](https://github.com/dennisclausen/guildloom/releases/download/v1.13.0/GuildLoom-1.13.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
+[Download GuildLoom 1.14.0](https://github.com/dennisclausen/guildloom/releases/download/v1.14.0/GuildLoom-1.14.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.13.0** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#suggestions-on-1130) is pending.
+**Version 1.14.0** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#feedback-recipient-on-1140) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
@@ -15,9 +15,9 @@ The roster and [welcome guide](docs/modern-guide.png) are offline previews with 
 
 ## Install or update
 
-1. Download **GuildLoom-1.13.0.zip** from the release assets. Close WoW. Replace the old `GuildLoom` addon folder and extract **all nine folders side by side** in `World of Warcraft/_forever_/Interface/AddOns/`. Check for both `AddOns/GuildLoom/GuildLoom.toc` and `AddOns/GuildLoom_Reports/GuildLoom_Reports.toc`. Keep your `WTF` folder. GitHub's automatic source archives have a different layout.
+1. Download **GuildLoom-1.14.0.zip** from the release assets. Close WoW. Replace the old `GuildLoom` addon folder and extract **all nine folders side by side** in `World of Warcraft/_forever_/Interface/AddOns/`. Check for both `AddOns/GuildLoom/GuildLoom.toc` and `AddOns/GuildLoom_Reports/GuildLoom_Reports.toc`. Keep your `WTF` folder. GitHub's automatic source archives have a different layout.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
-3. **Updating from 0.4 through 1.12.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
+3. **Updating from 0.4 through 1.13.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up an invite-only network. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
 
 Expand **GuildLoom** under **AddOns** to see all eight modules. Open `/guildloom plugins` for the [plugin manager](docs/PLUGINS.md). Existing members can skip setup.
@@ -243,9 +243,19 @@ When reporting a problem, include your GuildLoom version, WoW build, language, s
 
 ### Improvement suggestions
 
-Use `/guildloom suggest` or select **Share an idea** under **Bugs & suggestions**. Describe the change and who it would help. Click **Review suggestion** and check the recipient and text before sending. Suggestions include your text, the time and the addon version. Diagnostic attachments are available only on bug reports. The owner sees the character that delivers the message.
+Use `/guildloom suggest` or select **Share an idea** under **Bugs & suggestions**. Describe the change and who it would help. Click **Review suggestion** and check the recipient and text before sending. Suggestions include your text, the time and the addon version. Diagnostic attachments are available only on bug reports. The recipient sees the character that delivers the message.
 
-Both forms keep separate drafts while the window is open. The owner's inbox and each member's sent items have **All**, **Bugs** and **Suggestions** filters. The owner can copy an idea, mark it resolved or reopen it. Suggestions follow the same private delivery rules as bugs.
+Both forms keep separate drafts while the window is open. The inbox and sent items have **All**, **Bugs** and **Suggestions** filters.
+
+#### Choose who receives suggestions
+
+By default, the network owner receives suggestions and bug reports. To put someone else in charge of suggestions, update all players to 1.14.0 or later.
+
+1. The owner and the intended recipient sign in with their original network mains. Once GuildLoom has verified the member, the owner opens `/guildloom access` → **Members**, selects that character and clicks **Assign feedback recipient**. **Reset to owner** clears the assignment.
+2. Each member needs to connect directly to the owner to learn the change. Check the name shown in `/guildloom suggest` before sending. If it still names the owner, wait for the update. Earlier versions always send to the owner.
+3. The selected main opens `/guildloom reports` to read, copy, resolve or reopen suggestions. Only that character receives the new suggestions. The owner keeps bug reports and optional diagnostics. No officer or administrator privileges are required for the recipient.
+
+The choice is saved per network. Once both players have the same assignment, the owner can log off. If the assignment changes, an updated sender stops affected deliveries. Select **Sent reports → Review again** to check the new recipient and submit a fresh copy. Existing inbox items stay on the original recipient's account.
 
 Owners using 1.12.0 see `[Suggestion]` in the title. Updating restores the filter category. To fit the marker on older clients, suggestion titles allow 83 UTF-8 bytes and descriptions allow 1,200. Use the form without adding the marker yourself.
 
@@ -253,9 +263,9 @@ Owners using 1.12.0 see `[Suggestion]` in the title. Updating restores the filte
 
 **Members** can type `/guildloom bug` to report anything that went wrong. Enter a short title, what you did, what you expected and what actually happened. You can send text alone. If useful, select a system report or the latest local GuildLoom Lua error. Review the complete report, verify the recipient and click **Send report**. Keep passwords, invitations, keys, private messages and personal details out of the text.
 
-**Network owners** can type `/guildloom reports` on their owner character to read the inbox. Select a report, click **Select report**, then press **Ctrl+C** or **Cmd+C** on a Mac. The copied text omits the automatic sender field. Read through the member's own words before sharing. Mark reports resolved, reopen them or delete your copy. Owners can also save a report locally.
+**Network owners and feedback recipients** can type `/guildloom reports` on the designated character to read their own inbox. Select a report, click **Select report**, then press **Ctrl+C** or **Cmd+C** on a Mac. The copied text omits the automatic sender field. Read through the member's own words before sharing. Mark reports resolved, reopen them or delete your copy. Owners can also save a report locally.
 
-**Delivery** uses direct addon whispers. Senders need 1.13.0 or later for suggestions. Owners can receive both types on 1.12.0 or later. Both sides need the plugin enabled and **Offices, games and feedback** allowed in both directions. The sender and the network owner must be online together at some point within seven days. The sender can check **Sent reports** or cancel pending delivery. **Delivered** means the receiver acknowledged the report. It may still be unread.
+**Delivery** uses direct addon whispers. Senders need 1.13.0 or later for suggestions and 1.14.0 or later for a designated recipient. Owners can receive both types on 1.12.0 or later. Both sides need the plugin enabled and **Offices, games and feedback** allowed in both directions. The sender and the listed recipient must be online together at some point within seven days. The sender can check **Sent reports** or cancel pending delivery. **Delivered** means the receiver acknowledged the report. It may still be unread.
 
 **Local diagnostics** are available even during setup via `/guildloom errors`. The local viewer keeps up to 30 distinct GuildLoom errors on this WoW account. See [storage and delivery](docs/ACCESS.md#bug-reports) for limits and privacy.
 
