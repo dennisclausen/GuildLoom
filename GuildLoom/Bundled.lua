@@ -24,7 +24,7 @@ declare("games","GuildLoom_Games",70,L["Games"],L["Games"],
     L["Play chess or tic-tac-toe and follow network chess standings."])
 
 declare("reports","GuildLoom_Reports",80,L["Other plugins"],L["Bugs & suggestions"],
-    L["Send bugs and ideas to the network owner. Review local Lua errors. Account-wide switch."])
+    L["Send bugs and ideas to the listed recipient. Review local Lua errors. Account-wide switch."])
 
 -- Only supplied dependencies use this bridge. Other addons keep using
 -- GuildLoom_RegisterPlugin and their own private addon tables.

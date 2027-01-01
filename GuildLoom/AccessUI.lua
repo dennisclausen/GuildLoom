@@ -332,6 +332,14 @@ function V:Create()
     p.selection=label(p,"",248,407,582,11)
     p.block=button(p,L["Block"],20,438,180,function() local member=V:Selected();if member and can("invite") then V:Call("Block",member.name,not member.blocked) end end,"danger")
     p.officer=button(p,L["Promote to officer"],213,438,220,function() local member=V:Selected();if member and role()=="admin" then V:Call("Officer",member.name,member.role~="officer") end end)
+    p.recipient=label(p,"",230,0,600,12,nil,"accent")
+    p.feedback=button(p,L["Assign feedback recipient"],446,438,225,function()
+        local member=V:Selected()
+        if member and can("manage") then V:Call("SetFeedbackRecipient",member.name) end
+    end)
+    p.resetFeedback=button(p,L["Reset to owner"],684,438,146,function()
+        if can("manage") then V:Call("SetFeedbackRecipient",nil) end
+    end)
     p=self.panels.invite
     local invitePanel=p
     p.heading=label(p,L["Share access privately"],20,2,810,17)
@@ -533,7 +541,11 @@ function V:Refresh(localNavigation)
     panel.inviteGuild:SetShown(mayInvite)
     local searchWidth=mayInvite and 512 or 810
     panel.searchBox:SetWidth(searchWidth)
-    panel.searchTitle:SetWidth(searchWidth)
+    local feedback=enabled and access.FeedbackRecipient and can("other")
+    local recipient=feedback and access:FeedbackRecipient()
+    panel.searchTitle:SetWidth(feedback and 190 or searchWidth)
+    panel.recipient:SetShown(feedback or false)
+    panel.recipient:SetText(feedback and string.format(L["Suggestions go to %s. Bugs go to the owner."],safe(recipient or access.account.owner)) or "")
     for _,member in ipairs(self.members) do
         local searchable=table.concat({member.name,member.main or "",roles[member.role] or "",member.role or ""}," ")
         if query=="" or searchable:lower():find(query,1,true) then rows[#rows+1]=member end
@@ -569,6 +581,12 @@ function V:Refresh(localNavigation)
     panel.officer:SetShown(role()=="admin")
     panel.officer:SetEnabled(other and role()=="admin" and not selected.blocked and (officer or selected.role=="member") or false)
     panel.officer.label:SetText(selected and selected.role=="officer" and L["Remove officer role"] or L["Promote to officer"])
+    local manageFeedback=feedback and can("manage") or false
+    panel.feedback:SetShown(manageFeedback)
+    panel.feedback:SetEnabled(manageFeedback and other and (officer or selected.role=="member")
+        and not selected.blocked and selected.name==selected.main and selected.name~=recipient or false)
+    panel.resetFeedback:SetShown(manageFeedback)
+    panel.resetFeedback:SetEnabled(manageFeedback and recipient~=nil)
     local invite=self.panels.invite
     if not classic then
         for id,b in pairs(invite.kinds) do widgets().skin(b,"tab",self.kind==id,style) end

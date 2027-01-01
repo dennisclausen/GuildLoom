@@ -13,7 +13,7 @@ local filters={{"all",L["All"],68},{"bug",L["Bugs"],80},{"suggestion",L["Suggest
 local shortcut=L["Press Ctrl+C to copy (Cmd+C on Mac)."]
 local function allowed()
     return ns.Plugins:IsEnabled("reports") and V.network==ns.db.network
-        and V.owner==A.account.owner and V.main==A.account.main and V.manager==A:Can("manage")
+        and V.owner==A.account.owner and V.main==A.account.main
 end
 local function label(parent,text,x,y,w,size,wrap)
     local t=W.text(parent,size or 13,"TOPLEFT",x,-y,w)
@@ -51,7 +51,7 @@ local function resetDraft(category)
         V.attachment,V.kind="",1
     end
     if category~="bug" then clearForm(V.window.idea) end
-    V.draft=nil
+    V.draft,V.retry=nil,nil
     V.window.review.edit:Display(nil)
 end
 local function switch(mode)
@@ -83,15 +83,26 @@ local function review()
     V.draft=draft
     switch("review")
 end
+-- A stopped delivery can be reviewed for a new recipient without touching
+-- either of the writer's unsent drafts or the selected diagnostics.
+local function reviewAgain()
+    local r=V.selected
+    if V.mode~="sent" or not r or r.delivered or N:IsCurrent(r) then return end
+    local draft,err=N:Compose(r.title,r.details,r.attachment,r.category)
+    if not draft then message(err,true);return end
+    V.draft,V.retry=draft,r
+    switch("review")
+end
 local function send()
     if V.mode~="review" or not V.draft then return end
+    local localCopy=N:IsLocal(V.draft.target)
     local ok,err=N:Submit(V.draft)
     if not ok then message(err,true);return end
     local category=V.draft.category
-    resetDraft(category)
+    if not V.retry then resetDraft(category) end
     V.filter="all"
-    switch(V.manager and "inbox" or "sent")
-    message(V.manager and L["Saved in your inbox."] or category=="suggestion" and L["Suggestion queued. Check Sent reports for delivery."]
+    switch(localCopy and "inbox" or "sent")
+    message(localCopy and L["Saved in your inbox."] or category=="suggestion" and L["Suggestion queued. Check Sent reports for delivery."]
         or L["Report queued. Check Sent reports for delivery."])
 end
 local function buildForm(body,idea)
@@ -124,18 +135,23 @@ local function buildReview(body)
     r.field=panel(r,17,45,768,337)
     r.edit=child.ReportText(r.field)
     r.back=button(r,L["Edit report"],18,398,180,function()
-        switch(V.draft and V.draft.category=="suggestion" and "suggestion" or "new")
+        if V.retry then
+            V.mode,V.selected="sent",V.retry
+            V:Refresh()
+        else switch(V.draft and V.draft.category=="suggestion" and "suggestion" or "new") end
     end)
     r.copy=button(r,L["Select report"],211,398,180,function() r.edit:SelectReport();message(shortcut) end)
     r.send=button(r,L["Send report"],561,398,223,send,"primary")
     return r
 end
 
-local statusNames={resolved=L["Resolved"],open=L["Open"],delivered=L["Delivered"],expired=L["Expired"],queued=L["Queued"]}
+local statusNames={resolved=L["Resolved"],open=L["Open"],delivered=L["Delivered"],expired=L["Expired"],
+    queued=L["Queued"],stopped=L["Stopped"]}
 local function state(r)
-    if V.manager then return r.resolved and "resolved" or "open" end
+    if V.mode=="inbox" then return r.resolved and "resolved" or "open" end
     if r.delivered then return "delivered" end
     if r.created+604800<=GetServerTime() then return "expired" end
+    if not N:IsCurrent(r) then return "stopped" end
     return "queued"
 end
 local function choose(row)
@@ -213,14 +229,26 @@ local function buildList(body)
         V.confirm=nil
         if V.selected then N:Resolve(V.selected) end
     end)
+    d.retry=button(c,L["Review again"],183,398,142,reviewAgain)
     d.delete=button(c,"",335,398,157,remove,"danger")
     return list,d
 end
 
+local function clearRow(row)
+    if not row.entry then return end
+    row.entry=nil
+    row.title:SetText("");row.categoryLabel:SetText("");row.when:SetText("");row.status:SetText("")
+end
+local function clearList(f)
+    V.selected,V.confirm=nil,nil
+    f.detail.edit:Display(nil);f.detail.author:SetText("");f.detail.status:SetText("")
+    for _,row in ipairs(f.list.rows) do clearRow(row) end
+end
 local function renderList(f,p)
     local list,d=f.list,f.detail
+    local inbox=V.mode=="inbox"
     local rows={}
-    for _,r in ipairs(V.manager and N:Inbox() or N:Sent()) do
+    for _,r in ipairs(inbox and N:Inbox() or N:Sent()) do
         if V.filter=="all" or V.filter==r.category then rows[#rows+1]=r end
     end
     for id,b in pairs(list.filters) do
@@ -234,11 +262,12 @@ local function renderList(f,p)
     local offset=(V.page-1)*#list.rows
     if not selected then selected=rows[offset+1];V.confirm=nil end
     V.selected=selected
-    f.title:SetText((V.manager and L["Inbox"] or L["Sent reports"]).."  ·  "..#rows)
+    f.title:SetText((inbox and L["Inbox"] or L["Sent reports"]).."  ·  "..#rows)
     for i,b in ipairs(list.rows) do
         local r=rows[offset+i]
-        b.entry=r;b:SetShown(r~=nil)
+        b:SetShown(r~=nil)
         if r then
+            b.entry=r
             W.stripe(b,i,selected==r)
             local kind=r.category=="suggestion" and L["Idea"] or L["Bug"]
             b.categoryLabel:SetText(kind)
@@ -248,40 +277,41 @@ local function renderList(f,p)
             b.status:SetText(statusNames[state(r)]);b.status:SetTextColor(unpack(p.gold))
             b.when:SetText((ns.Community.FormatUTC(r.created) or "—").." UTC")
             b.when:SetTextColor(unpack(p.muted))
-        end
+        else clearRow(b) end
     end
     list.page:SetText(V.page.." / "..V.pages)
     list.prev:SetEnabled(V.page>1);list.next:SetEnabled(V.page<V.pages)
     for _,obj in ipairs({list.prev,list.page,list.next}) do obj:SetShown(V.pages>1) end
     d.empty:SetShown(not selected);d.create:SetShown(not selected);d.contents:SetShown(selected~=nil)
     d.empty:SetText(V.filter=="suggestion" and L["No suggestions yet."] or V.filter=="bug" and L["No bug reports yet."]
-        or V.manager and L["No reports received yet."] or L["No reports sent yet."])
+        or inbox and L["No reports received yet."] or L["No reports sent yet."])
     d.create.label:SetText(V.filter=="suggestion" and L["Share an idea"] or L["Report a bug"])
-    d.edit:Display(selected and N:Copy(selected))
-    if not selected then message("");return end
+    if not selected then clearList(f);message("");return end
+    d.edit:Display(N:Copy(selected))
     local status=state(selected)
     if V.confirm~=status then V.confirm=nil end
     local pending=status=="queued"
-    d.author:SetText(ns:SafeText(V.manager and selected.author or V.owner))
+    d.author:SetText(ns:SafeText(inbox and selected.author or selected.target or V.owner))
     d.status:SetText(statusNames[status]);d.status:SetTextColor(unpack(p.accent))
-    d.resolve:SetShown(V.manager)
+    d.resolve:SetShown(inbox)
+    d.retry:SetShown(status=="stopped")
     d.resolve.label:SetText(selected.resolved and L["Reopen"] or L["Resolve"])
     d.delete.label:SetText(V.confirm and L["Confirm"] or pending and L["Cancel delivery"] or L["Delete report"])
     if V.confirm then
         message(pending and L["Stop retrying and remove this report? Copies already received will remain."]
             or L["Delete this local copy? Other copies will remain."],true)
     elseif pending then
-        message(L["Waiting for the owner. Both players need the plugin and sharing enabled. Delivery expires after 7 days."])
+        message(L["Waiting for the recipient. Both players need the plugin and sharing enabled. Delivery expires after 7 days."])
+    elseif status=="stopped" then
+        message(L["The recipient changed. Delivery stopped. Choose Review again to check the new recipient before resending."],true)
     else message(shortcut) end
 end
 
 local function reset(f)
     resetDraft()
-    V.selected,V.confirm=nil,nil
-    f.detail.edit:Display(nil);f.detail.author:SetText("")
+    clearList(f)
     f.form.recipient:SetText("");f.review.recipient:SetText("");f.subtitle:SetText("")
     f.idea.recipient:SetText("")
-    for _,row in ipairs(f.list.rows) do row.entry=nil;row.title:SetText("");row.categoryLabel:SetText("") end
     V.network,V.main,V.owner=nil,nil,nil
 end
 local function build()
@@ -314,7 +344,7 @@ local function build()
         f.form.title:ClearFocus();f.form.details:ClearFocus()
         f.idea.title:ClearFocus();f.idea.details:ClearFocus()
         f.review.edit:ClearFocus();f.detail.edit:ClearFocus()
-        if not V.toLocal then reset(f) end
+        if V.toLocal then clearList(f) else reset(f) end
     end)
     V.window=f
 end
@@ -324,29 +354,34 @@ function V:Refresh()
     if not f or not f:IsShown() then return end
     if not allowed() then self:Close();return end
     local p,modern=W.theme(),ns.db.style=="modern"
+    local inbox=N:CanInbox()
+    local sent=not inbox or A.FeedbackRecipient and A:FeedbackRecipient()~=nil or #N:Sent()>0
+    if self.mode=="inbox" and not inbox then self.mode="new" end
+    if self.mode=="sent" and not sent then self.mode="inbox" end
     local writing,reviewing=self.mode=="new" or self.mode=="suggestion",self.mode=="review"
     local idea=self.mode=="suggestion" or reviewing and self.draft.category=="suggestion"
     W.shell(f,f.content,838,604,"requests",L["Bugs & suggestions"],ns.db.style)
     f.title:SetFont(p.heading,23,"")
     f.title:SetText(reviewing and (idea and L["Review suggestion"] or L["Review report"])
         or writing and (idea and L["Share an idea"] or L["Report a bug"])
-        or self.manager and L["Inbox"] or L["Sent reports"])
+        or self.mode=="inbox" and L["Inbox"] or L["Sent reports"])
     f.subtitle:SetText(ns:SafeText(ns.db.label));f.subtitle:SetTextColor(unpack(p.muted))
     f.body:ClearAllPoints();f.body:SetPoint("TOPLEFT",18,modern and -92 or -110)
     f.message:ClearAllPoints();f.message:SetPoint("TOPLEFT",18,modern and -549 or -564)
-    local index=0
+    local index,step=0,inbox and sent and 161 or 202
     for _,t in ipairs(tabs) do
         local id=t[1]
         local b=f.tabs[id]
-        local visible=id~="inbox" and id~="sent" or (id=="inbox")==self.manager
+        local visible=(id~="inbox" or inbox) and (id~="sent" or sent)
         b:SetShown(visible)
         if visible then
             index=index+1
             local selected=id==self.mode or reviewing and id==(idea and "suggestion" or "new")
             if modern then W.rail(b,f,index,t[3],selected)
             else
-                b:ClearAllPoints();b:SetPoint("TOPLEFT",18+(index-1)*202,-68);b:SetSize(196,30)
+                b:ClearAllPoints();b:SetPoint("TOPLEFT",18+(index-1)*step,-68);b:SetSize(step-6,30)
                 W.skin(b,"tab",selected)
+                b.label:SetWidth(b:GetWidth()-10)
                 b.label:SetTextColor(unpack(selected and p.accent or p.muted))
             end
         end
@@ -358,15 +393,17 @@ function V:Refresh()
     end
     r:SetShown(reviewing)
     f.list:SetShown(not writing and not reviewing);f.detail:SetShown(f.list:IsShown())
-    if not reviewing then r.edit:Display(nil);self.draft=nil end
+    if not reviewing then r.edit:Display(nil);self.draft,self.retry=nil,nil end
     if writing or reviewing then
-        f.detail.edit:Display(nil)
+        clearList(f)
         local card=writing and a or r
-        card.recipient:SetText(self.manager and L["This report stays in your inbox."] or
-            string.format(L["Private report to %s. The recipient will see your character name."],ns:SafeText(self.owner)))
+        local target=reviewing and self.draft.target or N:Recipient(idea and "suggestion" or "bug")
+        local localCopy=N:IsLocal(target)
+        card.recipient:SetText(localCopy and ns:SafeText(target).."  ·  "..L["This report stays in your inbox."] or
+            string.format(L["Private report to %s. The recipient will see your character name."],ns:SafeText(target)))
         card.recipient:SetTextColor(unpack(p.accent))
         if writing then
-            a.policy:SetText(self.manager and L["Write down a problem to review later or copy it for support."]
+            a.policy:SetText(localCopy and L["Write down a problem to review later or copy it for support."]
                 or L["GuildLoom retries delivery for up to 7 days when both players are online."])
             a.policy:SetTextColor(unpack(p.muted));a.hint:SetTextColor(unpack(p.muted))
             for _,e in ipairs({a.title,a.details}) do
@@ -383,10 +420,16 @@ function V:Refresh()
             W.skin(r.field,"input")
             r.edit:SetFont(p.font,13,"");r.edit:SetTextColor(unpack(p.text))
             r.edit:Display(N:Copy(self.draft))
-            r.back.label:SetText(idea and L["Edit suggestion"] or L["Edit report"])
-            r.send.label:SetText(idea and (self.manager and L["Save suggestion"] or L["Send suggestion"])
-                or self.manager and L["Save report"] or L["Send report"])
-            message(L["Review the report before sharing."])
+            r.back.label:SetText(self.retry and L["Back"] or idea and L["Edit suggestion"] or L["Edit report"])
+            r.send.label:SetText(idea and (localCopy and L["Save suggestion"] or L["Send suggestion"])
+                or localCopy and L["Save report"] or L["Send report"])
+            local current=N:IsCurrent(self.draft)
+            r.send:SetEnabled(current)
+            if current then message(L["Review the report before sharing."])
+            else
+                message(self.retry and L["The recipient changed. Go back and review your message again."]
+                    or L["The recipient changed. Edit and review your message again."],true)
+            end
         end
     else
         W.skin(f.detail.field,"input")
@@ -396,9 +439,7 @@ function V:Refresh()
     for _,card in ipairs({a,r,f.list,f.detail}) do W.skin(card,"card") end
 end
 function V:Changed()
-    if not self.window or not self.window:IsShown() then return end
-    if not allowed() then self:Close();return end
-    if self.mode=="inbox" or self.mode=="sent" then renderList(self.window,W.theme()) end
+    self:Refresh()
 end
 function V:Close()
     if not self.window then return end
@@ -410,8 +451,7 @@ function V:Open(mode)
     local f=self.window
     if not allowed() then reset(f) end
     self.main,self.owner,self.network=A.account.main,A.account.owner,ns.db.network
-    self.manager=A:Can("manage")
-    self.mode=mode=="suggestion" and "suggestion" or mode=="new" and "new" or self.manager and "inbox" or "new"
+    self.mode=mode=="suggestion" and "suggestion" or mode=="new" and "new" or N:CanInbox() and "inbox" or "new"
     self.filter="all"
     self.selected,self.confirm,self.page=nil,nil,1
     local shown=f:IsShown()

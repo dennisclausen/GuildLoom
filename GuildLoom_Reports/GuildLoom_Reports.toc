@@ -5,8 +5,8 @@
 ## Category: Guild
 ## Category-deDE: Gilde
 ## IconTexture: Interface\AddOns\GuildLoom\Media\GuildLoom.tga
-## Notes: Send bugs and ideas to your network owner. Review and copy local Lua errors.
-## Notes-deDE: Probleme und Vorschläge an die Verbundleitung senden. Lokale Lua-Fehler ansehen und kopieren.
+## Notes: Send bugs and ideas to the listed recipient. Review and copy local Lua errors.
+## Notes-deDE: Probleme und Vorschläge an den angezeigten Empfänger senden. Lokale Lua-Fehler ansehen und kopieren.
 ## Author: Dennis Clausen
 ## Version: 1.13.0
 ## Dependencies: GuildLoom
