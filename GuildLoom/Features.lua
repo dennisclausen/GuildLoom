@@ -160,7 +160,9 @@ function F:Receive(r,source,sender)
     end
     valid.source=source=="local" and "local" or source=="guild" and "guild" or "reported"
     self.store[valid.id]=valid
-    if source=="local" then ns:Changed() else ns:DataChanged() end
+    -- One profession may generate hundreds of local batches in one click.
+    -- Apply every record now, but coalesce their redraws like incoming data.
+    if source=="local" and valid.kind~="CRAFT" then ns:Changed() else ns:DataChanged() end
     return true
 end
 -- Narrow before authorization, allocation and sorting. Never cache permission
@@ -192,6 +194,11 @@ function F:Visible(r,name,home)
     if not r or not self:CanUse(r.kind) then return false end
     if not name then name,home=self:Self() end
     if same(r.owner,name) then return same(r.guild,home) and (not localKinds[r.kind] or r.source=="local") end
+    -- Saved craft records can outlive a home-guild change on the reader.
+    -- Preserve older records without an audience, as the transport does.
+    if r.kind=="CRAFT" and r.audience and (not home or not r.audience:find("\031"..home:lower().."\031",1,true)) then
+        return false
+    end
     if localKinds[r.kind] then return false end
     local peer=ns.Access:Peer(r.owner)
     local category=self:Category(r.kind)

@@ -235,6 +235,60 @@ do
     check(n==10,"page receipts stay bounded at a single page")
 end
 
+-- A stored profession is a snapshot of both recipes and authorized guilds.
+-- New sharing permissions alone must never re-publish a private scan.
+do
+    local w=worldNew()
+    local author=w:Add("Smith","stories","stories")
+    local guildmate=w:Add("Buyer","stories","stories")
+    local partner=w:Add("Customer","ZDF Fernsehgarten","ZDF Fernsehgarten")
+    w:Link(author,guildmate);w:Link(author,partner)
+    local ns=author.ns
+    local timers,draws={},0
+    author.env.C_Timer.After=function(_,callback) timers[#timers+1]=callback end
+    ns.UI={Refresh=function() draws=draws+1 end}
+    ns.db.shareRoster=false
+    ns.Network.recipes.Smithing={string.rep("A",160),string.rep("B",160)}
+    assert(ns.Network:PublishRecipes("Smithing"))
+    local before=ns.Features:List("CRAFT")
+    check(#before==2 and #timers==1 and draws==0,"a multi-batch profession schedules just one redraw")
+    timers[1]()
+    check(draws==1 and not ns.refreshPending,"one catch-up redraw covers every saved batch")
+    ns.db.shareRoster=true
+    ns.db.sharing["zdf fernsehgarten"]={send={craft=false},receive={}}
+    ns.Services:Reconfigure()
+    w:Advance(15)
+    check(#guildmate.ns.Features:List("CRAFT")==0 and #partner.ns.Features:List("CRAFT")==0,
+        "unmuting and replay do not expose previously private recipes")
+    assert(ns.Network:PublishRecipes("Smithing"))
+    w:Advance(15)
+    check(#guildmate.ns.Features:List("CRAFT")==2 and #partner.ns.Features:List("CRAFT")==0,
+        "explicit sharing of the same recipes reaches only the selected guild")
+    guildmate.home=partner.home
+    assert(guildmate.ns.Features:Reconfigure())
+    check(not guildmate.ns.Features:Find(before[1].id) and #guildmate.ns.Features:List("CRAFT")==0,
+        "cached recipes disappear after moving to an excluded home guild")
+    local legacy=guildmate.ns.Copy(guildmate.ns.Features.store[before[1].id])
+    legacy.audience=nil
+    check(guildmate.ns.Features:Visible(legacy),"older author records with no audience remain readable")
+    guildmate.home=author.home
+    check(#guildmate.ns.Features:List("CRAFT")==2,"returning to an authorized home restores visibility")
+    ns.db.sharing["zdf fernsehgarten"].send.craft=true
+    ns.Services:Reconfigure()
+    w:Advance(15)
+    check(#partner.ns.Features:List("CRAFT")==0,"adding a guild alone never expands an existing audience")
+    assert(ns.Network:PublishRecipes("Smithing"))
+    w:Advance(15)
+    check(#partner.ns.Features:List("CRAFT")==2,"explicit re-share authorizes the new guild")
+    assert(ns.Network:PublishRecipes("Smithing"))
+    for _,r in ipairs(before) do
+        local current=ns.Features:Find(r.id)
+        check(current.revision==r.revision+2 and partner.ns.Features:Find(r.id).revision==current.revision,
+            "only actual changes to the audience revise identical recipes")
+    end
+    check(not next(ns.Services.tasks),"an unchanged share does not enqueue redundant sends")
+end
+
 -- Exercise access-aware UI entry points and stale callbacks in both themes.
 do
     local w=worldNew();local a=w:Add("UI Author","stories","stories");local b=w:Add("UI Reader","ZDF Fernsehgarten","ZDF Fernsehgarten")

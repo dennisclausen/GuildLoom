@@ -418,12 +418,15 @@ function A:PublishRecipes(profession)
         if x~=y then return x<y end
         return a.id<b.id
     end)
+    local audience=ns.Services and ns.Services.PublicationAudience and ns.Services:PublicationAudience("CRAFT")
     for i=1,math.max(#existing,#groups) do
         local old,content=existing[i],groups[i]
         local ok,why=true
         if not content then ok,why=F:Delete(old.id)
         elseif not old then ok,why=F:OfferCraft(profession,content)
-        elseif old.fields[2]~=content then ok,why=F:Update(old.id,{profession,content}) end
+        elseif old.fields[2]~=content or (audience and old.audience~=audience) then
+            ok,why=F:Update(old.id,{profession,content})
+        end
         if not ok then return nil,string.format(L["Sync incomplete. %s"],tostring(why)) end
     end
     return true,string.format(L["Recipes: %d · %s"],#recipes,ns:SharingLabel("CRAFT"))
