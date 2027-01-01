@@ -89,7 +89,7 @@ do
     press(c,v.guideButton)
     check(w.step=="intro" and not shown(v.guideButton),"access provides a direct route back to the guide")
     choose(c,"join")
-    press(c,w.classic)
+    press(c,w.themes.classic)
     press(c,w.sharing)
     check(c.ns.db.style=="modern" and c.ns.db.shareRoster and v.window.backdrop.edgeSize==12,
         "style preview does not save unfinished choices")
@@ -130,8 +130,14 @@ do
     press(owner,w.back)
     check(w.step=="options" and form.master:GetText()=="" and not shown(form.preview) and form.preview:GetText()=="" and not owner.ns.Access:Active(),
         "going back clears the master key without creating a network")
-    press(owner,w.classic)
-    press(owner,w.modern)
+    press(owner,w.themes.classic)
+    press(owner,w.themes.horizon)
+    press(owner,w.themes.ember)
+    check(w.theme=="ember" and shown(w.themes.ember.check) and owner.ns.db.theme=="horizon",
+        "the warm preview is local to the guide")
+    press(owner,w.themes.obsidian)
+    check(w.theme=="obsidian" and w.style=="modern" and v.window.loomPalette.bg[1]<.05
+        and owner.ns.UI.Widgets.theme().bg[1]>.10,"the black guide preview leaves the HUD on its saved palette")
     form=advance(owner,"create")
     form.master:SetText(master)
     press(owner,form.showKey)
@@ -147,7 +153,8 @@ do
     press(owner,form.create)
     check(owner.ns.Access:Role()=="admin" and w.step=="invite" and shown(v.panels.invite),
         "creating a network advances to the real invitation form")
-    check(form.master:GetText()=="" and owner.ns.db.style=="modern","creation clears the key and keeps the selected style")
+    check(form.master:GetText()=="" and owner.ns.db.style=="modern" and owner.ns.db.theme=="obsidian",
+        "creation clears the key and keeps the selected style and theme")
     local invite=v.panels.invite
     check(not shown(invite.input) and not shown(invite.days),"reusable keys have no character or duration fields")
     check(shown(invite.guildInfo) and invite.marker:GetText()==owner.ns.GuildJoin:Marker() and shown(invite.selectMarker),
@@ -199,7 +206,7 @@ do
     press(c,w.back)
     check(w.step=="options" and form.code:GetText()=="" and not c.ns.Access:Active(),
         "going back clears the invitation without redeeming it")
-    press(c,w.classic)
+    press(c,w.themes.classic)
     press(c,w.hud)
     press(c,w.sharing)
     form=advance(c,"join")
@@ -374,7 +381,7 @@ end
 for _,locale in ipairs({"enUS","deDE"}) do
     local c=login("Local Owner","stories",nil,nil,true,locale)
     local w,v=choose(c,"create")
-    if locale=="deDE" then press(c,w.classic) end
+    if locale=="deDE" then press(c,w.themes.classic) end
     local p=advance(c,"create")
     local previous=c.ns.Crypto.SHA256("fixture before generation")
     p.master:SetText(previous)

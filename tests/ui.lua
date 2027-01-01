@@ -233,6 +233,10 @@ check(ui.hud.label.width>=ui.hud.label:GetUnboundedStringWidth(),"fallback measu
 ui.hud.measure.GetUnboundedStringWidth=realWidthMethod
 ns.db.label=initialLabel;ui:Refresh()
 check(ui.hud.count:GetText()=="0 ?","incomplete reports are indicated directly on the HUD without relying on color")
+ui:ShowHover()
+check(ui.hover.coverage:IsShown() and ui.hover.coverage:GetText()==ns.L["? = no recent update. The roster is incomplete."]
+    and ui.hover.footer.point[5]>=ui.hover.coverage.point[5]+15,"the HUD explains missing data without obscuring player actions")
+ui.hover:Hide()
 ui.window.rows[1].mouseOver=true
 ui:Toggle()
 check(ui.window.guildSummary:GetText():find("?",1,true),"unknown coverage visible")
@@ -507,7 +511,43 @@ ui.settings.fields.label:SetText(string.rep("W",49))
 save.scripts.OnClick(save)
 check(ns.db.label==networkName and connects==beforeRenameConnects,"oversized display name rejected without connecting")
 ui.settings.fields.label:SetText(networkName)
-ui.settings.fields.style.scripts.OnClick(ui.settings.fields.style)
+do
+    local choices=ui.settings.themes
+    local function pick(id) choices[id].scripts.OnClick(choices[id]) end
+    check(ns.db.theme=="horizon" and choices.horizon.check:IsShown(),"existing Modern settings default to Horizon")
+    local old=ns.Copy(ns.db)
+    old.theme=nil
+    check(ns:ValidateConfig(old).theme=="horizon","older settings without a theme load normally")
+    old.theme="invalid"
+    check(ns:ValidateConfig(old).theme=="horizon","unknown themes cannot invalidate network settings")
+    local count=#objects
+    for _,id in ipairs({"obsidian","ember","horizon"}) do
+        local previous=ns.db.theme
+        pick(id)
+        check(ns.db.theme==previous and choices[id].check:IsShown() and not choices[previous].check:IsShown(),
+            "selecting "..id.." previews the swatch without saving")
+        save.scripts.OnClick(save)
+        local p=ui.Widgets.theme()
+        check(ns.db.theme==id and GuildLoomDB.theme==id and ns.db.style=="modern"
+            and connects==beforeRenameConnects and #ns.Model:Rows(nil,nil,currentTime)==priorRows,
+            id.." saves locally without reconnecting or clearing the roster")
+        check(window.loomArt==art and art.palette==p and art.line.color[1]==p.accent[1]
+            and art.sidebar.color[1]==p.tones.sidebar[1] and ui.hud.symbol.color[1]==p.accent[1]
+            and window.roster.loomLine.color[1]==p.accent[1] and ui.settings.fields.hud.track.color[1]==p.tones.edge[1],
+            id.." recolors existing window, navigation, HUD and switches")
+        check(art.banner.color[2]==(p.banner and p.banner[2] or 1),id.." updates the banner tint")
+        check(window.close.label.fontSize==19 and choices.classic.label.font=="Fonts\\FRIZQT__.TTF"
+            and choices.obsidian.label.font==p.font,id.." keeps close and swatch fonts through a live switch")
+        if id=="obsidian" then
+            check(p.bg[1]<.05 and math.abs(p.bg[1]-p.bg[3])<.01 and p.tones.sidebar[1]<p.bg[1],
+                "Obsidian keeps the background and rail near black")
+        end
+        ui.settings:Hide();ui.settings:Show()
+        check(choices[id].check:IsShown() and ui.settings.pendingTheme==id,id.." selection survives reopening Settings")
+    end
+    check(#objects==count,"changing palettes reuses existing frames and textures")
+    pick("classic")
+end
 ui.settings.fields.scale:SetText("1,25")
 ui.settings.fields.hud:SetChecked(false)
 ui.settings.fields.locked:SetChecked(true)
@@ -516,6 +556,9 @@ save.scripts.OnClick(save)
 check(ns.db.style=="classic" and ns.db.scale==1.25 and not ns.db.shareRoster,"settings applies style scale and privacy options")
 check(not ui.hud:IsShown() and not ui.hover:IsShown(),"HUD hide closes hover")
 check(ui.window.backdrop.edgeFile=="Interface\\Tooltips\\UI-Tooltip-Border","classic theme uses native border")
+check(ui.settings.fields.scale.caption:GetUnboundedStringWidth()<=ui.settings.fields.scale.caption.width
+    and ui.settings.themes.obsidian.label.font~=ui.settings.themes.classic.label.font,
+    "Classic fits the HUD scale caption and preserves the Modern swatch face")
 check(connects==1,"valid settings connect once")
 ui.settings.fields.scale:SetText("invalid scale")
 save.scripts.OnClick(save)
@@ -555,6 +598,7 @@ end
 for _,style in ipairs({"modern","classic"}) do
     ns.db.style=style;populate(20,20);ui:ShowHover();local counts=shownGuilds()
     check(not ui.hud.count:GetText():find("?",1,true),style.." complete reports clear the HUD warning")
+    check(not ui.hover.coverage:IsShown(),style.." complete reports remove the extra explanation")
     UIParent:SetSize(480,380);ui.hud.scripts.OnEvent(ui.hud,"DISPLAY_SIZE_CHANGED")
     for _,frame in ipairs({ui.window,ui.hover}) do
         check(frame.width*frame.scale<=456.01 and frame.height*frame.scale<=356.01,style.." visible window fits after resizing")
@@ -742,7 +786,7 @@ do
     player.e._ECHAT_DB.profile.chat.abbreviateChannels=false
     fields.chatLabel:SetText("Blue")
     check(previewHas("Blue"),"preview keeps the number when Ellesmere shortening is disabled")
-    player.click(fields.style)
+    player.click(settings.themes.classic)
     check(settings.pendingStyle=="classic" and previewHas("Blue","classic")
         and client.db.style=="modern","chat preview follows the pending style without changing the saved theme")
     fields.chatLabel:SetText("")

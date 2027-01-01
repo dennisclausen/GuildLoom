@@ -156,8 +156,7 @@ function M:Open(panel,surface,label,button)
     d.start:SetEnabled(true)
     d.apply:SetEnabled(false)
     d.hint:SetText(L["Press Start mouse input to begin."])
-    local style=ns.Welcome and ns.Welcome.step and ns.Welcome.style or ns.db.style
-    local palette=ns.UI.Widgets.theme(style)
+    local palette=ns.UI.Widgets.theme(v.style)
     local accent=palette.accent
     d.track:SetColorTexture(palette.border[1],palette.border[2],palette.border[3],1)
     d.fill:SetColorTexture(accent[1],accent[2],accent[3],1)
