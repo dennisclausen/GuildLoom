@@ -97,6 +97,7 @@ local function fixture(style)
     env.CreateFrame=function(kind,_,parent) return object(kind,parent) end
     env.UISpecialFrames={};env.GetTime=function() return 100 end;env.GetServerTime=function() return 1000000 end
     env.GetNormalizedRealmName=function() return "TestRealm" end
+    env.GetGuildInfo=function() return "Night Watch" end
     env.Settings=false;env.Minimap=false;env.GuildLoomDB=false;env.GuildLoomPersonal=false
     if style=="frames" then return env end
     local ns={};loadIn("Locale",env,ns); loadIn("Core",env,ns);ns.db=ns.Copy(ns.DEFAULTS);ns.db.style=style
@@ -161,7 +162,7 @@ for _,style in ipairs({"modern","classic"}) do
     V:Open()
     check(V.window:IsShown() and V.page=="join" and V.panels.join:IsShown(),style.." locked access opens join wizard")
     check(V.panels.join.code.password and V.panels.create.master.password and V.panels.rotate.master.password,style.." incoming keys and masters are masked")
-    check(V.panels.create.name:GetText()==ns.db.label and V.panels.create.guilds:GetText()==table.concat(ns.db.guilds,"\n"),style.." create wizard uses configured network defaults")
+    check(V.panels.create.name:GetText()=="" and V.panels.create.guilds:GetText()=="",style.." locked access never exposes an old network or bundled defaults")
     check(V.window.backdrop.edgeFile==(style=="classic" and "Interface\\Tooltips\\UI-Tooltip-Border" or "Interface\\Buttons\\WHITE8X8"),style.." access window follows native theme")
     click(V.panels.join.join);check(not state.calls.Join and V.status:GetText()~="",style.." empty join shows a real validation error")
     V.panels.join.code:SetText("GL1/4/1:x/1:y/1:z/1:q");click(V.panels.join.join)
@@ -190,6 +191,10 @@ for _,style in ipairs({"modern","classic"}) do
     check(V.page=="members" and not V.nav.invite:IsShown() and V.panels.members.rows[2].cells[2]:GetText()=="Captain-TestRealm",style.." confirmed twink sees member and main without officer controls")
     V:Close();state.active=false;state.role=nil;state.pending=false;V:Open();click(V.nav.create)
     local creator=V.panels.create
+    check(creator.name:GetText()=="" and creator.guilds:GetText()=="Night Watch" and creator.auto:IsShown()
+        and not creator.master:IsShown() and not creator.generate:IsShown(),style.." creation asks for a name and prefills only the current guild")
+    creator.name:SetText("Night Network")
+    click(creator.advanced)
     local key=string.rep("0123456789ABCDEF",3).."fedcba9876543210"
     creator.master:SetText(key);creator.master:SetFocus();click(creator.showKey)
     local preview=creator.preview
@@ -217,7 +222,10 @@ for _,style in ipairs({"modern","classic"}) do
     V:Close()
     check(preview:GetText()=="" and not preview:IsShown() and creator.master:GetText()=="" and not V.closing,
         style.." closing while revealed clears both fields without recursion")
-    V:Open();click(V.nav.create);creator.master:SetText(key);click(creator.showKey)
+    V:Open();click(V.nav.create)
+    check(not creator.manual and creator.name:GetText()=="" and creator.guilds:GetText()=="Night Watch",
+        style.." starting over clears previous choices")
+    creator.name:SetText("Night Network");click(creator.advanced);creator.master:SetText(key);click(creator.showKey)
     V.panels.create.master:SetText(string.rep("a",63));click(V.panels.create.create)
     check(not preview:IsShown() and preview:GetText()=="",style.." a changed source clears the open preview")
     check(not state.calls.Create and V.status:GetText():find("64",1,true),style.." master length is validated")

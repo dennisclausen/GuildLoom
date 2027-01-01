@@ -134,6 +134,49 @@ local function masterField(panel,title,y)
     end
     edit:SetScript("OnTextChanged",changed)
     changed()
+    return caption,bg
+end
+local function homeGuild()
+    local name=GetGuildInfo and GetGuildInfo("player")
+    if (issecretvalue and issecretvalue(name)) or type(name)~="string" then return "" end
+    return name
+end
+local function creationKey(p)
+    local explanation=label(p,"",20,218,588,12,48)
+    local caption,box=masterField(p,L["Private master key"],281)
+    local a=CreateFrame("Frame",nil,p)
+    p.auto=a
+    a.target,a.pad=p,p
+    a:SetSize(810,74);a:SetPoint("TOPLEFT",20,-269)
+    a.counter=label(a,"",8,8,794,12,nil,"accent")
+    a.track=a:CreateTexture(nil,"BACKGROUND")
+    a.track:SetPoint("TOPLEFT",8,-30);a.track:SetSize(794,4)
+    a.fill=a:CreateTexture(nil,"ARTWORK")
+    a.fill:SetPoint("TOPLEFT",8,-30);a.fill:SetHeight(4)
+    a.hint=label(a,"",8,41,794,12,32)
+    local function mode(manual)
+        p.mask()
+        p.master:ClearFocus();p.master:SetText("")
+        p.manual=manual
+        caption:SetShown(manual);box:SetShown(manual);p.master:SetShown(manual)
+        p.showKey:SetShown(manual);p.generate:SetShown(manual)
+        a:SetShown(not manual)
+        p.advanced.label:SetText(manual and L["Use automatic key"] or L["Use my own key"])
+        explanation:SetText(manual and L["Paste 64 random hex digits from KeyGenerator.html or a password manager. Keep a private copy and share only invitations."]
+            or L["Mouse movement and timing in this form help create a private key. The input stays local. A password manager makes a stronger key."])
+        if manual then ns.MasterKeyUI:Cancel() else ns.MasterKeyUI:Prepare(p) end
+    end
+    p.advanced=button(p,L["Use my own key"],620,226,210,function()
+        V:Message(true,"")
+        mode(not p.manual)
+    end)
+    p.advanced:SetEnabled(type(p.master.SetPassword)=="function")
+    p:Hide()
+    p:SetScript("OnShow",function()
+        if p.guilds:GetText()=="" then p.guilds:SetText(homeGuild()) end
+        mode(false)
+    end)
+    p:SetScript("OnHide",function() ns.MasterKeyUI:Cancel() end)
 end
 local function namedTarget(value)
     if ns:RegionalNames() then
@@ -171,6 +214,7 @@ function V:Close()
     if self.closing then return end;self.closing=true
     if ns.Welcome and ns.Welcome.step then ns.Welcome:Exit() end
     local join=ns.GuildJoin
+    if self.offer and self.offer:IsShown() and join and join.Later then join:Later() end
     if access.pending or (join and (join.explicit or join.request)) then access:CancelClaim() end
     self.waiting=nil
     self:ClearSecrets()
@@ -224,6 +268,133 @@ function V:Go(page)
     self:ClearSecrets();self.selected=nil;self.offset=0;self.page=page
     self:Message(true,"");self:Refresh()
 end
+
+local function buildGuildSettings(p)
+    p.heading=label(p,L["Participating guilds"],20,4,810,18)
+    label(p,L["Invite one trusted main from each partner guild. Once connected, promote them to officer under Members so they can welcome their guild."],20,34,810,13,44,"muted")
+    band(p,84,126)
+    p.names=field(p,L["Guilds · one full name per line"],20,94,810,false,true)
+    local function toggle(k)
+        p[k]=not p[k];p.confirm=nil
+        V:Message(true,"");V:Refresh(true)
+    end
+    p.find=button(p,"",20,226,392,function() toggle("discover") end)
+    p.pause=button(p,"",438,226,392,function() toggle("revoke") end)
+    label(p,L["Show a join offer while an officer is online in the same guild. An existing guild information marker still takes priority."],20,261,385,12,76,"muted")
+    label(p,L["Pause access after the membership main leaves all listed guilds. Guildless alts keep access while their main belongs."],438,261,385,12,76,"muted")
+    p.save=button(p,L["Save changes"],20,350,253,function()
+        if not can("manage") or V.page~="guilds" or not ns.GuildPolicy or p.network~=access.account.id then return end
+        local names=guilds(p.names:GetText())
+        local has,removes={},false
+        for _,name in ipairs(names) do has[name:lower()]=true end
+        for _,name in ipairs(access.account.guilds) do if not has[name:lower()] then removes=true end end
+        local draft=p.names:GetText()
+        if (removes or p.revoke and not access.account.revokeOnLeave) and p.confirm~=draft then
+            p.confirm=draft
+            V:Message(false,L["This can affect member access. Click Save changes again to confirm."])
+            return
+        end
+        p.confirm=nil
+        local ok,msg=ns.GuildPolicy:Set(names,p.discover,p.revoke)
+        if ok then p.network=nil;V:InvalidateCode();V:Refresh() end
+        V:Message(ok,msg)
+    end,"primary")
+    label(p,L["Changes reach members when they connect to the owner. Removing a guild does not invalidate old keys."],289,337,540,12,60,"muted")
+end
+local function guildSettings(p,visible,style)
+    if not visible then p.network,p.confirm=nil,nil;return end
+    local a=access.account
+    if p.network~=a.id then
+        p.network,p.discover,p.revoke=a.id,a.discovery==true,a.revokeOnLeave==true
+        p.names:SetText(table.concat(a.guilds,"\n"))
+        p.names:ClearFocus()
+    end
+    p.find.label:SetText(p.discover and L["Guild discovery on"] or L["Guild discovery off"])
+    p.pause.label:SetText(p.revoke and L["Pause on departure on"] or L["Pause on departure off"])
+    if style~="classic" then
+        widgets().skin(p.find,"toggle",p.discover,style)
+        widgets().skin(p.pause,"toggle",p.revoke,style)
+    end
+end
+
+-- A discovery offer is only a guildmate's recommendation. Present the
+-- actual sender and owner before asking for a personal invitation.
+local function buildOffer(parent)
+    local p=surface("Frame",nil,parent)
+    p:SetSize(812,386);p:SetPoint("TOPLEFT",24,-133);p:Hide()
+    p.guild=label(p,"",24,20,590,14,nil,"accent")
+    p.count=label(p,"",632,20,156,13,nil,"muted");p.count:SetJustifyH("RIGHT")
+    p.name=label(p,"",24,56,764,24,58)
+    p.details=label(p,"",24,120,764,14,nil,"accent")
+    p.owner=label(p,"",24,149,764,13)
+    p.issuer=label(p,"",24,174,764,13)
+    p.hint=label(p,"",24,205,764,13,63,"muted")
+    local function move(delta)
+        local items=p.items
+        if not items or #items<2 then return end
+        p.selected=items[(p.index-1+delta)%#items+1].id
+        V:Refresh(true)
+    end
+    p.prev=button(p,"<",24,279,45,function() move(-1) end)
+    p.next=button(p,">",79,279,45,function() move(1) end)
+    p.more=button(p,L["Other setup options"],144,279,265,function()
+        ns.GuildJoin:Later();V:Message(true,"");V:Refresh()
+    end)
+    p.join=button(p,L["Join network"],502,279,286,function()
+        if not p.selected or not p:IsShown() or active() or access.pending then return end
+        local ok,msg=ns.GuildJoin:Choose(p.selected)
+        V:Refresh();V:Message(ok,msg)
+    end,"primary")
+    p.later=button(p,L["Set up later"],24,335,220,function() V:Close() end)
+    p.preferences=button(p,L["Appearance and sharing"],502,335,286,function()
+        ns.Welcome.path="join";ns.Welcome:Go("options")
+    end)
+    return p
+end
+local function refreshOffer(v,guide)
+    local p,g=v.offer,ns.GuildJoin
+    if not g or not g.Options or active() or (guide and guide.topic) or (v.page~="intro" and v.page~="join") then
+        p:Hide();p.items,p.selected=nil,nil
+        return
+    end
+    local waiting=g.request or access.pending and access.pending.auto
+    if not (waiting and waiting.discovery) then waiting=nil end
+    local items=g:Options()
+    local index=1
+    for i,item in ipairs(items) do if item.id==p.selected then index=i end end
+    local item=waiting or items[index]
+    if not item then p:Hide();p.items,p.selected=nil,nil;return end
+    if guide then
+        guide.pages.intro:Hide()
+        guide.back:SetEnabled(not waiting)
+        guide.explore:SetShown(not waiting and guide.step=="intro")
+        guide.later.label:SetText(waiting and L["Cancel request"] or L["Set up later"])
+    else v.nav.create:SetEnabled(not waiting) end
+    v.panels.join:Hide()
+    p.selected,p.items,p.index=item.id,items,index
+    p.guild:SetText(string.format(L["Your guild · %s"],safe(item.guild)))
+    p.count:SetText(#items>1 and string.format(L["%d of %d"],index,#items) or "")
+    p.name:SetText(safe(item.label))
+    p.details:SetText(string.format(L["Guilds · %d   /   Network ID · %s"],item.guildCount,safe(item.id)))
+    p.owner:SetText(string.format(L["Network owner · %s"],safe(item.owner)))
+    p.issuer:SetText(string.format(L["Offered by · %s"],safe(item.issuer)))
+    local sharing=guide and guide.share or not guide and ns.db.shareRoster
+    p.hint:SetText(sharing and L["Join only if you trust this offer. Your network can see your addon version and guild roster, including levels and zones. Your alts join on this account."]
+        or L["Join only if you trust this offer. Data sharing is off. Your alts join on this account."])
+    p.prev:SetShown(#items>1);p.next:SetShown(#items>1)
+    anchor(p.more,#items>1 and 144 or 24,279)
+    p.more:SetEnabled(not waiting)
+    p.later:SetShown(not guide)
+    p.later.label:SetText(waiting and L["Cancel request"] or L["Set up later"])
+    p.preferences:SetShown(guide and guide.step=="intro" and not waiting or false)
+    p.join:SetEnabled(not waiting)
+    p.join.label:SetText(waiting and L["Waiting for confirmation"] or L["Join network"])
+    p:Show()
+end
+function V:DiscoveryChanged()
+    if self.closing or not self.window or not self.window:IsShown() then return end
+    self:Refresh(true)
+end
 function V:Create()
     if self.window then return end
     -- Keep the named window hidden until every input and member row exists.
@@ -246,13 +417,15 @@ function V:Create()
     end
     button(f,"×",807,13,30,function() V:Close() end,"close")
     self.nav={}
-    for i,item in ipairs({{"join",L["Join"]},{"create",L["Create network"]},{"members",L["Members"]},{"invite",L["Invite"]},{"rotate",L["Rotate key"]},{"leave",L["Leave"]}}) do
+    for i,item in ipairs({{"join",L["Join"]},{"create",L["Create network"]},{"members",L["Members"]},{"invite",L["Invite"]},{"guilds",L["Guilds"]},{"rotate",L["Rotate key"]},{"leave",L["Leave"]}}) do
         local id=item[1];self.nav[id]=button(f,item[2],20+(i-1)*136,78,128,function() V:Go(id) end)
     end
     self.panels={}
-    for _,id in ipairs({"join","create","members","invite","rotate","leave"}) do
+    for _,id in ipairs({"join","create","members","invite","guilds","rotate","leave"}) do
         local p=CreateFrame("Frame",nil,f);p:SetPoint("TOPLEFT",0,-120);p:SetSize(860,470);self.panels[id]=p
     end
+    buildGuildSettings(self.panels.guilds)
+    self.offer=buildOffer(f)
     local p=self.panels.join
     p.heading=label(p,L["Join with an invitation key"],20,6,810,17)
     band(p,90,130)
@@ -283,7 +456,7 @@ function V:Create()
         if not active() and not access.pending then V:Message(ok,err) end
     end)
     label(p,L["Ask an administrator or officer for the reusable guild key or a personal invitation."],20,230,810,12,42,"muted")
-    p.guildHint=label(p,L["Your guild can enable automatic access in its guild information. Use “Join via guild” to try again."],20,377,810,12,38,"muted")
+    p.guildHint=label(p,L["Choose Join via guild to look for an online officer in your guild. You can also use an invitation if nobody is online."],20,377,810,12,38,"muted")
     p.help=CreateFrame("Frame",nil,p);p.help:SetAllPoints(p)
     label(p.help,L["Which character should I use?"],20,285,804,15,nil,"accent")
     label(p.help,L["Use a character in a listed guild for a member key. A personal invitation also works for a guildless main. Start with your main so other players can recognize your alts. Guests only have access on the invited character."],20,306,808,13,68)
@@ -293,18 +466,27 @@ function V:Create()
     band(p,268,78)
     p.name=field(p,L["Network name"],20,39,810,false)
     p.guilds=field(p,L["Guilds · one full name per line"],20,105,810,false,true)
-    label(p,L["For best security, paste 64 random hex digits from KeyGenerator.html or a password manager. You can also generate a key from mouse movement in WoW. Save it privately before creating the network."],20,215,810,12,54)
-    masterField(p,L["Private master key"],281)
+    creationKey(p)
     local createPanel=p
     p.create=button(p,L["Create network"],20,352,206,function()
         createPanel.mask();createPanel.master:ClearFocus()
-        local name=ns.Trim(createPanel.name:GetText());local list=guilds(createPanel.guilds:GetText());local key=keyText(createPanel.master)
+        local name=ns.Trim(createPanel.name:GetText());local list=guilds(createPanel.guilds:GetText())
         if name=="" or #name>48 or name:find("[%c|]") then V:Message(false,L["Use 1–48 bytes for the network name. Control characters and | are not allowed."]);return end
         if #list<1 or #list>32 then V:Message(false,L["Enter 1–32 guilds."]);return end
         local seen={};for _,g in ipairs(list) do if #g>64 or g:find("[%c|]") or seen[g:lower()] then V:Message(false,L["Use unique guild names of up to 64 bytes each."]);return end;seen[g:lower()]=true end
+        if not createPanel.manual then
+            local home=homeGuild()
+            if home=="" then V:Message(false,L["Guild information is not available yet."]);return end
+            if not seen[home:lower()] then V:Message(false,L["To create this network, you must belong to one of the listed guilds."]);return end
+            V:Message(true,"")
+            ns.MasterKeyUI:Open(createPanel,surface,label,button,function(key) V:Call("Create",name,list,key) end)
+            return
+        end
+        local key=keyText(createPanel.master)
         if not master(key) then V:Message(false,L["The master key must contain exactly 64 hex digits (0–9, a–f)."]);return end
         if V:Call("Create",name,list,key) then createPanel.master:SetText("") end
     end,"primary")
+    p.discoveryHint=label(p,L["Guild discovery starts on. Manage it under Access → Guilds."],240,346,580,12,42,"muted")
     p=self.panels.members
     p.search,p.searchTitle,p.searchBox=field(p,L["Search members"],20,0,810,false)
     p.inviteGuild=button(p,L["Invite guild members"],546,23,284,function()
@@ -411,7 +593,7 @@ function V:Create()
     local leavePanel=p
     p.heading=label(p,L["Leave this network"],20,4,810,17)
     band(p,32,76)
-    label(p,L["You will need a valid key to rejoin. Click twice to confirm that you want to leave. GuildLoom will not send your key to other players."],20,45,810,12,50)
+    p.instructions=label(p,"",20,45,810,12,50)
     p.apply=button(p,L["Leave network"],20,130,300,function()
         if not V.leaveConfirmed then V.leaveConfirmed=true;leavePanel.apply.label:SetText(L["Confirm departure"]);V:Message(true,L["Click again to leave this network."]);return end
         local ok=V:Call("Leave");if ok then V:Close() end
@@ -464,6 +646,7 @@ end
 function V:Refresh(localNavigation)
     if not self.window or not self.window:IsShown() or self.refreshing or self.closing then return end;self.refreshing=true
     local enabled=active()
+    local paused=access.Paused and access:Paused()
     local roleChanged=self.lastRole~=role()
     if roleChanged then
         self:ClearSecrets();self.lastRole=role()
@@ -476,8 +659,16 @@ function V:Refresh(localNavigation)
     self:Style(style,guide)
     if self.lastActive~=enabled then self:ClearSecrets();self.page=enabled and "members" or "join";self.lastActive=enabled end
     if enabled and (self.page=="join" or self.page=="create") then self.page="members" end
-    if not enabled and self.page~="join" and self.page~="create" then self.page="join" end
+    if paused and not guide then self.page="leave"
+    elseif not enabled and self.page~="join" and self.page~="create" then self.page="join" end
     if self.page=="rotate" and role()~="admin" then self.page="members" end
+    local departure=self.panels.leave
+    departure.heading:SetText(paused and L["Access paused"] or L["Leave this network"])
+    departure.instructions:SetText(paused and L["Your access is saved. Rejoin a listed guild on your main to resume. Only leave if you want to remove this membership and set up another network."]
+        or L["You will need a valid key to rejoin. Click twice to confirm that you want to leave. GuildLoom will not send your key to other players."])
+    local mayManage=ns.GuildPolicy and can("manage") or false
+    if self.page=="guilds" and not mayManage then self.page="members" end
+    self.panels.create.discoveryHint:SetShown(not guide)
     local mayInvite=can("invite")
     if self.page=="invite" and not mayInvite then self.page="members" end
     self.panels.join.guild:SetShown(ns.GuildJoin~=nil)
@@ -502,21 +693,25 @@ function V:Refresh(localNavigation)
         end
     end
     local index=0
-    for _,id in ipairs({"join","create","members","invite","rotate","leave"}) do
-        local visible=(not enabled and (id=="join" or id=="create")) or (enabled and (id=="members" or id=="leave" or id=="invite" and mayInvite or id=="rotate" and role()=="admin"))
+    for _,id in ipairs({"join","create","members","invite","guilds","rotate","leave"}) do
+        local visible=(not enabled and (id=="join" or id=="create")) or (enabled and (id=="members" or id=="leave" or id=="invite" and mayInvite or id=="rotate" and role()=="admin" or id=="guilds" and mayManage))
+        if paused then visible=id=="leave" end
         if guide then visible=false end
         local b=self.nav[id];b:SetShown(visible)
         if visible then
             if classic then
-                anchor(b,20+index*202,78);b:SetSize(194,26);b.label:SetWidth(184)
+                local stride=mayManage and 163 or 202
+                anchor(b,20+index*stride,78);b:SetSize(stride-8,26);b.label:SetWidth(stride-18)
                 b.label:SetTextColor(unpack(self.page==id and colors.accent or colors.text))
             else
-                widgets().rail(b,self.window,index+1,id,self.page==id,style)
+                widgets().rail(b,self.window,index+1,id=="guilds" and "roster" or id,self.page==id,style)
             end
             index=index+1
         end
         self.panels[id]:SetShown(self.page==id)
     end
+    guildSettings(self.panels.guilds,mayManage and self.page=="guilds",style)
+    refreshOffer(self,guide)
     if self.guideButton and not guide then
         local b=self.guideButton
         if classic then
@@ -529,7 +724,7 @@ function V:Refresh(localNavigation)
     local summary=safe(access:Status())
     if enabled then summary=summary.." · "..(roles[role()] or L["No active access"]) end
     self.summary:SetText(summary)
-    local name=safe(ns.db.label or "GuildLoom")
+    local name=safe(enabled and ns.db.label or "GuildLoom")
     self.title:SetText(classic and string.format(L["%s · Access"],name) or enabled and name or L["Manage access"])
     self.title:SetWidth(classic and self.window.loomBack:IsShown() and 496 or 600)
     self.title:SetTextColor(unpack(classic and colors.accent or colors.text))
@@ -648,8 +843,8 @@ function V:Open(guided)
     if not f:IsShown() then
         self.lastActive=nil;self:ClearSecrets()
         self:Message(true,"")
-        self.panels.create.name:SetText(ns.db.label or "")
-        self.panels.create.guilds:SetText(table.concat(ns.db.guilds or {},"\n"))
+        self.panels.create.name:SetText("")
+        self.panels.create.guilds:SetText("")
     end
     ns.UI:Present(f);self:Refresh()
 end

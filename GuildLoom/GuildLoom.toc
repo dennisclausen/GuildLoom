@@ -19,6 +19,7 @@ OfficerAlerts.lua
 Crypto.lua
 Access.lua
 GuildJoin.lua
+GuildPolicy.lua
 ChatGuard.lua
 Emoji.lua
 ChatStyle.lua

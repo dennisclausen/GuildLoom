@@ -43,6 +43,7 @@ end
 do
     local world,client,owner=setup("enUS")
     local a=owner.ns.Access
+    a.account.discovery=nil -- Existing networks can continue using their pin.
     local marker=assert(owner.ns.GuildJoin:Marker())
     check(marker=="[GuildLoom:"..a.account.id..":"..owner.full.."]","guild info contains only the network ID and issuer")
     local names={owner.full,"Mira South"}
@@ -260,5 +261,37 @@ do
     world:Advance(10)
     check(not manual.ns.Access:Active() and count(world,manual,owner,"U")==0,
         "an invalid manual invitation does not fall back to another network")
+end
+do
+    local world,client,owner=setup("enUS")
+    local create=client("Mira Create",owner.guild)
+    local manual=client("Mira Manual",owner.guild)
+    local locked=client("Mira Locked",owner.guild)
+    local waiting=client("Mira Waiting",owner.guild)
+    local pinned=client("Mira Pinned",owner.guild)
+    for _,c in ipairs({create,manual,locked,waiting,pinned}) do
+        local chat=c.e.C_ChatInfo
+        local send=chat.SendAddonMessage
+        chat.SendAddonMessage=function(prefix,data,distribution,...)
+            if distribution=="GUILD" then c.broadcast=true;return 0 end
+            return send(prefix,data,distribution,...)
+        end
+        show(c,"")
+    end
+    create.click(create.ns.Welcome.create)
+    manual.click(manual.ns.Welcome.join)
+    manual.click(manual.ns.Welcome.next)
+    manual.ns.AccessUI.panels.join.code:SetText("GL4.partial")
+    locked.locked=true
+    assert(waiting.ns.Access:Join(assert(owner.ns.Access:Invite("personal",waiting.full))))
+    show(pinned,assert(owner.ns.GuildJoin:Marker()))
+    owner:logout()
+    world:Advance(15)
+    check(not create.broadcast and not manual.broadcast and not locked.broadcast and not waiting.broadcast and not pinned.broadcast,
+        "creation, manual draft, chat lock, pending manual claim and offline pin each suppress discovery")
+    check(waiting.ns.Access.pending and not waiting.ns.Access.pending.auto,"the pending personal claim keeps priority")
+    locked.locked=false
+    world:Advance(6)
+    check(locked.broadcast,"discovery resumes after the chat restriction ends")
 end
 print("Guild onboarding: "..checks.." checks passed (offline)")

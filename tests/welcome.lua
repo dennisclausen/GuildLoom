@@ -111,6 +111,7 @@ do
     choose(c,"create")
     local form=advance(c,"create")
     local key=c.ns.Crypto.SHA256("temporary logout test")
+    press(c,form.advanced)
     form.master:SetText(key);press(c,form.showKey)
     local saved=c:logout()
     check(form.master:GetText()=="" and not shown(form.preview) and form.preview:GetText()=="" and not contains(saved,key),
@@ -123,8 +124,11 @@ local invitation
 do
     local w,v=choose(owner,"create")
     local form=advance(owner,"create")
-    check(form.master.password and form.name:GetText()==owner.ns.db.label
-        and form.guilds:GetText()==table.concat(owner.ns.db.guilds,"\n"),"creator sees the preset and a masked key field")
+    check(form.master.password and form.name:GetText()=="" and form.guilds:GetText()=="stories" and not shown(form.master),
+        "creator starts with their own guild and can choose a private key")
+    form.name:SetText("Welcome Network")
+    form.guilds:SetText("stories\nZDF Fernsehgarten")
+    press(owner,form.advanced)
     form.master:SetText(master)
     press(owner,form.showKey)
     press(owner,w.back)
@@ -139,12 +143,14 @@ do
     check(w.theme=="obsidian" and w.style=="modern" and v.window.loomPalette.bg[1]<.05
         and owner.ns.UI.Widgets.theme().bg[1]>.10,"the black guide preview leaves the HUD on its saved palette")
     form=advance(owner,"create")
+    press(owner,form.advanced)
     form.master:SetText(master)
     press(owner,form.showKey)
     press(owner,w.steps[2].nav)
     check(w.step=="options" and form.master:GetText()=="" and form.preview:GetText()=="" and not shown(form.preview),
         "returning through the Modern sidebar clears the master input and visible copy")
     form=advance(owner,"create")
+    press(owner,form.advanced)
     form.master:SetText(master:sub(1,63))
     press(owner,form.create)
     check(w.step=="create" and owner.joins==0 and not owner.ns.Access:Active(),
@@ -356,6 +362,8 @@ do
     local c=login("Skip Invitations","stories",nil,nil,true,"enUS")
     local w,v=choose(c,"create")
     local form=advance(c,"create")
+    form.name:SetText("Skip Network")
+    press(c,form.advanced)
     form.master:SetText(c.ns.Crypto.SHA256("offline skip test"))
     press(c,form.create)
     check(w.step=="invite" and not v.pendingCode,"creating a network does not issue a key automatically")
@@ -379,10 +387,82 @@ end
 -- Drive the private key workflow with deterministic fixture input. This
 -- checks control flow and data boundaries, not the strength of real input.
 for _,locale in ipairs({"enUS","deDE"}) do
+    local c=login("New Organizer","Night Watch",nil,nil,true,locale)
+    local w,v=choose(c,"create")
+    if locale=="deDE" then press(c,w.themes.classic) end
+    local n=0
+    c.e.GetCursorPosition=function() n=n+1;return 40+n*19%580,60+n*17%193 end
+    c.e.GetTimePreciseSec=function() return 10+n*.031 end
+    local p=advance(c,"create")
+    local a=p.auto
+    local function move(frame,count)
+        for i=1,count do
+            if frame.scripts.OnUpdate then frame.scripts.OnUpdate(frame,.031) end
+        end
+    end
+    check(shown(a) and not shown(p.master) and p.name:GetText()=="" and p.guilds:GetText()==c.guild,
+        "a new organizer sees only the guild of their current character")
+    move(a,5)
+    check(n==0 and a.percent==0,"no automatic collection outside the visible creation form")
+    press(c,p.create)
+    check(v.error and not c.ns.MasterKeyUI.dialog,"name validation precedes generation")
+    p.name:SetText("Night Sky")
+    p.guilds:SetText("Another Guild");press(c,p.create)
+    check(v.error and not c.ns.MasterKeyUI.dialog,"the guild list must include the creator's current guild")
+    p.guilds:SetText(c.guild)
+    p.hovered=true
+    move(a,32)
+    check(a.percent>0 and not c.ns.Access:Active(),"only in-form movement advances preparation")
+    press(c,p.advanced)
+    check(not a.scripts.OnUpdate and not shown(a) and shown(p.master),"manual entry discards automatic collection")
+    p.master:SetText(c.ns.Crypto.SHA256("fixture manual entry"));press(c,p.showKey)
+    press(c,p.advanced)
+    check(p.master:GetText()=="" and p.preview:GetText()=="" and not shown(p.preview) and a.percent==0,
+        "switching back removes both manual copies and starts fresh")
+    local submitted
+    local access=c.ns.Access
+    local create=access.Create
+    function access:Create(name,guilds,key)
+        submitted=key
+        return create(self,name,guilds,key)
+    end
+    if locale=="enUS" then
+        move(a,300)
+        check(a.percent==100 and not a.scripts.OnUpdate and not submitted and not access:Active(),
+            "a ready key waits for an explicit create action")
+        press(c,p.create)
+        check(not c.ns.MasterKeyUI.dialog,"a prepared key needs no extra dialog")
+    else
+        move(a,128)
+        press(c,p.create)
+        local d=c.ns.MasterKeyUI.dialog
+        check(shown(d) and not shown(d.start) and not d.apply:IsEnabled() and d.percent==50 and not a.scripts.OnUpdate,
+            "the existing pad resumes partial input without a second start button")
+        d.pad.hovered=true
+        move(d,128)
+        check(d.apply:IsEnabled() and not submitted and not d.scripts.OnUpdate,"completion never submits on its own")
+        press(c,d.cancel)
+        check(not shown(d) and not d.submit and not submitted and not a.scripts.OnUpdate,"cancel discards progress and the pending creation")
+        press(c,p.create)
+        check(d.percent==0 and d.scripts.OnUpdate,"the creation action restarts a canceled pad")
+        move(d,256)
+        press(c,d.apply)
+    end
+    check(submitted and #submitted==64 and access:Role()=="admin" and w.step=="invite"
+        and access.account.label=="Night Sky" and #access.account.guilds==1 and access.account.guilds[1]==c.guild,
+        "name and current guild suffice for a real single-guild network")
+    check(p.master:GetText()=="" and not contains(c:logout(),submitted),"automatic creation never saves a raw key")
+end
+for _,locale in ipairs({"enUS","deDE"}) do
     local c=login("Local Owner","stories",nil,nil,true,locale)
     local w,v=choose(c,"create")
     if locale=="deDE" then press(c,w.themes.classic) end
     local p=advance(c,"create")
+    p.name:SetText("Local Network")
+    press(c,p.create)
+    check(not c.ns.Access:Active() and not c.ns.MasterKeyUI.dialog and not p.auto.scripts.OnUpdate
+        and p.auto.hint:GetText()~="","no automatic clock or pseudo-random fallback without the precise timer")
+    press(c,p.advanced)
     local previous=c.ns.Crypto.SHA256("fixture before generation")
     p.master:SetText(previous)
     press(c,p.generate)

@@ -91,6 +91,7 @@ function A:Peer(name)
 end
 function A:PeerCan(name,category)
     local p=self:Peer(name)
+    if p and p.retired then return category=="manage" and p.role=="admin" end
     return p and allowed(p.role,p.flags,category) or false
 end
 
@@ -384,12 +385,29 @@ local function validLists(a)
     end
     return true
 end
+-- Original GL4 proofs identify guilds by position. Keep those positions
+-- forever. A zero is a later addition, identified independently of order.
+local function validPolicy(a)
+    if a.policyRevision~=nil and not timestamp(a.policyRevision) then return false end
+    for _,k in ipairs({"revokeOnLeave","discovery","suspended","mustBelong"}) do
+        if a[k]~=nil and type(a[k])~="boolean" then return false end
+    end
+    local slots,last=a.guildSlots,0
+    if slots==nil then return true end
+    if type(slots)~="table" or size(slots)~=#a.guilds then return false end
+    for i=1,#a.guilds do
+        local n=slots[i]
+        if not timestamp(n) or n>32 or (n>0 and n<=last) then return false end
+        last=n==0 and 33 or n
+    end
+    return true
+end
 local function prepare(a)
     if type(a)~="table" or a.schema~=4 or type(a.flags)~="string" or not a.flags:match("^[01][01]$")
         or not timestamp(a.expires) or type(a.guilds)~="table" or type(a.home)~="string"
         or not validName(a.main) or not validName(a.owner) or not hex(a.first,64) or not hex(a.second,64)
         or type(a.guest)~="boolean" then return end
-    if #a.guilds>32 or size(a.guilds)~=#a.guilds or not validLists(a) then return end
+    if #a.guilds>32 or size(a.guilds)~=#a.guilds or not validLists(a) or not validPolicy(a) then return end
     for i=1,#a.guilds do if type(a.guilds[i])~="string" then return end end
     local key=a.guest and a.first or secret(a.first,a.second)
     local chat=a.guest and a.second or mac(key,"chat")
@@ -410,7 +428,18 @@ function A:Activate(a,beforeCommit)
     if not c or not self.name or not self.scope or epoch()==0 then return nil,L["Invalid credentials or the game world is still loading."] end
     if a.disabled or (a.expires>0 and epoch()>=a.expires) or a.blocked[self.name:lower()] or a.blocked[a.main:lower()]
         or (a.guest and not same(self.name,a.main)) then return nil,L["Access is blocked, expired or tied to a different character."] end
+    if a.suspended then
+        if not ns.GuildPolicy or not ns.GuildPolicy:CanRestore(a) then
+            return nil,L["Network access paused. Log in on your main after rejoining a listed guild."]
+        end
+        a.suspended=nil
+    end
     if beforeCommit then beforeCommit() end
+    -- Settings can override the title locally. Keep the invitation name
+    -- independent and let an older officer learn it from the owner.
+    if type(a.networkLabel)~="string" or #a.networkLabel>48 or a.networkLabel:find("[%c|]") or ns.Trim(a.networkLabel)=="" then
+        a.networkLabel=c.label
+    end
     self:ResetOnline()
     if ns.GuildJoin then ns.GuildJoin:Reset() end
     self.account,self.key,self.chat,self.pending,self.problem=a,key,chat,nil,nil
@@ -441,6 +470,10 @@ local function create(self,label,guilds,master,beforeCommit)
     for _,g in ipairs(checked.guilds) do
         if same(g,actual) then
             local a=newAccount(checked.label,checked.guilds,self.name,self.name,g)
+            a.networkLabel=self.account and self.account.networkLabel or checked.label
+            a.policyRevision=1
+            a.discovery=not self.account or self.account.discovery==true
+            a.revokeOnLeave=self.account and self.account.revokeOnLeave or false
             a.first,a.second=mac(seed,"first"),mac(seed,"second")
             local key=secret(a.first,a.second)
             a.id=ownerID(key,a.owner)
@@ -486,7 +519,14 @@ function A:Invite(kind,target,days,roster,events)
         a.sequence=a.sequence+1
         second=mac(self.key,table.concat({"ticket",self.name,target,epoch(),a.sequence,now()},"/"))
     else return nil,L["Unknown invitation type."] end
-    local data={kind,self.scope,a.id,a.channel,a.owner,self.name,target,self:Home(),expires,flags,first,second,ns.db.label}
+    -- Preserve the original invitation format whenever the list is unchanged.
+    local positions,extended={},a.revokeOnLeave
+    for i=1,#a.guilds do
+        positions[i]=a.guildSlots and a.guildSlots[i] or i
+        if positions[i]~=i then extended=true end
+    end
+    local mode=extended and (kind.."~"..(a.revokeOnLeave and "1" or "0").."~"..table.concat(positions,",")) or kind
+    local data={mode,self.scope,a.id,a.channel,a.owner,self.name,target,self:Home(),expires,flags,first,second,a.networkLabel}
     for _,g in ipairs(a.guilds) do data[#data+1]=g end
     local raw=table.concat(data,"|")
     local digest=C.SHA256(raw):sub(1,32)
@@ -537,7 +577,7 @@ local function tryMember(a)
     if plain(actual) and type(actual)=="string" and ns.Trim(actual)~="" then
         for _,g in ipairs(a.guilds) do
             if same(ns.Trim(actual),g) then
-                a.home=g
+                a.home,a.mustBelong=g,true
                 return A:Activate(a)
             end
         end
@@ -565,12 +605,23 @@ function A:Join(code,automatic)
     local f=split(raw,"|")
     if #f<14 or #f>45 or not hex(f[3],16) or not validName(f[5]) or not validName(f[6])
         or not f[9]:match("^%d+$") or #f[9]>10 or not f[10]:match("^[01][01]$") or not hex(f[11],64) or not hex(f[12],64) then return nil,bad end
+    local kind,limit,map=f[1]:match("^(%a+)~([01])~([%d,]+)$")
+    if kind then f[1]=kind end
     if automatic and (f[1]~="personal" or f[3]~=automatic.id or f[6]~=automatic.issuer
         or not same(f[8],automatic.guild)) then return nil,bad end
     if f[2]~=self.scope then return nil,L["This network belongs to a different region, game mode or faction."] end
     local guilds={}
     for i=14,#f do guilds[#guilds+1]=f[i] end
     local a=newAccount(f[13],guilds,f[5],self.name,f[8])
+    if map then
+        a.revokeOnLeave,a.guildSlots=limit=="1",split(map,",")
+        for i,v in ipairs(a.guildSlots) do
+            if not v:match("^%d%d?$") then return nil,bad end
+            a.guildSlots[i]=tonumber(v)
+        end
+        if not validPolicy(a) then return nil,bad end
+    end
+    if automatic then a.mustBelong=true end
     a.id,a.channel,a.expires,a.flags,a.first=f[3],f[4],tonumber(f[9]),f[10],f[11]
     local c=config(a)
     if not c or (a.expires>0 and a.expires<=epoch()) then return nil,L["This invitation is invalid or has expired."] end
@@ -600,7 +651,7 @@ function A:Redeem(sender,f)
     local a=self.account
     local t=a.tickets[f[2]]
     if not t or not same(sender,t.name) or (t.expires>0 and t.expires<=epoch()) or a.blocked[sender:lower()] then return end
-    if t.autoUntil and (t.autoUntil<epoch() or not ns.GuildJoin or not ns.GuildJoin:MayIssue(sender,t.autoGuild)) then return end
+    if t.autoUntil and (t.autoUntil<epoch() or not ns.GuildJoin or not ns.GuildJoin:MayIssue(sender,t.autoGuild,t.discovery)) then return end
     if t.used and (t.nonce~=f[3] or epoch()-t.used>60) then return end
     if not equal(f[4],mac(t.key,"claim/"..f[2].."/"..f[3])) then return end
     t.used,t.nonce=t.used or epoch(),f[3]
@@ -657,6 +708,14 @@ end
 local function sign(key,from,to,f)
     return mac(key,"proof/"..from:lower().."|"..to:lower().."|"..table.concat(f,"|",1,8)):sub(1,48)
 end
+-- Keep proofs inside the whisper size limit even with long UTF-8 names.
+local function guildRef(a,i)
+    local n=a.guildSlots and a.guildSlots[i] or i
+    if n~=0 then return tostring(n) end
+    if A.refGuilds~=a.guilds then A.refGuilds,A.guildRefs=a.guilds,{} end
+    if not A.guildRefs[i] then A.guildRefs[i]="g"..C.SHA256(a.guilds[i]:lower()):sub(1,16) end
+    return A.guildRefs[i]
+end
 function A:Answer(sender,f)
     if #f~=8 or not hex(f[3],24) or not hex(f[7],24) then return end
     local a=self.account
@@ -675,7 +734,7 @@ function A:Answer(sender,f)
     end
     local home=self:Home()
     local idx
-    for i,g in ipairs(a.guilds) do if home==g then idx=i end end
+    for i,g in ipairs(a.guilds) do if home==g then idx=guildRef(a,i);break end end
     if not idx then return end
     local kind=a.guest and "G" or guild() and "M" or "T"
     local parts={"P",a.id,f[3],kind,tostring(a.expires),a.flags,tostring(idx),a.main}
@@ -696,24 +755,35 @@ function A:Verify(sender,f)
     local pending=self.challenges[k]
     if not pending or #f~=9 or pending.nonce~=f[3] or now()-pending.time>40 or not validName(f[8]) then return end
     local a=self.account
-    local home=a.guilds[tonumber(f[7])]
-    if not home or a.blocked[f[8]:lower()] or (f[4]=="G" and not same(sender,f[8])) then return end
+    local ref=f[7]
+    if not ((ref:match("^[1-9]%d?$") and tonumber(ref)<=32) or (ref:sub(1,1)=="g" and hex(ref:sub(2),16))) then return end
+    if a.blocked[f[8]:lower()] or (f[4]=="G" and not same(sender,f[8])) then return end
     local key=proofKey(a,sender,f[4],tonumber(f[5]),f[6])
     if not key or not equal(f[9],sign(key,sender,self.name,f)) then return end
+    local home
+    for i,g in ipairs(a.guilds) do if guildRef(a,i)==ref then home=g;break end end
+    -- An offline member may still use a retired reference. Allow an
+    -- authenticated account to catch up with the owner as a non-native alt.
+    local retired=not home
+    local owner=f[4]=="M" and same(sender,a.owner) and same(sender,f[8])
+    if retired then
+        if not owner and (not a.guildSlots or not self:Can("manage") or f[4]=="G") then return end
+        home=a.home
+    end
     if not self.online[k] and size(self.online)>=512 then return end
     self.challenges[k]=nil
-    local role=f[4]=="G" and "guest" or (f[4]=="T" or not same(sender,f[8])) and "twink"
-        or same(sender,a.owner) and "admin" or a.officers[k] and "officer" or "member"
-    local p={name=sender,main=f[8],home=home,role=role,flags=f[6],expires=tonumber(f[5]),last=now(),native=f[4]=="M"}
+    local role=f[4]=="G" and "guest" or owner and "admin" or (retired or f[4]=="T" or not same(sender,f[8])) and "twink"
+        or a.officers[k] and "officer" or "member"
+    local p={name=sender,main=f[8],home=home,role=role,flags=f[6],expires=tonumber(f[5]),last=now(),native=not retired and f[4]=="M"}
     local previous=self.online[k]
-    p.session=self.sessions[k]
+    p.session,p.retired=self.sessions[k],retired
     self.online[k]=p
     if self.waiting[k] then
         local request=self.waiting[k]
         self.waiting[k]=nil
         self:Answer(sender,request)
     end
-    if previous and previous.ready and previous.home==home and previous.native==p.native and previous.main==p.main then
+    if previous and previous.ready and previous.retired==retired and previous.home==home and previous.native==p.native and previous.main==p.main then
         p.ready=true
         p.chess=previous.chess
         p.chessChanged=previous.chessChanged
@@ -722,6 +792,7 @@ function A:Verify(sender,f)
         p.feedbackSent=previous.feedbackSent
         p.profile,p.profilePending=previous.profile,previous.profilePending or previous.profileRetry
         p.version,p.versionPending=previous.version,previous.versionPending or previous.versionRetry
+        p.policyPending=previous.policyPending or previous.policyRetry
         if ns.Transport.peers[sender] then ns.Transport.peers[sender].last=p.last end
     end
     self:Queue(sender,{"V",a.id})
@@ -749,6 +820,11 @@ function A:Confirm(sender)
     if not p.ready then
         p.ready=true
         self:Queue(sender,{"V",self.account.id})
+        if p.retired then
+            -- Only exchange the guild list until both ends agree on a home.
+            if ns.GuildPolicy then ns.GuildPolicy:Connected(p) end
+            return
+        end
         remember(self.account,sender,p.main,p.role,p.expires)
         local t=ns.Transport
         if t.PeerArrived then t:PeerArrived(sender) end
@@ -774,6 +850,7 @@ function A:Confirm(sender)
         if ns.ChessStandings then ns.ChessStandings:OnConnect(p) end
         if ns.LootSync then ns.LootSync:OnConnect(p) end
         self:SendRules(sender)
+        if ns.GuildPolicy then ns.GuildPolicy:Connected(p) end
         if self.account.feedback and self:Can("manage") and p.role~="guest" then p.feedbackPending=true end
         self:Presence(sender)
         local profile=self.account.profile
@@ -830,6 +907,11 @@ function A:Drop(name)
     end
     ns:Changed()
 end
+function A:Paused()
+    if self.account or not self.scope or not self.store then return end
+    local a=self.store.accounts[self.scope]
+    if type(a)=="table" and a.suspended==true then return a end
+end
 function A:Leave(reason,keepMembership)
     if ns.GuildJoin then ns.GuildJoin:Leave() end
     self.pending=nil
@@ -839,6 +921,8 @@ function A:Leave(reason,keepMembership)
         end
         ns.ChatGuard:Leave()
         if not keepMembership then self.store.accounts[self.scope]=nil end
+    elseif not keepMembership and self:Paused() then
+        self.store.accounts[self.scope]=nil
     end
     self.account,self.key,self.chat=nil,nil,nil
     self.problem=type(reason)=="string" and reason or nil
@@ -938,7 +1022,7 @@ function A:Block(name,value) return change("B",name,value) end
 function A:Officer(name,value) return change("O",name,value) end
 
 function A:Receive(message,distribution,sender)
-    if restricted() or not plain(message) or not plain(sender) or not plain(distribution) or distribution~="WHISPER" or
+    if restricted() or not plain(message) or not plain(sender) or not plain(distribution) or (distribution~="WHISPER" and distribution~="GUILD") or
         type(message)~="string" or #message>240 or message:find("[%c]") then return end
     sender=ns:CanonicalName(sender)
     if not sender or same(sender,self.name) then return end
@@ -951,7 +1035,12 @@ function A:Receive(message,distribution,sender)
     rate.n=rate.n+1
     if rate.n>16 then return end
     local f=split(message,"|")
+    if distribution=="GUILD" then
+        if ns.GuildJoin and f[1]=="Q" then ns.GuildJoin:Query(sender,f) end
+        return
+    end
     if ns.GuildJoin then
+        if f[1]=="W" then ns.GuildJoin:Advert(sender,f);return end
         if f[1]=="U" then ns.GuildJoin:Offer(sender,f);return end
         if f[1]=="D" then ns.GuildJoin:Receive(sender,f);return end
     end
@@ -964,6 +1053,8 @@ function A:Receive(message,distribution,sender)
     if f[1]=="V" and #f==2 then self:Confirm(sender);return end
     local p=self:Peer(sender)
     if not p then return end
+    if f[1]=="I" and ns.GuildPolicy then ns.GuildPolicy:Receive(p,f);return end
+    if p.retired then return end
     if f[1]=="E" and ns.ChessStandings then
         ns.ChessStandings:Receive(p,f)
     elseif f[1]=="H" and #f==4 and not self.account.guest and same(sender,self.account.owner)
@@ -1032,7 +1123,15 @@ function A:Tick()
         end
         return
     end
-    if ns.GuildJoin and not self.account and not self.pending then ns.GuildJoin:Tick(t,send,nonce) end
+    if not self.account and not self.pending and not restricted() then
+        local saved=self:Paused()
+        if saved then
+            if t>=(self.resumeAt or 0) then
+                self.resumeAt=t+5
+                if self.scope==environment() and ns.GuildPolicy and ns.GuildPolicy:CanRestore(saved) then self:Activate(saved) end
+            end
+        elseif ns.GuildJoin then ns.GuildJoin:Tick(t,send,nonce) end
+    end
     if self.pending and self.pending.member then
         local job=self.pending
         if not validPending(self,job) then return end
@@ -1067,6 +1166,7 @@ function A:Tick()
             local kind=b.packet:sub(1,1)
             local profilePeer=kind=="N" and self.online[b.target:lower()]
             local packet=b.packet
+            if kind=="I" and not (ns.GuildPolicy and ns.GuildPolicy:AllowQueued(b,t)) then packet=nil end
             local versionPacket=kind=="F" and packet:find("|version|",1,true)
             local versionPeer=versionPacket and self.online[b.target:lower()]
             local feedbackPeer=kind=="H" and self:Peer(b.target)
@@ -1084,7 +1184,7 @@ function A:Tick()
             end
             if profilePeer and t-b.created>35 then profilePeer.profilePending=true end
             if versionPeer and t-b.created>35 then versionPeer.versionPending=true end
-            if t-b.created>35 or (kind=="D" and not ns.GuildJoin:MayIssue(b.target,guild()))
+            if t-b.created>35 or ((kind=="D" or kind=="W") and not ns.GuildJoin:AllowQueued(b))
                 or (kind=="Y" and not self:PeerCan(b.target,"roster"))
                 or (versionPacket and not allowProfile(versionPeer,"send"))
                 or (kind=="F" and packet:match("|chess[01]$") and not chessAllowed(self:Peer(b.target)))
@@ -1096,6 +1196,7 @@ function A:Tick()
             else
                 b.retries=(b.retries or 0)+1
                 if b.retries>3 then
+                    if kind=="I" and ns.GuildPolicy then ns.GuildPolicy:Retry(b) end
                     -- Wait for the next peer verification before retrying a failed update.
                     if profilePeer then profilePeer.profileRetry=true end
                     if versionPeer then versionPeer.versionRetry=true end
@@ -1116,6 +1217,10 @@ function A:Tick()
     for k,r in pairs(self.rates) do if t-r.at>=20 then self.rates[k]=nil end end
     for k,p in pairs(self.challenges) do if t-p.time>=40 then self.challenges[k],self.waiting[k]=nil,nil end end
     if not self:Active() then return end
+    if ns.GuildPolicy then
+        ns.GuildPolicy:CheckDeparture(t)
+        if not self:Active() then return end
+    end
     for id,ticket in pairs(self.account.tickets) do
         if (ticket.autoUntil and epoch()>ticket.autoUntil) or (ticket.used and epoch()-ticket.used>60) or (ticket.expires>0 and epoch()>=ticket.expires) then self.account.tickets[id]=nil end
     end
@@ -1147,6 +1252,8 @@ function A:Tick()
                 self:Queue(p.name,{"F",self.account.id,"version",self.session,ns.VERSION})
             end
             p.versionPending=nil
+        elseif p.policyPending and ns.GuildPolicy and #self.outbox<32 and not restricted() then
+            ns.GuildPolicy:Queue(p)
         end
     end
     if not restricted() and t>=(self.nextPresence or 0) then
@@ -1187,6 +1294,9 @@ function A:EnsureSession()
     local scope,err=environment()
     if not scope or scope~=self.scope then return nil,err or L["This network belongs to a different region, game mode or faction."] end
     if epoch()==0 then return nil,L["Server time unavailable. Try again in a moment."] end
+    if self:Paused() then
+        return nil,L["Network access paused. Log in on your main after rejoining a listed guild."]
+    end
     return true
 end
 function A:Restore()
