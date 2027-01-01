@@ -119,7 +119,82 @@ local function exercise(locale,style)
     a.Access.account.disabled=true;u:Changed()
     check(not g:IsVisible() and g.form.details:GetText()=="" and not g.form.details.focused,"lost access clears draft")
 end
+local function ideas(locale,style)
+    local world,_,login=assert(loadfile("tests/access.lua"))("benchmark")
+    local function join(name,guild)
+        return login(name,guild,{GuildLoomDB={style=style}},nil,true,locale)
+    end
+    local admin=join("Mira","stories")
+    local member=join("June","ZDF Fernsehgarten")
+    local a,b=admin.ns,member.ns
+    local slash=member.e.SlashCmdList.GUILDLOOM
+    local function click(button)
+        assert(button and button:IsVisible(),"hidden suggestion control")
+        member.click(button)
+    end
+    slash("vorschlag")
+    check(not b.InboxUI.window,"no network submission before joining")
+    assert(a.Access:Create(a.db.label,a.db.guilds,a.Crypto.SHA256("offline suggestion UI")))
+    assert(b.Access:Join(assert(a.Access:Invite("member"))))
+    world:Advance(14)
+    slash("bug")
+    local v,n,L=b.InboxUI,b.NetworkReports,b.L
+    local f=v.window
+    local issue,idea,review=f.form,f.idea,f.review
+    issue.title:SetText("Bug draft");issue.details:SetText("Steps")
+    click(issue.files[2])
+    click(f.tabs.suggestion)
+    check(idea:IsVisible() and not issue:IsVisible() and not idea.files and idea.title.maxBytes==83,
+        "distinct suggestion form without an attachment selector")
+    click(idea.review)
+    check(idea:IsVisible() and f.message:GetText()~="" and not v.draft,"no empty ideas")
+    idea.title:SetText("Invite reminders")
+    idea.details:SetText("Let me choose a reminder before the pull.")
+    click(f.tabs.new)
+    check(issue.title:GetText()=="Bug draft" and v.kind==2,"return to existing bug and chosen diagnostics")
+    slash("vorschlag")
+    check(idea:IsVisible() and idea.title:GetText()=="Invite reminders","German shortcut restores in-progress idea")
+    click(idea.review)
+    check(review:IsVisible() and v.draft.category=="suggestion" and review.send.label:GetText()==L["Send suggestion"]
+        and not review.edit:GetText():find("Diagnostics") and #n:Sent()==0,"no hidden bug attachment in preview")
+    click(review.back)
+    check(idea:IsVisible() and idea.details:GetText():find("reminder"),"return to correct draft from review")
+    click(idea.review);click(review.send)
+    check(n:Sent()[1].category=="suggestion" and idea.title:GetText()=="" and issue.title:GetText()=="Bug draft",
+        "submit only the reviewed draft")
+    click(f.list.filters.bug)
+    check(f.detail.empty:IsVisible() and not f.detail.contents:IsVisible() and f.detail.edit:GetText()=="",
+        "empty filter clears the previous copy")
+    click(f.list.filters.suggestion)
+    check(f.list.rows[1].entry==n:Sent()[1] and f.list.rows[1].categoryLabel:GetText():find(L["Idea"],1,true),
+        "sender can identify and filter suggestions")
+    world:Advance(12)
+    admin.e.SlashCmdList.GUILDLOOM("reports")
+    local g=a.InboxUI.window
+    check(g.detail.author:GetText()==member.full and g.detail.edit:GetText():find("[Suggestion] Invite reminders",1,true),
+        "owner sees incoming idea")
+    click(g.detail.copy)
+    check(g.detail.edit.highlighted and not g.detail.edit:GetText():find(member.full,1,true),"copy omits automatic sender")
+    click(g.detail.resolve)
+    for i=1,7 do assert(a.NetworkReports:Submit(assert(a.NetworkReports:Compose("Bug "..i,"Description")))) end
+    click(g.list.filters.suggestion)
+    check(a.InboxUI.pages==1 and g.detail.status:GetText()==L["Resolved"] and not g.list.next:IsVisible(),
+        "filter applies before pagination and preserves resolved state")
+    click(g.detail.delete);click(g.list.filters.bug)
+    check(not a.InboxUI.confirm and a.InboxUI.pages==2 and #a.NetworkReports:Inbox()==8,"filter switch cancels deletion")
+    click(g.list.filters.all)
+    check(g.list.rows[1].categoryLabel:GetText():find(L["Bug"],1,true),"combined list labels bugs")
+    admin.e.SlashCmdList.GUILDLOOM("suggest")
+    check(g.idea:IsVisible() and not g.tabs.sent:IsVisible(),"owner shortcut for private idea")
+    g.idea.title:SetText("Improve navigation");g.idea.details:SetText("Add a shortcut.")
+    click(g.idea.review);click(g.review.send)
+    check(a.NetworkReports:Inbox()[1].category=="suggestion" and g.detail.author:GetText()==admin.full,
+        "owner saves their own idea in the inbox")
+    slash("idee");idea.title:SetText("Do not retain")
+    assert(b.Plugins:SetEnabled("reports",false))
+    check(not f:IsVisible() and idea.title:GetText()=="" and issue.title:GetText()=="","disable wipes both drafts")
+end
 for _,style in ipairs({"modern","classic"}) do
-    for _,locale in ipairs({"enUS","deDE"}) do exercise(locale,style) end
+    for _,locale in ipairs({"enUS","deDE"}) do exercise(locale,style);ideas(locale,style) end
 end
 print("Report inbox UI: "..checks.." checks passed (offline)")

@@ -8,6 +8,10 @@ local N={PREFIX="GLMR1"}
 ns.NetworkReports=N
 
 local TTL,CHUNK,PARTS=7*86400,144,34
+-- Keep the five GLMR1 fields and the original 96-byte wire limit. Older
+-- receivers can read this tag even though their inbox has no categories.
+local SUGGESTION="[Suggestion] "
+N.suggestionTitleBytes=96-#SUGGESTION
 local function plain(x) return not (issecretvalue and issecretvalue(x)) end
 local function count(t)
     local n=0
@@ -26,8 +30,29 @@ local function valid(value,limit,multi)
         :gsub("\244[\128-\143][\128-\191][\128-\191]"," ")
     return not s:find("[\128-\255]")
 end
+local function supportsIdeas(version)
+    if type(version)~="string" or #version>24 then return false end
+    local major,minor=version:match("^(%d+)%.(%d+)%.%d+$")
+    return major and (tonumber(major)>1 or tonumber(major)==1 and tonumber(minor)>=13)
+end
+local function tagged(r)
+    return type(r.title)=="string" and r.title:sub(1,#SUGGESTION)==SUGGESTION and supportsIdeas(r.version)
+end
+local function classify(r)
+    if r.category~=nil then return end
+    -- This also upgrades entries that a 1.12.0 owner received from a newer
+    -- sender. Literal prefixes written before suggestions existed stay bugs.
+    if tagged(r) then
+        r.category,r.title="suggestion",r.title:sub(#SUGGESTION+1)
+    else r.category="bug" end
+end
+local function subject(r)
+    return r.category=="suggestion" and SUGGESTION..r.title or r.title
+end
 local function content(r)
     return type(r)=="table" and valid(r.title,96) and r.title:find("%S")
+        and ((r.category=="bug" and not tagged(r)) or (r.category=="suggestion" and
+            supportsIdeas(r.version) and #r.title<=N.suggestionTitleBytes and r.attachment==""))
         and valid(r.details,1200,true) and r.details:find("%S") and valid(r.attachment,3500,true)
         and valid(r.version,24) and r.version:match("^%d+%.%d+%.%d+$")
         and type(r.created)=="number" and r.created>=1 and r.created<=GetServerTime()+300 and r.created==math.floor(r.created)
@@ -41,11 +66,12 @@ local function allowed(p)
     return p and A:PeerCan(p.name,"other") and ns:Allows(p.home,"other","send") and ns:Allows(p.home,"other","receive")
 end
 local function pack(r)
-    return table.concat({r.created,r.version,r.title,r.details,r.attachment},"\t")
+    return table.concat({r.created,r.version,subject(r),r.details,r.attachment},"\t")
 end
 local function unpackReport(data)
     local stamp,version,title,details,file=data:match("^(%d+)\t([%d%.]+)\t([^\t]+)\t([^\t]+)\t([^\t]*)$")
     local r={created=tonumber(stamp),version=version,title=title,details=details,attachment=file}
+    classify(r)
     if content(r) and recent(r) and pack(r)==data then return r end
 end
 local function notify()
@@ -55,10 +81,13 @@ local function indexOf(list,r)
     for i,entry in ipairs(list) do if entry==r then return i end end
 end
 
-function N:Compose(title,details,attachment)
-    local r={version=ns.VERSION,created=GetServerTime(),title=title,details=details,attachment=attachment or ""}
+function N:Compose(title,details,attachment,category)
+    if not plain(title) or not valid(title,96) then return nil,L["Check the title length and remove any links or keys."] end
+    local r={version=ns.VERSION,created=GetServerTime(),title=ns.Trim(title),details=details,
+        attachment=attachment or "",category=category or "bug"}
+    if tagged(r) then return nil,L["Leave out the [Suggestion] prefix. Choose Share an idea to add it automatically."] end
     if not content(r) then return nil,L["Enter a title and description. Remove links, keys and invitations or shorten the text."] end
-    r.title,r.details=ns.Trim(title),ns.Trim(details)
+    r.details=ns.Trim(details)
     return r
 end
 function N:Inbox() return owned() and M.db.inbox or {} end
@@ -69,7 +98,7 @@ function N:Sent() return active() and M.db.sent or {} end
 function N:Copy(r)
     if not content(r) then return "" end
     local stamp=ns.Community.FormatUTC(r.created) or tostring(r.created)
-    local report="GuildLoom "..r.version.." · "..stamp.." UTC\n"..r.title.."\n\n"..r.details
+    local report="GuildLoom "..r.version.." · "..stamp.." UTC\n"..subject(r).."\n\n"..r.details
     return report..(r.attachment~="" and "\n\n--- Diagnostics ---\n"..r.attachment or "")
 end
 function N:Resolve(r)
@@ -111,11 +140,12 @@ local function accept(r,id,author)
     local list=M.db.inbox
     if #list>=80 then return false end
     local copy={id=id,author=author,created=r.created,title=r.title,details=r.details,attachment=r.attachment,
-        version=r.version,received=GetServerTime(),resolved=false}
+        category=r.category,version=r.version,received=GetServerTime(),resolved=false}
     table.insert(list,1,copy)
     if author~=A.name and GetTime()>=(N.nextNotice or 0) then
         N.nextNotice=GetTime()+30
-        ns:Print(L["New bug report. Open /guildloom reports to read it."])
+        ns:Print(r.category=="suggestion" and L["New suggestion. Open /guildloom reports to read it."]
+            or L["New bug report. Open /guildloom reports to read it."])
     end
     notify()
     return true
@@ -127,9 +157,9 @@ function N:Submit(draft)
     if not r then return nil,L["Review your report again."] end
     local data=M.db
     if not owned() and not self.running then return nil,L["Report delivery is unavailable. Try /reload."] end
-    if not owned() and not ns.db.shareRoster then return nil,L["Allow bug reports in both directions in Sharing."] end
+    if not owned() and not ns.db.shareRoster then return nil,L["Allow feedback in both directions in Sharing."] end
     local owner=A:Peer(data.owner)
-    if owner and not allowed(owner) then return nil,L["Allow bug reports in both directions in Sharing."] end
+    if owner and not allowed(owner) then return nil,L["Allow feedback in both directions in Sharing."] end
     data.serial=(data.serial or 0)+1
     r.serial=data.serial
     r.id=ns.Crypto.SHA256(table.concat({data.main,r.serial,pack(r)},"\t")):sub(1,16)
@@ -159,6 +189,7 @@ local function cleanList(list,limit)
     if type(list)=="table" then
         for i=1,math.min(#list,limit) do
             local r=list[i]
+            if type(r)=="table" then classify(r) end
             if content(r) and type(r.id)=="string" and #r.id==16 and r.id:match("^%x+$")
                 and valid(r.author,96) and (not r.delivered or type(r.delivered)=="number") then rows[#rows+1]=r end
         end

@@ -33,7 +33,7 @@ Tests: tests/ui.lua, tests/locale.lua
 
 | ID | Behavior | Relevant checks |
 | --- | --- | --- |
-| GL-REPORTS | Member reports, owner inbox, delivery, diagnostics and manual copy | `tests/network-reports.lua`, `tests/inbox-ui.lua`, `tests/reports.lua`, `tests/report-ui.lua` |
+| GL-REPORTS | Member reports, improvement suggestions, owner inbox, delivery, diagnostics and manual copy | `tests/suggestions.lua`, `tests/network-reports.lua`, `tests/inbox-ui.lua`, `tests/reports.lua`, `tests/report-ui.lua` |
 | GL-PLUGINS | Module isolation, network lifecycle and optional EllesmereUI settings | `tests/plugins.lua`, `tests/plugins-ui.lua`, `tests/plugin-navigation.lua`, `tests/games-plugin.lua`, `tests/services-plugins.lua`, `tests/loot-ui.lua` |
 | GL-LOOT | Native RCLootCouncil, raid history, voting columns and officer snapshots | `tests/loot-council.lua`, `tests/loot-sync.lua` |
 | GL-BIS | Local wishlist import, tooltips and assignment export | `tests/bis.lua`, `tests/loot-ui.lua` |

@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Suggestions on 1.13.0
+
+- [ ] In both styles on English and German clients, open **Bugs & suggestions** and try `/guildloom suggest`, `/guildloom vorschlag` and `/guildloom idee`. Check the intended recipient before sending.
+- [ ] Write a bug and select a diagnostic attachment. Switch to an idea and back. Check the drafts stay separate. Review an idea, edit it and send it. Confirm the preview and copy exclude diagnostic attachments.
+- [ ] Check the three filters in both inbox and sent items. Select a suggestion and copy it while a new report arrives. Resolve, reopen and delete a suggestion. Cancel a pending one.
+- [ ] Send to a 1.12.0 owner. Check the prefix and receipt, then upgrade and verify the suggestion filter, older bug reports and offline queue.
+
 ## Bug reports on 1.12.0
 
 - [ ] Install all nine folders. Check the new child under GuildLoom on build 71619. Open `/guildloom errors` before joining and after login, with BugGrabber and without. Check the original error viewer still works, including when Bug reports is disabled.
