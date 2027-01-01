@@ -18,6 +18,7 @@ local function client(locale)
         end
         chunk("GuildLoom",ns)
     end
+    dofile("tests/craft-fixture.lua")(ns)
     ns.db=ns.Copy(ns.DEFAULTS)
     env.GetNormalizedRealmName=function() return "TestRealm" end
     dofile("tests/access-fixture.lua")(ns,{env=env})
@@ -52,6 +53,7 @@ for _,locale in ipairs({false,"enUS","enGB","frFR","esES","deDE"}) do
     local _,line=F:FormatRecord({kind="CRAFT",fields={"Alchemy",recipe}})
     check(line==(de and recipe or "Recipes · Fire Oil / Frostöl"),"legacy recipe marker displays in client language")
     F.List=function() return {{owner="Cook",guild="stories",fields={"Alchemy",recipe}}} end
+    F.CraftSources=F.List
     local results=ns.Network:RecipeRows("Frostöl")
     check(#results==1 and results[1].text=="Frostöl" and not results[1].isLocal,"recipe content stays untouched")
     for _,fields in ipairs({{"Tic-tac-toe · Computer","Draw","9 moves · local game"},

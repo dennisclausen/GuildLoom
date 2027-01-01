@@ -272,6 +272,15 @@ function S:GetItems()
     if self.tab=="requests" then return ns.Features:GroupRequests(nil,query) end
     if self.tab=="applications" then return ns.Features:Applications(query,self.applicationFilter or "all") end
     if self.tab=="events" then return ns.Features:Events(query) end
+    if self.tab=="craft" then
+        -- Scans are managed as a whole in the directory. Editing or
+        -- deleting one formatted transport batch here would corrupt it.
+        local offers={}
+        for _,r in ipairs(ns.Features:List("CRAFT",query)) do
+            if r.fields[2]:sub(1,#ns.RECIPE_PREFIX)~=ns.RECIPE_PREFIX then offers[#offers+1]=r end
+        end
+        return offers
+    end
     return ns.Features:List(byID[self.tab].kind,query)
 end
 function S:Selection()
@@ -456,13 +465,18 @@ function S:RefreshDetails()
         add(L["Vote"],function() if selected then S:Action(function() return ns.Features:CastVote(selected.id,values()[4]) end,L["Vote saved."]) end end,selected~=nil and not result.closed)
         add(L["Copy results"],function() if selected then local result=ns.Features:PollResults(selected.id);local out={selected.fields[1],string.format(L["Votes reported: %d"],result.total)};for _,option in ipairs(result.options) do out[#out+1]=option.label..": "..option.count end;S:ShowCopy(L["Poll"],table.concat(out,"\n")) end end,selected~=nil)
         add(L["Delete poll"],function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,L["Poll deleted."]) end end,own(selected) or false)
-    elseif self.tab=="craft" then add(L["Post offer"],function() local v=values(); S:Action(function() return ns.Features:OfferCraft(v[1],v[2]) end,L["Crafting listing saved. Sharing follows the settings shown."]) end)
+    elseif self.tab=="craft" then add(L["Post offer"],function()
+        local v=values()
+        if ns.Trim(v[2]):sub(1,#ns.RECIPE_PREFIX)==ns.RECIPE_PREFIX then return S:Message(L["Please remove the reserved recipe marker from your offer."],true) end
+        S:Action(function() return ns.Features:OfferCraft(v[1],v[2]) end,L["Crafting listing saved. Sharing follows the settings shown."])
+    end)
         add(L["Recipes & scan"],function() if ns.NetworkUI then ns.NetworkUI:Toggle("craft") end end)
     end
     local editable=self.tab=="office" or self.tab=="notice" or self.tab=="craft"
     if editable then
         add(L["Save changes"],function()
             if not selected then return end local fields={}; local v=values(); for i=1,#definitions[S.tab].fields do fields[i]=v[i] end
+            if S.tab=="craft" and ns.Trim(fields[2]):sub(1,#ns.RECIPE_PREFIX)==ns.RECIPE_PREFIX then return S:Message(L["Please remove the reserved recipe marker from your offer."],true) end
             S:Action(function()
                 return ns.Features:Update(selected.id,fields)
             end,L["Entry updated."])
@@ -715,7 +729,10 @@ function S:Create()
     if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomSuiteWindow" end
     f.title=label(c,22,18,-18,805); f.status=label(c,11,20,-49,700)
     button(c,"×",26,856,-15,function() f:Hide(); if S.copy then S.copy:Hide() end end,"close")
-    f.tabs={}; for i,tab in ipairs(tabs) do local id=tab.id; f.tabs[id]=button(c,tab.label,139,18+((i-1)%6)*143,-78-math.floor((i-1)/6)*31,function() S:ShowTab(id) end) end
+    f.tabs={}; for i,tab in ipairs(tabs) do local id=tab.id; f.tabs[id]=button(c,tab.label,139,18+((i-1)%6)*143,-78-math.floor((i-1)/6)*31,function()
+        if id=="craft" and ns.NetworkUI then ns.NetworkUI:Open("craft")
+        else S:ShowTab(id) end
+    end) end
     f.left=surface("Frame",c); f.left:SetPoint("TOPLEFT",18,-146); f.left:SetSize(548,520)
     f.right=surface("Frame",c); f.right:SetPoint("TOPLEFT",580,-146); f.right:SetSize(302,520)
     local searchBG=surface("Frame",f.left,"input"); f.searchBG=searchBG; searchBG:SetPoint("TOPLEFT",14,-14); searchBG:SetSize(520,28)

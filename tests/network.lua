@@ -54,6 +54,7 @@ local function client(newName,guild)
     for _,key in ipairs({"GetNumCrafts","GetCraftInfo","GetCraftDisplaySkillLine","GetNumTradeSkills","GetTradeSkillInfo","GetTradeSkillLine","IsTradeSkillLinked","C_TradeSkillUI"}) do env[key]=false end
     local ns={};c.ns=ns
     for _,name in ipairs({"Locale","Core","Crypto","Access","ChatGuard","Protocol","Model","RosterSync","Transport","Features","Community","Network"}) do loadIn(name,env,ns) end
+    dofile("tests/craft-fixture.lua")(ns)
     assert(ns:Initialize())
     if newName then
         ns.Access:Start()
@@ -197,7 +198,7 @@ do
     check(#F:List("CRAFT")==1,"removed recipe groups are tombstoned instead of left published")
     published=#c.published;assert(A:PublishRecipes("Alchemie"))
     check(#c.published==published,"publication remains idempotent after recipe replacement")
-    local limited=client();limited.ns.Features.MAX_PER_KIND=2
+    local limited=client();limited.ns.Features.MAX_CRAFT=2
     limited.ns.Network.recipes.Grenze={string.rep("a",200),string.rep("b",200),string.rep("c",200)}
     local ok,message=limited.ns.Network:PublishRecipes("Grenze")
     check(not ok and message==limited.ns.L["Profession storage is full. Your previous list is intact."] and #limited.ns.Features:List("CRAFT")==0,"reject oversized lists before publishing fragments")
@@ -205,6 +206,92 @@ do
     for i=1,14 do A.recipes.Test[i]=string.rep("x",180)..i end
     assert(A:PublishRecipes("Test"));published=#c.published;assert(A:PublishRecipes("Test"))
     check(published==#c.published,"numeric order of same-second fragments remains stable beyond nine records")
+end
+
+do
+    local c=client();local e,A=c.env,c.ns.Network
+    local function link(id,color)
+        return "|cff"..color.."|Hitem:"..id.."::::::::|h[Output]|h|r"
+    end
+    e.GetTradeSkillLine=function() return "Alchemy" end
+    e.GetNumTradeSkills=function() return 7 end
+    e.GetTradeSkillInfo=function(i) return "Potion "..i,i==7 and "header" or "optimal" end
+    local reads=0
+    e.GetTradeSkillItemLink=function(i)
+        reads=reads+1
+        if i==6 then error("item data unavailable") end
+        return link(i,({"0070DD","a335ee","1eff00","ff8000","ffffff"})[i])
+    end
+    assert(A:Scan())
+    local known=A.recipeQualities.Alchemy
+    check(known["Potion 1"]==3 and known["Potion 2"]==4 and not known["Potion 3"]
+        and not known["Potion 4"] and not known["Potion 5"],"only rare and epic item output colors qualify")
+    check(reads==6 and #A.recipes.Alchemy==6 and not known["Potion 6"],"headers and unavailable item data never break a scan")
+    e.GetItemInfo=function(id) return "Output",nil,id==2 and 2 or 4 end
+    assert(A:Scan())
+    check(A.recipeQualities.Alchemy["Potion 1"]==4 and not A.recipeQualities.Alchemy["Potion 2"],
+        "WoW item quality overrides link colors and a rescan clears previous highlights")
+    e.GetNumCrafts=function() return 3 end
+    e.GetCraftDisplaySkillLine=function() return "Enchanting" end
+    e.GetCraftInfo=function(i) return "Enchant "..i,"","optimal" end
+    e.GetCraftItemLink=function(i)
+        return ({"|cffa335ee|Henchant:123|h[Enchant]|h|r","|cff0070dd|Hspell:123|h[Spell]|h|r","item:123"})[i]
+    end
+    assert(A:Scan(true))
+    known=A.recipeQualities.Enchanting
+    check(not known["Enchant 1"] and not known["Enchant 2"] and known["Enchant 3"]==4,
+        "enchant and spell links stay unclassified even when colored like a rare item")
+end
+
+do
+    local c=client();local e,A=c.env,c.ns.Network
+    local calls,cache={},{}
+    e.C_TradeSkillUI={
+        GetBaseProfessionInfo=function() return {professionName="Tailoring"} end,
+        GetAllRecipeIDs=function() return {1,2,3,4,5,6,7} end,
+        GetRecipeInfo=function(id) return {name="Robe "..id,learned=id~=5,quality=4,relativeDifficulty=3} end,
+        GetRecipeItemLink=function(id)
+            calls[id]=true
+            if id==1 then return "|Hitem:101|h[Output]|h" end
+            if id==6 then return "|cffa335ee|Henchant:106|h[Enchant]|h|r" end
+        end,
+        GetRecipeOutputItemData=function(id)
+            if id==2 then return {itemID=102} end
+            if id==7 then return {hyperlink="item:107"} end
+        end,
+        GetRecipeSchematic=function(id) if id==3 then return {outputItemID=103} end end,
+    }
+    e.C_Item={GetItemQualityByID=function(id) if id==101 then return 3 end end,
+        GetItemInfo=function(id) return "Item",nil,cache[id] end}
+    cache[102],cache[103]=4,2
+    assert(A:Scan())
+    local q=A.recipeQualities.Tailoring
+    check(q["Robe 1"]==3 and q["Robe 2"]==4 and not q["Robe 3"] and not q["Robe 4"]
+        and not calls[5] and not q["Robe 6"] and not q["Robe 7"],
+        "modern item links and output IDs use the learned output only, never recipe metadata")
+    check(#A:RecipeRows("",{mode="special"})==2,"an unresolved item stays out of the special directory")
+    local delayed=assert(c.delayed)
+    cache[107]=4
+    delayed()
+    check(A.recipeQualities.Tailoring["Robe 7"]==4 and not q["Robe 7"] and #c.published==0,
+        "late item data refreshes local highlights without publication")
+    check(#A:RecipeRows("",{mode="special"})==3,"the same search includes late quality data after cache hydration")
+    cache[107]=nil
+    assert(A:Scan())
+    delayed=assert(c.delayed)
+    e.C_TradeSkillUI.GetAllRecipeIDs=function() return {1} end
+    assert(A:Scan())
+    cache[107]=4;delayed()
+    check(not A.recipeQualities.Tailoring["Robe 7"],"a delayed cache result cannot overwrite a newer scan")
+    e.C_TradeSkillUI.GetAllRecipeIDs=function() return {7} end
+    cache[107]=nil
+    assert(A:Scan())
+    delayed=assert(c.delayed)
+    A:OnPluginChanged("craft",false)
+    cache[107]=4;delayed()
+    check(not A.recipeQualities.Tailoring["Robe 7"],"disabling the profession plugin invalidates delayed callbacks")
+    A:Reset()
+    check(not next(A.recipeQualities) and not next(A.recipes),"network reset clears quality and recipe data together")
 end
 
 do

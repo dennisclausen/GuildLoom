@@ -1,5 +1,11 @@
 # GuildLoom requirements
 
+## Version 1.18.0
+
+- **GL-TOOLS, GL-UI, GL-SUITE** – Search across connected guilds using multiple literal words. Show one row per crafter, matching professions, counts and a path to whisper the character. Separate free-text offers from profession scans.
+- **GL-PLUGINS** – Ship the directory in the optional Crafting plugin. Highlight only rare and epic crafted outputs reported by WoW. Preserve older unmarked lists without guessing their quality.
+- **GL-PRIVACY, GL-AUTO** – Require explicit publication and withdrawal. Respect peer status, home guild, publication audience and live sharing rules during search, clicks and replay. Bound storage and reuse unchanged batches during sync.
+
 ## Version 1.17.0
 
 - **GL-ACCESS, GL-AUTO, GL-PRIVACY** – Allow opt-in assistance by members in the same listed guild. Check the applicant, issuer, block list and policy through redemption. Never grant general invitation or management powers. Keep existing access, pins, opt-outs and cross-version data intact.

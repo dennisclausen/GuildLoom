@@ -46,7 +46,7 @@ console.log(`Version ${version}: Core, TOC, package, changelog and keybinding lo
 // WoW's Group metadata must match the parent's case-sensitive directory name.
 // Verify the load boundary, including every companion used by the login tests.
 const children = {
-  BiS: ['bis','BiS'], Crafting: ['craft','Plugin'],
+  BiS: ['bis','BiS'], Crafting: ['craft','Directory','Plugin'],
   Games: ['games','Chess','ChessMatch','ChessStandings','ChessUI','ChessStandingsUI','Plugin'],
   Loot: ['loot','LootCouncil'], Management: ['management','Plugin'],
   Polls: ['polls','Plugin'], PvP: ['pvp','Plugin'],

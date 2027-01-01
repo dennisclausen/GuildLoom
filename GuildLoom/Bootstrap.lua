@@ -187,6 +187,8 @@ local pluginCommands={craft="craft",pvp="pvp",games="games",chess="games",schach
 SLASH_GUILDLOOM1 = "/guildloom"
 SlashCmdList.GUILDLOOM = function(text)
     local command = ns.Trim(text):lower()
+    local craftQuery=ns.Trim(text):match("^%S+%s+(.+)$")
+    if craftQuery and command:match("^craft%s") then command="craft" else craftQuery=nil end
     local suggest=command=="suggest" or command=="vorschlag" or command=="idee"
     if suggest or command=="errors" or command=="lua" or command=="reports" or command=="bugs" or command=="bug" or command=="fehler" then
         if not ns.Reports or not ns.ReportUI then
@@ -215,6 +217,7 @@ SlashCmdList.GUILDLOOM = function(text)
     if command == "" or command == "show" then ns.UI:Toggle()
     elseif (command == "emoji" or command == "emojis") and ns.Emoji then ns.Emoji:Toggle()
     elseif command == "settings" or command == "config" then ns.UI:OpenSettings()
+    elseif craftQuery and ns.NetworkUI then ns.NetworkUI:Open("craft",craftQuery)
     elseif ns.NetworkUI and (command=="options" or command=="privacy"
         or command=="craft" or command=="stats" or command=="pvp" or command=="diagnose") then
         ns.NetworkUI:Toggle(command=="options" and "privacy" or command)

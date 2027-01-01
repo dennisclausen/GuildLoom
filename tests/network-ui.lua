@@ -12,7 +12,9 @@ local opened=0
 ns.AccessUI={Open=function() opened=opened+1 end}
 ns.Features={Reconfigure=function() end, Self=function() return "Player-ForeverPvE","stories" end,
     List=function() return {{owner="Team-ForeverPvE",guild="stories",fields={"Schmied","Dolch"}}} end}
+ns.Features.CraftSources=ns.Features.List
 load("Network")
+dofile("tests/craft-fixture.lua")(ns)
 load("NetworkUI")
 local v,a=ns.NetworkUI,ns.Network
 for _,style in ipairs({"modern","classic"}) do

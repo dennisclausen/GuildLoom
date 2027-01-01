@@ -8,9 +8,10 @@
 ## Notes: Scan professions, search recipes and share crafting offers.
 ## Notes-deDE: Berufe einlesen, Rezepte suchen und Handwerksangebote teilen.
 ## Author: Dennis Clausen
-## Version: 1.17.0
+## Version: 1.18.0
 ## Dependencies: GuildLoom
 ## X-Target-Build: 71619
 ## X-GuildLoom-Plugin: craft
 
+Directory.lua
 Plugin.lua

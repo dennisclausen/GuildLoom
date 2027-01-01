@@ -3,7 +3,7 @@
 local versions={...}
 if #versions==0 then
     versions={"0.4.0","0.5.0","0.6.0","0.7.0","0.8.0","1.0.0","1.0.1","1.1.0",
-        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0","1.6.1","1.7.0","1.8.0","1.9.0","1.15.0","1.16.0"}
+        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0","1.6.1","1.7.0","1.8.0","1.9.0","1.15.0","1.16.0","1.17.0"}
 end
 
 -- Use the actual 1.6.1 formatter and service transport. Older players must
@@ -53,6 +53,12 @@ for _,v in ipairs(versions) do
         w:Advance(2)
         assert(host.ns.Access:Invite("guest","QA Guest",1,true,true))
         local note=assert(old.ns.Features:PostNotice("Test data"))
+        if v=="1.17.0" then
+            -- The historical fixture extracts only the core. Register the
+            -- bundled provider before creating a list with its original API.
+            old.ns.Plugins:Install(old.ns.Plugins.byID.craft)
+            assert(old.ns.Features:OfferCraft("Alchemy",old.ns.RECIPE_PREFIX.."Prior potion / Older elixir"))
+        end
         old.ns.Model:SetFavorite("QA Favorite",true)
         local cfg=old.ns.Copy(old.ns.db);cfg.style="classic";cfg.sharing.stories={send={zone=false},receive={}}
         assert(old.ns:ApplyConfig(cfg))
@@ -69,6 +75,7 @@ for _,v in ipairs(versions) do
         end
         local id,key,channel=old.ns.Access.account.id,old.ns.Access.key,old.ns.db.channel
         local originalDiscovery=old.ns.Access.account.discovery
+        local memberDiscovery=old.ns.Access.account.memberDiscovery==true
         local profile=old:logout()
         w:Advance(2)
         local alt=login("QA Alt",nil,profile,nil,true,"deDE")
@@ -89,7 +96,11 @@ for _,v in ipairs(versions) do
         local a=main.ns.Access
         assert(a.account.id==id and a.key==key and main.ns.db.channel==channel)
         assert(a.account.discovery==originalDiscovery and not a.account.revokeOnLeave
-            and not a.account.memberDiscovery,"upgrades keep the original discovery and officer permissions")
+            and (a.account.memberDiscovery==true)==memberDiscovery,"upgrades keep the original discovery and officer permissions")
+        if v=="1.17.0" then
+            assert(#main.ns.Network:RecipeRows("prior alchemy")==1 and #main.ns.Network:RecipeRows("older")==1)
+            assert(#main.ns.Network:RecipeRows("",{mode="special"})==0)
+        end
         if oldHost and v=="1.16.0" then
             assert(a.account.discovery and main.ns.GuildPolicy:Set(a.account.guilds,true,false,true))
             w:Advance(20)

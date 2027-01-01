@@ -5,7 +5,7 @@ GuildLoom connects up to 32 guilds in the same region, game mode and faction thr
 
 [Set up automatic updates](#install-or-update) · [Latest release](https://github.com/dennisclausen/GuildLoom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.17.0** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md) is pending.
+**Version 1.18.0** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
@@ -64,7 +64,7 @@ If you close the guide or select **Set up later**, it stops opening automaticall
 
 ### Join an existing network
 
-Log in on the character you want as your membership main. **Already a member?** Keep your current setup. Updating to 1.17.0 requires no new invitation.
+Log in on the character you want as your membership main. **Already a member?** Keep your current setup. Updating to 1.18.0 requires no new invitation.
 
 - **Guild discovery** lets you join without typing a key. With **All members can help** enabled, one online network member in your own WoW guild is enough. Check the network name, owner and offering character in the guide, then select **Join network**. Use the arrows to compare offers. If nothing appears, try **Access → Join → Join via guild**.
 - **[Automatic access](#automatic-guild-access)** works when guild leadership has placed a marker in **Guild Information**. The designated issuer can sign you in automatically. If that character is unavailable, you may see an offer for the same network that you can accept yourself.
@@ -190,7 +190,7 @@ Use `/guildloom` alone to toggle the roster. Add one of these subcommands after 
 | `rooms`, `map`, `events` | Open chat rooms, the zone list or the event planner |
 | `leaderboard` or `rangliste` | Open the network chess leaderboard |
 | `games`, `chess` or `schach` | Open Games for local tic-tac-toe and chess, or jump straight to the chess board |
-| `craft` | Scan known recipes, search the preview and choose what to publish |
+| `craft [words]` | Search recipes and crafters, filter rare and epic outputs, or manage your lists |
 | `pvp` | Share a location or call for help, read coordinates and set waypoints |
 | `stats` | Compare online counts, average levels, AFK/DND and activity by zone |
 | `status`, `connect`, `refresh` | Print connection status, reconnect or request fresh data |
@@ -336,7 +336,7 @@ Open `/guildloom plugins` to search or enable **Loot**, **That's My BiS**, **Pol
 - **Events** → **Calendar** opens a month view with two 24-hour clocks in **UTC**. Pick the pull date and time. The invite defaults to 15 minutes earlier, even on the previous day. Use a preset or adjust the invite separately, up to 24 hours ahead of the pull. Scroll the minutes for single-minute steps. Select **Use schedule**, then **Instance**, **OG** (Orgrimmar) or **UC** (Undercity), or type your own meeting point. Confirm with **Create event**. The organizer invites confirmed players manually. Times do not send invitations or create Blizzard calendar reminders.
 - Select your event and **Save changes** to keep its sign-ups. Use **New event** for a blank form. GuildLoom sorts scheduled events by pull time. Existing single-time and free-text entries remain readable. Each character has one current RSVP, role and note.
 - **Polls** support two to eight options and a time limit. Results reflect votes received. Votes are visible to other participants.
-- **Recipes** reads the open profession window. Some clients expose only visible recipes. Expand categories and clear filters before scanning. Check the preview and select **Share list → Confirm** to replace your published list for the profession. You can also post offers manually.
+- **Crafting** opens the shared directory. Try `/guildloom craft mana` or see [Find a crafter](#find-a-crafter).
 - **Map** groups players by zone and opens a native map only for an unambiguous match. **PvP & map** shares individual pins and calls for help for two minutes. Click a report to replace your current waypoint. Coordinates remain readable on clients without waypoint support. There is no continuous tracking or layer detection.
 - **Applications and ledger** stay local. An application is a personal record. It is never sent to another guild. The ledger supports manual entries and CSV export without accessing a bank balance or moving gold.
 
@@ -360,6 +360,20 @@ Players on 1.8.0 or later share their own cumulative totals directly while onlin
 Use **Network options** to select a guild and set send and receive permissions for each category. Click **Save** to apply your choices. The main sharing switch controls addon data independently of native chat. Another guild member can still report the guild roster.
 
 Personal notes, favorites, manual main links, applications, decisions and ledger entries stay local. Authorized contacts can see automatic alt links. The roster, zones, offices, notices, events, group listings, polls, published offers, chess totals and tic-tac-toe results are shared by default. Requests, roles, votes and sign-up notes may also be visible. Publishing scanned recipes or a map pin requires confirmation. Disabling zone sharing also disables coordinates. The officer room uses only your own guild's officer chat.
+
+## Find a crafter
+
+Open **Network hub → Crafting** or type `/guildloom craft`. The directory combines your private scans with recipes and offers shared by connected members of permitted guilds. It cannot inspect someone else's profession window. Players without shared entries and contacts whose verification has expired are absent.
+
+- **Recipes** matches every search word in any order across a single recipe or offer, profession, guild, character, display name and main. For example, `/guildloom craft mana north` finds a mana recipe from a member of North Watch. Click another player's recipe to whisper that character. Names use the language of the contributing client.
+- **Crafters** lists one row per character. Click **Sort** to cycle between name, profession, matching recipe count and guild. Click a crafter for their matching entries. Use **Reset** to clear all filters.
+- **Rare & epic** starts with epic items in purple followed by rare items in blue. Filter either quality separately. Only the crafted item's WoW quality counts. Difficulty, recipe scroll color, offers and unknown items never qualify.
+
+![Offline preview of rare and epic results in Obsidian with sample crafters](.previews/05-crafting.png)
+
+To share, open your own profession, clear filters and expand categories. Select **Scan**, then **Share list**. Review the complete preview and recipients before clicking **Confirm**. This replaces only your selected profession. Repeat for each profession. Previously shared lists remain searchable. **Scan and share again after updating** to supply item qualities. Earlier clients can display short quality markers such as `[Q3]` in recipe names.
+
+Select your profession at the bottom and choose **Withdraw → Confirm** to remove a shared list, even after unlearning the profession. Private scans and manual offers stay intact. Other clients can retain copies until synchronization is possible. Use **Manage offers** for free-text listings.
 
 ## Security and key rotation
 

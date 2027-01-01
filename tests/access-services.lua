@@ -54,6 +54,7 @@ local function worldNew()
             ns.Transport.peers[name]=nil
         end
         for _,module in ipairs({"Features","Community","Network","Services"}) do loadIn(module,e,ns) end
+        dofile("tests/craft-fixture.lua")(ns)
         assert(ns.Features:Start());ns.Services:Start()
         function c:Record(id,text,owner,guild)
             return {kind="NOTICE",id=id,owner=owner or self.full,guild=guild or self.home,
@@ -233,6 +234,98 @@ do
     for i=1,30 do b.ns.Services:PageProgress(a.full,"WHISPER","page",a:Record("N"..i)) end
     local n=0;for _ in pairs(job.received) do n=n+1 end
     check(n==10,"page receipts stay bounded at a single page")
+end
+
+-- A stored profession is a snapshot of both recipes and authorized guilds.
+-- New sharing permissions alone must never re-publish a private scan.
+do
+    local w=worldNew()
+    local author=w:Add("Smith","stories","stories")
+    local guildmate=w:Add("Buyer","stories","stories")
+    local partner=w:Add("Customer","ZDF Fernsehgarten","ZDF Fernsehgarten")
+    w:Link(author,guildmate);w:Link(author,partner)
+    local ns=author.ns
+    local timers,draws={},0
+    author.env.C_Timer.After=function(_,callback) timers[#timers+1]=callback end
+    ns.UI={Refresh=function() draws=draws+1 end}
+    ns.db.shareRoster=false
+    ns.Network.recipes.Smithing={string.rep("A",160),string.rep("B",160)}
+    assert(ns.Network:PublishRecipes("Smithing"))
+    local before=ns.Features:List("CRAFT")
+    check(#before==2 and #timers==1 and draws==0,"a multi-batch profession schedules just one redraw")
+    timers[1]()
+    check(draws==1 and not ns.refreshPending,"one catch-up redraw covers every saved batch")
+    ns.db.shareRoster=true
+    ns.db.sharing["zdf fernsehgarten"]={send={craft=false},receive={}}
+    ns.Services:Reconfigure()
+    w:Advance(15)
+    check(#guildmate.ns.Features:List("CRAFT")==0 and #partner.ns.Features:List("CRAFT")==0,
+        "unmuting and replay do not expose previously private recipes")
+    assert(ns.Network:PublishRecipes("Smithing"))
+    w:Advance(15)
+    check(#guildmate.ns.Features:List("CRAFT")==2 and #partner.ns.Features:List("CRAFT")==0,
+        "explicit sharing of the same recipes reaches only the selected guild")
+    guildmate.home=partner.home
+    assert(guildmate.ns.Features:Reconfigure())
+    check(not guildmate.ns.Features:Find(before[1].id) and #guildmate.ns.Features:List("CRAFT")==0,
+        "cached recipes disappear after moving to an excluded home guild")
+    local legacy=guildmate.ns.Copy(guildmate.ns.Features.store[before[1].id])
+    legacy.audience=nil
+    check(guildmate.ns.Features:Visible(legacy),"older author records with no audience remain readable")
+    guildmate.home=author.home
+    check(#guildmate.ns.Features:List("CRAFT")==2,"returning to an authorized home restores visibility")
+    ns.db.sharing["zdf fernsehgarten"].send.craft=true
+    ns.Services:Reconfigure()
+    w:Advance(15)
+    check(#partner.ns.Features:List("CRAFT")==0,"adding a guild alone never expands an existing audience")
+    assert(ns.Network:PublishRecipes("Smithing"))
+    w:Advance(15)
+    check(#partner.ns.Features:List("CRAFT")==2,"explicit re-share authorizes the new guild")
+    assert(ns.Network:PublishRecipes("Smithing"))
+    for _,r in ipairs(before) do
+        local current=ns.Features:Find(r.id)
+        check(current.revision==r.revision+2 and partner.ns.Features:Find(r.id).revision==current.revision,
+            "only actual changes to the audience revise identical recipes")
+    end
+    check(not next(ns.Services.tasks),"an unchanged share does not enqueue redundant sends")
+end
+
+-- Withdrawing a shared list while muted must not strand older copies or
+-- disclose even a deletion to guilds outside the original audience.
+do
+    local w=worldNew()
+    local author=w:Add("Brewer","stories","stories")
+    local guildmate=w:Add("Neighbor","stories","stories")
+    local partner=w:Add("Reader","ZDF Fernsehgarten","ZDF Fernsehgarten")
+    w:Link(author,guildmate);w:Link(author,partner)
+    local ns=author.ns
+    ns.db.sharing.stories={send={craft=false},receive={}}
+    ns.Network.recipes.Alchemy={"Old potion"}
+    assert(ns.Network:PublishRecipes("Alchemy"))
+    w:Advance(15)
+    local original=assert(partner.ns.Features:List("CRAFT")[1])
+    check(not guildmate.ns.Features.store[original.id],"only the original recipient received the recipe")
+    ns.db.sharing.stories=nil
+    ns.db.sharing["zdf fernsehgarten"]={send={craft=false},receive={}}
+    assert(ns.Network:WithdrawRecipes("Alchemy"))
+    w:Advance(15)
+    local removed=ns.Features.store[original.id]
+    check(removed.deleted and removed.audience==original.audience,"withdrawal preserves the original audience")
+    check(not partner.ns.Features.store[original.id].deleted and not guildmate.ns.Features.store[original.id],
+        "current send settings and original audience both gate deletions")
+    partner.ns.db.sharing.stories={send={},receive={craft=false}}
+    ns.db.sharing["zdf fernsehgarten"]=nil
+    ns.Services:Reconfigure()
+    w:Advance(15)
+    check(not partner.ns.Features.store[original.id].deleted,"receiver preference also blocks replay of a deletion")
+    partner.ns.db.sharing.stories=nil
+    ns.Network.recipes.Alchemy={"New potion"}
+    assert(ns.Network:PublishRecipes("Alchemy"))
+    w:Advance(200)
+    local visible=partner.ns.Network:RecipeRows("")
+    check(partner.ns.Features.store[original.id].deleted and #visible==1 and visible[1].text=="New potion",
+        "after both sides resume, catch-up removes the withdrawn recipe and leaves the new one")
+    check(not guildmate.ns.Features.store[original.id],"a new audience never learns about old deletions")
 end
 
 -- Exercise access-aware UI entry points and stale callbacks in both themes.

@@ -1,3 +1,11 @@
+# 1.18.0 test results
+
+- Both Lua 5.1 suites passed 6,234 counted checks per locale from source and again from the extracted Forever ZIP. All 76 files across the core and eight plugins matched the workspace. Static checks covered 110 Lua files, 1,274 English and German localization pairs, TOCs, bindings and emoji.
+- The [directory fixture](../tests/craft-directory.lua) used three authenticated characters in two guilds. It verified multiword matches, umlauts, profile changes, deduplication, quality filters, scoped replacement and withdrawal, plus a separate 1,010-batch ordering check. [Navigation](../tests/plugin-navigation.lua) covered search, whisper, preview and withdrawal without an active scan. [Delivery](../tests/access-services.lua) covered guild changes, muting, replay and original recipients.
+- 46 standard and 16 additional upgrade scenarios passed, including 1.17.0 as owner and officer with saved recipes. Four mixed 1.17.0/1.18.0 extracted ZIP cases covered both languages, old and new recipe delivery, existing identity, alt and main. The 13-client, 1,000-character simulation reached a complete roster in 127 simulated seconds.
+- An offline rendering check reported no layout warnings in 48 views across four themes and both languages. A synthetic Lua 5.1 directory with 40,000 recipe rows took about 12 ms for a broad follow-up search on the local machine after indexing. First indexing and sort changes cost more. Neither figure nor preview measures live client performance.
+- [Live verification on Forever build 71619](IN-GAME-TESTS.md#crafting-on-1180) is pending, including profession API coverage and item quality delivery.
+
 # 1.17.0 test results
 
 - The English and German suites each passed 5,855 counted checks on Lua 5.1, from source and again from the extracted Forever ZIP. All 75 files in the core and eight plugins matched the workspace. Static checks covered the TOCs, 107 Lua files, 1,252 English and German localization pairs, bindings and emoji.

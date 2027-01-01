@@ -52,8 +52,11 @@ local function confirmed(distribution, sender)
         or not ns:IsMemberGuild(p.guild) or not same(identity.home,p.guild) then return end
     return p
 end
--- Capture the origin's ceiling on publication. Replay cannot expand it.
-local function audience(category)
+-- Capture the origin's ceiling on publication. Only an explicit publication
+-- may replace that ceiling. Replay continues to use the saved audience.
+function S:PublicationAudience(kind)
+    local category=ns:RecordCategory(kind)
+    if not category then return nil end
     local allowed={}
     if ns.Access:Can(category) then
         for _,guild in ipairs(ns.db.guilds) do
@@ -247,7 +250,12 @@ function S:Publish(record)
     if not enabled(record.kind) then return nil,"permission" end
     local category=ns:RecordCategory(record.kind)
     if not category then return true end -- local-only
-    record.audience=audience(category)
+    -- Withdrawals must still reach the original recipients on a later
+    -- replay if sending is muted today. Keep their previous ceiling,
+    -- including an empty one. Delivery still checks current permissions.
+    if record.kind~="CRAFT" or not record.deleted or record.audience==nil then
+        record.audience=self:PublicationAudience(record.kind)
+    end
     local saved=ns.Features and ns.Features.store and ns.Features.store[record.id]
     if saved and saved.owner==record.owner and saved.revision==record.revision then saved.audience=record.audience end
     if not ns.Access:Can(category) then return nil,"permission" end

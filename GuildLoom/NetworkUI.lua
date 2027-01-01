@@ -5,7 +5,7 @@ local unpack = unpack or table.unpack
 local V = { active="privacy", offset=0, controls={} }
 ns.NetworkUI=V
 local tabs={{"privacy",L["Sharing"]},{"diagnose",L["Chat & status"]},{"profile",L["Access"]},
-    {"craft",L["Recipes"]},{"pvp",L["PvP & map"]},{"stats",L["Activity"]}}
+    {"craft",L["Crafting"]},{"pvp",L["PvP & map"]},{"stats",L["Activity"]}}
 local function visible(id)
     if id~="craft" and id~="pvp" then return true end
     return not ns.Plugins or not ns.Plugins.IsEnabled or ns.Plugins:IsEnabled(id)
@@ -140,31 +140,132 @@ local function makeChat()
     p.state=note(p,"",24,32,710,12); wrap(p.state,38)
     return p
 end
+local sortLabels={recipe=L["Recipe"],crafter=L["Crafter"],profession=L["Profession"],
+    guild=L["Guild"],count=L["Recipe count"],quality=L["Quality"]}
+local sortOrders={recipes={"recipe","profession","crafter","guild"},
+    crafters={"crafter","profession","count","guild"},special={"quality","recipe","profession","crafter","guild"}}
+local function cycle(list,current,all)
+    if not current then return list[1] end
+    for i,name in ipairs(list) do
+        if name==current then
+            if i==#list and all then return nil end
+            return list[i%#list+1]
+        end
+    end
+end
+local function craftChanged(p)
+    if p.resetting then return end
+    V.offset,V.confirm=0,nil
+    for _,row in ipairs(V.rows or {}) do row.hovered=nil end
+    message(true,"")
+    V:Refresh()
+end
+local function craftMode(p,mode,owner)
+    local f=p.filters
+    f.mode,f.owner,f.quality,f.sort,f.preview=mode,owner,nil,nil,nil
+    craftChanged(p)
+end
+local function clearCraft(p,query)
+    p.resetting=true
+    p.filters={mode="recipes"}
+    p.search:SetText(query or "")
+    p.resetting=nil
+end
+local function previewScan(p)
+    clearCraft(p)
+    p.filters.profession=A.lastProfession
+    p.filters.owner=ns.Features:Self()
+    p.filters.preview=A.recipes[A.lastProfession]~=nil
+    craftChanged(p)
+end
+local function audience()
+    return ns.Services and ns.Services.PublicationAudience and ns.Services:PublicationAudience("CRAFT")
+end
+local function pendingShare()
+    local name=A.lastProfession
+    return V.confirm and V.confirm==A.recipes[name] and V.confirmAudience==audience()
+        and V.confirmQuality==(A.recipeQualities and A.recipeQualities[name])
+end
 local function craft()
     local p=panel()
-    p.search=input(p,22,0,255,90)
+    p.filters={mode="recipes"}
+    p.search=input(p,22,0,296,100)
     p.searchIcon=W.icon(p.search,"search",15,"LEFT",10,0,W.theme("modern").muted)
-    p.scan=btn(p,L["Scan"],288,1,105,function() message(A:Scan()); V:Refresh() end,"primary")
-    p.prof=btn(p,L["Profession"],404,1,161,function()
+    p.placeholder=note(p.search,L["Recipe, crafter, profession or guild"],34,7,256,12)
+    p.guild=btn(p,"",326,1,149,function()
+        p.filters.guild=cycle(ns.db.guilds,p.filters.guild,true)
+        craftChanged(p)
+    end)
+    p.profession=btn(p,"",483,1,149,function()
+        p.filters.profession=cycle(p.professions or {},p.filters.profession,true)
+        craftChanged(p)
+    end)
+    p.reset=btn(p,L["Reset"],640,1,95,function() clearCraft(p);craftChanged(p) end)
+    p.recipes=btn(p,L["Recipes"],22,37,110,function() craftMode(p,"recipes") end)
+    p.crafters=btn(p,L["Crafters"],138,37,118,function() craftMode(p,"crafters") end)
+    p.special=btn(p,L["Rare & epic"],262,37,135,function() craftMode(p,"special") end)
+    p.quality=btn(p,"",405,37,139,function()
+        p.filters.quality=cycle({4,3},p.filters.quality,true);craftChanged(p)
+    end)
+    p.owner=btn(p,"",405,37,139,function()
+        if p.filters.preview then clearCraft(p);craftChanged(p) else craftMode(p,"crafters") end
+    end)
+    p.sort=btn(p,"",552,37,183,function()
+        local f=p.filters
+        local order=sortOrders[f.mode]
+        f.sort=cycle(order,f.sort or order[1])
+        craftChanged(p)
+    end)
+    p.empty=note(p,"",52,190,650,14)
+    p.empty:SetJustifyH("CENTER");wrap(p.empty,70)
+    p.scan=btn(p,L["Scan"],22,399,81,function()
+        local ok,msg=A:Scan()
+        if not ok then ok,msg=A:Scan(true) end
+        if ok then previewScan(p) end
+        message(ok,msg);V:Refresh()
+    end)
+    p.prof=btn(p,L["Profession"],110,399,177,function()
         local names={}
         for name in pairs(A.recipes) do names[#names+1]=name end
+        for name in pairs(p.shared) do if not A.recipes[name] then names[#names+1]=name end end
         table.sort(names)
-        for i,name in ipairs(names) do if name==A.lastProfession then A.lastProfession=names[i%#names+1]; break end end
-        V.confirm=nil; V:Refresh()
+        A.lastProfession=cycle(names,A.lastProfession) or names[1]
+        if A.lastProfession then previewScan(p) end
     end)
-    p.send=btn(p,L["Share list"],576,1,155,function()
+    p.send=btn(p,L["Share list"],294,399,131,function()
         local name=A.lastProfession
         if not name or not A.recipes[name] then return message(false,L["Open your profession window first."]) end
-        if V.confirm~=A.recipes[name] then
+        if not pendingShare() then
+            previewScan(p)
             V.confirm=A.recipes[name]
+            V.confirmAudience=audience()
+            V.confirmQuality=A.recipeQualities and A.recipeQualities[name]
+            p.withdraw.label:SetText(L["Withdraw"])
             p.send.label:SetText(L["Confirm"])
             return message(true,string.format(L["%d visible recipes will replace your shared list for %s."],#A.recipes[name],name).." "..ns:SharingLabel("CRAFT"))
         end
         V.confirm=nil
-        message(A:PublishRecipes(name)); V:Refresh()
+        local ok,result=A:PublishRecipes(name)
+        if ok then clearCraft(p);V.offset=0 end
+        message(ok,result); V:Refresh()
     end)
-    p.hint=note(p,"",24,32,710,12); wrap(p.hint,38)
-    p.search:SetScript("OnTextChanged",function() V.offset=0; V:Refresh() end)
+    p.withdraw=btn(p,L["Withdraw"],432,399,127,function()
+        local name=A.lastProfession
+        if not name or not p.shared[name] then return message(false,L["No shared list for this profession."]) end
+        if V.confirm~="withdraw:"..name then
+            V.confirm="withdraw:"..name
+            V:Refresh()
+            return message(true,string.format(L["Withdraw the shared list for %s? Offline copies may remain."],name))
+        end
+        V.confirm=nil
+        local ok,result=A:WithdrawRecipes(name)
+        if ok then clearCraft(p);V.offset=0 end
+        message(ok,result);V:Refresh()
+    end,"danger")
+    p.offers=btn(p,L["Manage offers"],566,399,169,function()
+        if ns.SuiteUI then ns.SuiteUI:Toggle("craft") end
+    end)
+    p.search:SetScript("OnTextChanged",function() craftChanged(p) end)
     return p
 end
 local function pvp()
@@ -260,6 +361,82 @@ local function whisper(owner)
     if f then f(owner)
     else message(false,L["Whispering is unavailable."]) end
 end
+local function prettyOwner(owner)
+    if ns.Model and ns.Model.DisplayName then return ns.Model:DisplayName(owner) end
+    return owner
+end
+local function craftData(self,p)
+    local f=p.filters
+    local rows,professions,shared=A:RecipeRows(p.search:GetText(),f)
+    p.professions=professions or {}
+    p.shared=shared or {}
+    if not A.recipes[A.lastProfession] and not p.shared[A.lastProfession] then
+        A.lastProfession=next(p.shared) or next(A.recipes)
+    end
+    p.search:SetFont(W.theme().font,13,"")
+    p.placeholder:SetShown(p.search:GetText()=="")
+    p.placeholder:SetTextColor(unpack(W.theme().muted))
+    p.prof.label:SetText(ns:SafeText(A.lastProfession or L["No profession"]))
+    local pending=pendingShare()
+    local withdrawing=A.lastProfession and self.confirm=="withdraw:"..A.lastProfession and p.shared[A.lastProfession]
+    if self.confirm and not pending and not withdrawing then self.confirm=nil;message(true,"") end
+    p.withdraw.label:SetText(withdrawing and L["Confirm"] or L["Withdraw"])
+    if p.withdraw.SetEnabled then p.withdraw:SetEnabled(p.shared[A.lastProfession]==true) end
+    W.skin(p.withdraw,"danger")
+    p.send.label:SetText(pending and L["Confirm"] or L["Share list"])
+    p.guild.label:SetText(ns:SafeText(f.guild or L["All guilds"]))
+    p.profession.label:SetText(ns:SafeText(f.profession or L["All professions"]))
+    p.sort.label:SetText(string.format(L["Sort · %s"],sortLabels[f.sort or sortOrders[f.mode][1]]))
+    p.quality:SetShown(f.mode=="special")
+    p.quality.label:SetText(f.quality==4 and L["Epic"] or f.quality==3 and L["Rare"] or L["Both qualities"])
+    p.owner:SetShown(f.owner~=nil)
+    if f.owner then p.owner.label:SetText(ns:SafeText("× "..prettyOwner(f.owner))) end
+    for mode in pairs(sortOrders) do W.skin(p[mode],mode==f.mode and "primary" or "button") end
+    W.skin(p.guild,"tab",f.guild~=nil);W.skin(p.profession,"tab",f.profession~=nil)
+    W.skin(p.send,"primary")
+    p.empty:SetShown(#rows==0)
+    p.empty:SetTextColor(unpack(W.theme().muted))
+    p.empty:SetText(f.mode=="special" and L["No rare or epic items found. Scan a profession and share it again to add item quality."]
+        or L["No matches. Reset the filters or open a profession to scan your recipes."])
+    if self.status:GetText()=="" or self.status:GetText()==p.lastHint then
+        p.lastHint=f.mode=="crafters" and L["Select a crafter to see matching recipes and offers. Only connected players with shared data are listed alongside your scans."]
+            or f.mode=="special" and L["Only rare and epic crafted items reported by WoW. Click a provider to whisper."]
+            or L["Search by recipe, profession or player. Open a profession to scan visible recipes locally. Click a crafter to whisper."]
+        self.status:SetText(p.lastHint)
+        self.status:SetTextColor(unpack(W.theme().muted))
+    end
+    local headers=f.mode=="crafters" and {L["Crafter"],L["Profession"],L["Guild"],L["Recipes / offers"]}
+        or {L["Recipe / offer"],L["Profession"],L["Crafter"],L["Guild"]}
+    return headers,rows
+end
+-- Build UI objects only for the current page. Re-check the current view
+-- before opening a whisper, even if a roster update was deferred on hover.
+local function craftItem(p,r)
+    local owner=prettyOwner(r.owner)
+    local function selectRow()
+        if V.active~="craft" or not visible("craft") then return end
+        local current=A:RecipeRows(p.search:GetText(),p.filters)
+        for _,item in ipairs(current) do
+            if item.owner==r.owner and item.guild==r.guild and item.profession==r.profession and item.text==r.text then
+                if r.count then craftMode(p,"recipes",r.owner)
+                elseif not r.own then whisper(r.owner) end
+                return
+            end
+        end
+        craftChanged(p)
+        message(false,L["Your permissions or the data source have changed."])
+    end
+    if r.count then
+        local counts=string.format("%d  /  %d",r.count,r.offers)
+        return {owner,r.profession,r.guild,counts,action=selectRow,
+            tip=r.owner.." · "..r.guild.." · "..r.profession.." · "..string.format(L["%d recipes, %d offers, %d rare or epic"],r.count,r.offers,r.special)}
+    end
+    local state=r.quality==4 and L["Epic"] or r.quality==3 and L["Rare"] or r.offer and L["Offer / request"] or L["Recipe"]
+    local who=r.isLocal and L["Private"] or owner
+    local tip=r.text.." · "..state.." · "..r.profession.." · "..r.owner.." · "..(r.guild or "")
+    return {r.text,r.profession,who,r.guild or "",quality=r.quality,action=not r.own and selectRow or nil,
+        tip=tip..(r.isLocal and " · "..L["Private"] or not r.own and " · "..L["Whisper"] or "")}
+end
 function V:Data(p)
     local rows={}
     if self.active=="diagnose" then
@@ -277,17 +454,7 @@ function V:Data(p)
         end
         return {L["Guild"],L["Connection"],L["Last valid roster"],L["Reported by"]},rows
     elseif self.active=="craft" then
-        p.search:SetFont(W.theme().font,13,"")
-        p.prof.label:SetText(ns:SafeText(A.lastProfession or L["No profession"]))
-        local pending=self.confirm and self.confirm==A.recipes[A.lastProfession]
-        p.send.label:SetText(pending and L["Confirm"] or L["Share list"])
-        p.hint:SetText(ns:SafeText(L["Search by recipe, profession or player. Open a profession to scan visible recipes locally. Click a crafter to whisper."].." "..ns:SharingLabel("CRAFT")))
-        for _,r in ipairs(A:RecipeRows(p.search:GetText())) do
-            local owner=r.owner
-            rows[#rows+1]={r.text,r.profession,owner,r.isLocal and L["Private"] or L["Whisper"],
-                action=not r.isLocal and function() whisper(owner) end or nil}
-        end
-        return {L["Recipe / offer"],L["Profession"],L["Crafter"],L["Action"]},rows
+        return craftData(self,p)
     elseif self.active=="pvp" then
         p.help.label:SetText(self.confirm=="help" and L["Confirm call"] or L["Call for PvP help"])
         p.point.label:SetText(self.confirm=="point" and L["Confirm location"] or L["Share location"])
@@ -337,6 +504,8 @@ function V:Layout()
         privacy.receiveLabel:SetTextColor(unpack(modern and theme.accent or theme.text))
         for i,row in ipairs(privacy.rows) do W.stripe(row,i,false,ns.db.style) end
         local craft=self.panels.craft
+        craft.placeholder:ClearAllPoints()
+        craft.placeholder:SetPoint("TOPLEFT",modern and 34 or 7,-7)
         if craft.searchIcon then craft.searchIcon:SetShown(modern);craft.searchIcon:SetVertexColor(unpack(theme.muted)) end
         if craft.search.SetTextInsets then craft.search:SetTextInsets(modern and 34 or 7,7,0,0) end
         for _,panel in pairs(self.panels) do
@@ -344,7 +513,23 @@ function V:Layout()
         end
         for _,row in ipairs(self.rows) do W.skin(row,"quiet") end
     end
-    if changed or self.previousTab~=self.active then
+    local directory=self.active=="craft" and self.panels.craft.filters.mode=="crafters"
+    if changed or self.previousTab~=self.active or self.directoryLayout~=directory then
+        self.directoryLayout=directory
+        local isCraft=self.active=="craft"
+        self.status:ClearAllPoints()
+        self.status:SetPoint("TOPLEFT",24,isCraft and -530 or -505)
+        self.status:SetHeight(isCraft and 32 or 46)
+        local x=isCraft and {26,265,411,582} or {26,232,388,578}
+        local widths=isCraft and {230,137,162,143} or {195,148,180,156}
+        if directory then x,widths={26,201,446,598},{166,236,143,130} end
+        for i,col in ipairs(self.columns) do
+            col:ClearAllPoints(); col:SetPoint("TOPLEFT",x[i],-80); col:SetWidth(widths[i])
+            for _,row in ipairs(self.rows) do
+                local cell=row.cells[i]
+                cell:ClearAllPoints();cell:SetPoint("TOPLEFT",x[i]-20,-7);cell:SetWidth(widths[i])
+            end
+        end
         local slot=0
         for _,tab in ipairs(tabs) do
             local id=tab[1]
@@ -369,6 +554,7 @@ end
 
 function V:OnPluginChanged(id)
     if id~="craft" and id~="pvp" then return end
+    if id=="craft" and self.panels then clearCraft(self.panels.craft) end
     self.previousTab=nil
     self:Refresh()
 end
@@ -379,9 +565,10 @@ function V:Refresh(timer)
         for _,row in ipairs(self.rows) do row.hovered=false;row.item=nil end
         message(true,"")
     end
-    if timer and self.active~="diagnose" and self.active~="pvp" and self.active~="stats" then return end
+    if timer and self.active~="diagnose" and self.active~="pvp" and self.active~="stats" and self.active~="craft" then return end
     if self.configKey~=ns.db.network.."\031"..table.concat(ns.db.guilds,"\031") then
         self:LoadRules(); self.confirm=nil; self.offset=0
+        clearCraft(self.panels.craft)
         for _,row in ipairs(self.rows) do row.hovered=nil end
         message(true,"")
     end
@@ -404,7 +591,15 @@ function V:Refresh(timer)
             " "..L["Applications, decisions, ledger and notes stay local. Map pins require zone sharing. Confirm before sharing your location."])
         return
     end
-    for _,row in ipairs(self.rows) do if row.hovered then self.deferred=true;return end end
+    for _,row in ipairs(self.rows) do
+        if row.hovered then
+            if self.active~="craft" or (ns.CraftDirectory and ns.CraftDirectory:CanDefer()) then
+                self.deferred=true;return
+            end
+            row.hovered=nil
+            if GameTooltip then GameTooltip:Hide() end
+        end
+    end
     self.deferred=nil
     local headers,items=self:Data(p)
     for i,f in ipairs(self.columns) do f:SetText(headers[i]); f:SetTextColor(unpack(W.theme().accent)) end
@@ -412,10 +607,17 @@ function V:Refresh(timer)
     self.offset=math.min(self.offset,self.maxOffset)
     for i,row in ipairs(self.rows) do
         row.item=items[i+self.offset]
+        if self.active=="craft" and row.item then row.item=craftItem(p,row.item) end
         row:SetShown(row.item~=nil)
         if row.item then
             W.stripe(row,i,false,ns.db.style)
             for j,f in ipairs(row.cells) do f:SetText(ns:SafeText(row.item[j])) end
+            if self.directoryLayout and row.cells[2].GetUnboundedStringWidth and row.cells[2]:GetUnboundedStringWidth()>236 then
+                local list=items[i+self.offset].professions
+                if list and #list>1 then row.cells[2]:SetText(ns:SafeText(list[1].."  +"..(#list-1))) end
+            end
+            local q=row.item.quality
+            row.cells[1]:SetTextColor(unpack(q==4 and {.77,.48,1} or q==3 and {.32,.72,1} or W.theme().text))
             row.cells[4]:SetTextColor(unpack(ns.db.style=="modern" and row.item.action and W.theme().accent or W.theme().text))
         end
     end
@@ -427,12 +629,15 @@ function V:Refresh(timer)
     W.skin(self.next,"button")
     self.range:SetText(#items==0 and L["No entries"] or string.format(L["%d–%d of %d"],self.offset+1,math.min(#items,self.offset+PAGE),#items))
 end
-function V:Open(id)
+function V:Open(id,query)
     if id=="profile" or not ns.Access:Active() then
         ns.AccessUI:Open()
         return
     end
     if not self.window then self:Create() end
+    if query or (self.configKey and self.configKey~=ns.db.network.."\031"..table.concat(ns.db.guilds,"\031")) then
+        clearCraft(self.panels.craft,query)
+    end
     if not self.window:IsShown() then self:LoadRules() end
     self.active=self.panels[id] and visible(id) and id or "privacy"
     self.offset,self.confirm=0,nil

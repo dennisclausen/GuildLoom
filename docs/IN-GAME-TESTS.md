@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Crafting on 1.18.0
+
+- [ ] Use two accounts in one guild and a third in a partner guild. Scan a personal profession with all groups expanded. Verify the preview against the client and confirm nothing arrives remotely until **Share list → Confirm**. Test linked windows, uncached items and recipes with no crafted item.
+- [ ] Mix an older client with 1.18.0. Search existing lists, update the crafter and rescan. Compare **Rare & epic** with actual crafted items and test the blue and purple filters independently. Include a green item made with a rare recipe scroll.
+- [ ] Search by recipe, guild, profession and nickname across both guilds. Combine terms, sort Crafters by count, open a provider and click a recipe to whisper. Check long tooltips, navigation and paging in Classic, Horizon, Obsidian and Ember on English and German clients.
+- [ ] Change receiving rules, wait for a peer to expire while hovering and switch to an alt with a different home guild. Verify access on each change. Withdraw one profession after a reload and verify that the other list and manual offers remain.
+
 ## Guild assistance and arrivals on 1.17.0
 
 - [ ] Update a 1.16.0 network. Check that the chat, keys, settings and roles survive. Member assistance starts off. Enable both discovery and member assistance on the owner and connect one regular member per guild with sharing enabled. Log off all officers and the owner.
