@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.17.0 – 2027-01-01
 
 - **GL-AUTO, GL-ACCESS, GL-PRIVACY** – An online member of your listed guild can help you join while officers are away. Choose the offer to join. Existing networks keep their permissions until the owner enables **Guild discovery** and **All members can help** under **Access → Guilds**. Manual invitation keys still require an officer or the owner.
 - **GL-WELCOME** – Fresh installs start with your own guild and a neutral setup. Existing networks, credentials, chat labels and profiles stay in place.
