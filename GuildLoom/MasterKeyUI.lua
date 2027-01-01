@@ -3,15 +3,16 @@ local L=ns.L
 local M={}
 ns.MasterKeyUI=M
 
--- Only a deliberate, local fallback. Movement counts measure interaction,
+-- Local fallback only. Movement counts measure interaction,
 -- never entropy. SHA-256 cannot make predictable input unpredictable.
 local TARGET=256
 -- Keep input and the unfinished digest out of the frame's public fields.
--- Only finalize it when the user explicitly accepts the replacement.
-local session,finish
+-- Only finalize it on explicit creation or acceptance of a replacement.
+local session,finish,inline
 local function allowed(panel)
     local v=ns.AccessUI
-    if not panel or not panel.master.SetPassword or not v.window or not v.window:IsShown() or not panel:IsShown() then return false end
+    if not panel or not v.window or not v.window:IsShown() or not panel:IsShown() then return false end
+    if not panel.master.SetPassword and not (panel==v.panels.create and not panel.manual) then return false end
     if panel==v.panels.create then return v.page=="create" and not ns.Access:Active() and not ns.Access.pending end
     return panel==v.panels.rotate and v.page=="rotate" and ns.Access:Active() and ns.Access:Role()=="admin"
 end
@@ -21,31 +22,41 @@ local function stop(d)
     session=nil
 end
 
+local function progress(d,n)
+    local pct=math.floor(100*n/TARGET)
+    if d.percent==pct then return end
+    d.percent=pct
+    d.fill:SetWidth(math.max(1,d.track:GetWidth()*n/TARGET))
+    d.counter:SetText(string.format(L["Movement collected · %d%%"],pct))
+end
+
+local function retry(d)
+    progress(d,0)
+    d.hint:SetText(L["Select Create network to try again, or use your own key."])
+end
+
 local function discard(d)
     stop(d)
-    finish,d.target=nil,nil
+    finish,d.target,d.submit=nil,nil,nil
     d.apply:SetEnabled(false)
 end
 
 function M:Cancel()
+    if inline then
+        stop(inline)
+        retry(inline)
+        inline,finish=nil,nil
+    end
     local d=self.dialog
     if not d then return end
     discard(d)
     d:Hide()
 end
 
-local function progress(d,n)
-    local pct=math.floor(100*n/TARGET)
-    if d.percent==pct then return end
-    d.percent=pct
-    d.fill:SetWidth(math.max(1,694*n/TARGET))
-    d.counter:SetText(string.format(L["Movement collected · %d%%"],pct))
-end
-
 local function unavailable(d)
     stop(d)
     d.hint:SetText(L["Mouse input is unavailable. Use KeyGenerator.html or a password manager."])
-    d.start:SetEnabled(false)
+    if d.start then d.start:SetEnabled(false) end
 end
 
 local function number(n)
@@ -95,19 +106,43 @@ local function sample(d,dt)
     if s.count<TARGET then return end
     finish=s.digest
     stop(d)
-    d.hint:SetText(L["Key ready. Use it to replace the current input, or cancel to discard it."])
-    d.apply:SetEnabled(true)
+    d.hint:SetText((d==inline or d.submit) and L["Private key ready. You can now create the network."]
+        or L["Key ready. Use it to replace the current input, or cancel to discard it."])
+    if d.apply then d.apply:SetEnabled(true) end
 end
 
-local function start(d)
+local function start(d,carry)
     if not allowed(d.target) or session or finish then return end
     if type(GetCursorPosition)~="function" or type(GetTimePreciseSec)~="function" then unavailable(d);return end
-    local digest=ns.Crypto.SHA256()
-    digest("GuildLoom/master/input/v1/"..tostring(GetServerTime()).."/")
-    session={digest=digest,count=0,elapsed=0,wait=0,seen={},turnX=0,turnY=0,dx=0,dy=0}
-    d.start:SetEnabled(false)
+    if carry then
+        session=carry
+        session.elapsed,session.wait,session.prompted=0,0,nil
+        progress(d,session.count)
+    else
+        local digest=ns.Crypto.SHA256()
+        digest("GuildLoom/master/input/v1/"..tostring(GetServerTime()).."/")
+        session={digest=digest,count=0,elapsed=0,wait=0,seen={},turnX=0,turnY=0,dx=0,dy=0}
+    end
+    if d.start then d.start:SetEnabled(false) end
     d.hint:SetText(L["Move your mouse here in irregular loops. Vary direction and speed."])
     d:SetScript("OnUpdate",sample)
+end
+
+local function resetBar(d)
+    local palette=ns.UI.Widgets.theme(ns.AccessUI.style)
+    local accent=palette.accent
+    d.track:SetColorTexture(palette.border[1],palette.border[2],palette.border[3],1)
+    d.fill:SetColorTexture(accent[1],accent[2],accent[3],1)
+    d.percent=nil
+    progress(d,0)
+end
+
+function M:Prepare(panel)
+    if panel~=ns.AccessUI.panels.create or not allowed(panel) or panel.manual then return end
+    self:Cancel()
+    inline=panel.auto
+    resetBar(inline)
+    start(inline)
 end
 
 local function build(v,surface,label,button)
@@ -120,7 +155,7 @@ local function build(v,surface,label,button)
     body:SetPoint("CENTER");body:SetSize(800,556)
     label(body,L["Generate a private master key"],28,26,744,21)
     label(body,L["For stronger security, use KeyGenerator.html or a password manager. WoW has no documented secure random generator. Mouse movement can be predictable."],28,69,744,14,60)
-    label(body,L["Start only when ready. GuildLoom uses movement and timing inside the box for this key only. Nothing is sent or saved. Avoid streaming or recording this step."],28,133,744,13,56,"muted")
+    d.note=label(body,"",28,133,744,13,56,"muted")
     d.pad=surface("Frame",nil,body,"input")
     d.pad:SetSize(744,230);d.pad:SetPoint("TOPLEFT",28,-211)
     d.hint=label(d.pad,"",25,60,694,15,54)
@@ -135,8 +170,9 @@ local function build(v,surface,label,button)
     d.start=button(body,L["Start mouse input"],216,482,260,function() start(d) end,"primary")
     d.apply=button(body,L["Use this key"],494,482,278,function()
         if not finish or not allowed(d.target) then M:Cancel();return end
-        local panel,key=d.target,finish()
+        local panel,key,submit=d.target,finish(),d.submit
         M:Cancel()
+        if submit then submit(key);return end
         panel.master:SetText(key)
         v:Message(true,L["Key inserted. Save it privately before continuing. Only share invitations."])
     end,"primary")
@@ -144,24 +180,41 @@ local function build(v,surface,label,button)
     return d
 end
 
-function M:Open(panel,surface,label,button)
+function M:Open(panel,surface,label,button,submit)
     if not allowed(panel) then return end
     ns.UI:DismissPopups()
     local v=ns.AccessUI
+    -- Keep the same digest and distinct-point checks when moving from the
+    -- creation form to the larger pad. Automatic keys bypass edit boxes.
+    local carry
+    if submit then
+        if panel~=v.panels.create or panel.manual then return end
+        if inline~=panel.auto or not (session or finish) then self:Prepare(panel) end
+        if finish then
+            local key=finish()
+            self:Cancel()
+            submit(key)
+            return
+        end
+        carry=session
+        if not carry then return end
+    elseif not panel.master.SetPassword then
+        return
+    end
     self:Cancel()
     for _,edit in ipairs(v.inputs) do edit:ClearFocus() end
     if not self.dialog then self.dialog=build(v,surface,label,button) end
     local d=self.dialog
-    d.target=panel
+    d.target,d.submit=panel,submit
+    d.start:SetShown(not submit)
     d.start:SetEnabled(true)
+    d.apply.label:SetText(submit and L["Create network"] or L["Use this key"])
     d.apply:SetEnabled(false)
+    d.note:SetText(submit and L["Move your mouse inside the box to finish creating the private key. Movement and timing stay local. Avoid streaming or recording this step."]
+        or L["Start only when ready. GuildLoom uses movement and timing inside the box for this key only. Nothing is sent or saved. Avoid streaming or recording this step."])
     d.hint:SetText(L["Press Start mouse input to begin."])
-    local palette=ns.UI.Widgets.theme(v.style)
-    local accent=palette.accent
-    d.track:SetColorTexture(palette.border[1],palette.border[2],palette.border[3],1)
-    d.fill:SetColorTexture(accent[1],accent[2],accent[3],1)
-    d.percent=nil
-    progress(d,0)
+    resetBar(d)
     ns.UI.Widgets.showDialog(d,v.window)
     v:Refresh(true)
+    if submit then start(d,carry) end
 end

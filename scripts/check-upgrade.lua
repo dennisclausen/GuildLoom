@@ -3,7 +3,7 @@
 local versions={...}
 if #versions==0 then
     versions={"0.4.0","0.5.0","0.6.0","0.7.0","0.8.0","1.0.0","1.0.1","1.1.0",
-        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0","1.6.1","1.7.0","1.8.0","1.9.0"}
+        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0","1.6.1","1.7.0","1.8.0","1.9.0","1.15.0"}
 end
 
 -- Use the actual 1.6.1 formatter and service transport. Older players must
@@ -67,6 +67,7 @@ for _,v in ipairs(versions) do
             assert(old.ns.BiS:Apply(draft))
             assert(old.ns.Plugins:SetEnabled("bis",false))
         end
+        local id,key,channel=old.ns.Access.account.id,old.ns.Access.key,old.ns.db.channel
         local profile=old:logout()
         w:Advance(2)
         local alt=login("QA Alt",nil,profile,nil,true,"deDE")
@@ -84,6 +85,15 @@ for _,v in ipairs(versions) do
         end
         local main=login(old.name,old.guild,alt:logout(),nil,true,"enUS")
         assert(main.ns.Access:Active() and main.ns.Access:Role()==(oldHost and "admin" or "officer"))
+        local a=main.ns.Access
+        assert(a.account.id==id and a.key==key and main.ns.db.channel==channel)
+        assert(not a.account.discovery and not a.account.revokeOnLeave,"upgrades preserve access defaults")
+        if oldHost and v=="1.15.0" then
+            assert(main.ns.GuildPolicy:Set(a.account.guilds,true,false))
+            w:Advance(20)
+            assert(partner.ns.Access.account.discovery and partner.ns.Access:Role()=="officer")
+            assert(a.key==key and a.account.id==id and main.ns.db.channel==channel)
+        end
         assert(main.ns.Features:Find(note.id) and main.ns.Model:IsFavorite("QA Favorite"))
         main.e.SlashCmdList.GUILDLOOMCHAT("Test :heart:")
         assert(main.editor=="/7 Test :heart:")

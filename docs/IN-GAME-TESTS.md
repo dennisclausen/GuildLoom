@@ -4,6 +4,14 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Network setup on 1.16.0
+
+- [ ] Update 1.15.0 with SavedVariables intact. Check the owner, an officer, a guest and a guildless alt. Confirm the network, profile, roles, HUD, chat tab and local sharing exceptions survive. Test an outstanding GL4 invitation. Discovery and departure suspension should both remain off unless enabled.
+- [ ] In a separate test environment, create a network with a new name. Check that the only suggested guild is the player's own. Try local mouse generation and a manually supplied key. Test cancellation, resuming after reload and both languages in each theme.
+- [ ] Invite one partner guild main, connect to the owner, then promote them. On another account in that guild without a marker, check the private join offer, issuer, network name, privacy choices, Later and retry. Repeat with two networks and with one of two officers logging out. Inspect guild chat for stray messages. Test a valid existing marker separately.
+- [ ] Verify owner-only guild changes with an offline member returning. Check retained roles, private display names and opt-outs. Confirm guild chat and regular invitations still work with an older client. With data sharing off, verify that policy changes wait for a direct connection.
+- [ ] Enable the departure rule on the test network. Zone and switch alts without losing access. Leave all listed guilds on the membership main, wait over 30 seconds, then rejoin on the same main. Confirm automatic recovery, persistence across reloads and no need for a new key.
+
 ## Themes and roster on 1.15.0
 
 - [ ] Upgrade 1.14.2 on Forever build 71619 with both existing layouts. Check that Modern opens as Horizon and Classic is unchanged. Preview all choices in the welcome guide, cancel and confirm the saved appearance is intact.

@@ -1,4 +1,4 @@
-# Invite-only guild networks since 0.4.0
+# Guild network access and privacy
 
 ## Plugin availability
 
@@ -32,11 +32,13 @@ Withdraw **before** disabling a route. Recipients need to connect with the publi
 
 New players can use the [welcome guide](../README.md#first-login) or open `/guildloom access` to create or join a guild network, issue invitations or manage members. GuildLoom uses English by default. German clients (`deDE`) automatically show the German interface. Both `/guildloom zugang` and `/guildloom access` open the same window.
 
-Before admission GuildLoom can read the local WoW guild roster and guild information. Network chat, discovery of network peers and exchange of network rosters require active credentials. To redeem a personal invitation, the locked client can send a confirmation request directly to the issuer. Closing the guide while waiting invalidates the local request. This cannot undo a redemption already recorded by the issuer. GuildLoom leaves any old public channels as each affected character logs in.
+**Existing access takes priority.** Updating to 1.16.0 preserves GL4 memberships, invitations, channel credentials and character links. Each new network gets its own credentials. Knowing its name and guild list cannot grant access. Before admission, GuildLoom can read the local WoW guild roster and guild information, look for offers in that guild and exchange an invitation with an issuer. Network chat and network roster exchange require active credentials.
 
-[Automatic guild access](../README.md#automatic-guild-access) is opt-in per guild. Treat the ability to edit guild information as authority to select an issuer. A public marker pins a network ID and character. It contains no key. The applicant checks the issuer against the online guild roster. The designated administrator or network officer checks the applicant against their own guild roster before sending a short-lived personal invitation by addon whisper and again before approving the claim. Editing the marker or switching guilds during redemption can cancel it. A saved membership takes precedence. Closing an active request cancels it locally. A voluntary network departure opts out across logins. Use **Join via guild** to try again.
+**Guild discovery** requires 1.16.0 or later. An unjoined client can send a guild addon query containing only a temporary request identifier. An eligible network owner or officer online in the same guild can reply by addon whisper with the network ID, name, owner, guild count and shared guild. Verify the offer with your guild before choosing **Join network**. Any member could create a separate network with the same name. Even a single offer needs your approval. If an issuer becomes unavailable, GuildLoom can retry with another issuer for the same selected network.
 
-The marker authorizes **new sign-ins**. Removing it or leaving the WoW guild does not revoke a membership. Review existing access when someone leaves. Rotate credentials if necessary. Only paste the public marker in guild information. A reusable member key can be copied and must stay private.
+**[Automatic guild access](../README.md#automatic-guild-access)** is opt-in per guild. Guild leadership can pin one issuer and network ID by placing a public marker in WoW's **Guild Information**. It contains no credentials. Anyone with permission to edit that text can change the designated issuer. A valid marker authorizes automatic sign-in instead of asking the member to choose. A broken or duplicate marker prevents discovery until corrected. Removing the marker ends automatic sign-in and lets discovery resume. Existing members keep their credentials.
+
+Both routes check that the applicant and issuer appear online in each other's guild roster. The issuer sends a short-lived personal invitation by addon whisper and rechecks eligibility before confirming the claim. Switching guilds or changing the marker can cancel redemption. Closing the window cancels a pending local request. This cannot undo a redemption already recorded by the issuer. Voluntarily leaving a network opts out of guild sign-in across logins. Use **Join via guild** to try again.
 
 WoW saves `GuildLoomAccess` for the local account. The character that first redeems a member key or personal invitation becomes the main. Guildless alts on the same account in the same game environment then log in automatically. On a different computer without those SavedVariables, set up access again.
 
@@ -45,6 +47,16 @@ The main chosen in [My profile](../README.md#my-profile) is a display preference
 GuildLoom also stores the local display preferences in the network's account settings. The chess leaderboard caches the latest totals each confirmed member sent directly, including their membership main, sending character and guild. Score sharing uses the game results category. Disabling sharing stops future transfers. A score already received can remain visible offline.
 
 On Forever, [realm names can be empty](https://wowforeveraddons.com/articles/realm-name-hotfix-addons-wow-forever). GuildLoom groups access by region, game mode and faction, in line with [AceDB's regional profile handling](https://github.com/WoWUIDev/Ace3/blob/master/AceDB-3.0/AceDB-3.0.lua#L251-L277). Use the [full character name](https://news.blizzard.com/en-us/article/24304161/create-a-name-of-your-own-in-wow-forever) including the space for invitations and contacts. Older named realms still use realm and faction. GuildLoom leaves profiles in their original environment and never imports access from another environment automatically.
+
+## Guild settings
+
+The network owner can change **Access → Guilds** without rotating credentials. Keep the owner's home and current guilds in the list. Guild discovery is on for new networks and off for existing networks after an upgrade. It works independently of guild markers and manual invitations. [Invite one trusted representative per partner guild](../README.md#add-a-partner-guild) and promote them to a network officer to support discovery there. WoW guild rank alone grants no network role.
+
+The owner sends the current settings directly to verified members when they connect. Offline members and officers can retain an earlier list until they reconnect with the owner. Update everyone to 1.16.0 before editing the guild list or enabling membership checks. Older clients may be unable to read new invitations with those settings. Existing invitations carry the list from when they were issued. Removing a guild cannot recall a distributed key.
+
+**Pause on departure** starts off. When enabled, GuildLoom checks the original membership main after that character has belonged to a listed guild. At least 30 seconds of continuous evidence that the main is guildless or in an unlisted guild pauses local access for the account, including alts. Unknown guild data and checks on alts do not trigger a pause. The owner and guests are exempt. To resume, log in on the membership main after rejoining a listed guild. Changing the display main has no effect.
+
+This pause preserves credentials, so it cannot permanently exclude a member. For a leaked key or a permanent exclusion, [rotate the key](#rotating-the-key).
 
 ## Who can see what
 
@@ -64,9 +76,11 @@ On Forever, [realm names can be empty](https://wowforeveraddons.com/articles/rea
 
 The recommended [KeyGenerator.html](../GuildLoom/KeyGenerator.html) runs locally in a browser. It uses [Web Crypto](https://developer.mozilla.org/en-US/docs/Web/API/Crypto/getRandomValues) to generate 32 random bytes and loads no external resources. A password manager that can generate 64 random hex digits also works. The clipboard may retain copied values after you close the page.
 
-**Generate in WoW** is an opt-in alternative with lower assurance. The [Forever 71619 API](https://wowaddons.gg/forever-api) has no documented cryptographic random generator. [Mouse input](https://wowaddons.gg/forever-api/Input) and [timing](https://wowaddons.gg/forever-api/Os) can be predictable or observed. Follow [OWASP's key generation guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html#key-generation) and choose Web Crypto or a secure password manager whenever possible. Do not stream or record setup.
+**Create network** starts collecting [mouse movement](https://wowaddons.gg/forever-api/Input) and [timing](https://wowaddons.gg/forever-api/Os) inside the visible form. If more movement is needed when you submit, finish in the larger pad and select **Create network**. The [Forever 71619 API](https://wowaddons.gg/forever-api) has no documented cryptographic random generator. Movement can be predictable or observed. For stronger protection, select **Use my own key** to stop collection and paste a key from Web Crypto or a password manager. Avoid streaming or recording setup.
 
-The collector runs only on explicit start, inside the pad. It incrementally hashes samples with SHA-256, tracks 256 distinct positions and requires changes in direction on both axes. These are interaction checks. They do not measure entropy, and a 64-digit output does not establish 256 bits of security. No fallback to a timer or Lua random numbers is used. Missing input APIs stop collection. Cancellation, timeout after 90 seconds, navigation, closing the window and logout discard the pending input. The addon neither transmits nor persists the samples or raw master key. The administrator must choose **Use this key** and submit the separate form. Rotation still requires confirmation.
+The collector incrementally hashes samples with SHA-256, tracks 256 distinct positions and requires changes of direction on both axes. The progress bar measures interaction. It cannot certify key strength. Missing input APIs stop collection. There is no timer-only or Lua random fallback. Cancellation, a 90-second collection timeout, switching modes, navigation, closing the window and logout discard the pending input. GuildLoom never sends or saves the samples or raw master key.
+
+Manual entry and rotation still offer **Generate in WoW**. Select **Start mouse input** to begin in the pad and **Use this key** to fill the masked field. To make a private backup, select **Show key**, copy it, then **Hide**. Submit the form separately. Rotation requires confirmation.
 
 **Keep the administrator's master key private.** It is never included in the addon or release. The WoW profile stores readable credentials. Anyone with access to that profile can copy them. Treat derived values, SavedVariables, backups and invitations as sensitive.
 
@@ -78,12 +92,12 @@ The HMAC and SHA-256 code uses a Lua 5.1 subset of [pure_lua_SHA, version 12](ht
 
 1. As the administrator, open **Access → Rotate key** and enter a new random master key. This creates a new network ID and new chat rooms.
 2. Connected, verified members receive a notification. Old invitations cannot grant access to the new network. Issue fresh invitations to the remaining members and deliver them privately.
-3. Anyone who still sees the previous network must select **Leave** before joining the new one.
+3. Anyone who still sees the previous network must select **Leave** before joining the new one. Replace guild markers with ones for the new network and reauthorize the partner officers who should issue invitations.
 
 Copies of earlier data can remain in the old network, and some participants may still be connected to it.
 
 ## Verification
 
-The offline tests load production modules with simulated game APIs. [tests/access.lua](../tests/access.lua) covers login, initial setup, switching between a main and an alt, expired and used invitations, guest permissions, role management, reconnecting after a missed logout and key rotation. Separate UI, chat and network hub tests cover the related workflows.
+The offline tests load production modules with simulated game APIs. [Access tests](../tests/access.lua) exercise membership, invitations, roles and rotation. [Welcome](../tests/welcome.lua), [discovery](../tests/discovery.lua) and [guild settings](../tests/guild-policy.lua) cover setup, guild offers, owner updates and suspension.
 
 Live testing in Forever is still required. A [player report about rejoining custom channels](https://us.forums.blizzard.com/en/wow/t/wow-forever-custom-chat-channels-with-passwords-cant-be-rejoined-if-everyone-leaves/2403383) concerns a different ruleset. Behavior on EU PvP remains unverified. The [in-game checklist](IN-GAME-TESTS.md) includes a dedicated test for rejoining after everyone logs out.

@@ -99,6 +99,10 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
         GetChannelRosterInfo=function(_,i) return present()[i],i==1 end,
         InChatMessagingLockdown=function() return c.locked end,
         SendAddonMessage=function(prefix,data,distribution,target)
+            if distribution=="GUILD" then
+                assert(prefix=="GLA4" and not target and data:match("^Q|[a-f0-9]+$") and #data==26,"only a discovery nonce may be broadcast")
+                return 0
+            end
             assert(distribution=="WHISPER" and target and #data<=240,"private WHISPER only")
             local m={sender=c.full..(regional and regional.senderSuffix or ""),target=target,data=data,prefix=prefix}
             world.sent[#world.sent+1]=m;world.messages[#world.messages+1]=m
@@ -127,7 +131,7 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
             end
         end
     else
-        for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","GuildJoin","ChatGuard","Emoji","ChatStyle","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Network","PrivateChat","Plugins","Bundled","Loot","LootSync"}) do
+        for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","GuildJoin","GuildPolicy","ChatGuard","Emoji","ChatStyle","Protocol","Model","RosterSync","Transport","Features","Community","Activities","Services","Network","PrivateChat","Plugins","Bundled","Loot","LootSync"}) do
             if fullUI or module~="Emoji" then loadIn(module,e,ns) end
         end
     end
@@ -316,6 +320,9 @@ local v=main.ns.AccessUI
 local wizard=main.ns.Welcome
 check(wizard.step=="intro" and not main.channel and not main.ns.UI.hud,"first login only opens the welcome screen")
 main.click(wizard.create);main.click(wizard.next)
+v.panels.create.name:SetText("Cross Guild Test")
+v.panels.create.guilds:SetText("stories\nZDF Fernsehgarten")
+main.click(v.panels.create.advanced)
 v.panels.create.master:SetText(crypto.SHA256("UI test seed"))
 main.click(v.panels.create.create)
 check(main.ns.Access:Active() and wizard.step=="invite" and main.ns.UI.hud:IsShown(),"wizard activates real transport and HUD")
@@ -413,6 +420,9 @@ do
     owner.e.SlashCmdList.GUILDLOOM("access")
     local v,access=owner.ns.AccessUI,owner.ns.Access
     owner.click(v.nav.create)
+    v.panels.create.name:SetText("Regional Network")
+    v.panels.create.guilds:SetText("stories\nZDF Fernsehgarten")
+    owner.click(v.panels.create.advanced)
     v.panels.create.master:SetText(owner.ns.Crypto.SHA256("offline regional setup"))
     owner.click(v.panels.create.create)
     check(access:Active() and access:Role()=="admin","Forever direct creation with empty realm names failed: "..v.status:GetText())
@@ -479,6 +489,7 @@ do
         "the login timeout names the unavailable input")
     c.click(v.nav.create)
     local p=v.panels.create
+    p.name:SetText("Delayed Network");p.guilds:SetText("stories\nZDF Fernsehgarten");c.click(p.advanced)
     p.master:SetText(key);c.click(p.create)
     check(not a:Active() and p.master:GetText()==key and v.status:GetText():find("Faction"),
         "access stays locked and the user can retry with the same masked key")

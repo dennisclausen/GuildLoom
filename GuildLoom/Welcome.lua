@@ -230,7 +230,7 @@ function W:Build(v,surface,label,button)
         L["Choose this if your guild already has a network. Ask an officer for a private invitation key if you need one."],
         L["Join a network"])
     path("create",440,L["I organize the network"],
-        L["Only one organizer should create the network. Choose the guilds, set a private master key and invite the others."],
+        L["Choose a name and your guilds. GuildLoom prepares a private key while you move your mouse."],
         L["Create network"])
     caption(intro,L["You can come back at any time with /guildloom welcome."],24,397,810,12,nil,"muted")
 
@@ -261,7 +261,7 @@ function W:Build(v,surface,label,button)
 
     local join=self.pages.join
     caption(join,L["Paste with Ctrl+V. Click Join below to verify your invitation."],20,176,559,13,39,"accent")
-    caption(self.pages.create,L["Create the network on your main in one of these guilds. Only give players the invitations you issue in the next step."],20,351,808,13,58,"muted")
+    caption(self.pages.create,L["Create the network on your main. Guild discovery starts on. You can change this under Access → Guilds. Share only invitations with other guilds."],20,351,808,13,58,"muted")
     local invite=self.pages.invite
     self.kinds=v.panels.invite.kinds
     self.issueHint=caption(invite,L["Optional · You can invite more players later under /guildloom access."],20,388,808,13,nil,"accent")
@@ -454,7 +454,7 @@ function W:Refresh(colors)
         create=v.panels.create.create, invite=self.next, finish=self.done})[self.step]
     highlight(primary,colors)
     if self.step=="options" then
-        self.example:SetText(ns:SafeText(ns.db.label))
+        self.example:SetText(L["Your network"])
         self.themes:Refresh(self.style,self.theme)
         if self.style=="modern" then
             local skin=ns.UI.Widgets.skin

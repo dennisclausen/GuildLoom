@@ -31,13 +31,13 @@ jobs:
         run: lua5.1 tests/run-de.lua
       - name: Verify upgrades from released GL4 clients
         run: |
-          for version in 0.4.0 1.0.0 1.6.0 1.6.1 1.7.0 1.8.0 1.9.0
+          for version in 0.4.0 1.0.0 1.6.0 1.6.1 1.7.0 1.8.0 1.9.0 1.15.0
           do
             git fetch --no-tags --depth=1 origin "refs/tags/v$version"
             mkdir -p ".tools/upgrade-$version"
             git archive FETCH_HEAD GuildLoom | tar -x -C ".tools/upgrade-$version"
           done
-          lua5.1 scripts/check-upgrade.lua 0.4.0 1.0.0 1.6.0 1.6.1 1.7.0 1.8.0 1.9.0
+          lua5.1 scripts/check-upgrade.lua 0.4.0 1.0.0 1.6.0 1.6.1 1.7.0 1.8.0 1.9.0 1.15.0
       - name: Simulate large network rosters
         run: lua5.1 scripts/benchmark.lua
       - name: Check authenticated roster and alt sessions

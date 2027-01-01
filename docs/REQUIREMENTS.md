@@ -1,5 +1,11 @@
 # GuildLoom requirements
 
+## Version 1.16.0
+
+- **GL-WELCOME, GL-UI** – Start a new network with a blank name, only the current guild prefilled and local key preparation. Retain the manual key path. Show the network, guild, owner and offering character before a player accepts a discovered network.
+- **GL-AUTO, GL-PRIVACY** – Allow multiple online issuers, restrict discovery to the same listed guild and keep all invitation material in private whispers. Preserve explicit guild information markers and opt-outs. Do not silently enable discovery on upgrades.
+- **GL-ACCESS** – Allow the owner to edit participating guilds without rotating credentials. Preserve existing invitations, original guild references, profiles, roles, alts and sharing exceptions. Offer optional reversible suspension after the membership main has left all listed guilds.
+
 ## Version 1.15.0
 
 - **GL-UI, GL-WELCOME, GL-SUITE** – Offer Horizon, Obsidian, Ember and Classic during setup and in Settings. Preserve existing layouts and memberships. Update shared controls, HUD and windows on Save. Explain incomplete counts when hovering over the HUD.
