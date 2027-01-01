@@ -244,6 +244,7 @@ world:Advance(12)
 local z=alt.ns.Access
 check(z:Active() and z:Role()=="twink" and z:Home()==b.guild and not alt.prompt,"once per account including guildless alt")
 check(z:Peer(a.full) and x:Peer(alt.full),"guildless alt authenticated")
+check(x:AddonStatus(alt.full) and not x:AddonStatus(b.full),"only the logged-in alt is marked, never its main")
 local visible=find(a,alt.full)
 check(visible and visible.level==42 and visible.zone=="Thunder Bluff" and visible.main==b.full and visible.affiliation==string.format(a.ns.L["Alt · %s"],a.ns.Model:DisplayName(b.full)),"alt presence in main roster")
 check(#a.ns.Model:HoverRows(14)==4 and a.ns.Model:Summary().online==4,"alt included in HUD and total")
@@ -269,6 +270,12 @@ check(g:Join(assert(x:Invite("guest",guest.full,1,false,true))),"guest claim")
 world:Advance(12)
 check(g:Active() and g:Role()=="guest" and g:Can("events") and g:Can("groups") and not g:Can("roster") and not g:Can("craft"),"limited guest rights")
 check(g:Peer(a.full) and x:Peer(guest.full) and not x:PeerCan(guest.full,"roster"),"guest-specific proof without member credential")
+check(not g:AddonStatus(a.full) and not x:AddonStatus(guest.full),"chat-only guests cannot see or publish addon status")
+local guestVersion=false
+for _,m in ipairs(world.sent) do
+    if (m.sender==guest.full or m.target==guest.full) and m.data:find("|version|",1,true) then guestVersion=true end
+end
+check(not guestVersion,"no version announcements to or from a chat-only guest")
 check(#guest.ns.Model:Rows()==0 and guest.ns.Model:Summary().online==0 and not find(a,guest.full),"guest has no roster or presence by default")
 check(not g:Block(a.full,true) and not g:Invite("member"),"no guest escalation")
 local guestAccount=guest:logout()
@@ -337,6 +344,8 @@ local approved=login("Allowed Guest",nil)
 assert(approved.ns.Access:Join(assert(main.ns.Access:Invite("guest",approved.full,7,true,false))))
 world:Advance(18)
 check(approved.ns.Access:Can("roster") and not approved.ns.Access:Can("events"),"explicit guest list right independent of events")
+check(select(2,approved.ns.Access:AddonStatus(client.full))==client.ns.VERSION
+    and select(2,client.ns.Access:AddonStatus(approved.full))==approved.ns.VERSION,"roster-enabled guests share client status")
 check(find(approved,client.full) and find(approved,client.full).zone=="","guest list omits detailed zones")
 check(find(client,approved.full) and find(client,approved.full).affiliation==client.ns.L["Guest"],"authorized guest visible in other guild")
 local switch=main.ns.Copy(main.ns.db);switch.network="open"

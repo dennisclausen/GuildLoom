@@ -820,10 +820,22 @@ local function sizeHUD(hud)
     hud:SetSize(hudWidth, math.max(36, labelHeight + 16))
 end
 
+-- The reporting guild and a character's main can both be different clients.
+local function addonStatus(item)
+    if item and ns.Access and ns.Access.AddonStatus then return ns.Access:AddonStatus(item.name) end
+    return false
+end
+
 function UI:PlayerTooltip(owner,item)
     if not item or not GameTooltip then return end
     GameTooltip:SetOwner(owner,"ANCHOR_RIGHT");GameTooltip:SetText(safe(item.name))
     GameTooltip:AddLine(safe(item.guild),1,.82,.36)
+    local active,version=addonStatus(item)
+    if active then
+        local color=theme().accent
+        local line=version and string.format(L["GuildLoom · Version %s"],safe(version)) or L["GuildLoom · Version unknown"]
+        GameTooltip:AddLine(line,color[1],color[2],color[3])
+    end
     if item.nickname then GameTooltip:AddLine(string.format(L["Display name · %s"],safe(item.nickname)),.8,.85,.9,true) end
     if item.displayMain then GameTooltip:AddLine(string.format(L["Chosen main · %s"],safe(item.displayMain)),.8,.85,.9,true) end
     if item.affiliation then GameTooltip:AddLine(string.format(L["Network role · %s"],safe(item.affiliation)),.8,.85,.9,true) end
@@ -978,6 +990,11 @@ local function createMain()
         row.highlight:SetAllPoints()
         row.highlight:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.035 or 0)
         row.name = text(row, 13, "LEFT", 4, 0, 233)
+        row.addonBadge = row:CreateTexture(nil, "ARTWORK")
+        row.addonBadge:SetSize(14, 14)
+        row.addonBadge:SetPoint("LEFT", 221, 0)
+        row.addonBadge:SetTexture(MEDIA.."GuildLoom.tga")
+        row.addonBadge:Hide()
         row.level = text(row, 12, "LEFT", 243, 0, 48)
         row.guild = text(row, 12, "LEFT", 302, 0, 181)
         row.zone = text(row, 12, "LEFT", 492, 0, 203)
@@ -1183,6 +1200,9 @@ function UI:RefreshRows()
         local item = rows[i + self.offset]
         row.item = item
         row:SetShown(item ~= nil)
+        local active = addonStatus(item)
+        row.addonBadge:SetShown(active)
+        row.name:SetWidth(active and 213 or 233)
         if item then
             local suffix = item.status == "AFK" and " [AFK]" or item.status == "DND" and " [DND]" or ""
             row.name:SetText((item.favorite and "* " or "")..rosterName(item)

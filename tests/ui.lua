@@ -151,7 +151,7 @@ local ns={}
 assert(loadfile("GuildLoom/Locale.lua"))("GuildLoom",ns); assert(loadfile("GuildLoom/Core.lua"))("GuildLoom",ns)
 assert(loadfile("GuildLoom/Model.lua"))("GuildLoom",ns)
 assert(ns:Initialize())
-dofile("tests/access-fixture.lua")(ns,{role="admin"})
+local addPeer=dofile("tests/access-fixture.lua")(ns,{role="admin"})
 ns.Transport={Status=function() return "Network ready" end,
     Connect=function() connects=connects+1 end,
     OpenChat=function() chats=chats+1 end,
@@ -270,14 +270,46 @@ check(ui.hud.count:GetText():find("32000",1,true) and ui.hud.count.width>=ui.hud
     and ui.hud.symbol.point[4]+ui.hud.symbol.width<ui.hud.width+ui.hud.count.point[4]-ui.hud.count.width,
     "minimal HUD fits a five-digit count and warning without overlapping the icon")
 ns.Model.Summary=realSummary;ui:Refresh()
+local verified=addPeer("Player01","stories")
+verified.version="1.3.8"
 ui:Toggle()
 check(ui.window:IsShown() and ui.maxOffset==19,"virtual roster bounds")
+do
+    local row,other=ui.window.rows[1],ui.window.rows[2]
+    local badge=row.addonBadge
+    check(badge:IsShown() and badge.texture:find("GuildLoom.tga",1,true)
+        and row.name.point[4]+row.name.width<badge.point[4] and badge.point[4]+badge.width<row.level.point[4],
+        "confirmed character logo has its own space between the name and level")
+    check(not other.addonBadge:IsShown() and other.name.width==233,"ordinary guild roster names retain the full column")
+    local hint={SetOwner=function(self) self.lines={} end,SetText=function() end,
+        AddLine=function(self,line) self.lines[line]=true end,Show=function() end,Hide=function() end}
+    GameTooltip=hint
+    row.scripts.OnEnter(row)
+    local version=string.format(ns.L["GuildLoom · Version %s"],verified.version)
+    local unknown=ns.L["GuildLoom · Version unknown"]
+    check(hint.lines[version],"remote tooltip uses the reported version")
+    row.scripts.OnLeave(row)
+    verified.version=nil
+    ui:RefreshRows()
+    row.scripts.OnEnter(row)
+    check(badge:IsShown() and hint.lines[unknown] and not hint.lines[version],"older clients keep a badge without a guessed version")
+    row.scripts.OnLeave(row)
+    other.scripts.OnEnter(other)
+    check(not hint.lines[unknown] and not hint.lines[version],"unconfirmed characters have no installation claim")
+    other.scripts.OnLeave(other)
+    GameTooltip=nil
+end
 ui.window.scripts.OnMouseWheel(ui.window,-100)
 check(ui.offset==19 and ui.window.rows[12].item.name=="Player31-ForeverPvE","wheel clamps at final row")
+check(not ui.window.rows[1].addonBadge:IsShown() and ui.window.rows[1].name.width==233,"scrolling clears the recycled badge and restores the name width")
 ui.window.search:SetText("Player01")
 check(ui.offset==0 and ui.window.rows[1].item.name=="Player01-ForeverPvE" and not ui.window.rows[2]:IsShown(),"search refreshes virtual rows")
+check(ui.window.rows[1].addonBadge:IsShown(),"search restores the correct character badge")
 ui.window.rows[1].scripts.OnClick(ui.window.rows[1])
 check(whispered=="Player01-ForeverPvE","roster click uses native whisper")
+ns.Access.online[verified.name:lower()]=nil
+ui:RefreshRows()
+check(not ui.window.rows[1].addonBadge:IsShown(),"losing confirmation removes the logo while the guild row remains")
 ui.window.search:SetText("no such player")
 check(ui.window.empty:IsShown() and ui.window.empty:GetText():find(ns.L["No players match. Check your filters and network connection."],1,true),"empty search state")
 ui.window.search:SetText("")
@@ -721,12 +753,15 @@ do
     for _,style in ipairs({"modern","classic"}) do
         client.db.style=style
         roster:Refresh()
+        check(roster.window.rows[1].addonBadge:IsShown(),style.." own character has a badge without peers")
         roster.hud.scripts.OnEnter(roster.hud)
         for _,row in ipairs({roster.window.rows[1],roster.hover.rows[1]}) do
             assert(row:IsShown() and row.item.name=="Mira North")
             row.scripts.OnEnter(row)
             check(tooltip.visible and tooltip.owner==row and tooltip.title==player.full,
                 style.." roster and HUD tooltips preserve the full regional name")
+            check(tooltip.lines[2].text==string.format(client.L["GuildLoom · Version %s"],client.VERSION),
+                style.." roster and HUD tooltips show the local version for the current character")
             local escaped,displayName,main=false,false,false
             for _,line in ipairs(tooltip.lines) do
                 if line.wrap and line.text:find("Tank ||cffff0000ready||r",1,true) then escaped=true end

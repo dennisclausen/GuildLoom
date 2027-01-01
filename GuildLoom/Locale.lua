@@ -805,6 +805,8 @@ if GetLocale and GetLocale() == "deDE" then
         ["Roster sharing includes your display name and chosen main. Your access and permissions stay the same."] = "Du teilst Anzeigenamen und Main mit der Online-Liste. Dein Zugang und deine Rechte bleiben gleich.",
         ["Only you can see your profile while roster sharing is unavailable."] = "Solange du die Online-Liste nicht teilst, siehst nur du dein Profil.",
         ["? = no recent update. The roster is incomplete."] = "? = keine aktuelle Meldung; die Online-Liste ist unvollständig.",
+        ["GuildLoom · Version %s"] = "GuildLoom · Version %s",
+        ["GuildLoom · Version unknown"] = "GuildLoom · Version unbekannt",
         ["%d more · Scroll for more players · Right-click for actions"] = "%d weitere · Mausrad: blättern · Rechtsklick: Aktionen",
         ["%d online"] = "%d online",
         ["%d online · %d of %d guilds up to date"] = "%d online · %d von %d Gilden aktuell",
