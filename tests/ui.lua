@@ -699,7 +699,7 @@ do
     check(previewHas("Garden"),"network name edits refresh automatic labels")
     fields.chatLabel:SetText("Blue")
     fields.label:SetText("Raid")
-    check(previewHas("Blue") and client.db.chatLabel=="","custom label previews without saving")
+    check(previewHas("Blue") and client.db.chatLabel=="","programmatic SetText previews a label without overwriting the saved value")
     local frame=player.e.DEFAULT_CHAT_FRAME
     player.e.EllesmereUI={_ModuleNS={EllesmereUIChat={_chatWins={[frame]={smf={}}}}}}
     player.e._ECHAT_DB={profile={chat={abbreviateChannels=true}}}

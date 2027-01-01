@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **GL-UI, GL-TOOLS, GL-ACCESS** – Save valid edits to the local chat label as you type. Keep each network's label across reloads and alts. Clearing the field restores the automatic label. Invalid input leaves the last valid value in use.
+
 ## 1.10.1 – 2027-01-01
 
 - **GL-UI, GL-TOOLS** – The display-name switch now saves on click for new GuildLoom messages in WoW and EllesmereUI. Closing settings without pressing Save keeps your choice on every character. Other drafts stay untouched.

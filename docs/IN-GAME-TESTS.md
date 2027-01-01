@@ -4,9 +4,15 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Chat label on 1.10.2
+
+- [ ] Enter `GF` in the chat label field and edit the network name. Close without Save. Verify that only the chat label persists. Repeat with Enter and a pasted label, in Classic and Modern.
+- [ ] With short channel names enabled, check the header and the next message in native chat and EllesmereUI. Confirm that the chat channel, current draft and another player's label stay unchanged.
+- [ ] Run `/reload`, log into a guildless alt and switch to another faction's network and back. Check the original label on return. Paste an invalid value, check the warning and reopen to verify the last valid value. Clear the field and verify automatic mode after another login.
+
 ## Chat display names on 1.10.1
 
-- [ ] Open `/guildloom settings`, edit the chat label and enable **Show only display names in chat**. Close with Escape without pressing Save. Reopen and verify that only the switch persisted.
+- [ ] Open `/guildloom settings`, edit the network name and enable **Show only display names in chat**. Close with Escape without pressing Save. Reopen and verify that only the switch persisted.
 - [ ] Receive a new message from an alt with a nickname. Check the nickname, class color, level and whisper link in WoW and EllesmereUI. Check that old lines are unchanged.
 - [ ] Run `/reload`, switch to a guildless alt, disable the switch and close without Save. Verify that new messages show both names on the main again.
 
@@ -50,7 +56,7 @@ The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build
 
 - [ ] Enable **Show only display names in chat**. Use an alt below 60 with a different class from its main. In native and EllesmereUI chat, check the alias color, gray level, clickable whisper target and item links. Check the same nickname on a level 60 character, then clear the nickname and verify the character is visible. Check persistence after a reload and the original format on a second client with the option off.
 - [ ] On Forever 71619, move the roster off-center and enter a search. Click **Network hub → Sharing → Access**. Expect one logo, one heading and one close button in Modern. Return through **Back** and verify the original position, filters and drafts. Repeat in Classic and at a different UI scale.
-- [ ] Open **My profile** from WoW settings and cancel with an unsaved chat label. Verify the draft. Test the guide, HUD, keyboard binding, slash commands, Escape, UI visibility toggle and a relog with and without EllesmereUI.
+- [ ] Open **My profile** from WoW settings and cancel with an unsaved network name. Verify the draft. Test the guide, HUD, keyboard binding, slash commands, Escape, UI visibility toggle and a relog with and without EllesmereUI.
 - [ ] Right-click a hover row and open the note editor. Check the emoji picker, invitation copy window and key generator after moving the parent. Close the parent and verify no orphan controls or private content remain. Revoke access and check that Back cannot restore a protected view.
 
 ## Player profiles on 1.5.0

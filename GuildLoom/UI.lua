@@ -1512,7 +1512,7 @@ local function createSettings()
     fields.chatLabel = input(c, L["Chat label (up to 16 characters)"], 18, -158, 290, 28)
     fields.chatLabel:SetMaxLetters(16)
     local chatHint = text(c, 11, "TOPLEFT", 18, -209, 290)
-    chatHint:SetText(L["Leave blank for an automatic label. Only you see this change."])
+    panel.chatHint=chatHint
     chatHint:SetWordWrap(true)
     chatHint:SetHeight(26)
     fields.contacts = input(c, L["Contacts – one full name per line"], 326, -238, 290, 62, true)
@@ -1538,7 +1538,12 @@ local function createSettings()
     local function previewChat()
         local compact=fields.compactChat:GetChecked()
         local chat=ns.ChatStyle
-        local label=chat and chat:Label("all",fields.chatLabel:GetText(),fields.label:GetText()) or "GuildLoom"
+        local custom=ns:ChatLabel(fields.chatLabel:GetText())
+        local p=theme()
+        chatHint:SetText(custom and L["Saves as you type. Clear for an automatic label."]
+            or L["Invalid label. The last valid label is still in use."])
+        chatHint:SetTextColor(unpack(custom and (p==modern and p.muted or p.text) or {1,.35,.3}))
+        local label=chat and chat:Label("all",custom,fields.label:GetText()) or "GuildLoom"
         local color=chat and chat:Color("all",panel.pendingStyle) or "40ff40"
         local prefix=chat and chat:ShortPreview() and "" or "1. "
         local channel=compact and ("|cff"..color.."["..prefix..safe(label).."]|r ") or (L["Using WoW channel names"].."\n")
@@ -1575,7 +1580,12 @@ local function createSettings()
         self:Restyle()
         previewChat()
     end)
-    fields.chatLabel:SetScript("OnTextChanged",previewChat)
+    fields.chatLabel:SetScript("OnTextChanged",function(self,userInput)
+        -- Loading a panel also fires OnTextChanged. Only user edits may
+        -- change the current network's label, including an explicit clear.
+        if userInput and panel.labelNetwork==ns.db.network then ns.Access:SetChatLabel(self:GetText()) end
+        previewChat()
+    end)
     fields.label:SetScript("OnTextChanged",previewChat)
     fields.officerSound = checkbox(c, L["Play “Achtung!” on officer login"], 18, -524)
     fields.officerPreview = button(c, L["Preview sound"], 144, 326, -521, function()
@@ -1662,7 +1672,7 @@ local function createSettings()
         move(title,"TOPLEFT",c,wide and 54 or 18,-16)
         title:SetText(wide and "GuildLoom  /  "..L["Settings"] or "GuildLoom")
         title:SetFont(p.heading,wide and 19 or 22,"")
-        for _,label in ipairs({intro,hint,chatHint,soundHint,explanation}) do
+        for _,label in ipairs({intro,hint,soundHint,explanation}) do
             label:SetTextColor(unpack(wide and p.muted or p.text))
         end
         previewTitle:SetTextColor(unpack(wide and p.accent or p.text))
@@ -1690,6 +1700,7 @@ local function createSettings()
         fields.chatEmoji:SetChecked(ns.db.chatEmoji)
         fields.compactChat:SetChecked(ns.db.compactChat ~= false)
         fields.displayNameOnly:SetChecked(ns.db.displayNameOnly==true)
+        panel.labelNetwork=ns.db.network
         fields.chatLabel:SetText(ns.db.chatLabel or "")
         fields.officerSound:SetChecked(ns.db.officerSound ~= false)
         fields.hudDock:SetChecked(ns.db.hudAnchor=="minimap")

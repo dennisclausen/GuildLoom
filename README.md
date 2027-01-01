@@ -102,7 +102,7 @@ This offline preview models EllesmereUI Chat 10.2.8 with **Shortened Channel Nam
 
 The integration leaves EllesmereUI settings and saved history alone. Replayed messages from a previous session may still show numbers. With **Short channel names** enabled in GuildLoom, send a fresh message to test. If a later EllesmereUI update changes the display engine, try disabling **Shortened Channel Names** in EllesmereUI Chat to see the numbered name.
 
-Open `/guildloom settings` to preview a personal **Chat label** of up to 16 characters, then click **Save**. Leave it blank for **G‘schichten** on the default network. Other networks use their short name or **Loom** (**Bund** in German). Group and trade labels include a topic. Turn off **Short channel names** to restore WoW's original labels and notices.
+Open `/guildloom settings` and enter your personal **Chat label** of up to 16 characters, for example `GF`. GuildLoom adds the brackets and saves valid edits as you type. Your alts share the label on this network. New messages and the open chat editor use it immediately. Clear the field for **G‘schichten** on the default network. Other networks use their short name or **Loom** (**Bund** in German). Group and trade labels include a topic. Turn off **Short channel names** to restore WoW's original labels and notices.
 
 These settings only change your local display. The technical channel name remains available under **Chat & status**. When GuildLoom sets the channel password as owner, it filters the immediate confirmation for your character. Errors and other players' changes remain visible.
 
@@ -159,7 +159,7 @@ Both players need 1.5.0 or later and permission to exchange roster data to see s
 
 ### Display names in chat
 
-Open `/guildloom settings` and toggle **Show only display names in chat** under the chat label. This switch saves immediately for your account, including alts. The [preview](docs/chat-display-name.png) and new GuildLoom messages on your own client reflect the change. Earlier lines keep their original text. The option starts off. Use **Save** for other form edits.
+Open `/guildloom settings` and toggle **Show only display names in chat** under the chat label. This switch saves immediately for your account, including alts. The [preview](docs/chat-display-name.png) and new GuildLoom messages on your own client reflect the change. Earlier lines keep their original text. The option starts off. The chat label also saves automatically. Use **Save** for the remaining form edits.
 
 | Speaker | Default | Option enabled |
 | --- | --- | --- |

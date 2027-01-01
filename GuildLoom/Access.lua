@@ -256,6 +256,19 @@ function A:SavePreferences(c)
             chatLabel=c.chatLabel}
     end
 end
+-- Keep this local preference with the membership when another network
+-- becomes active. Do not copy all sharing rules on every keystroke.
+function A:SetChatLabel(value)
+    local label=ns:ChatLabel(value)
+    if not label or ns.db.chatLabel==label or not self:Active() then return end
+    ns.db.chatLabel=label
+    if type(self.account.preferences)=="table" then
+        self.account.preferences.chatLabel=label
+    else
+        self:SavePreferences(ns.db)
+    end
+    if ns.ChatStyle then ns.ChatStyle:RefreshEditor() end
+end
 local function config(a)
     local c=ns.Copy(ns.db)
     c.label,c.guilds,c.network,c.channel=a.label,ns.Copy(a.guilds),a.id,a.channel

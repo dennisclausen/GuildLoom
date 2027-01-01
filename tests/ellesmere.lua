@@ -20,7 +20,11 @@ local ns,e=c.ns,c.e
 local level=60
 e.UnitLevel=function() return level end
 assert(ns.Access:Create(ns.db.label,ns.db.guilds,ns.Crypto.SHA256("offline display fixture")))
-ns.db.chatLabel="GF"
+ns.UI:OpenSettings()
+local label=ns.UI.settings.fields.chatLabel
+label:SetText("GF")
+label.scripts.OnTextChanged(label,true)
+ns.UI.settingsFallback:Hide()
 local function setDisplayOnly(enabled)
     ns.UI:OpenSettings()
     local toggle=ns.UI.settings.fields.displayNameOnly
