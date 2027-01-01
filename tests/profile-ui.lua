@@ -54,9 +54,17 @@ for _,locale in ipairs({"enUS","deDE"}) do
         local toggle=panel.fields.displayNameOnly
         check(not toggle:GetChecked() and ns.db.displayNameOnly==false and
             visible(panel.chatPreview:GetText()):find("[Hansi · Mira]: (19)",1,true),"default keeps character names")
+        local label=ns.db.chatLabel
+        panel.fields.chatLabel:SetText("[unfinished]")
         toggle:SetChecked(true);alt.click(toggle)
-        check(not ns.db.displayNameOnly and visible(panel.chatPreview:GetText()):find("[Hansi]: (19)",1,true),
-            "preview changes before saving the local preference")
+        check(ns.db.displayNameOnly and alt.e.GuildLoomDB.displayNameOnly and
+            visible(panel.chatPreview:GetText()):find("[Hansi]: (19)",1,true),
+            "a click updates the chat preference and preview without Save")
+        check(ns.db.chatLabel==label and panel.fields.chatLabel:GetText()=="[unfinished]" and prior==alt.joins,
+            "a live toggle leaves unrelated drafts and the connection alone")
+        ui.settingsFallback:Hide()
+        ui:OpenSettings()
+        check(toggle:GetChecked() and panel.fields.chatLabel:GetText()==label,"close and reopen without Save")
         alt.click(panel.save)
         check(ns.db.displayNameOnly and prior==alt.joins and ns.Access:Profile()=="Hansi","save changes only the display")
         alt.click(panel.profile)
@@ -79,7 +87,10 @@ for _,locale in ipairs({"enUS","deDE"}) do
         ui.hover:Hide();ui:Toggle()
         ui:OpenSettings()
         check(toggle:GetChecked(),"settings restore the saved toggle")
-        toggle:SetChecked(false);alt.click(toggle);alt.click(panel.save);ui.settingsFallback:Hide()
+        toggle:SetChecked(false);alt.click(toggle);ui.settingsFallback:Hide()
+        ui:OpenSettings()
+        check(not toggle:GetChecked() and not alt.e.GuildLoomDB.displayNameOnly,"disabling also persists without Save")
+        ui.settingsFallback:Hide()
         check(not ns.db.displayNameOnly and alt.joins==prior,"reverting the preference does not reconnect")
         ui:OpenProfile();alt.click(f.reset)
         check(f.nickname:GetText()=="" and not f.selected and ns.Access:Profile()=="Hansi","reset is a draft")

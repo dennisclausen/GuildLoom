@@ -269,7 +269,7 @@ if GetLocale and GetLocale() == "deDE" then
         ["Use the calendar or enter a valid UTC date."] = "Nutze den Kalender oder gib ein gültiges UTC-Datum ein.",
         ["Short channel names"] = "Kurze Kanalnamen",
         ["Show only display names in chat"] = "Im Chat nur Anzeigenamen zeigen",
-        ["When available, the display name takes the current character's class color. Their level and whisper link stay the same. Only your view changes."] = "Wenn ein Anzeigename vorhanden ist, erscheint er in der Klassenfarbe des aktiven Charakters. Stufe und Flüsterziel bleiben gleich. Das ändert nur deine Ansicht.",
+        ["Saves immediately for new messages on your screen. Display names use the current character's class color. Their level and whisper link stay the same."] = "Wird sofort gespeichert und gilt für neue Nachrichten in deinem Chat. Anzeigenamen nutzen die Klassenfarbe des aktiven Charakters. Stufe und Flüsterziel bleiben gleich.",
         ["Chat label (up to 16 characters)"] = "Chatkürzel (bis zu 16 Zeichen)",
         ["Chat preview"] = "Chatvorschau",
         ["Leave blank for an automatic label. Only you see this change."] = "Lass das Feld für ein automatisches Kürzel leer. Nur du siehst die Änderung.",

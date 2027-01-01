@@ -4,6 +4,12 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Chat display names on 1.10.1
+
+- [ ] Open `/guildloom settings`, edit the chat label and enable **Show only display names in chat**. Close with Escape without pressing Save. Reopen and verify that only the switch persisted.
+- [ ] Receive a new message from an alt with a nickname. Check the nickname, class color, level and whisper link in WoW and EllesmereUI. Check that old lines are unchanged.
+- [ ] Run `/reload`, switch to a guildless alt, disable the switch and close without Save. Verify that new messages show both names on the main again.
+
 ## Bundled plugins on 1.10.0
 
 - [ ] Extract the release with WoW closed. In AddOns, check the GuildLoom parent, seven children, shared icons and localized labels on build 71619.
