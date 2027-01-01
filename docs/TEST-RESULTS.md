@@ -1,3 +1,11 @@
+# 1.17.0 test results
+
+- The English and German suites each passed 5,855 counted checks on Lua 5.1, from source and again from the extracted Forever ZIP. All 75 files in the core and eight plugins matched the workspace. Static checks covered the TOCs, 107 Lua files, 1,252 English and German localization pairs, bindings and emoji.
+- [Discovery](../tests/discovery.lua), [policy](../tests/guild-policy.lua) and [marker](../tests/guild-join.lua) tests covered ordinary guild members assisting while officers were offline, explicit choices, pinned networks, lapsed permissions and blocks. Review found and fixed delegation without a known block list and missing assistance after automatic marker enrollment.
+- [Login effects](../tests/officer-sync.lua) and [settings](../tests/ui.lua) covered first reports, reporter changes, expiry, grouped logins, separate audio and visual controls and cleanup of the animation update handler. All four theme previews use simulated clients. The gold line distinguishes a missing update from a real zero.
+- 44 standard upgrade scenarios, 16 additional scenarios from 1.10.0 through 1.14.2 and four mixed 1.16.0/1.17.0 extracted ZIP tests passed. Returning via a guildless alt retained the account and profile. The 13-client, 1,000-character simulation reached a complete roster in 127 simulated seconds.
+- [Live verification on Forever build 71619](IN-GAME-TESTS.md#guild-assistance-and-arrivals-on-1170) is pending.
+
 # 1.16.0 test results
 
 - [Discovery](../tests/discovery.lua) and [pinned guilds](../tests/guild-join.lua) covered choosing a network, two issuers, private delivery, retries, stale offers, membership changes and a partner officer. The full UI fixture clicked through to the correct account. The guild broadcast contained only a request nonce.
@@ -207,7 +215,7 @@ To reproduce the upgrade checks from the repository root, use a checkout with th
 
 ```powershell
 New-Item -ItemType Directory -Force .tools | Out-Null
-foreach ($tag in (git tag --list 'v0.[4-8].0' 'v1.[0-9].0' 'v1.[0-3].1')) {
+foreach ($tag in (git tag --list 'v0.[4-8].0' 'v1.[0-9].0' 'v1.[0-3].1' 'v1.6.1' 'v1.15.0' 'v1.16.0')) {
     $folder = ".tools/upgrade-" + $tag.Substring(1)
     git archive --format=zip -o "$folder.zip" $tag GuildLoom
     if ($LASTEXITCODE) { throw 'Missing release tag' }
@@ -216,7 +224,7 @@ foreach ($tag in (git tag --list 'v0.[4-8].0' 'v1.[0-9].0' 'v1.[0-3].1')) {
 lua5.1 scripts/check-upgrade.lua
 ```
 
-To check a subset, pass unpacked version numbers as arguments, for example `lua5.1 scripts/check-upgrade.lua 0.4.0 1.0.0 1.6.0 1.6.1 1.7.0 1.8.0 1.9.0`. GitHub Actions checks those seven releases on every pull request and merge to `main`.
+To check a subset, pass unpacked version numbers as arguments, for example `lua5.1 scripts/check-upgrade.lua 0.4.0 1.0.0 1.6.0 1.6.1 1.7.0 1.8.0 1.9.0 1.15.0 1.16.0`. GitHub Actions checks those nine releases on every pull request and merge to `main`.
 
 # 0.8.0 test results
 

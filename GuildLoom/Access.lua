@@ -374,6 +374,8 @@ local function validLists(a)
     for id,ticket in pairs(a.tickets) do
         if not hex(id,32) or type(ticket)~="table" or not validName(ticket.name)
             or not hex(ticket.key,64) or type(ticket.guest)~="boolean" or not timestamp(ticket.expires)
+            or (ticket.issuer~=nil and not validName(ticket.issuer))
+            or (ticket.discovery~=nil and (ticket.discovery~=true or not ticket.autoUntil))
             or ((ticket.autoUntil~=nil or ticket.autoGuild~=nil) and
                 (not timestamp(ticket.autoUntil) or type(ticket.autoGuild)~="string" or ticket.guest))
             or (ticket.used~=nil and (not timestamp(ticket.used) or not hex(ticket.nonce,24))) then return false end
@@ -388,8 +390,9 @@ end
 -- Original GL4 proofs identify guilds by position. Keep those positions
 -- forever. A zero is a later addition, identified independently of order.
 local function validPolicy(a)
+    if a.assistGuild~=nil and type(a.assistGuild)~="string" then return false end
     if a.policyRevision~=nil and not timestamp(a.policyRevision) then return false end
-    for _,k in ipairs({"revokeOnLeave","discovery","suspended","mustBelong"}) do
+    for _,k in ipairs({"revokeOnLeave","discovery","memberDiscovery","suspended","mustBelong"}) do
         if a[k]~=nil and type(a[k])~="boolean" then return false end
     end
     local slots,last=a.guildSlots,0
@@ -473,6 +476,7 @@ local function create(self,label,guilds,master,beforeCommit)
             a.networkLabel=self.account and self.account.networkLabel or checked.label
             a.policyRevision=1
             a.discovery=not self.account or self.account.discovery==true
+            a.memberDiscovery=not self.account or self.account.memberDiscovery==true
             a.revokeOnLeave=self.account and self.account.revokeOnLeave or false
             a.first,a.second=mac(seed,"first"),mac(seed,"second")
             local key=secret(a.first,a.second)
@@ -497,8 +501,7 @@ end
 local function guestKey(key,name,expires,flags)
     return mac(key,"guest/"..name:lower().."/"..expires.."/"..flags)
 end
-function A:Invite(kind,target,days,roster,events)
-    if not self:Can("invite") then return nil,L["Only the administrator and officers can invite players."] end
+local function issue(self,kind,target,days,roster,events,automatic)
     local a=self.account
     local first,second,expires,flags=a.first,a.second,0,"11"
     if kind=="member" then target=""
@@ -531,9 +534,28 @@ function A:Invite(kind,target,days,roster,events)
     local raw=table.concat(data,"|")
     local digest=C.SHA256(raw):sub(1,32)
     if kind~="member" then
-        a.tickets[digest]={name=target,key=second,guest=kind=="guest",expires=expires}
+        local ticket={name=target,key=second,guest=kind=="guest",expires=expires}
+        if automatic then
+            ticket.autoGuild,ticket.autoUntil=automatic.home,epoch()+70
+            ticket.discovery,ticket.issuer=automatic.discovery,self.name
+        end
+        a.tickets[digest]=ticket
     end
     return "GL4."..C.Encode(raw).."."..digest
+end
+function A:Invite(kind,target,days,roster,events)
+    if not self:Can("invite") then return nil,L["Only the administrator and officers can invite players."] end
+    return issue(self,kind,target,days,roster,events)
+end
+-- No reusable, guest or arbitrary personal keys for helpers. The applicant
+-- must have just selected this particular offer, or used the named pin.
+function A:GuildInvitation(sender,home,token)
+    local g=ns.GuildJoin
+    if not g or not self:Active() or same(self.name,sender) then return end
+    local discovery=token~=nil
+    if discovery and not g:Selected(sender,home,token) then return end
+    if not g:MayIssue(sender,home,discovery) then return end
+    return issue(self,"personal",sender,nil,nil,nil,{home=home,discovery=discovery or nil})
 end
 local function send(packet,target)
     if restricted() or not C_ChatInfo or not C_ChatInfo.SendAddonMessage or #packet>240 then return false end
@@ -647,16 +669,25 @@ function A:Join(code,automatic)
 end
 
 function A:Redeem(sender,f)
-    if #f~=4 or not self:Can("invite") or not hex(f[2],32) or not hex(f[3],24) then return end
+    if #f~=4 or not self:Active() or not hex(f[2],32) or not hex(f[3],24) then return end
     local a=self.account
     local t=a.tickets[f[2]]
     if not t or not same(sender,t.name) or (t.expires>0 and t.expires<=epoch()) or a.blocked[sender:lower()] then return end
-    if t.autoUntil and (t.autoUntil<epoch() or not ns.GuildJoin or not ns.GuildJoin:MayIssue(sender,t.autoGuild,t.discovery)) then return end
+    if t.autoUntil then
+        if t.autoUntil<epoch() or (t.issuer and t.issuer~=self.name) or not ns.GuildJoin
+            or not ns.GuildJoin:MayIssue(sender,t.autoGuild,t.discovery) then return end
+    elseif not self:Can("invite") then return end
     if t.used and (t.nonce~=f[3] or epoch()-t.used>60) then return end
     if not equal(f[4],mac(t.key,"claim/"..f[2].."/"..f[3])) then return end
     t.used,t.nonce=t.used or epoch(),f[3]
     local value=t.guest and self.chat or a.second
     local proof=mac(t.key,"accept/"..f[2].."/"..f[3].."/"..value)
+    if t.autoUntil and a.discovery and a.memberDiscovery and not next(a.blocked) then
+        -- Both pinned and selected guild enrollments can pass on help.
+        -- The ticket has no block list. When there are exclusions, require
+        -- a direct owner sync before enabling the next helper.
+        send(table.concat({"M",f[2],f[3]},"|"),sender)
+    end
     send(table.concat({"K",f[2],f[3],value,proof},"|"),sender)
 end
 function A:Accept(sender,f)
@@ -665,6 +696,10 @@ function A:Accept(sender,f)
     if not equal(f[5],mac(t.key,"accept/"..t.id.."/"..t.nonce.."/"..f[4])) then return end
     if not validPending(self,t) then return end
     t.account.second=f[4]
+    if t.assist and t.auto then
+        t.account.discovery,t.account.memberDiscovery=true,true
+        t.account.assistGuild=t.auto.guild
+    end
     local ok,msg=self:Activate(t.account,function()
         if t.auto and ns.Welcome and (ns.Welcome.step=="intro" or ns.Welcome.step=="options") then
             ns.Welcome.step,ns.Welcome.path="join","join"
@@ -994,7 +1029,7 @@ end
 function A:SendRules(target)
     if not self:Can("invite") then return end
     for _,r in pairs(self.account.rules) do
-        if same(self.name,r.author) then
+        if same(self.name,r.author) or (r.kind=="B" and self:Can("manage")) then
             self:Queue(target,{"R",self.account.id,r.kind,r.name,r.value and "1" or "0",r.time})
         end
     end
@@ -1043,6 +1078,13 @@ function A:Receive(message,distribution,sender)
         if f[1]=="W" then ns.GuildJoin:Advert(sender,f);return end
         if f[1]=="U" then ns.GuildJoin:Offer(sender,f);return end
         if f[1]=="D" then ns.GuildJoin:Receive(sender,f);return end
+    end
+    if f[1]=="M" then
+        local t=self.pending
+        if #f==3 and t and t.auto and t.issuer==sender and t.id==f[2] and t.nonce==f[3] then
+            t.assist=true
+        end
+        return
     end
     if f[1]=="K" then self:Accept(sender,f);return end
     if not self:Active() or self.account.blocked[k] then return end

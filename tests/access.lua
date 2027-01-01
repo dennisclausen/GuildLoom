@@ -38,6 +38,13 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
     end
     if locale then e.GetLocale=function() return locale end end
     for _,k in ipairs({"GuildLoomDB","GuildLoomAccess","GuildLoomPersonal","GuildLoomData","GuildLoomRecovery"}) do e[k]=c.account[k] or false end
+    -- Multi-guild scenarios may supply only a UI style for the original
+    -- guild pair. Leave real saved accounts and unrelated guilds untouched.
+    local db=e.GuildLoomDB
+    if (guild=="stories" or guild=="ZDF Fernsehgarten") and (not db
+        or type(db)=="table" and db.style and not db.network and not db.guilds and not db.schema) then
+        e.GuildLoomDB=dofile("tests/network-fixture.lua")(db)
+    end
     e.GetTime=function() return world.time end
     e.GetServerTime=function() return math.floor(world.time+1700000000) end
     e.GetNormalizedRealmName=function() return "TestRealm" end
@@ -136,7 +143,7 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
         end
     end
     if fullUI then
-        for _,module in ipairs({"UI","PluginUI","LootUI","EmojiUI","SuiteUI","EventPicker","NetworkUI","MasterKeyUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
+        for _,module in ipairs({"UI","HUDArrival","PluginUI","LootUI","EmojiUI","SuiteUI","EventPicker","NetworkUI","MasterKeyUI","AccessUI","Welcome"}) do loadIn(module,e,ns) end
     else
         ns.UI={Create=function() end,Toggle=function() c.main=true end,Refresh=function() end}
         ns.AccessUI={Open=function() c.prompt=true end,Refresh=function() end}
@@ -207,6 +214,10 @@ if ...=="benchmark" then return world,setup,login end
 
 local outsider=login("Unbekannt",nil)
 local other=login("Other","Andere")
+check(outsider.ns.db.guilds[1]==outsider.ns.L["Guild"] and outsider.ns.db.label==outsider.ns.L["Guild Network"],
+    "fresh guildless accounts have no preset affiliation")
+check(other.ns.db.network=="unconfigured" and #other.ns.db.guilds==1 and other.ns.db.guilds[1]=="Andere"
+    and other.ns.db.label==other.ns.L["Guild Network"],"fresh accounts see only their actual guild")
 world:Advance(3)
 check(outsider.prompt and other.prompt and #world.sent==0 and outsider.joins==0 and other.joins==0,"no subscription before approval")
 outsider.e.SlashCmdList.GUILDLOOMCHAT("Hallo")

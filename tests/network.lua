@@ -11,7 +11,7 @@ end
 local function client(newName,guild)
     local c={time=100,joined=false,logs={},published={},timers={},chatMessages=0,waypoints=0,joinFrames={},name=newName or "Captain Tester",guild=guild or "stories"}
     local env=setmetatable({},{__index=_G});env._G=env;c.env=env
-    env.GuildLoomDB=false;env.GuildLoomData=false;env.GuildLoomPersonal=false;env.GuildLoomAccess=false
+    env.GuildLoomDB=dofile("tests/network-fixture.lua")();env.GuildLoomData=false;env.GuildLoomPersonal=false;env.GuildLoomAccess=false
     env.GetTime=function() return c.time end;env.GetServerTime=function() return math.floor(1000000+c.time) end
     env.GetNormalizedRealmName=function() return "TestRealm" end;env.GetRealmName=env.GetNormalizedRealmName
     env.UnitFullName=function() return c.name,"TestRealm" end;env.UnitName=env.UnitFullName

@@ -549,7 +549,7 @@ end
 local function guildSummary(summary)
     local parts = {}
     for _, guild in ipairs(summary.guilds or {}) do
-        parts[#parts + 1] = safe(guild.name) .. ": " .. (guild.fresh and tostring(guild.count or 0) or "?")
+        parts[#parts + 1] = safe(guild.name) .. ": " .. (guild.fresh and tostring(guild.count or 0) or L["waiting"])
     end
     return table.concat(parts, "    ·    ")
 end
@@ -585,7 +585,8 @@ function UI:ShowHover(summary)
         end)
         self.hover:SetScript("OnHide",function() UI.hoverSnapshot=nil;UI.hoverOffset=0 end)
         self.hover:SetScript("OnLeave", function() UI:HideHoverLater() end)
-        self.hover.title = text(self.hover, 14, "TOPLEFT", 14, -13, 580)
+        self.hover.symbol = icon(self.hover,"roster",16,"TOPLEFT",14,-13,theme().accent)
+        self.hover.title = text(self.hover, 14, "TOPLEFT", 36, -13, 558)
         self.hover.subtitle = text(self.hover, 11, "TOPLEFT", 14, -34, 580)
         self.hover.headers = {}
         for _, h in ipairs({ { L["PLAYER"], 14, 180 }, { L["LEVEL"], 199, 38 }, { L["GUILD"], 244, 165 }, { L["ZONE"], 416, 178 } }) do
@@ -612,8 +613,9 @@ function UI:ShowHover(summary)
         end
         self.hover.footer = text(self.hover, 11, "BOTTOMLEFT", 14, 12, 580)
         self.hover.rule=bar(self.hover,"TOPLEFT",14,-49,472,1,theme().border)
-        self.hover.coverage=text(self.hover,11,"BOTTOMLEFT",14,12,472)
-        self.hover.coverage:SetText(L["? = no recent update. The roster is incomplete."])
+        self.hover.pending=bar(self.hover,"BOTTOMLEFT",14,17,12,2,theme().gold)
+        self.hover.coverage=text(self.hover,11,"BOTTOMLEFT",33,12,453)
+        self.hover.coverage:SetText(L["Some guilds have not sent a recent update."])
     end
     local rows,total,offset
     local pinned=self.hover:IsMouseOver() or (self.playerMenu and self.playerMenu:IsShown())
@@ -633,6 +635,7 @@ function UI:ShowHover(summary)
     local count = math.min(#rows, #self.hover.rows)
     local incomplete=summary.fresh<summary.total
     self.hover:SetHeight((count==0 and 130 or 108 + count * 21)+(incomplete and 17 or 0))
+    self.hover.pending:SetShown(incomplete)
     self.hover.coverage:SetShown(incomplete)
     self.hover.coverage:SetTextColor(unpack(theme().gold))
     move(self.hover.footer,"BOTTOMLEFT",self.hover,14,incomplete and 29 or 12)
@@ -640,6 +643,8 @@ function UI:ShowHover(summary)
     self.hover:SetWidth(modern and 500 or 610)
     if self.hover.palette~=theme() then
         self.hover.palette=theme()
+        self.hover.pending:SetColorTexture(unpack(theme().gold))
+        self.hover.symbol:SetVertexColor(unpack(theme().accent))
         self.hover.rule:SetColorTexture(unpack(theme().border))
         self.hover.rule:SetShown(modern)
         self.hover.title:SetFont(theme().heading,14,"")
@@ -661,7 +666,7 @@ function UI:ShowHover(summary)
     local side=right and right*scale>UIParent:GetWidth()/2 and "RIGHT" or "LEFT"
     self.hover:SetPoint((below and "TOP" or "BOTTOM")..side,self.hud,
         (below and "BOTTOM" or "TOP")..side,0,below and -3 or 3)
-    self.hover.title:SetWidth(modern and 472 or 580)
+    self.hover.title:SetWidth(modern and 450 or 558)
     self.hover.headers[3]:SetWidth(modern and 74 or 165)
     self.hover.headers[4]:SetWidth(modern and 158 or 178)
     self.hover.title:SetText(safe(ns.db.label) .. "  ·  " .. string.format(L["%d online"], summary.online))
@@ -681,7 +686,7 @@ function UI:ShowHover(summary)
             row.item=item
             row.playerName = item.name
             row.name:SetText((item.favorite and "* " or "")..rosterName(item)
-                ..(item.obsolete and " [?]" or item.status == "AFK" and " [AFK]" or item.status == "DND" and " [DND]" or ""))
+                ..(item.obsolete and " ["..L["waiting"].."]" or item.status == "AFK" and " [AFK]" or item.status == "DND" and " [DND]" or ""))
             local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[item.class]
             row.name:SetTextColor(color and color.r or theme().text[1], color and color.g or theme().text[2], color and color.b or theme().text[3])
             row.level:SetText(tostring(item.level or "?"))
@@ -809,6 +814,8 @@ local function createHUD()
     hud.count:SetJustifyH("RIGHT")
     hud.symbol=icon(hud,"roster",17,"LEFT",10,0,theme().accent)
     hud.rule=bar(hud,"RIGHT",-63,0,1,17,theme().border)
+    -- This underline has no effect on the measured width or the click area.
+    hud.pending=bar(hud,"BOTTOMRIGHT",-6,2,12,2,theme().gold)
     hud.measure = hud:CreateFontString(nil, "BACKGROUND")
     hud.measure:Hide()
     hud.label:SetWordWrap(true)
@@ -877,10 +884,14 @@ local function sizeHUD(hud)
     hud.symbol:SetShown(compact or p.tones~=nil)
     hud.rule:SetShown(not compact and p.tones~=nil)
     hud.rule:SetColorTexture(unpack(p.border))
+    hud.pending:SetColorTexture(unpack(p.gold))
+    -- Reserve a little extra clearance above the thicker Classic frame.
+    local lift = compact and not p.tones and 1 or 0
+    move(hud.pending,"BOTTOMRIGHT",hud,compact and -6 or -12,compact and 2+lift or 6)
     hud.symbol:SetVertexColor(unpack(p.accent))
     hud.symbol:SetSize(compact and 15 or 17, compact and 15 or 17)
     move(hud.symbol,"LEFT",hud,compact and 6 or 10,0)
-    move(hud.count,"RIGHT",hud,compact and -6 or -12,0)
+    move(hud.count,"RIGHT",hud,compact and -6 or -12,lift)
     local countFont,countSize = compact and p.heading or p.font, compact and 13 or 14
     hud.count:SetFont(countFont,countSize,"")
     measure:SetFont(countFont,countSize,"")
@@ -1716,10 +1727,18 @@ local function createSettings()
             or L["Sound unavailable. Check your sound effects and addon installation."])
         panel.error:SetTextColor(unpack(ok and theme().accent or { 1, 0.35, 0.3 }))
     end)
-    local soundHint = text(c, 11, "TOPLEFT", 18, -550, 598)
-    soundHint:SetWordWrap(true)
-    soundHint:SetText(L["The alert covers guild leaders and officers across the network. You can preview it even when alerts are off."])
-    soundHint:SetHeight(30)
+    fields.officerSound:SetScript("OnEnter",function(self)
+        GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+        GameTooltip:AddLine(L["The alert covers guild leaders and officers across the network. You can preview it even when alerts are off."],1,1,1,true)
+        GameTooltip:Show()
+    end)
+    fields.officerSound:SetScript("OnLeave",function() GameTooltip:Hide() end)
+    fields.loginAnimations = checkbox(c, L["Animate logins on the HUD"], 18, -552)
+    fields.animationPreview = button(c, L["Preview animation"], 144, 326, -549, function()
+        local shown = ns.HUDArrival and ns.HUDArrival:Preview()
+        panel.error:SetText(shown and "" or L["Show the HUD and exit Edit Mode to preview the animation."])
+        panel.error:SetTextColor(unpack(theme().gold))
+    end)
     local explanation = text(c, 11, "TOPLEFT", 18, -580, 598)
     explanation:SetWordWrap(true)
     explanation:SetText(L["Turning off data sharing pauses roster and hub updates. Network chat still works. Other members can still report your guild roster. Choose guilds and categories in Network options."])
@@ -1744,6 +1763,7 @@ local function createSettings()
         candidate.compactChat = fields.compactChat:GetChecked() and true or false
         candidate.chatLabel = fields.chatLabel:GetText()
         candidate.officerSound = fields.officerSound:GetChecked() and true or false
+        candidate.loginAnimations = fields.loginAnimations:GetChecked() and true or false
         candidate.hudAnchor = fields.hudDock:GetChecked() and "minimap" or "free"
         local applied, connectionChanged = ns:ApplyConfig(candidate)
         if not applied then
@@ -1794,7 +1814,7 @@ local function createSettings()
         move(title,"TOPLEFT",c,wide and 54 or 18,-16)
         title:SetText(wide and "GuildLoom  /  "..L["Settings"] or "GuildLoom")
         title:SetFont(p.heading,wide and 19 or 22,"")
-        for _,label in ipairs({intro,hint,soundHint,explanation}) do
+        for _,label in ipairs({intro,hint,explanation}) do
             label:SetTextColor(unpack(wide and p.muted or p.text))
         end
         previewTitle:SetTextColor(unpack(wide and p.accent or p.text))
@@ -1825,6 +1845,7 @@ local function createSettings()
         panel.labelNetwork=ns.db.network
         fields.chatLabel:SetText(ns.db.chatLabel or "")
         fields.officerSound:SetChecked(ns.db.officerSound ~= false)
+        fields.loginAnimations:SetChecked(ns.db.loginAnimations ~= false)
         fields.hudDock:SetChecked(ns.db.hudAnchor=="minimap")
         panel.pendingStyle,panel.pendingTheme=ns.db.style,ns.db.theme
         panel.error:SetText("")
@@ -1929,8 +1950,8 @@ function UI:Refresh()
     if not self.hud:IsShown() and not self.window:IsShown() then return end
     local summary = ns.Model:Summary(now())
     self.hud.label:SetText(safe(ns.db.label))
-    local marker=summary.fresh~=summary.total and " ?" or (not ns.db.compactHUD and not p.tones and " ●" or "")
-    self.hud.count:SetText(tostring(summary.online)..marker)
+    self.hud.pending:SetShown(summary.fresh < summary.total)
+    self.hud.count:SetText(tostring(summary.online))
     sizeHUD(self.hud)
     updateHUDAlpha(self.hud)
     self.hud.count:SetTextColor(unpack(ns.db.compactHUD and p.text or (summary.fresh == summary.total and p.accent or p.muted)))
@@ -1940,7 +1961,7 @@ function UI:Refresh()
     self.window.title:SetTextColor(unpack(p.tones and p.text or p.accent))
     self.window.caption:SetText(safe(ns:Status()))
     self.window.caption:SetTextColor(unpack(p.muted))
-    self.window.guildSummary:SetText(guildSummary(summary) .. (summary.fresh < summary.total and "\n"..L["? = no recent update. The roster is incomplete."] or ""))
+    self.window.guildSummary:SetText(guildSummary(summary) .. (summary.fresh < summary.total and "\n"..L["Some guilds have not sent a recent update."] or ""))
     self.window.guildSummary:SetTextColor(unpack(p.muted))
     self.window.brand:SetTextColor(unpack(p.muted))
     self.window.searchHint:SetTextColor(unpack(p.muted))

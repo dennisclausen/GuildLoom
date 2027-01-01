@@ -55,7 +55,7 @@ local function client()
     env.ChatFrameUtil={OpenChat=function(text)c.drafts[#c.drafts+1]=text end}
     local ns={}
     module("Locale",env,ns); module("Core",env,ns)
-    ns.db=ns.Copy(ns.DEFAULTS)
+    ns.db=dofile("tests/network-fixture.lua")(ns.Copy(ns.DEFAULTS))
     ns.db.channel="NetworkPrivateC"
     ns.Access={
         Active=function() return c.active end,
@@ -146,7 +146,22 @@ end
 do
     local c,g=client()
     c.active=false
-    c.ns.db.channel=c.ns.DEFAULTS.channel
+    c.ns.db=c.ns.Copy(c.ns.DEFAULTS)
+    c.channels[c.ns.db.channel]=2
+    g:Migrate()
+    check(not next(c.env.GuildLoomAccess.legacyChannels) and c.channels[c.ns.db.channel]==2,
+        "a fresh install leaves unrelated chat subscriptions alone")
+    c.ns.db.network="1234567890abcdef"
+    c.ns.db.channel="GL1234567890abcdef12"
+    c.channels[c.ns.db.channel]=3
+    g:Migrate()
+    check(not next(c.env.GuildLoomAccess.legacyChannels) and c.channels[c.ns.db.channel]==3,
+        "a relog before GL4 access restore does not retire the current private channel")
+end
+do
+    local c,g=client()
+    c.active=false
+    c.ns.db.channel="GuildLoomStoriesZDF"
     c.channels[c.ns.db.channel]=2;c.channels.General=3
     g:Migrate()
     local prior=c.env.GuildLoomAccess.legacyChannels

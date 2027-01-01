@@ -149,7 +149,7 @@ local function worldNew(discovery)
             "Protocol", "Model", "RosterSync", "Transport" }) do
             loadIn("GuildLoom/" .. module .. ".lua", env, ns)
         end
-        env.GuildLoomDB = ns.Copy(ns.DEFAULTS)
+        env.GuildLoomDB = dofile("tests/network-fixture.lua")(ns.Copy(ns.DEFAULTS))
         for key, value in pairs(overrides or {}) do env.GuildLoomDB[key] = value end
         assert(ns:Initialize())
         ns.Access:Start()

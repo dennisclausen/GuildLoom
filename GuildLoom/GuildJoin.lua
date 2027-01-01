@@ -47,18 +47,33 @@ function G:Marker()
     if not A:Can("invite") or not ns:GuildName(guild()) then return end
     return "[GuildLoom:"..A.account.id..":"..A.name.."]"
 end
+-- Discovery is a narrow alternative to manual invitations. Even an alt
+-- must be online in the actual listed guild, never just mapped to a home.
+local function canOffer(home)
+    if not A:Active() then return false end
+    local a=A.account
+    return a.discovery==true and not a.guest and ns:GuildName(home)~=nil
+        and (A:Can("invite") or a.memberDiscovery==true
+            and (a.policyRevision~=nil or not a.assistGuild or same(a.assistGuild,home)))
+end
 function G:MayIssue(name,home,discovery)
-    if not A:Can("invite") or not same(guild(),home) or not ns:GuildName(home) or A.account.blocked[name:lower()] then return false end
+    if not A:Active() or not same(guild(),home) or not ns:GuildName(home) or A.account.blocked[name:lower()] then return false end
     local known=A.account.known[name:lower()]
     if known and A.account.blocked[known.main:lower()] then return false end
     local id,issuer=marker()
-    if discovery then return id==nil and A.account.discovery==true and roster(name) end
-    return id==A.account.id and issuer==A.name and roster(name)
+    if discovery then
+        return canOffer(home) and (id==nil or id==A.account.id and A.account.memberDiscovery==true) and roster(name)
+    end
+    return A:Can("invite") and id==A.account.id and issuer==A.name and roster(name)
+end
+local function matchingPin(r)
+    local id,issuer=marker()
+    return id==r.pin and issuer==r.pinnedIssuer and (id==nil or id==r.id)
 end
 local function matches(request)
     local id,issuer=marker()
     if not request or not same(guild(),request.guild) then return false end
-    if request.discovery then return id==nil and roster(request.issuer) end
+    if request.discovery then return matchingPin(request) and roster(request.issuer) end
     return request.id==id and request.issuer==issuer and roster(issuer)
 end
 function G:ValidClaim(t)
@@ -117,7 +132,7 @@ function G:AllowQueued(packet)
     return self:MayIssue(packet.target,packet.autoGuild,packet.discovery)
 end
 function G:Query(sender,f)
-    if #f~=2 or not hex(f[2],24) or not A:Can("invite") or A.account.discovery~=true
+    if #f~=2 or not hex(f[2],24) or not canOffer(guild())
         or same(sender,A.name) or #A.outbox>=32 then return end
     local t,key=GetTime(),sender:lower()
     local previous=self.issued[key]
@@ -149,21 +164,28 @@ function G:Advert(sender,f)
     if #f~=7 or not q or self.request or q.token~=f[2] or t-q.at>35 or not idle()
         or not hex(f[3],16) or not f[4]:match("^%d%d?$") or tonumber(f[4])<1 or tonumber(f[4])>32
         or #f[5]>48 or not f[5]:find("%S") or ns.Trim(f[5])~=f[5] or ns:CanonicalName(f[6])~=f[6]
-        or (f[7]~="" and not same(q.guild,f[7])) or not same(q.guild,guild()) or marker()~=nil or same(sender,A.name) then return end
+        or (f[7]~="" and not same(q.guild,f[7])) or not same(q.guild,guild()) or not matchingPin(q)
+        or (q.pin and q.pin~=f[3]) or same(sender,A.name) then return end
     local key=sender:lower()
-    if self.offers[key] or q.count>=32 or not roster(sender) then return end
-    local offer={id=f[3],guildCount=tonumber(f[4]),label=f[5],owner=f[6],issuer=sender,guild=q.guild}
+    if self.offers[key] or q.count>=32 then return end
+    local offer={id=f[3],guildCount=tonumber(f[4]),label=f[5],owner=f[6],issuer=sender,guild=q.guild,
+        pin=q.pin,pinnedIssuer=q.pinnedIssuer}
     -- A late reply cannot change the identity behind a displayed choice,
     -- even if the first officer has gone offline in the meantime.
     local identity=q.identities[offer.id]
-    if identity and not sameNetwork(identity,offer) then return end
+    -- Reserve room for other networks even at raid login. One issuer plus
+    -- two alternates is enough. Later replies need no roster scan or redraw.
+    if identity and (not sameNetwork(identity,offer) or identity.responses>=3) then return end
+    if not roster(sender) then return end
+    identity=identity or {id=offer.id,owner=offer.owner,label=offer.label,guildCount=offer.guildCount,responses=0}
+    identity.responses=identity.responses+1
     q.count=q.count+1
-    self.offers[key],q.identities[offer.id]=offer,offer
+    self.offers[key],q.identities[offer.id]=offer,identity
     changed()
 end
 local function available(self)
     local q=self.query
-    return q and GetTime()-q.at<=OFFER_TTL and same(q.guild,guild()) and marker()==nil and idle()
+    return q and GetTime()-q.at<=OFFER_TTL and same(q.guild,guild()) and matchingPin(q) and idle()
 end
 function G:Options()
     local options,byId={},{}
@@ -186,7 +208,7 @@ function G:Options()
     return options
 end
 
--- Only try another officer of the *same* selected network. A different
+-- Only try another helper of the *same* selected network. A different
 -- offer, even one with the same display name, needs its own user choice.
 local function requestOffer(self,selected)
     if not available(self) then return false end
@@ -209,7 +231,7 @@ function G:Choose(id)
     for _,option in ipairs(self:Options()) do
         if option.id==id and requestOffer(self,option) then
             changed()
-            return true,L["Request sent. Waiting for a guild officer."]
+            return true,L["Request sent. Waiting for a guildmate."]
         end
     end
     return nil,L["That offer is no longer available. Search again."]
@@ -252,20 +274,24 @@ function G:Tick(t,send,nonce)
     if not home then return end
     refreshRoster(self,t)
     local id,issuer=marker()
-    if id==nil then
+    -- If the named character is offline or did not respond, allow an
+    -- explicit offer for that network. Only the named issuer can auto-enrol.
+    local timedOut=r and not r.discovery and r.id==id and r.issuer==issuer and t-r.started>=18
+    if id==nil or (id and (timedOut or not roster(issuer))) then
         self.request=nil
         if t<(self.queryAt or 0) or not C_ChatInfo or not C_ChatInfo.SendAddonMessage then return end
         self.attempts=(self.attempts or 0)+1
         self.queryAt,self.minQuery=t+(self.attempts<3 and 20 or 120),t+10
         self.send,self.nonce=send,nonce
-        self.query={guild=home,token=nonce(),at=t,count=0,identities={}}
+        self.query={guild=home,token=nonce(),at=t,count=0,identities={},id=id,pin=id,pinnedIssuer=issuer}
         pcall(C_ChatInfo.SendAddonMessage,A.PREFIX,"Q|"..self.query.token,"GUILD")
         return
     end
-    if not id or t<(self.pinAt or 0) or same(issuer,A.name) or not roster(issuer) then return end
+    if not id or t<(self.pinAt or 0) or same(issuer,A.name) then return end
+    self.query,self.offers=nil,{}
     self.attempts=(self.attempts or 0)+1
-    self.pinAt=t+10
-    self.nextCheck=t+(self.attempts<3 and 20 or 120)
+    self.pinAt=t+(self.attempts<3 and 10 or 120)
+    self.nextCheck=t+20
     local request={id=id,issuer=issuer,guild=home,token=nonce(),parts={},started=t}
     self.request=request
     send("U|"..id.."|"..request.token,issuer)
@@ -282,20 +308,21 @@ function G:Retry()
     local id=marker()
     if id==nil then return true,L["Searching your guild for networks. Keep a member character online."] end
     if not id then return nil,L["Guild access is unavailable right now."] end
-    return true,L["Checking guild membership. The designated issuer must be online."]
+    return true,L["Checking your guild for the designated issuer or a matching offer."]
 end
 
 local CHUNK=176
+function G:Selected(sender,home,token)
+    local offer=self.issued[sender:lower()]
+    return offer and hex(token,24) and offer.token==token and GetTime()-offer.at<=OFFER_TTL
+        and offer.id==A.account.id and same(home,offer.guild)
+end
 function G:Offer(sender,f)
     local discovery=#f==4 or nil
-    if (#f~=3 and not discovery) or not A:Can("invite") or f[2]~=A.account.id or not hex(f[3],24)
+    if (#f~=3 and not discovery) or not A:Active() or f[2]~=A.account.id or not hex(f[3],24)
         or #A.outbox>=32 or same(sender,A.name) then return end
     local home=guild()
-    if discovery then
-        local offer=self.issued[sender:lower()]
-        if not offer or offer.token~=f[4] or GetTime()-offer.at>OFFER_TTL or offer.id~=f[2]
-            or not same(home,offer.guild) then return end
-    end
+    if discovery and not self:Selected(sender,home,f[4]) or not discovery and not A:Can("invite") then return end
     local stamp=GetServerTime()
     local count=0
     for _,ticket in pairs(A.account.tickets) do
@@ -305,12 +332,8 @@ function G:Offer(sender,f)
         end
     end
     if count>=48 then return end
-    if not self:MayIssue(sender,home,discovery) then return end
-    local code=A:Invite("personal",sender)
+    local code=A:GuildInvitation(sender,home,f[4])
     if not code then return end
-    local key=code:match("%.([a-f0-9]+)$")
-    local ticket=A.account.tickets[key]
-    ticket.autoGuild,ticket.autoUntil,ticket.discovery=home,stamp+70,discovery
     self.issued[sender:lower()]=nil
     local n=math.ceil(#code/CHUNK)
     for i=1,n do

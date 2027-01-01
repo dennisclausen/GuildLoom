@@ -175,6 +175,7 @@ do
     local world,client,create=setup()
     local owner=create("Mira North","Seasons")
     local a=owner.ns.Access
+    assert(owner.ns.GuildPolicy:Set(a.account.guilds,true,false,false))
     local member=client("Mira East","Oak")
     assert(member.ns.Access:Join(assert(a:Invite("member"))))
     member.ns.Access.account.discovery=true
@@ -183,7 +184,7 @@ do
     a.account.blocked[blocked.full:lower()]=true
     local g=recruit.ns.GuildJoin
     world:Advance(6)
-    check(count(world,member,recruit,"W")==0 and count(world,owner,blocked,"W")==0,"ordinary members and blocked applicants excluded")
+    check(count(world,member,recruit,"W")==0 and count(world,owner,blocked,"W")==0,"officer-only mode excludes ordinary members and blocked applicants")
     local query=recruit.queries[1]
     local token=query:sub(3)
     local packet="W|"..token.."|abcdef0123456789|2|Other|"..owner.full.."|Oak"
@@ -214,6 +215,176 @@ do
     world:Advance(10)
     check(not recruit.ns.Access.account and not recruit.ns.Access.pending and count(world,recruit,owner,"J")==0,
         "cancelling while awaiting a private invitation ignores late fragments")
+end
+
+-- No partner guild officer is needed after a regular member has learned
+-- the owner's setting. Each offer still requires the applicant's consent.
+local function partner()
+    local world,client,create=setup()
+    local owner=create("Mira North","Seasons")
+    local a=owner.ns.Access
+    assert(a.account.discovery and a.account.memberDiscovery)
+    local member=client("Lina East","Pine")
+    local b=member.ns.Access
+    assert(b:Join(assert(a:Invite("member"))))
+    world:Advance(14)
+    assert(b:Role()=="member" and b.account.discovery and b.account.memberDiscovery)
+    return world,client,owner,member,a.account.id
+end
+local function noPrivileges(c,target)
+    local a=c.ns.Access
+    check(not a:Can("invite") and not a:Can("manage") and not c.ns.GuildJoin:Marker()
+        and not a:Invite("member") and not a:Invite("personal",target) and not a:Invite("guest",target,1,true,true)
+        and not c.ns.GuildPolicy:Set({"Pine"},true,false,true),"assisting guildmates grants no manual invite or admin rights")
+end
+do
+    local world,client,owner,member,id=partner()
+    owner:logout()
+    local function enroll(issuer,name)
+        local recruit=client(name,"Pine")
+        noPrivileges(issuer,recruit.full)
+        local g=recruit.ns.GuildJoin
+        world:Advance(7)
+        local offer=g:Options()[1]
+        check(offer and offer.id==id and offer.issuer==issuer.full and offer.owner==owner.full
+            and offer.guild=="Pine" and not recruit.ns.Access.account and count(world,issuer,recruit,"D")==0,
+            "a member offers only their own guild's network before consent")
+        assert(g:Choose(id))
+        world:Advance(12)
+        local a=recruit.ns.Access
+        check(a:Active() and a.account.id==id and a.account.owner==owner.full and a:Role()=="member"
+            and a:Home()=="Pine" and count(world,issuer,recruit,"K")==1,"one private confirmation admits a guildmate without an officer")
+        return recruit
+    end
+    local first=enroll(member,"Rin West")
+    member:logout()
+    local second=enroll(first,"Ela West")
+    local saved=second:logout()
+    first:logout()
+    local alt=client("Ela South","Pine",saved)
+    assert(alt.ns.Access:Role()=="twink")
+    enroll(alt,"Eira North")
+end
+
+do
+    local world,client,owner,member,id=partner()
+    owner:logout()
+    member.ns.Access.account.blocked["rin west"]=true
+    local first=client("Ela West","Pine")
+    world:Advance(7)
+    assert(first.ns.GuildJoin:Choose(id))
+    world:Advance(12)
+    check(first.ns.Access:Active() and not first.ns.Access.account.memberDiscovery,
+        "a ticket cannot delegate assistance without the issuer's known blocks")
+    member:logout()
+    local blocked=client("Rin West","Pine")
+    world:Advance(7)
+    check(#blocked.ns.GuildJoin:Options()==0,"a second hop cannot bypass a known block")
+end
+
+for _,drop in ipairs({true,false}) do
+    local world,client,owner,member=partner()
+    local a=owner.ns.Access
+    a.account.blocked["rin west"]=true
+    a.account.rules["Brin west"]={kind="B",name="Rin West",author="Other Officer",value=true,time=owner.e.GetServerTime()}
+    local chat=owner.e.C_ChatInfo
+    local send=chat.SendAddonMessage
+    chat.SendAddonMessage=function(prefix,data,...)
+        if drop and prefix=="GLA4" and data:sub(1,2)=="R|" then return 0 end
+        return send(prefix,data,...)
+    end
+    local recruit=client("Ela West","Pine")
+    assert(recruit.ns.Access:Join(assert(a:Invite("member"))))
+    world:Advance(22)
+    local account=recruit.ns.Access.account
+    check(account.discovery and (account.memberDiscovery==true)==(not drop)
+        and (account.blocked["rin west"]==true)==(not drop),
+        "owner sync enables help only after receipt of active block rules")
+end
+
+do
+    local world,client,owner,member,id=partner()
+    assert(owner.ns.Access:Officer(member.full,true))
+    world:Advance(6)
+    owner:logout()
+    local marker=assert(member.ns.GuildJoin:Marker())
+    local function info() return marker end
+    member.e.C_GuildInfo.GetInfoText=info
+    local first=client("Ela West","Pine")
+    first.e.C_GuildInfo.GetInfoText=info
+    world:Advance(14)
+    check(first.ns.Access:Active() and first.ns.Access.account.memberDiscovery,
+        "automatic marker enrollment can also pass on assistance in the current guild")
+    member:logout()
+    local nextPlayer=client("Rin West","Pine")
+    nextPlayer.e.C_GuildInfo.GetInfoText=info
+    world:Advance(30)
+    check(not nextPlayer.ns.Access.account and nextPlayer.ns.GuildJoin:Choose(id),
+        "a helper can offer the pinned network while its issuer is offline")
+end
+
+do
+    local world,client,owner,member,id=partner()
+    local a=owner.ns.Access
+    local guest=client("Gus North","Pine")
+    assert(guest.ns.Access:Join(assert(a:Invite("guest",guest.full,1,true,true))))
+    world:Advance(8)
+    assert(guest.ns.Access:Role()=="guest")
+    owner:logout()
+    local b=member.ns.Access
+    b.account.blocked["rin west"]=true
+    local blocked=client("Rin West","Pine")
+    local other=client("Ada South","Oak")
+    world:Advance(7)
+    check(#blocked.ns.GuildJoin:Options()==0 and count(world,member,blocked,"W")==0
+        and count(world,guest,blocked,"W")==0,"guests cannot assist and blocked players receive no offer")
+    member:event("CHAT_MSG_ADDON","GLA4",other.queries[1],"GUILD",other.full)
+    world:Advance(6)
+    check(#other.ns.GuildJoin:Options()==0 and count(world,member,other,"W")==0,"even a listed partner guild cannot use a different guild's helper")
+    b.account.memberDiscovery=nil
+    local recruit=client("Sky East","Pine")
+    world:Advance(7)
+    check(#recruit.ns.GuildJoin:Options()==0,"no implicit member assistance for an older account without the setting")
+    b.account.memberDiscovery,b.account.discovery=true,false
+    local hidden=client("Ada East","Pine")
+    world:Advance(7)
+    check(#hidden.ns.GuildJoin:Options()==0,"disabling discovery takes priority over member assistance")
+    b.account.discovery=true
+    local alt=client("Lin South",nil,member:logout())
+    local orphan=client("Io West","Pine")
+    world:Advance(7)
+    alt:event("CHAT_MSG_ADDON","GLA4",orphan.queries[1],"GUILD",orphan.full)
+    world:Advance(7)
+    check(not orphan.ns.GuildJoin:Choose(id) and count(world,alt,orphan,"W")==0,"a guildless alt cannot offer access for the account's home guild")
+end
+
+do
+    local world,client,owner,member,id=partner()
+    local a,b=owner.ns.Access,member.ns.Access
+    assert(a:Officer(member.full,true))
+    world:Advance(6)
+    local code=assert(b:Invite("personal","Sky East"))
+    assert(a:Officer(member.full,false))
+    world:Advance(6)
+    assert(b:Role()=="member" and b.account.memberDiscovery)
+    owner:logout()
+    local manual=client("Sky East","Pine")
+    assert(manual.ns.Access:Join(code))
+    world:Advance(7)
+    check(count(world,manual,member,"J")>0 and count(world,member,manual,"K")==0 and not manual.ns.Access:Active(),
+        "a demoted officer cannot redeem an outstanding manual ticket through member discovery")
+    local recruit=client("Tia South","Pine")
+    world:Advance(7)
+    local chat=recruit.e.C_ChatInfo
+    local send=chat.SendAddonMessage
+    chat.SendAddonMessage=function(prefix,data,...)
+        if prefix=="GLA4" and data:sub(1,2)=="J|" then b.account.memberDiscovery=false end
+        return send(prefix,data,...)
+    end
+    assert(recruit.ns.GuildJoin:Choose(id))
+    world:Advance(12)
+    check(count(world,recruit,member,"J")>0 and count(world,member,recruit,"K")==0
+        and not recruit.ns.Access:Active(),"member permission is rechecked at final confirmation")
 end
 
 for _,change in ipairs({"offer","chunks","redeem","confirm"}) do
@@ -290,5 +461,20 @@ do
     assert(g:Choose(offer.id))
     world:Advance(12)
     check(recruit.ns.Access:Active() and recruit.ns.Access.account.id==a.account.id,"long names survive the entire claim")
+end
+do
+    local world,client=setup()
+    local player=client("Eira Ash","Oak")
+    world:Advance(3)
+    local g=player.ns.GuildJoin
+    local function advertise(sender,id)
+        player.roster[#player.roster+1]=sender
+        player:event("CHAT_MSG_ADDON","GLA4","W|"..g.query.token.."|"..id.."|2|Seasons|Mira North|Oak","WHISPER",sender)
+    end
+    for i=1,100 do advertise("Player "..i,"1234567890abcdef") end
+    advertise("Other Player","2234567890abcdef")
+    local options=g:Options()
+    check(#options==2 and options[1].issuers==3 and options[2].issuers==1 and player.changes==4,
+        "mass offers from one network do not hide another network or force excessive UI refreshes")
 end
 print("Guild discovery: "..checks.." checks passed (offline)")

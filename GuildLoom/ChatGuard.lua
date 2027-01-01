@@ -67,9 +67,12 @@ function G:Migrate()
     if not ns.db or type(GuildLoomAccess)~="table" then return end
     local names=GuildLoomAccess.legacyChannels
     if type(names)~="table" then names={};GuildLoomAccess.legacyChannels=names end
-    if not next(names) and not ns.Access:Active() then
+    if not next(names) and not ns.Access:Active() and ns.db.network~=ns.DEFAULTS.network then
         local name,network=ns.db.channel,ns.db.network
         if type(name)~="string" or type(network)~="string" or not self:Channel("all") then return end
+        -- Restore runs after this migration. An existing GL4 room is already
+        -- private even when no session or legacy subscriptions exist yet.
+        if #network==16 and network:match("^%x+$") and #name==20 and name:match("^GL%x+$") then return end
         local value=name:lower()..":"..network
         local suffix=7.0
         for i=1,#value do suffix=(suffix*31+value:byte(i))%100000000 end

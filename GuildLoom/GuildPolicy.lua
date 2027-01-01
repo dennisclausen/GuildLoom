@@ -71,10 +71,11 @@ end
 
 -- Let the normal configuration path update roster, sharing rules and UI.
 -- Keep the same account and channel. No rotation or re-invitation is needed.
-local function apply(c,slots,discover,revoke,revision)
+local function apply(c,slots,discover,revoke,revision,memberDiscovery)
     local a=A.account
     local oldGuilds,oldSlots,oldHome=a.guilds,a.guildSlots,a.home
     local oldDiscovery,oldRevoke,oldRevision=a.discovery,a.revokeOnLeave,a.policyRevision
+    local oldMembers=a.memberDiscovery
     local same=table.concat(c.guilds,"\031")==table.concat(oldGuilds,"\031")
     for i,slot in ipairs(slots) do
         if slot~=(oldSlots and oldSlots[i] or i) then same=false;break end
@@ -82,8 +83,9 @@ local function apply(c,slots,discover,revoke,revision)
     -- An initial owner sync often confirms the exact list from the invite.
     -- Leave in-progress edits, roster state and the live session alone.
     if same then
-        local changed=discover~=(oldDiscovery==true) or revoke~=(oldRevoke==true)
+        local changed=discover~=(oldDiscovery==true) or revoke~=(oldRevoke==true) or memberDiscovery~=(oldMembers==true)
         a.discovery,a.revokeOnLeave,a.policyRevision=discover,revoke,revision
+        a.memberDiscovery=memberDiscovery
         if changed then Policy.departure=nil end
         return true,L["Guild settings saved."],changed
     end
@@ -98,10 +100,12 @@ local function apply(c,slots,discover,revoke,revision)
     a.home=lookup(c.guilds,a.home) or lookup(c.guilds,currentGuild()) or c.guilds[1]
     a.guilds,a.guildSlots=ns.Copy(c.guilds),slots
     a.discovery,a.revokeOnLeave,a.policyRevision=discover,revoke,revision
+    a.memberDiscovery=memberDiscovery
     local ok,result=ns:ApplyConfig(c)
     if not ok then
         a.guilds,a.guildSlots,a.home=oldGuilds,oldSlots,oldHome
         a.discovery,a.revokeOnLeave,a.policyRevision=oldDiscovery,oldRevoke,oldRevision
+        a.memberDiscovery=oldMembers
         return nil,result
     end
     -- An offline removal and re-add may change only the proof slots.
@@ -115,10 +119,13 @@ local function apply(c,slots,discover,revoke,revision)
     return true,L["Guild settings saved."],true
 end
 
-function Policy:Set(guilds,discovery,revokeOnLeave)
+function Policy:Set(guilds,discovery,revokeOnLeave,memberDiscovery)
     if not A:Can("manage") then return nil,L["Insufficient permissions or invalid character."] end
-    if type(discovery)~="boolean" or type(revokeOnLeave)~="boolean" then return nil,L["Invalid settings."] end
     local a=A.account
+    if memberDiscovery==nil then memberDiscovery=a.memberDiscovery==true end
+    if type(discovery)~="boolean" or type(revokeOnLeave)~="boolean" or type(memberDiscovery)~="boolean" then
+        return nil,L["Invalid settings."]
+    end
     local c,err=validate(guilds)
     if not c then return nil,err end
     if not lookup(c.guilds,a.home) or not lookup(c.guilds,currentGuild()) then
@@ -141,12 +148,13 @@ function Policy:Set(guilds,discovery,revokeOnLeave)
     end
     c.guilds=ordered
     if table.concat(ordered,"\031")==table.concat(a.guilds,"\031")
-        and discovery==(a.discovery==true) and revokeOnLeave==(a.revokeOnLeave==true) then
+        and discovery==(a.discovery==true) and revokeOnLeave==(a.revokeOnLeave==true)
+        and memberDiscovery==(a.memberDiscovery==true) then
         return true,L["Guild settings saved."]
     end
     local revision=(a.policyRevision or 0)+1
     if revision>9999999999 then return nil,L["Invalid settings."] end
-    local ok,msg=apply(c,slots,discovery,revokeOnLeave,revision)
+    local ok,msg=apply(c,slots,discovery,revokeOnLeave,revision,memberDiscovery)
     if ok then
         -- Reconfiguration may have reset peers. Confirm schedules the same
         -- snapshot for each returning peer, including offline members.
@@ -170,6 +178,15 @@ end
 local function eligible(p)
     return p and p.role~="guest" and A:Peer(p.name)==p and A:Can("manage") and (A.account.policyRevision or 0)>0
 end
+-- Rule whispers precede the snapshot, but can be delayed or dropped. Do
+-- not enable a helper with an incomplete block list. No names go in I.
+local function permission(a)
+    if not next(a.blocked) then return "members" end
+    local names={}
+    for k in pairs(a.blocked) do names[#names+1]=k end
+    table.sort(names)
+    return "members-"..ns.Crypto.SHA256(table.concat(names,"\031")):sub(1,16)
+end
 function Policy:Connected(p)
     if eligible(p) then p.policyPending=true end
 end
@@ -180,10 +197,13 @@ function Policy:Queue(p)
         self.session,self.revision,self.encoded=A.session,a.policyRevision,encode(a)
     end
     local count=math.ceil(#self.encoded/CHUNK)
-    if #A.outbox+count>32 then return end
+    -- 1.16 clients ignore index zero. Preserve every byte of the original
+    -- snapshot, and send the opt-in before a list edit can reconnect a peer.
+    local first=(a.discovery and a.memberDiscovery) and 0 or 1
+    if #A.outbox+count+1-first>32 then return end
     p.policyPending=nil
-    for i=1,count do
-        local chunk=self.encoded:sub(1+(i-1)*CHUNK,i*CHUNK)
+    for i=first,count do
+        local chunk=i==0 and permission(a) or self.encoded:sub(1+(i-1)*CHUNK,i*CHUNK)
         if not A:Queue(p.name,{"I",a.id,a.policyRevision,A.session,i,count,chunk}) then
             p.policyRetry=true
             return
@@ -203,7 +223,7 @@ function Policy:Retry(b)
     if eligible(p) and b.revision==A.account.policyRevision then p.policyRetry=true end
 end
 
-local function decode(encoded,revision)
+local function decode(encoded,revision,memberDiscovery)
     local ok,raw=pcall(ns.Crypto.Decode,encoded)
     if not ok or type(raw)~="string" or not raw:match("^[01][01]") or ns.Crypto.Encode(raw)~=encoded then return end
     local name,list=raw:match("^..([^\031]+)\031(.+)$")
@@ -220,7 +240,8 @@ local function decode(encoded,revision)
     end
     local c=validate(guilds)
     if not c then return end
-    local applied,_,changed=apply(c,slots,raw:sub(1,1)=="1",raw:sub(2,2)=="1",revision)
+    local discovery=raw:sub(1,1)=="1"
+    local applied,_,changed=apply(c,slots,discovery,raw:sub(2,2)=="1",revision,discovery and memberDiscovery)
     if applied and name~=a.networkLabel then a.networkLabel,changed=name,true end
     if changed and ns.AccessUI then
         if ns.AccessUI.InvalidateCode then ns.AccessUI:InvalidateCode() end
@@ -234,10 +255,20 @@ function Policy:Receive(p,f)
     if not a or a.guest or not p or p.name:lower()~=a.owner:lower() or A:Peer(p.name)~=p
         or not A:PeerCan(p.name,"manage") or not p.session or #f~=7 or f[1]~="I" or f[2]~=a.id
         or f[4]~=p.session or not f[3]:match("^[1-9]%d*$") or #f[3]>10
-        or not f[5]:match("^[1-9]%d?$") or not f[6]:match("^[1-9]%d?$") then return end
+        or (f[5]~="0" and not f[5]:match("^[1-9]%d?$")) or not f[6]:match("^[1-9]%d?$") then return end
     local revision,i,count,chunk=tonumber(f[3]),tonumber(f[5]),tonumber(f[6]),f[7]
-    if revision<=(a.policyRevision or 0) or i>count or count>MAX_PARTS or #chunk>CHUNK
-        or (i<count and #chunk~=CHUNK) or not chunk:match("^[A-Za-z0-9+/=]+$") then return end
+    local current=a.policyRevision or 0
+    if revision<current or i>count or count>MAX_PARTS then return end
+    if i==0 then
+        if chunk~="members" and (#chunk~=24 or not chunk:match("^members%-%x+$")) then return end
+        -- Reordering and upgrades from 1.16 can deliver the permission
+        -- after the full snapshot. Only the matching owner revision counts.
+        if revision==current then
+            if a.discovery then a.memberDiscovery=chunk==permission(a) end
+            return
+        end
+    elseif revision==current or #chunk>CHUNK or (i<count and #chunk~=CHUNK)
+        or not chunk:match("^[A-Za-z0-9+/=]+$") then return end
     -- Stage just one owner snapshot. Old or incomplete data never touches
     -- live settings. A new login cannot finish a previous session's update.
     local t=GetTime()
@@ -248,9 +279,11 @@ function Policy:Receive(p,f)
     end
     if r.revision~=revision or r.count~=count or r.parts[i] then return end
     r.parts[i]=chunk
+    if i==0 then return end
     r.received=r.received+1
     if r.received==count then
         self.incoming=nil
-        return decode(table.concat(r.parts),revision)
+        -- Missing index zero (including a 1.16 owner) means officers only.
+        return decode(table.concat(r.parts),revision,r.parts[0]~=nil and r.parts[0]==permission(a))
     end
 end

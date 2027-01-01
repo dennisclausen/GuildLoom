@@ -18,18 +18,18 @@ do
     old.displayNameOnly="yes"
     check(not ns:ValidateConfig(old),"display name option requires a boolean")
 end
-check(ns.db.guilds[1] == "stories" and ns.db.guilds[2] == "ZDF Fernsehgarten","start guilds")
+check(#ns.db.guilds==1 and ns.db.guilds[1]==ns.L["Guild"] and ns.db.network=="unconfigured","no starter network")
 do
     local name = "G‘schichten aus dem Fernsehgarten"
     local previous = "Gschichten aus dem Fernsehgarten"
-    check(ns.db.label == name and GuildLoomDB.label == name,"fresh install has the network name")
+    check(ns.db.label==ns.L["Guild Network"] and GuildLoomDB.label==ns.db.label,"fresh install uses a neutral title")
     check(name:sub(2,4)==string.char(226,128,152),"use U+2018 after G")
     local function upgrade(old)
         GuildLoomDB = old
         assert(ns:Initialize())
         return ns.db.label
     end
-    local old = ns.Copy(ns.DEFAULTS)
+    local old = dofile("tests/network-fixture.lua")(ns.Copy(ns.DEFAULTS))
     old.label, old.labelVersion, old.scale = "Gildenbund", nil, 1.4
     old.guilds = {"ZDF Fernsehgarten","STORIES"}
     check(upgrade(old)==name and ns.db.scale==1.4,"migrate the old preset regardless of order and case")
@@ -57,7 +57,8 @@ do
     check(upgrade({schema=1,label="Gildenbund",network="other"})=="Gildenbund","preserve other networks")
     check(upgrade({schema=1,label="Gildenbund",guilds={"stories","Third"}})=="Gildenbund","preserve unrelated guilds")
     check(upgrade({schema=1,guilds={"stories","ZDF Fernsehgarten","Third"}})==ns.L["Guild Network"],"unnamed custom groups keep a generic label")
-    check(upgrade({schema=1})==name,"missing label on the original preset")
+    check(upgrade({schema=1})==ns.L["Guild Network"],"empty legacy settings use the generic title")
+    check(upgrade({schema=1,network="stories-zdf"})==name,"missing label on the original preset")
     for _,bad in ipairs({"   ","Bad|text",string.rep("x",49)}) do
         local invalid=ns.Copy(ns.db);invalid.label=bad
         check(not ns:ApplyConfig(invalid) and ns.db.label==name,"invalid names leave prior settings intact")
@@ -134,6 +135,7 @@ check(ns:Initialize() and not ns.db.shareRoster and GuildLoomRecovery=="damaged"
 GuildLoomDB = { schema=1, scale=99 }
 check(ns:Initialize() and GuildLoomRecovery.scale==99 and ns.db.scale==1,"bad config backed up")
 local resets,reconnects=0,0
+dofile("tests/network-fixture.lua")(ns.db)
 dofile("tests/access-fixture.lua")(ns)
 local savedModel=ns.Model
 ns.Model={Reset=function() resets=resets+1 end}

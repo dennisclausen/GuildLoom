@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Guild assistance and arrivals on 1.17.0
+
+- [ ] Update a 1.16.0 network. Check that the chat, keys, settings and roles survive. Member assistance starts off. Enable both discovery and member assistance on the owner and connect one regular member per guild with sharing enabled. Log off all officers and the owner.
+- [ ] In that guild, check the suggested network from a new account. Decline once, then accept and check the new member cannot issue manual invitations. Repeat with a pinned officer offline, a guest, a guildless alt, a guild transfer and a blocked player. Confirm other networks are never substituted for a pin.
+- [ ] With a missing guild report, check the gold line and the guild marked **waiting**. On a fresh report, compare a real zero with a missing report. Check all themes and both HUD sizes on both sides of the screen.
+- [ ] Connect two members and an officer after a baseline. Check the short notification, crown, grouping and independent sound and animation preferences. Try the preview with the sound off. Verify no login burst after reload, stale data, a reporter change or a new connection. Check HUD dragging and frame rate during a busy raid.
+
 ## Network setup on 1.16.0
 
 - [ ] Update 1.15.0 with SavedVariables intact. Check the owner, an officer, a guest and a guildless alt. Confirm the network, profile, roles, HUD, chat tab and local sharing exceptions survive. Test an outstanding GL4 invitation. Discovery and departure suspension should both remain off unless enabled.
@@ -16,7 +23,7 @@ The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build
 
 - [ ] Upgrade 1.14.2 on Forever build 71619 with both existing layouts. Check that Modern opens as Horizon and Classic is unchanged. Preview all choices in the welcome guide, cancel and confirm the saved appearance is intact.
 - [ ] Save each theme via `/guildloom settings` in English and German. Check the selection mark, swatches, banner, sidebar, filters, hub, access, plugin dialogs and both HUD sizes at different UI scales. Confirm the choice survives a reload and an alt login without losing the chat tab or profile.
-- [ ] Start with only one guild reporting. Hover over the counter to see the missing guild and the explanation. Connect a sharing player from the other guild. Confirm the question mark disappears and returns if reports expire.
+- [ ] Start with only one guild reporting. Hover over the counter to see the missing guild and the explanation. Connect a sharing player from the other guild. Confirm the incomplete status disappears and returns if reports expire.
 - [ ] Compare two 1.15.0 clients with one 1.14.2 client and one player running no addon. Verify badges and versions for the exact online characters, including a guildless alt. Check permission changes, reconnects, search and scrolling. Hovering must leave whispers and right-click actions intact.
 
 ## Privat and Games on 1.14.2
@@ -185,7 +192,7 @@ Use disposable test accounts and a test guild network. Keep all keys out of chat
 Use two accounts in different guilds and a temporary network. Record timings and any errors without including keys or player lists.
 
 - [ ] Install the release ZIP on a fresh client. Upgrade a second client with a saved membership. Check delayed login, `/guildloom help`, dismissal, a canceled invitation, one successful redemption and the first alt login.
-- [ ] Assign the main binding. Check **?** before the other guild reports, then verify both counts, filters, level, class, zone, hover scrolling and the saved HUD position on both screen sizes. Repeat with the usual UI addons.
+- [ ] Assign the main binding. Check the gold line before the other guild reports, then verify both counts, filters, level, class, zone, hover scrolling and the saved HUD position on both screen sizes. Repeat with the usual UI addons.
 - [ ] Send `/bund` with an item link and an emoji. Verify the chosen tab, group and trade rooms, no duplicate lines and no guild mirroring. Reconnect during a whisper and recover the saved draft manually. Test an empty room, wrong password and manual reconnect.
 - [ ] Mute an incoming category and verify later notices still arrive. Test a guest in a listed guild with roster access, an alt-only block, an offline recipient, a guild change, a lockdown and a full logout. Check the first login cue after a fresh baseline.
 - [ ] Compare CPU and memory at idle, during a raid and with the roster open. Record addon profiling settings, group size, number of reporters, time to the first complete view and changes over at least 30 minutes. Include a transfer interrupted by combat or instance entry.

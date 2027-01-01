@@ -5,7 +5,7 @@ GuildLoom connects up to 32 guilds in the same region, game mode and faction thr
 
 [Set up automatic updates](#install-or-update) · [Latest release](https://github.com/dennisclausen/GuildLoom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.16.0** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md) is pending.
+**Version 1.17.0** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
@@ -35,7 +35,7 @@ Keep your `WTF` folder. Start WoW and enable GuildLoom. **Updating from 0.4 or n
 
 Expand **GuildLoom** under **AddOns** to see all eight modules. Open `/guildloom plugins` for the [plugin manager](docs/PLUGINS.md). Existing members can skip setup.
 
-![Modern roster with the navigation sidebar and two guilds](docs/modern-roster.png)
+![Modern roster with the navigation sidebar and two guilds](.previews/01-roster.png)
 
 The roster and [welcome guide](docs/modern-guide.png) are offline previews with sample characters. WoW renders text and spacing on your own display.
 
@@ -64,39 +64,44 @@ If you close the guide or select **Set up later**, it stops opening automaticall
 
 ### Join an existing network
 
-Log in on the character you want as your membership main. **If you're already a member, keep your current setup.** Updating to 1.16.0 requires no new invitation.
+Log in on the character you want as your membership main. **Already a member?** Keep your current setup. Updating to 1.17.0 requires no new invitation.
 
-- **Guild discovery** requires 1.16.0 or later on both sides. While a network officer or the owner is online in your WoW guild, the guide can show an offer. Check the name, owner and issuer, then select **Join network**. Use the arrows to compare multiple offers. If nothing appears, try **Access → Join → Join via guild**.
-- **[Automatic access](#automatic-guild-access)** works when guild leadership has placed a marker in **Guild Information**. Log in while the designated character is online. GuildLoom uses that network automatically.
+- **Guild discovery** lets you join without typing a key. With **All members can help** enabled, one online network member in your own WoW guild is enough. Check the network name, owner and offering character in the guide, then select **Join network**. Use the arrows to compare offers. If nothing appears, try **Access → Join → Join via guild**.
+- **[Automatic access](#automatic-guild-access)** works when guild leadership has placed a marker in **Guild Information**. The designated issuer can sign you in automatically. If that character is unavailable, you may see an offer for the same network that you can accept yourself.
 - **[Private invitations](#invitation-types)** also work without guild discovery. If you see an offer, choose **Other setup options**. Paste the complete `GL4.` invitation into the masked **Join** field. For personal or guest invitations, use the named character and keep the window open for up to one minute while the issuer is online. Closing the window cancels the local request. Ask for a replacement if the issuer already recorded it as used.
 
 After joining as a member, your alts on the same local WoW account, region, game mode and faction sign in automatically, including guildless characters. A different computer without those SavedVariables requires a new sign-in.
 
 ### Create a network
 
-**Only one person creates the network.** Two organizers who enter identical names and guild lists will create separate networks.
+**Only one person creates the network.** A fresh installation has no preset network or partner guilds. Two organizers who enter identical names and guild lists will create separate networks.
 
 1. Log in on the character who will administer the network. Choose **Create network** in the guide or under `/guildloom access`.
 2. Enter a network name and one full WoW guild name per line. Your current guild is filled in for you. Keep it on the list. You can add partner guilds now or later.
 3. Select **Create network**. GuildLoom uses mouse movement and timing inside the form to prepare a private key locally. If a box opens, move the mouse inside it in irregular loops, then confirm **Create network**. Never share the master key.
-4. Stay online so members of your guild can find the network. New networks allow guild discovery by default. To restrict how members join, review [Access → Guilds](#manage-participating-guilds) and any [guild marker](#automatic-guild-access).
+4. Stay online while your first guildmate joins. New networks start with **Guild discovery** and **All members can help** enabled. Once a member accepts a guild offer, they can usually help the next player in that guild even when you log out. If the helper has a block list, the newcomer must [sync with the owner](docs/ACCESS.md#guild-settings) before helping others.
 
 **For a stronger key**, select **Use my own key** before creating the network. Paste 64 random hex digits from a password manager or the offline `KeyGenerator.html` in the addon folder. Keep a private backup. WoW has no documented secure random generator, and mouse movement can be predictable. See [key handling and privacy](docs/ACCESS.md#keys-and-private-data).
 
 ### Add a partner guild
 
-1. Include the partner guild in the list. Under **Access → Invite**, issue a **personal invitation** for a trusted representative's full character name. Send it privately outside WoW.
-2. Have the representative join on that character in the partner guild while you are online. Once connected, select them under **Access → Members** and choose **Promote to officer**. This grants network invitation and blocking rights.
-3. Stay connected until the representative receives the role and guild settings. They can now help members of their own guild join while online. Repeat for each partner guild. If you prefer to keep officer privileges limited, send [private invitations](#invitation-types) directly to members instead.
+1. As the owner, add the partner guild under **Access → Guilds**. Check [both discovery switches](#manage-participating-guilds) and save.
+2. Choose one member of that guild as your first contact. If they already belong to your network, skip the invitation. Otherwise, open **Access → Invite**, issue a **personal invitation** for their full character name and send it privately outside WoW.
+3. Have them log in on that character while you are online. Keep data sharing enabled until you connect directly and their addon receives the guild settings. They can now help their own guild without an officer role. Repeat once per partner guild.
+
+Members who join through one of these offers can immediately help the next player in that same guild, even before connecting to the owner. A guild with no participating members online can still use a [reusable key](#one-key-for-all-participating-guilds).
 
 ### Manage participating guilds
 
-Open **Access → Guilds** on the owner character. Keep the owner's home and current guilds listed.
+Open `/guildloom access` → **Guilds** on the owner character. Keep the owner's home and current guilds listed.
 
-- **Guild discovery** starts off for networks created before 1.16.0. Turn it on to let members find the network. Existing guild markers work independently.
+![Guild settings and member assistance in Ember](.previews/03-guilds.png)
+
+- **Upgrading an existing network?** Keep your membership and keys. To allow ordinary members to help, turn on **Guild discovery**, then switch **Officers only** to **All members can help**. Save and connect to at least one member of each partner guild. Upgrading preserves your discovery setting and leaves member assistance off until you enable it.
+- **All members can help** allows a network member on a character in the same listed guild to offer access, including a guilded alt. Guests and guildless characters cannot help. Only the owner and network officers can issue keys or block members. Choose **Officers only** to restrict offers to them. Turning off discovery also turns off member assistance. Existing [guild markers](#automatic-guild-access) keep working.
 - **Pause on departure** starts off. Enable this [membership check](docs/ACCESS.md#guild-settings) to pause access when a membership main leaves all participating guilds.
 
-Select **Save changes**. Confirm a second time when removing a guild or enabling the pause. The network, chat channel and credentials stay intact. Update participants to 1.16.0 before changing the list. Members receive changes when they connect directly to the owner. Issue fresh invitations for newly added guilds.
+Select **Save changes**. Confirm a second time when removing a guild or enabling the pause. The network, chat channel and credentials stay intact. Update everyone to 1.17.0 for member assistance. Members receive settings changes when they connect directly to the owner with data sharing enabled. Issue fresh invitations for newly added guilds.
 
 ### One key for all participating guilds
 
@@ -108,10 +113,12 @@ Select **Save changes**. Confirm a second time when removing a guild or enabling
 
 Use a guild marker for a fully automatic first sign-in. Both the issuer and new member need 1.8.0 or later. A marker takes precedence over offers from other networks.
 
-1. Choose the network administrator or an authorized [partner officer](#add-a-partner-guild) in that guild.
+1. Choose the network administrator or a network officer in that guild. If needed, the owner can select a confirmed main under **Access → Members → Promote to officer**. This grants invitation and blocking rights.
 2. On that character open **Invite → Reusable guild key → Automatic guild access**. Use **Select marker** and Ctrl+C. Have guild leadership paste just that public marker into WoW's **Guild Information**. Keep the rest of the guild text intact. Only one marker per guild is supported.
-3. While the named issuer is online, GuildLoom checks the guild roster on both clients and privately redeems a personal invitation. A new member's first guild character becomes their membership main. Normal sharing settings apply. A client without guild information or an online issuer can use a reusable key instead.
+3. While the named issuer is online, GuildLoom checks the guild roster on both clients and privately redeems a personal invitation. A new member's first guild character becomes their membership main. Normal sharing settings apply.
 4. Removing the marker stops automatic sign-ins. Discovery can then offer networks for members to choose. Replace the marker after a key rotation or a change of issuer. **Leave** opts out of guild sign-in in that game environment. **Join via guild** allows a retry.
+
+**If the named issuer is unavailable**, GuildLoom 1.17.0 can search for help from a guildmate with **All members can help** enabled. The search starts when the issuer is offline or missing from the roster, or after about 20 seconds without a response. Only the marked network can appear. Check the offer and select **Join network** to accept it. Only the named issuer can sign you in automatically.
 
 ### Invitation types
 
@@ -135,7 +142,7 @@ This offline preview models EllesmereUI Chat 10.2.8 with **Shortened Channel Nam
 
 The integration leaves EllesmereUI settings and saved history alone. Replayed messages from a previous session may still show numbers. With **Short channel names** enabled in GuildLoom, send a fresh message to test. If a later EllesmereUI update changes the display engine, try disabling **Shortened Channel Names** in EllesmereUI Chat to see the numbered name.
 
-Open `/guildloom settings` and enter your personal **Chat label** of up to 16 characters, for example `GF`. GuildLoom adds the brackets and saves valid edits as you type. Your alts share the label on this network. New messages and the open chat editor use it immediately. Clear the field to restore the automatic label, such as **G‘schichten** for **G‘schichten aus dem Fernsehgarten**. Other networks use their short name or **Loom** (**Bund** in German). Group and trade labels include a topic. Turn off **Short channel names** to restore WoW's original labels and notices.
+Open `/guildloom settings` and enter your personal **Chat label** of up to 16 characters, for example `NL`. GuildLoom adds the brackets and saves valid edits as you type. Your alts share the label on this network. New messages and the open chat editor use it immediately. Clear the field to restore the automatic label. GuildLoom uses a short network name or **Loom** (**Bund** in German). Group and trade labels include a topic. Turn off **Short channel names** to restore WoW's original labels and notices.
 
 These settings only change your local display. The technical channel name remains available under **Chat & status**. When GuildLoom sets the channel password as owner, it filters the immediate confirmation for your character. Errors and other players' changes remain visible.
 
@@ -246,11 +253,13 @@ Local guild alerts work with roster sharing off. For another guild, you need an 
 
 <img src="docs/compact-hud.png" width="540" alt="Offline preview of the Modern and Classic counters at rest, on hover and in Edit Mode">
 
-The HUD starts beside the minimap. It shows a small player icon and the known online count. **3 ?** means GuildLoom knows of three players online and at least one guild has no current report. Hover to see which guild is missing data. The question mark clears when every guild has reported within the last three minutes. The button uses 60% opacity until you hover. Left-click for the roster or right-click for settings.
+The HUD starts beside the minimap. A **gold line under the count** means the total is incomplete. Hover to see which guilds are **waiting** for an update. A reported zero means nobody was online. The line clears when every guild has reported within the last three minutes. The button uses 60% opacity until you hover. Left-click for the roster or right-click for settings.
+
+After the first fresh guild report, new arrivals slide in beside the HUD with their name in their class color. Officers and guild leaders get a gold crown and stars. Simultaneous logins share one notification. In `/guildloom settings`, use **Preview animation** to see the officer effect without playing a sound. Clear **Animate logins on the HUD** and save to turn it off independently of **Achtung!**
 
 Under **Settings → Theme**, choose **Obsidian** for black and rose, **Ember** for warm charcoal and copper, **Horizon** for the original blue Modern layout or **Classic** for the traditional WoW frame. Click **Save**. You can change the theme without reloading or reconnecting. Upgrades keep your previous appearance.
 
-![Offline HUD previews of Obsidian, Ember, Horizon and Classic with a missing guild report](docs/hud-themes.png)
+![Offline HUD previews of Obsidian, Ember, Horizon and Classic with a missing guild report](.previews/04-hud.png)
 
 - **Move it.** Open **Esc → Edit Mode** and drag the highlighted button with the left mouse button. This also works in **EllesmereUI Unlock Mode** when its listener is available. GuildLoom saves each drop immediately, independently of the editor's Save or Discard buttons. Moving the HUD undocks it. Use `/guildloom reset` to return it to the minimap.
 - **Change its appearance.** In `/guildloom settings`, turn off **Compact HUD** to show the full name or **Dim HUD until hovered** to keep it fully visible. Clear **Only move HUD in Edit Mode** to allow dragging during play. Click **Save**.
@@ -261,7 +270,7 @@ Hover over the HUD for a scrollable preview. It divides 14 rows among active gui
 
 In the full roster, the small GuildLoom logo beside the level marks your character and directly confirmed clients with roster access. Hover over the row to see the version that character reported. Older releases can show **Version unknown**. A missing logo means GuildLoom cannot confirm the client. A guild report alone cannot reveal who installed the addon.
 
-![Offline Obsidian roster with sample players and a version tooltip](docs/obsidian-roster.png)
+![Offline Obsidian roster with sample players and a version tooltip](.previews/02-obsidian.png)
 
 Left-click a player to whisper. Right-click for a group invitation draft, favorites, personal notes and main character links. Press Enter to send an invitation draft. **Group alts** groups characters by their assigned main. Manual links stay local and grant no permissions. Hovered rows and open menus keep their target when the list refreshes.
 
@@ -273,8 +282,8 @@ One authorized character per guild must be online and sharing for a complete ros
 | --- | --- |
 | No guide or HUD | Check **AddOns** on character selection and the install path above. Try `/guildloom help`. For an active member, `/guildloom reset` restores the HUD. A chat-only guest has no roster HUD. |
 | The invitation is waiting | Personal and guest invitations need both the issuer and the named character online. Wait up to 60 seconds. Closing the form cancels the local request. |
-| My guild has no offers | Check **Guild Information** for a marker. If present, the named character must be online. Otherwise ask the owner to enable discovery and an authorized officer in your guild to log in. Retry under **Access → Join** or use a private invitation. |
-| A **?** follows the count | Open **Settings → Chat & status** or `/guildloom diagnose`. Check the last update for each guild. Allow time for large lists. Check **Enable network data sharing** and `/guildloom privacy` on both sides. |
+| My guild has no offers | Ask the owner to check both discovery switches and connect to a member of your guild. Keep that member online in your guild and try **Access → Join → Join via guild**. Check **Guild Information** for an outdated or duplicate marker. You can also use a private invitation. |
+| A gold line appears under the count | Open **Settings → Chat & status** or `/guildloom diagnose`. Check the last update for each guild. Allow time for large lists. Check **Enable network data sharing** and `/guildloom privacy` on both sides. |
 | The other guild never appears | Verify both players are in the same network, region, game mode and faction. Each guild needs an online reporter. Add each other under **Settings → Contacts**, one full character name per line. Save and try `/guildloom connect`. |
 | Chat is missing | Check the selected chat tab, free channel slots and any WoW restrictions. After a rejected join, use `/guildloom connect` to try again. Open group and trade rooms separately. Use `/bund` without text to recover a waiting draft. |
 | A newly unblocked alt cannot sign in | Sign in on the main while the issuer is online so the updated rule can arrive, then try the alt again. |

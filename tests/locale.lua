@@ -43,8 +43,8 @@ for _,locale in ipairs({false,"enUS","enGB","frFR","esES","deDE"}) do
     expect("Save","Speichern")
     expect("Toggle the GuildLoom main window","GuildLoom-Hauptfenster öffnen / schließen")
     expect("Future untranslated text","Future untranslated text")
-    check(ns.DEFAULTS.label=="G‘schichten aus dem Fernsehgarten" and ns.DEFAULTS.guilds[2]=="ZDF Fernsehgarten",
-        "network and guild names never follow the locale")
+    check(ns.DEFAULTS.label==ns.L["Guild Network"] and #ns.DEFAULTS.guilds==1 and ns.DEFAULTS.guilds[1]==ns.L["Guild"],
+        "unconfigured labels follow the client locale")
     local _,err=ns:ValidateConfig(false)
     check(err==(de and "Ungültige Einstellungen." or "Invalid settings."),"localized validation")
     local F=ns.Features
