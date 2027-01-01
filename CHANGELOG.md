@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **GL-WELCOME, GL-UI** – Create a network with a name and a list of guilds. GuildLoom suggests your current guild and prepares a private key locally as you move your mouse. You can still supply your own key.
+- **GL-AUTO, GL-PRIVACY** – Find networks offered by online officers in your guild. Check the owner and issuer, then join with one click or defer. The existing guild information marker still takes priority. Discovery starts enabled for new networks. Owners of existing networks can enable it under **Access → Guilds**.
+- **GL-ACCESS** – Add or remove guilds without changing existing credentials. Optionally pause access if the original membership character leaves every listed guild. Settings synchronize on direct connection to the owner with sharing enabled. Removing a guild does not invalidate previously issued keys.
+
 ## 1.15.0 – 2027-01-01
 
 - **GL-UI, GL-WELCOME** – Choose Obsidian for a near-black interface with rose highlights or Ember for charcoal and copper. The existing blue Modern theme is now Horizon. Classic keeps its original layout. Hover over the HUD for an explanation of the question mark when a guild report is missing.
