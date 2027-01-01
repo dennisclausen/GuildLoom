@@ -19,10 +19,12 @@ for _,locale in ipairs({"enUS","deDE"}) do
     local personal=assert(a:Invite("personal","Lars Lake"))
     local guest=assert(a:Invite("guest","Ina Lake",1,true,true))
     v:Open()
+    click(v.nav.invite)
+    assert(v.panels.invite.markerHint:GetText():find(locale=="deDE" and "Angebot" or "join offer",1,true))
     click(v.nav.guilds)
     local p=v.panels.guilds
     assert(p:IsShown() and p.discover and not p.revoke and p.names:GetText()=="Oak\nAsh\nFir")
-    p.names:SetText("Oak\nFir\nPine")
+    p.names:SetText("Oak\nFir\nPine, Inc")
     click(p.pause)
     click(p.save)
     assert(p.confirm and not a.account.revokeOnLeave and a.account.guilds[2]=="Ash")

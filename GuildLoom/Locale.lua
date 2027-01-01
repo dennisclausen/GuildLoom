@@ -4,6 +4,8 @@ local _, ns = ...
 local translations = {}
 if GetLocale and GetLocale() == "deDE" then
     translations = {
+        ["Your guild already gets a join offer while you are online. Only add the marker to guild information for automatic entry through this character. Never post keys."] = "Deine Gilde sieht schon ein Angebot, wenn du online bist. Nur für den automatischen Beitritt über diesen Charakter brauchst du die Kennung in der Gildeninfo. Poste niemals Schlüssel.",
+        ["Your guild can join without a key. Invite one main from each partner guild, then promote them to officer under Members. The reusable key also works while you are offline."] = "Deine Gilde kann ohne Schlüssel beitreten. Lade pro Partnergilde einen Main ein und befördere ihn unter „Mitglieder“ zum Offizier. Der allgemeine Schlüssel funktioniert auch, wenn du offline bist.",
         ["Appearance and sharing"] = "Design und Datenfreigabe",
         ["Access paused"] = "Zugang pausiert",
         ["Your access is saved. Rejoin a listed guild on your main to resume. Only leave if you want to remove this membership and set up another network."] = "Dein Zugang ist gespeichert. Tritt mit deinem Main wieder einer gelisteten Gilde bei. Verlasse den Verbund nur, wenn du diesen Zugang entfernen und einen anderen Verbund einrichten möchtest.",

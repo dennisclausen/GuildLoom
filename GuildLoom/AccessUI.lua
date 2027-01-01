@@ -72,7 +72,7 @@ local function field(parent,title,x,y,width,secret,multiline)
     return edit,caption,bg
 end
 local function guilds(value)
-    local result={};for part in (value or ""):gmatch("[^\r\n;,]+") do local name=ns.Trim(part);if name~="" then result[#result+1]=name end end;return result
+    local result={};for part in (value or ""):gmatch("[^\r\n]+") do local name=ns.Trim(part);if name~="" then result[#result+1]=name end end;return result
 end
 local function master(value) return type(value)=="string" and #value==64 and value:match("^[a-fA-F0-9]+$")~=nil end
 local function keyText(edit)
@@ -816,13 +816,16 @@ function V:Refresh(localNavigation)
         invite.marker:SetText(marker or "")
         invite.marker:ClearFocus()
     end
-    invite.markerHint:SetText(marker and L["Paste only this public marker into your guild information. New members with GuildLoom join automatically while this character is online. Never post an invitation or master key."]
-        or L["Log in with an authorized character in a listed guild to get its marker."])
+    invite.markerHint:SetText(not marker and L["Log in with an authorized character in a listed guild to get its marker."]
+        or access.account and access.account.discovery and L["Your guild already gets a join offer while you are online. Only add the marker to guild information for automatic entry through this character. Never post keys."]
+        or L["Paste only this public marker into your guild information. New members with GuildLoom join automatically while this character is online. Never post an invitation or master key."])
     invite.markerBox:SetShown(marker~=nil)
     invite.markerTitle:SetShown(marker~=nil)
     invite.selectMarker:SetShown(marker~=nil)
     if reusable then
-        invite.tip:SetText(L["One key for all listed guilds. Redeem it once on a guild character to include your alts. The issuer can be offline."])
+        invite.tip:SetText(can("manage") and access.account and access.account.discovery
+            and L["Your guild can join without a key. Invite one main from each partner guild, then promote them to officer under Members. The reusable key also works while you are offline."]
+            or L["One key for all listed guilds. Redeem it once on a guild character to include your alts. The issuer can be offline."])
     elseif self.kind=="personal" then
         invite.tip:SetText(L["For one named character, even without a guild. Redeem once to include their alts. Stay online together for the first sign-in."])
     else
