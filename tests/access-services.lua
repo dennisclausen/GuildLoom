@@ -54,6 +54,7 @@ local function worldNew()
             ns.Transport.peers[name]=nil
         end
         for _,module in ipairs({"Features","Community","Network","Services"}) do loadIn(module,e,ns) end
+        dofile("tests/craft-fixture.lua")(ns)
         assert(ns.Features:Start());ns.Services:Start()
         function c:Record(id,text,owner,guild)
             return {kind="NOTICE",id=id,owner=owner or self.full,guild=guild or self.home,
@@ -287,6 +288,44 @@ do
             "only actual changes to the audience revise identical recipes")
     end
     check(not next(ns.Services.tasks),"an unchanged share does not enqueue redundant sends")
+end
+
+-- Withdrawing a shared list while muted must not strand older copies or
+-- disclose even a deletion to guilds outside the original audience.
+do
+    local w=worldNew()
+    local author=w:Add("Brewer","stories","stories")
+    local guildmate=w:Add("Neighbor","stories","stories")
+    local partner=w:Add("Reader","ZDF Fernsehgarten","ZDF Fernsehgarten")
+    w:Link(author,guildmate);w:Link(author,partner)
+    local ns=author.ns
+    ns.db.sharing.stories={send={craft=false},receive={}}
+    ns.Network.recipes.Alchemy={"Old potion"}
+    assert(ns.Network:PublishRecipes("Alchemy"))
+    w:Advance(15)
+    local original=assert(partner.ns.Features:List("CRAFT")[1])
+    check(not guildmate.ns.Features.store[original.id],"only the original recipient received the recipe")
+    ns.db.sharing.stories=nil
+    ns.db.sharing["zdf fernsehgarten"]={send={craft=false},receive={}}
+    assert(ns.Network:WithdrawRecipes("Alchemy"))
+    w:Advance(15)
+    local removed=ns.Features.store[original.id]
+    check(removed.deleted and removed.audience==original.audience,"withdrawal preserves the original audience")
+    check(not partner.ns.Features.store[original.id].deleted and not guildmate.ns.Features.store[original.id],
+        "current send settings and original audience both gate deletions")
+    partner.ns.db.sharing.stories={send={},receive={craft=false}}
+    ns.db.sharing["zdf fernsehgarten"]=nil
+    ns.Services:Reconfigure()
+    w:Advance(15)
+    check(not partner.ns.Features.store[original.id].deleted,"receiver preference also blocks replay of a deletion")
+    partner.ns.db.sharing.stories=nil
+    ns.Network.recipes.Alchemy={"New potion"}
+    assert(ns.Network:PublishRecipes("Alchemy"))
+    w:Advance(200)
+    local visible=partner.ns.Network:RecipeRows("")
+    check(partner.ns.Features.store[original.id].deleted and #visible==1 and visible[1].text=="New potion",
+        "after both sides resume, catch-up removes the withdrawn recipe and leaves the new one")
+    check(not guildmate.ns.Features.store[original.id],"a new audience never learns about old deletions")
 end
 
 -- Exercise access-aware UI entry points and stale callbacks in both themes.

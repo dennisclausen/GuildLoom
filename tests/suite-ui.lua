@@ -140,6 +140,8 @@ for _,tab in ipairs({"notice","events","craft"}) do
     action(tab=="notice" and ns.L["Post notice"] or tab=="events" and ns.L["Create event"] or ns.L["Post offer"])
     check(#F:List(tab=="notice" and "NOTICE" or tab=="events" and "EVENT" or "CRAFT")==1,tab.." form persists")
 end
+value(1,"Alchemy");value(2,ns.RECIPE_PREFIX.."[Q4] Example");action(ns.L["Post offer"])
+check(#F:List("CRAFT")==1,"typed offers cannot masquerade as scanned recipes")
 S:ShowTab("notice");S.window.rows[1].scripts.OnClick(S.window.rows[1]);action(ns.L["Delete my entry"])
 check(#F:List("NOTICE")==0,"owned notice deletion is a real tombstone")
 for i=1,28 do assert(F:PostNotice(string.format("Mitteilung %02d",i))) end

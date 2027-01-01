@@ -1,6 +1,9 @@
 local ADDON, ns = ...
 local L = ns.L
-local F = { MAX_PER_KIND=1000, sequence=0 }
+local F = { MAX_PER_KIND=1000, MAX_CRAFT=4096, sequence=0 }
+-- Profession lists use several batches per character. Preserve a bounded
+-- budget for the directory independently of single-record features.
+function F:Limit(kind) return kind=="CRAFT" and self.MAX_CRAFT or self.MAX_PER_KIND end
 ns.Features = F
 local kinds = { OFFICE=2, APPLICATION=4, DECISION=3, LEDGER=3, NOTICE=1, EVENT=-1, CRAFT=2, GAME=3,
     GROUP=6, REQUEST=5, RSVP=4, POLL=-1, VOTE=2 }
@@ -109,7 +112,7 @@ function F:Reconfigure()
     local name=self:Self()
     for _,r in pairs(type(saved.records)=="table" and saved.records or {}) do
         local valid=self:Validate(r,true)
-        if valid and (counts[valid.kind] or 0)<self.MAX_PER_KIND then
+        if valid and (counts[valid.kind] or 0)<self:Limit(valid.kind) then
             valid.source=r.source=="local" and "local" or r.source=="guild" and "guild" or "reported"
             if localKinds[valid.kind] and (valid.source~="local" or not same(valid.owner,name)) then
                 self.isolated[valid.id]=valid
@@ -155,7 +158,7 @@ function F:Receive(r,source,sender)
         or old.created~=valid.created or old.revision>=valid.revision or old.updated>valid.updated) then return false,L["Duplicate or conflicting record."] end
     if not old then
         local count=self.counts[valid.kind] or 0
-        if count>=self.MAX_PER_KIND then return nil,string.format(L["Storage limit reached for %s. Existing data is intact."],valid.kind) end
+        if count>=self:Limit(valid.kind) then return nil,string.format(L["Storage limit reached for %s. Existing data is intact."],valid.kind) end
         self.counts[valid.kind]=count+1
     end
     valid.source=source=="local" and "local" or source=="guild" and "guild" or "reported"
@@ -189,6 +192,25 @@ end
 function F:List(kind,search)
     if not kinds[kind] or not self:CanUse(kind) then return {} end
     return selectRecords(self,kind,false,ns.Trim(search):lower())
+end
+-- Internal read-only view. A single scan reuses the access check for
+-- batches from the same author, guild and audience. Never carry grants
+-- across calls. Receive replaces records rather than mutating their fields.
+function F:CraftSources()
+    local records,grants={},{}
+    if not self:CanUse("CRAFT") then return records end
+    local me,home=self:Self()
+    for _,r in pairs(self.store or {}) do
+        if r.kind=="CRAFT" and not r.deleted then
+            local check=grants[r.owner]
+            if not check or check.guild~=r.guild or check.audience~=r.audience then
+                check={guild=r.guild,audience=r.audience,allow=self:Visible(r,me,home) and ns:IsMemberGuild(r.guild)}
+                grants[r.owner]=check
+            end
+            if check.allow then records[#records+1]=r end
+        end
+    end
+    return records
 end
 function F:Visible(r,name,home)
     if not r or not self:CanUse(r.kind) then return false end

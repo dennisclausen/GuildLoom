@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 local L = ns.L
-local A = { points={}, recipes={}, serial=0 }
+local A = { points={}, recipes={}, recipeQualities={}, serial=0 }
 ns.Network = A
 local function plain(x) return not (issecretvalue and issecretvalue(x)) end
 local function goodText(x,max)
@@ -339,11 +339,61 @@ function A:Waypoint(point)
     return true,L["Waypoint set."]
 end
 
+-- Crafting difficulty, recipe links and crafting ranks describe the recipe,
+-- not the rarity of the item it produces. Never use an enchant/spell link.
+local function optional(fn,...)
+    if type(fn)~="function" then return end
+    local ok,value=pcall(fn,...)
+    if ok and plain(value) then return value end
+end
+local function modernOutput(id)
+    local api=C_TradeSkillUI
+    local link=optional(api.GetRecipeItemLink,id)
+    if link and link~="" then return link end
+    local output=optional(api.GetRecipeOutputItemData,id)
+    if output and plain(output.hyperlink) and output.hyperlink and output.hyperlink~="" then return output.hyperlink end
+    if output and plain(output.itemID) and output.itemID then return output.itemID end
+    local schematic=optional(api.GetRecipeSchematic,id,false)
+    if schematic and plain(schematic.outputItemID) then return schematic.outputItemID end
+end
+local function itemQuality(id)
+    local q=optional(C_Item and C_Item.GetItemQualityByID,id)
+    if type(q)=="number" and q>=0 then return q end
+    local info=C_Item and C_Item.GetItemInfo or GetItemInfo
+    if info then
+        local ok,_,_,quality=pcall(info,id)
+        if ok and plain(quality) and type(quality)=="number" and quality>=0 then return quality end
+    end
+end
+local function outputQuality(link)
+    local id,color
+    if type(link)=="string" then
+        color,id=link:match("^|c%x%x(%x%x%x%x%x%x)|Hitem:(%d+)")
+        id=tonumber(id or link:match("^|Hitem:(%d+)") or link:match("^item:(%d+)"))
+    elseif type(link)=="number" then id=link end
+    if not id or not integer(id,1,2147483647) then return end
+    local q=itemQuality(id)
+    if q then return q end
+    if color then
+        color=color:lower()
+        if color=="0070dd" then return 3 end
+        if color=="a335ee" then return 4 end
+    end
+    return nil,id
+end
+
 -- Read only an open, personal profession. No scan performs a publication.
 local function scan(craft)
-    local list,seen={},{}
-    local function add(name)
-        if goodText(name,200) and not seen[name] then list[#list+1]=name; seen[name]=true end
+    local list,seen,qualities,pending={},{},{},{}
+    local function add(name,getOutput,index)
+        if not goodText(name,200) then return end
+        if not seen[name] then list[#list+1]=name; seen[name]=true end
+        local q,id=outputQuality(optional(getOutput,index))
+        if q==3 or q==4 then
+            qualities[name]=math.max(qualities[name] or 0,q)
+        elseif id then
+            pending[name]=id
+        end
     end
     local modern=C_TradeSkillUI
     if (modern and modern.IsTradeSkillLinked and modern.IsTradeSkillLinked())
@@ -354,13 +404,13 @@ local function scan(craft)
         profession=GetCraftDisplaySkillLine and GetCraftDisplaySkillLine()
         for i=1,math.min(2000,GetNumCrafts() or 0) do
             local name,_,kind=GetCraftInfo(i)
-            if kind~="header" and kind~="subheader" then add(name) end
+            if kind~="header" and kind~="subheader" then add(name,GetCraftItemLink,i) end
         end
     elseif GetNumTradeSkills and GetTradeSkillInfo and GetTradeSkillLine then
         profession=GetTradeSkillLine()
         for i=1,math.min(2000,GetNumTradeSkills() or 0) do
             local name,kind=GetTradeSkillInfo(i)
-            if kind~="header" and kind~="subheader" then add(name) end
+            if kind~="header" and kind~="subheader" then add(name,GetTradeSkillItemLink,i) end
         end
     elseif modern and modern.GetAllRecipeIDs and modern.GetRecipeInfo then
         local info=modern.GetBaseProfessionInfo and modern.GetBaseProfessionInfo()
@@ -368,48 +418,107 @@ local function scan(craft)
         for i,id in ipairs(modern.GetAllRecipeIDs() or {}) do
             if i>2000 then break end
             local recipe=modern.GetRecipeInfo(id)
-            if recipe and recipe.learned then add(recipe.name) end
+            if recipe and recipe.learned then add(recipe.name,modernOutput,id) end
         end
     end
     if not goodText(profession,80) or profession=="UNKNOWN" or #list==0 then return end
     table.sort(list)
-    return profession,list
+    return profession,list,qualities,pending
 end
 function A:Scan(craft)
     if not available("CRAFT") then return nil,L["You do not have permission to share professions."] end
-    local ok,profession,recipes=pcall(scan,craft)
+    local ok,profession,recipes,qualities,pending=pcall(scan,craft)
     if not ok or not profession then return nil,L["Open your profession window and show the recipes."] end
     self.recipes[profession]=recipes
+    self.recipeQualities[profession]=qualities
     self.lastProfession=profession
+    -- GetItemInfo warms the local item cache. Retry unresolved IDs in at
+    -- most two batches, without reopening the profession or sharing it.
+    if next(pending) and C_Timer and C_Timer.After
+        and (GetItemInfo or (C_Item and (C_Item.GetItemInfo or C_Item.GetItemQualityByID))) then
+        if C_Item and C_Item.RequestLoadItemDataByID and not (C_Item.GetItemInfo or GetItemInfo) then
+            for _,id in pairs(pending) do optional(C_Item.RequestLoadItemDataByID,id) end
+        end
+        local ticket=self.scanTicket
+        local function retry(final)
+            if ticket~=self.scanTicket or self.recipes[profession]~=recipes or not available("CRAFT") then return end
+            local updated
+            for name,id in pairs(pending) do
+                local q=itemQuality(id)
+                if q then pending[name]=nil end
+                if (q==3 or q==4) and q>(qualities[name] or 0) then
+                    updated=updated or ns.Copy(qualities)
+                    updated[name]=q
+                end
+            end
+            if updated then
+                qualities=updated
+                self.recipeQualities[profession]=qualities
+                if ns.NetworkUI then ns.NetworkUI:Refresh() end
+            end
+            if not final and next(pending) then C_Timer.After(2,function() retry(true) end) end
+        end
+        C_Timer.After(.5,retry)
+    end
     if ns.NetworkUI then ns.NetworkUI:Refresh() end
     return true,string.format(L["%s · Visible recipes saved locally: %d"],profession,#recipes)
 end
 local prefix=ns.RECIPE_PREFIX
+-- Keep the existing GL4 batch format readable by older clients. Only
+-- recipe entries carry quality. A typed offer is never an item record.
+local function wireName(name,quality)
+    if name:find(" / ",1,true) or name:match("^%[Q%d%] ") then
+        name=name:gsub("~","~~"):gsub("/","~s")
+        return "[Q"..(quality or 0).."] "..name
+    end
+    if quality==3 or quality==4 then return "[Q"..quality.."] "..(name:gsub("~","~~")) end
+    return name
+end
+local function sharedBatches(profession)
+    local F,existing=ns.Features,{}
+    local owner,guild=F:Self()
+    if not owner or not guild then return nil,L["Your guild is outside the network."] end
+    for _,r in ipairs(F:CraftSources()) do
+        if r.owner==owner and r.guild==guild and r.fields[1]==profession and r.fields[2]:sub(1,#prefix)==prefix then
+            existing[#existing+1]=r
+        end
+    end
+    return existing
+end
+function A:WithdrawRecipes(profession)
+    if not available("CRAFT") then return nil,L["You do not have permission to share professions."] end
+    local existing,err=sharedBatches(profession)
+    if not existing then return nil,err end
+    if #existing==0 then return nil,L["No shared list for this profession."] end
+    for _,r in ipairs(existing) do
+        local ok,why=ns.Features:Delete(r.id)
+        if not ok then return nil,string.format(L["Sync incomplete. %s"],tostring(why)) end
+    end
+    return true,L["List withdrawn. Private scans and offers are unchanged."]
+end
 function A:PublishRecipes(profession)
     if not available("CRAFT") then return nil,L["You do not have permission to share professions."] end
     local recipes=self.recipes[profession]
     if not recipes or #recipes==0 then return nil,L["Open your profession window first."] end
     local groups={}
-    for _,name in ipairs(recipes) do
+    local qualities=self.recipeQualities and self.recipeQualities[profession] or {}
+    for _,recipe in ipairs(recipes) do
+        local name=wireName(recipe,qualities[recipe])
+        if #name+#prefix>250 then return nil,L["A recipe name is too long to share. Your previous list is intact."] end
         if not groups[#groups] or #groups[#groups]+#name+3>250 then
             groups[#groups+1]=prefix..name
         else
             groups[#groups]=groups[#groups].." / "..name
         end
     end
-    local F,existing=ns.Features,{}
-    local owner,guild=F:Self()
-    if not owner or not guild then return nil,L["Your guild is outside the network."] end
-    for _,r in ipairs(F:List("CRAFT")) do
-        if r.owner==owner and r.guild==guild and r.fields[1]==profession and r.fields[2]:sub(1,#prefix)==prefix then
-            existing[#existing+1]=r
-        end
-    end
+    local F=ns.Features
+    local existing,err=sharedBatches(profession)
+    if not existing then return nil,err end
     -- Tombstones also occupy slots. Reject a list that cannot fit before
     -- publishing the first fragment or overwriting an existing offer.
     local occupied=0
     for _,r in pairs(F.store or {}) do if r.kind=="CRAFT" then occupied=occupied+1 end end
-    if occupied+math.max(0,#groups-#existing)>F.MAX_PER_KIND then
+    if occupied+math.max(0,#groups-#existing)>F:Limit("CRAFT") then
         return nil,L["Profession storage is full. Your previous list is intact."]
     end
     table.sort(existing,function(a,b)
@@ -431,29 +540,9 @@ function A:PublishRecipes(profession)
     end
     return true,string.format(L["Recipes: %d · %s"],#recipes,ns:SharingLabel("CRAFT"))
 end
-function A:RecipeRows(query)
-    local hits={}
-    if not available("CRAFT") then return hits end
-    query=ns.Trim(query):lower()
-    for profession,names in pairs(self.recipes) do
-        for _,name in ipairs(names) do
-            if (profession.." "..name):lower():find(query,1,true) then
-                hits[#hits+1]={isLocal=true,owner=L["Local"],profession=profession,text=name}
-            end
-        end
-    end
-    for _,r in ipairs(ns.Features:List("CRAFT",query)) do
-        local body=r.fields[2]
-        if body:sub(1,#prefix)==prefix then
-            for part in (body:sub(#prefix+1).." / "):gmatch("(.-) / ") do
-                if (r.owner.." "..r.guild.." "..r.fields[1].." "..part):lower():find(query,1,true) then
-                    hits[#hits+1]={owner=r.owner,profession=r.fields[1],text=part}
-                end
-            end
-        else hits[#hits+1]={owner=r.owner,profession=r.fields[1],text=body} end
-    end
-    table.sort(hits,function(a,b) if a.text==b.text then return a.owner<b.owner end return a.text<b.text end)
-    return hits
+function A:RecipeRows(query,options)
+    if not available("CRAFT") or not ns.CraftDirectory then return {},{} end
+    return ns.CraftDirectory:Find(query,options)
 end
 function A:Statistics()
     if not ns.Access:Can("roster") then return {} end
@@ -480,7 +569,8 @@ function A:Statistics()
     return out
 end
 function A:Reset()
-    self.points,self.recipes,self.lastProfession,self.nextRepair={}, {}, nil, nil
+    if ns.CraftDirectory then ns.CraftDirectory.cache=nil end
+    self.points,self.recipes,self.recipeQualities,self.lastProfession,self.nextRepair={}, {}, {}, nil, nil
     self.scanTicket=(self.scanTicket or 0)+1
 end
 function A:OnEvent(event,unit)

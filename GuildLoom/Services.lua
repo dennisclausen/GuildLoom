@@ -250,7 +250,12 @@ function S:Publish(record)
     if not enabled(record.kind) then return nil,"permission" end
     local category=ns:RecordCategory(record.kind)
     if not category then return true end -- local-only
-    record.audience=self:PublicationAudience(record.kind)
+    -- Withdrawals must still reach the original recipients on a later
+    -- replay if sending is muted today. Keep their previous ceiling,
+    -- including an empty one. Delivery still checks current permissions.
+    if record.kind~="CRAFT" or not record.deleted or record.audience==nil then
+        record.audience=self:PublicationAudience(record.kind)
+    end
     local saved=ns.Features and ns.Features.store and ns.Features.store[record.id]
     if saved and saved.owner==record.owner and saved.revision==record.revision then saved.audience=record.audience end
     if not ns.Access:Can(category) then return nil,"permission" end

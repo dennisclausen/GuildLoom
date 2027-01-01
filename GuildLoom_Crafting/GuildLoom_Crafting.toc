@@ -13,4 +13,5 @@
 ## X-Target-Build: 71619
 ## X-GuildLoom-Plugin: craft
 
+Directory.lua
 Plugin.lua
