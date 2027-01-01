@@ -3,24 +3,41 @@
 
 GuildLoom connects guilds in the same region, game mode and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default guild network, **G‘schichten aus dem Fernsehgarten**, includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 
-[Download GuildLoom 1.14.0](https://github.com/dennisclausen/guildloom/releases/download/v1.14.0/GuildLoom-1.14.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
+[Set up automatic updates](#install-or-update) · [Latest release](https://github.com/dennisclausen/guildloom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.14.0** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#feedback-recipient-on-1140) is pending.
+**Version 1.14.1** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#wowup-on-1141) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
+
+## Install or update
+
+### Automatic updates with WowUp
+
+Close WoW. In [WowUp](https://wowup.io/), select **WoW Forever → Get Addons → Install from URL**. Paste this address and click **Install**.
+
+```text
+https://github.com/dennisclausen/guildloom
+```
+
+Under **My Addons**, right-click **GuildLoom** and enable [Auto Update](https://wowup.io/guide/my-addons/addons). Keep WowUp running for automatic checks. To get an update immediately, choose **Check Updates** and then **Update** next to GuildLoom if available.
+
+Already installed by hand? Set up the repository once as above. [WowUp tracks GitHub repositories](https://wowup.io/guide/get-addons/overview). Pasting a ZIP link installs a single copy and leaves updates disabled.
+
+### Manual download
+
+Close WoW and download the **GuildLoom-…-forever.zip** asset from the [latest release](https://github.com/dennisclausen/guildloom/releases/latest). GitHub's automatic source archives have a different layout. Extract **all nine folders side by side** in `World of Warcraft/_forever_/Interface/AddOns/`, replacing the previous GuildLoom folders. Check for both `AddOns/GuildLoom/GuildLoom.toc` and `AddOns/GuildLoom_Reports/GuildLoom_Reports.toc`.
+
+### After installation
+
+Keep your `WTF` folder. Start WoW and enable GuildLoom. **Updating from 0.4 or newer** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
+
+**Coming from 0.3 or earlier?** Update together and use the guide to set up an invite-only network. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
+
+Expand **GuildLoom** under **AddOns** to see all eight modules. Open `/guildloom plugins` for the [plugin manager](docs/PLUGINS.md). Existing members can skip setup.
 
 ![Modern roster with the navigation sidebar and two guilds](docs/modern-roster.png)
 
 The roster and [welcome guide](docs/modern-guide.png) are offline previews with sample characters. WoW renders text and spacing on your own display.
-
-## Install or update
-
-1. Download **GuildLoom-1.14.0.zip** from the release assets. Close WoW. Replace the old `GuildLoom` addon folder and extract **all nine folders side by side** in `World of Warcraft/_forever_/Interface/AddOns/`. Check for both `AddOns/GuildLoom/GuildLoom.toc` and `AddOns/GuildLoom_Reports/GuildLoom_Reports.toc`. Keep your `WTF` folder. GitHub's automatic source archives have a different layout.
-2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
-3. **Updating from 0.4 through 1.13.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
-4. **Coming from 0.3 or earlier?** Update together and use the guide to set up an invite-only network. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
-
-Expand **GuildLoom** under **AddOns** to see all eight modules. Open `/guildloom plugins` for the [plugin manager](docs/PLUGINS.md). Existing members can skip setup.
 
 ## Start playing
 
@@ -31,7 +48,7 @@ Expand **GuildLoom** under **AddOns** to see all eight modules. Open `/guildloom
 | Chat with both guilds | Type `/bund Hello :wave:`, then press Enter in the opened chat editor. `/g` stays in your guild. |
 | See who is online | Hover over the count near the minimap or type `/guildloom`. Bind the main window under **Key Bindings → AddOns → GuildLoom**. |
 | Change the look or mute the officer alert | Right-click the HUD or type `/guildloom settings`, make your changes and click **Save**. |
-| Suggest an improvement | Type `/guildloom suggest` to send an idea privately to the network owner. |
+| Suggest an improvement | Type `/guildloom suggest` and check the [recipient](#choose-who-receives-suggestions) before sending. |
 | Report a problem | Describe it with `/guildloom bug`. The network owner reads the [inbox](#bug-reports) with `/guildloom reports`. |
 | Get help | Use `/guildloom help` for the guide or [check your connection](#connection-help). |
 
@@ -318,7 +335,7 @@ Treat local SavedVariables, backups and invitations as sensitive. Anyone who obt
 
 ## Development
 
-The release ZIP contains the full suite. For local checks, run `npm ci`, `npm run check` and `npm test`. The latter runs English and German suites and tests the offline key generator. For native Lua 5.1 use `lua5.1 tests/run.lua` and `lua5.1 tests/run-de.lua`. Both roster benchmarks use GL4 membership. Run `lua5.1 scripts/benchmark.lua` for changes in roster size and `lua5.1 scripts/closed-benchmark.lua` for multi-client and alt sessions. The [upgrade checks](docs/TEST-RESULTS.md#reproducing-the-gl4-upgrade-checks) exercise both host directions with earlier releases. Build the installable ZIP with PowerShell using `./scripts/package.ps1`.
+The release ZIP contains the full suite. See the [1.0.0 review](docs/REVIEW-1.0.0.md) for the initial release checks. For local checks, run `npm ci`, `npm run check` and `npm test`. The latter runs English and German suites and tests the offline key generator. For native Lua 5.1 use `lua5.1 tests/run.lua` and `lua5.1 tests/run-de.lua`. Both roster benchmarks use GL4 membership. Run `lua5.1 scripts/benchmark.lua` for changes in roster size and `lua5.1 scripts/closed-benchmark.lua` for multi-client and alt sessions. The [upgrade checks](docs/TEST-RESULTS.md#reproducing-the-gl4-upgrade-checks) exercise both host directions with earlier releases. Build the installable ZIP with PowerShell using `./scripts/package.ps1`.
 
 See the [requirements](docs/REQUIREMENTS.md), [implementation notes](docs/IMPLEMENTATION.md), [release workflow](docs/GIT-WORKFLOW.md), [test results](docs/TEST-RESULTS.md), [in-game checklist](docs/IN-GAME-TESTS.md) and [feature matrix](docs/FEATURE-MATRIX.md).
 

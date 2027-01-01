@@ -1,3 +1,9 @@
+# 1.14.1 test results
+
+- The new package name is `GuildLoom-1.14.1-forever.zip`. An isolated run of [WowUp 2.26.0's GitHub asset selection methods](https://github.com/WowUp/WowUp/blob/v2.26.0/wowup-electron/app/services/addon-providers/github-addon-provider.ts#L290-L330) matched the new ZIP for Forever, rejected the old unsuffixed name, picked a simulated later patch and skipped a draft. The test used the local package filename with GitHub release data and simple collection helpers.
+- The extracted archive contains the same 73 files as 1.14.0. Only the version string in Core and the nine manifests changed. All files matched the workspace. Native Lua 5.1 passed 5,592 checks per language in English and German from source and again from the extracted ZIP. The 40 historical upgrade cases and the roster and hub benchmarks passed.
+- [Desktop installation and automatic updating](IN-GAME-TESTS.md#wowup-on-1141) in the actual WowUp app and live checks on Forever build 71619 remain pending.
+
 # 1.14.0 test results
 
 Lua 5.1 passed 5,592 checks per language in English and German from source and again from the extracted ZIP. All 73 packaged files matched. Static checks covered 101 Lua files, all nine manifests, 1,192 translations and 32 emoji. The 40 historical upgrade cases, offline key generator and roster and hub benchmarks passed.
