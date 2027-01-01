@@ -1,4 +1,4 @@
--- Explicit setup only. WoW owns the window, its saved layout and the
+-- Explicit setup only. WoW owns the tab, its saved layout and the
 -- message filters. Network handles the protected channel separately.
 local _,ns=...
 local L=ns.L
@@ -21,17 +21,17 @@ local function configure(frame,id)
 end
 
 local function prepare(state)
-    if InCombatLockdown and InCombatLockdown() then return nil,L["Set up the Privat chat window after combat."] end
+    if InCombatLockdown and InCombatLockdown() then return nil,L["Set up the Privat chat tab after combat."] end
     for _,tab in ipairs(ns.Network:ChatTabs()) do
         if tab.title and tab.title:lower()=="privat" then
             if tab.id<=2 then return end -- Never repurpose General or the combat log.
             return configure(_G["ChatFrame"..tab.id],tab.id)
         end
     end
-    if not FCF_OpenNewWindow or not FCF_UnDockFrame or not FCF_SavePositionAndDimensions or not UIParent then return end
+    if not FCF_OpenNewWindow then return end
 
-    -- Opening a new window selects it in the dock and changes the last
-    -- active edit box. Restore the user's selection after undocking it.
+    -- WoW docks and selects the new tab. Leave it in the native dock and
+    -- restore the player's previous selection and editor after setup.
     state.selected=GENERAL_CHAT_DOCK and FCFDock_GetSelectedWindow and FCFDock_GetSelectedWindow(GENERAL_CHAT_DOCK)
     if ChatFrameUtil then
         state.active=ChatFrameUtil.GetActiveWindow and ChatFrameUtil.GetActiveWindow()
@@ -43,16 +43,6 @@ local function prepare(state)
     if type(id)~="number" or id<=2 or frame==DEFAULT_CHAT_FRAME or frame==COMBATLOG
         or (IsBuiltinChatWindow and IsBuiltinChatWindow(frame)) then return end
     state.created=frame
-    FCF_UnDockFrame(frame)
-    if frame.isDocked then return end
-    frame:ClearAllPoints()
-    frame:SetSize(math.min(440,math.floor(UIParent:GetWidth()*.36)),math.min(180,math.floor(UIParent:GetHeight()*.21)))
-    frame:SetPoint("BOTTOMRIGHT",UIParent,"BOTTOMRIGHT",-48,52)
-    if frame.SetUserPlaced then frame:SetUserPlaced(true) end
-    if FCF_SetTabPosition then FCF_SetTabPosition(frame,0) end
-    if FCF_SetLocked then FCF_SetLocked(frame,false) end
-    if FCF_UpdateButtonSide then FCF_UpdateButtonSide(frame) end
-    FCF_SavePositionAndDimensions(frame)
     return configure(frame,id)
 end
 

@@ -1,5 +1,10 @@
 # GuildLoom requirements
 
+## Version 1.14.2
+
+- **GL-TOOLS, GL-UI** – Set up Privat in WoW's existing chat dock. Restore the selected tab and editor after creation. Reuse an existing Privat window in its current position.
+- **GL-SUITE, GL-UI, GL-PLUGINS** – Show Chess, personal Elo and the leaderboard together in Games, independently of tic-tac-toe results and opponent availability. Preserve navigation when players toggle Games.
+
 ## Version 1.14.1
 
 - **GL-TOOLS, GL-PLUGINS** – Install and update the full suite through one GitHub repository URL in WowUp. Ship one versioned Forever ZIP per release and give manual installers a stable link to the latest release.

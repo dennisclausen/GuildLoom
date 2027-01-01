@@ -3,9 +3,9 @@
 
 GuildLoom connects guilds in the same region, game mode and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default guild network, **G‘schichten aus dem Fernsehgarten**, includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 
-[Set up automatic updates](#install-or-update) · [Latest release](https://github.com/dennisclausen/guildloom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
+[Set up automatic updates](#install-or-update) · [Latest release](https://github.com/dennisclausen/GuildLoom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.14.1** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#wowup-on-1141) is pending.
+**Version 1.14.2** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#privat-and-games-on-1142) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
@@ -16,7 +16,7 @@ GuildLoom uses English by default. German WoW clients (`deDE`) display German au
 Close WoW. In [WowUp](https://wowup.io/), select **WoW Forever → Get Addons → Install from URL**. Paste this address and click **Install**.
 
 ```text
-https://github.com/dennisclausen/guildloom
+https://github.com/dennisclausen/GuildLoom
 ```
 
 Under **My Addons**, right-click **GuildLoom** and enable [Auto Update](https://wowup.io/guide/my-addons/addons). Keep WowUp running for automatic checks. To get an update immediately, choose **Check Updates** and then **Update** next to GuildLoom if available.
@@ -25,7 +25,7 @@ Already installed by hand? Set up the repository once as above. [WowUp tracks Gi
 
 ### Manual download
 
-Close WoW and download the **GuildLoom-…-forever.zip** asset from the [latest release](https://github.com/dennisclausen/guildloom/releases/latest). GitHub's automatic source archives have a different layout. Extract **all nine folders side by side** in `World of Warcraft/_forever_/Interface/AddOns/`, replacing the previous GuildLoom folders. Check for both `AddOns/GuildLoom/GuildLoom.toc` and `AddOns/GuildLoom_Reports/GuildLoom_Reports.toc`.
+Close WoW and download the **GuildLoom-…-forever.zip** asset from the [latest release](https://github.com/dennisclausen/GuildLoom/releases/latest). GitHub's automatic source archives have a different layout. Extract **all nine folders side by side** in `World of Warcraft/_forever_/Interface/AddOns/`, replacing the previous GuildLoom folders. Check for both `AddOns/GuildLoom/GuildLoom.toc` and `AddOns/GuildLoom_Reports/GuildLoom_Reports.toc`.
 
 ### After installation
 
@@ -125,9 +125,11 @@ Open `/guildloom settings` and enter your personal **Chat label** of up to 16 ch
 
 These settings only change your local display. The technical channel name remains available under **Chat & status**. When GuildLoom sets the channel password as owner, it filters the immediate confirmation for your character. Errors and other players' changes remain visible.
 
-### Separate social chat window
+### Privat chat tab
 
-Type `/guildloom privat` (or `/guildloom private`) out of combat, or open **Chat & status → Set up Privat**. GuildLoom creates a movable WoW window named **Privat** at the bottom right. Run setup once per WoW chat layout. If a window named **Privat** already exists, setup adds the missing groups and leaves its position and current subscriptions alone.
+Type `/guildloom privat` (or `/guildloom private`) out of combat, or open **Chat & status → Set up Privat**. GuildLoom adds **Privat** to the main WoW chat tabs, then returns to your previous tab. Run setup once per WoW chat layout.
+
+Already have **Privat**? Setup reuses it and adds missing groups. Its position and existing subscriptions stay intact. To dock a floating window from an earlier version, drag the **Privat** tab onto the tab bar next to **General**.
 
 The window receives party, raid, raid warnings, guild, whispers, Battle.net whispers and instance chat where supported. GuildLoom uses it for the network channel and open group and trade rooms. Your other windows keep their regular WoW filters, so party and guild lines can still appear in General. WoW's whisper pop-out preference continues to apply.
 
@@ -160,7 +162,7 @@ Use `/guildloom` alone to toggle the roster. Add one of these subcommands after 
 | --- | --- |
 | `settings` | Edit the local network name, chat label, contacts, sharing, HUD and style |
 | `privacy` | Configure sending and receiving by guild and category, then click **Save** |
-| `privat`, `private` | Create or reuse the Privat social chat window and route GuildLoom to it |
+| `privat`, `private` | Add a docked chat tab or reuse an existing Privat window and route GuildLoom to it |
 | `diagnose` | Pick a chat tab, check channel membership and roster age, or reconnect |
 | `suite` | Open the network hub with enabled sections |
 | `polls`, `management` | Open polls or guild management |
@@ -309,7 +311,7 @@ Open `/guildloom plugins` to search or enable **Loot**, **That's My BiS**, **Pol
 ### Chess between pulls
 
 1. Both players need GuildLoom 1.7.0 or later, active membership in the same network and sharing enabled in both directions for **Offices, games and feedback**. Guests cannot play.
-2. Open **Games → Chess** or type `/guildloom chess`. Choose an available member, select **Untimed** or **3**, **5** or **10 minutes per player**, and click **Challenge**. The other player has one minute to accept. Invitations also appear in chat when the board is closed.
+2. Open **Games** and select **Play chess** at the top left, or type `/guildloom chess`. Choose an available member, select **Untimed** or **3**, **5** or **10 minutes per player**, and click **Challenge**. The other player has one minute to accept. Invitations also appear in chat when the board is closed.
 3. The challenger plays white. Select a piece and a highlighted square. For castling, move your king two squares. For promotion, pick the new piece. Close and reopen the board during the same session. A running clock keeps counting. No increment is added.
 4. Open `/guildloom profile` to see your personal Elo, wins, losses and draws. All time controls share one rating per membership across your characters. New players start at 1,200. The rating uses a K-factor of 32. Checkmate, resignation and timeouts decide games. Stalemate, insufficient material, threefold repetition and the 50-move rule produce automatic draws.
 

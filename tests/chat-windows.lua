@@ -37,7 +37,7 @@ local function windows(c)
             return n
         end
         function f:AddMessage() end
-        function f:ClearAllPoints() end
+        function f:ClearAllPoints() self.moved=true end
         function f:SetSize(w,h) self.width,self.height=w,h end
         function f:SetPoint(point) self.position=point end
         e["ChatFrame"..id]=f
@@ -50,7 +50,7 @@ local function windows(c)
     e.FCF_OpenNewWindow=function(name,noDefaults)
         assert(noDefaults and name=="Privat" and not e.ChatFrame4)
         local f=add(4,name)
-        f.isDocked=true
+        f.isDocked,f.shown=true,false -- inactive tabs stay in the dock
         return f,4
     end
     e.FCF_UnDockFrame=function(f) f.isDocked=nil end
@@ -72,22 +72,23 @@ for _,locale in ipairs({"enUS","deDE"}) do
     local joins=c.joins
     e.SlashCmdList.GUILDLOOM(locale=="deDE" and "privat" or "private")
     local target=e.ChatFrame4
-    check(target and target.saved and target.position=="BOTTOMRIGHT" and target.groups.GUILD and target.groups.RAID
-        and target.groups.PARTY and target.groups.WHISPER and target.groups.CHANNEL,"command creates a native social window")
+    check(target and target.isDocked and not target.shown and not target.saved and not target.moved
+        and not target.position and not target.width,"command keeps the native tab docked and its layout untouched")
+    check(target.groups.GUILD and target.groups.RAID and target.groups.PARTY and target.groups.WHISPER
+        and target.groups.CHANNEL,"configure social groups on the inactive tab")
     check(ns.Network:ChatFrame()==target and target:count(channel)==1 and general:count(channel)==0
         and general:count("Trade")==1 and c.joins==joins,"move the joined channel without touching ordinary subscriptions")
     e.SlashCmdList.GUILDLOOM("diagnose")
     local p=ns.NetworkUI.panels.diagnose
-    target.position="custom"
     c.click(p.private)
-    check(ns.Network:ChatFrame()==target and target.position=="custom" and target.adds==1 and p.tab.label:GetText():find("Privat"),
-        "button reuses an existing window and preserves its layout")
+    check(ns.Network:ChatFrame()==target and target.isDocked and not target.shown and target.adds==1
+        and p.tab.label:GetText():find("Privat"),"button reuses an inactive tab without selecting it")
     c.click(p.tab)
     check(ns.Network:ChatFrame()==general and general:count(channel)==1 and target:count(channel)==0,
         "the regular selector can switch back to General")
     c.click(p.private)
     check(ns.Network:ChatFrame()==target and target:count(channel)==1 and p.tab.label:GetText():find("Privat"),
-        "return to the private window without creating another one")
+        "return to the private tab without creating another one")
     separate:SetChannelEnabled("General",true)
     check(not next(ns.db.chatCopies),"ignore unrelated native checkbox changes")
     separate:SetChannelEnabled(channel,true)
@@ -113,6 +114,7 @@ for _,locale in ipairs({"enUS","deDE"}) do
     check(a:ChatFrame()==main and main:count(channel)==1 and wrong:count(channel)==0 and other:count(channel)==1,
         "late target falls back safely, extra window restored by title on an alt")
     local new=create(3,"Privat")
+    new.isDocked,new.shown=true,false
     new.refuse=true
     alt:event("UPDATE_CHAT_WINDOWS")
     check(main:count(channel)==1,"failed subscription keeps the working fallback")
@@ -125,7 +127,7 @@ for _,locale in ipairs({"enUS","deDE"}) do
     new.AddMessageGroup=subscribe
     alt:event("UPDATE_CHAT_WINDOWS")
     check(a:ChatFrame()==new and new:count(channel)==1 and main:count(channel)==0 and wrong:count(channel)==0,
-        "return to the named tab even if its old slot was recycled")
+        "return to the inactive docked tab even if its old slot was recycled")
     other:SetChannelEnabled(channel,false)
     alt:event("UPDATE_CHAT_WINDOWS")
     check(other:count(channel)==0 and not next(alt.ns.db.chatCopies),"native uncheck removes a secondary preference")

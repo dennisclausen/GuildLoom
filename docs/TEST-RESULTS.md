@@ -1,3 +1,11 @@
+# 1.14.2 test results
+
+- Lua 5.1 passed 5,621 checks per locale from source. All 73 files in the Forever ZIP matched the workspace. The 40 historical upgrade cases and the roster and hub benchmarks passed.
+- [Privat setup](../tests/private-chat.lua) and [chat routing](../tests/chat-windows.lua) passed 72 checks. These cover the native dock, inactive tabs, previous editor and draft, existing detached windows, repeated setup, missing slots, combat and subscription failures.
+- [Plugin navigation](../tests/plugin-navigation.lua), [chess](../tests/chess-match.lua) and [standings](../tests/chess-standings.lua) passed 251 checks. Opening the lobby with no opponents, returning to Games, filtering and scrolling history, switching plugins and loading an older Games folder were covered. Twelve offline previews of Games, Events and the notice board in both styles and languages produced no layout warnings.
+- Four simulated upgrades from 1.14.1 to the extracted 1.14.2 package retained the chat destination, custom label, chess rating and Games preference on a guildless alt. Reusing an existing detached window preserved its position. Both mixed installs with the 1.14.1 Games folder opened chess.
+- [In-game verification on Forever build 71619](IN-GAME-TESTS.md#privat-and-games-on-1142) is pending.
+
 # 1.14.1 test results
 
 - The new package name is `GuildLoom-1.14.1-forever.zip`. An isolated run of [WowUp 2.26.0's GitHub asset selection methods](https://github.com/WowUp/WowUp/blob/v2.26.0/wowup-electron/app/services/addon-providers/github-addon-provider.ts#L290-L330) matched the new ZIP for Forever, rejected the old unsuffixed name, picked a simulated later patch and skipped a draft. The test used the local package filename with GitHub release data and simple collection helpers.

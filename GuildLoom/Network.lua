@@ -74,7 +74,7 @@ function A:UsePrivateChat()
     local ok,err=self:SelectTab(id,"Privat")
     if not ok then return nil,err end
     self:WatchChatTabs()
-    return true,L["Privat is your GuildLoom chat window."]
+    return true,L["GuildLoom messages now appear in Privat."]
 end
 
 -- Native checkboxes call SetChannelEnabled. Automatic joins and rebuilds
