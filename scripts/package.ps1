@@ -54,13 +54,16 @@ foreach ($line in $toc) {
 # Each bundled plugin has its own load boundary in the native AddOns list.
 # Only files explicitly declared in the corresponding TOC enter the ZIP.
 $files = @($files | ForEach-Object { "GuildLoom/$_" })
-$children = @('BiS','Crafting','Games','Loot','Management','Polls','PvP')
+$children = @('BiS','Crafting','Games','Loot','Management','Polls','PvP','Reports')
 foreach ($child in $children) {
     $folder = "GuildLoom_$child"
     $manifest = "$folder/$folder.toc"
     $lines = Get-Content -LiteralPath (Join-Path $projectRoot $manifest)
     foreach ($metadata in @("## Version: $addonVersion",'## Dependencies: GuildLoom','## Group: GuildLoom','## Interface: 16001','## Category: Guild')) {
         if ($lines -cnotcontains $metadata) { throw "Missing $metadata in $manifest" }
+    }
+    if ($child -eq 'Reports' -and $lines -cnotcontains '## SavedVariables: GuildLoomReports') {
+        throw "Missing account-wide report storage in $manifest"
     }
     $files += $manifest
     $scripts = @($lines | Where-Object { $_ -and -not $_.StartsWith('#') })

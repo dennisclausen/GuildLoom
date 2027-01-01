@@ -11,9 +11,9 @@ for _,style in ipairs({"modern","classic"}) do
         c.e.UIParent:SetSize(800,550)
         P:Open()
         local f=V.window
-        check(f:IsVisible() and #P.list==7 and not f.next:IsVisible(),"complete suite on the first page")
+        check(f:IsVisible() and #P.list==8 and not f.next:IsVisible(),"complete suite on the first page")
         check(f:GetWidth()*f.scale<=776 and f:GetHeight()*f.scale<=526,"manager fits small screens")
-        for i,id in ipairs({"loot","bis","polls","management","craft","pvp","games"}) do
+        for i,id in ipairs({"loot","bis","polls","management","craft","pvp","games","reports"}) do
             local row=f.cards[i]
             check(row.plugin==P.byID[id] and row.info:GetText()~="" and row.toggle:IsEnabled(),"grouped row "..id)
         end
@@ -46,11 +46,13 @@ for _,style in ipairs({"modern","classic"}) do
         local first=P:Register("guest_module_one",{title="Extra A",description="special [case]"})
         local last=P:Register("guest_module_two",{title="Extra B"})
         V:Open(last.id)
-        check(V.page==2 and f.cards[1].plugin==last and not f.next:IsEnabled(),"open an extension on the right page")
+        check(V.page==2 and f.cards[1].plugin==first and f.cards[2].plugin==last and not f.next:IsEnabled(),
+            "open an extension on the right page")
         click(f.prev)
-        check(f.cards[8].plugin==first and f.next:IsEnabled(),"stable paging with third-party plugins")
+        check(f.cards[8].plugin==P.byID.reports and f.next:IsEnabled(),"stable paging with third-party plugins")
         click(f.filters[6])
-        check(f.cards[1].plugin==first and f.cards[2].plugin==last,"uncategorized extensions have their own filter")
+        check(f.cards[1].plugin==P.byID.reports and f.cards[2].plugin==first and f.cards[3].plugin==last,
+            "other plugins include reports and uncategorized extensions")
         f.search:SetText("[case]")
         check(f.cards[1].plugin==first and not f.cards[2].plugin,"search descriptions without patterns")
         click(f.filters[2])

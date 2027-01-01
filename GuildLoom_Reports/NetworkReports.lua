@@ -1,0 +1,338 @@
+-- A report travels only after explicit submission. An authenticated owner
+-- must accept the offer before any text is sent. Never relay through peers.
+local addon=...
+local ns,M=GuildLoom_BundledPlugin(addon)
+if not M then return end
+local A,L=ns.Access,ns.L
+local N={PREFIX="GLMR1"}
+ns.NetworkReports=N
+
+local TTL,CHUNK,PARTS=7*86400,144,34
+local function plain(x) return not (issecretvalue and issecretvalue(x)) end
+local function count(t)
+    local n=0
+    for _ in pairs(t) do n=n+1 end
+    return n
+end
+local function valid(value,limit,multi)
+    if not plain(value) or type(value)~="string" or #value>limit then return false end
+    local s=multi and value:gsub("\n","") or value
+    if s:find("[|%c]") or s:find("GL4%.") or s:find("\226\128[\170-\174]") or s:find("\226\129[\166-\169]") then return false end
+    for token in s:gmatch("%x+") do if #token>=64 then return false end end
+    -- Reject truncated UTF-8, surrogate code points and overlong forms.
+    s=value:gsub("[\194-\223][\128-\191]"," "):gsub("\224[\160-\191][\128-\191]"," ")
+        :gsub("[\225-\236\238\239][\128-\191][\128-\191]"," "):gsub("\237[\128-\159][\128-\191]"," ")
+        :gsub("\240[\144-\191][\128-\191][\128-\191]"," "):gsub("[\241-\243][\128-\191][\128-\191][\128-\191]"," ")
+        :gsub("\244[\128-\143][\128-\191][\128-\191]"," ")
+    return not s:find("[\128-\255]")
+end
+local function content(r)
+    return type(r)=="table" and valid(r.title,96) and r.title:find("%S")
+        and valid(r.details,1200,true) and r.details:find("%S") and valid(r.attachment,3500,true)
+        and valid(r.version,24) and r.version:match("^%d+%.%d+%.%d+$")
+        and type(r.created)=="number" and r.created>=1 and r.created<=GetServerTime()+300 and r.created==math.floor(r.created)
+end
+local function recent(r) return r.created+TTL>GetServerTime() end
+local function active()
+    return M.enabled and M.db and ns.Plugins:Active() and M.db.main==A.account.main and M.db.owner==A.account.owner
+end
+local function owned() return active() and A:Can("manage") end
+local function allowed(p)
+    return p and A:PeerCan(p.name,"other") and ns:Allows(p.home,"other","send") and ns:Allows(p.home,"other","receive")
+end
+local function pack(r)
+    return table.concat({r.created,r.version,r.title,r.details,r.attachment},"\t")
+end
+local function unpackReport(data)
+    local stamp,version,title,details,file=data:match("^(%d+)\t([%d%.]+)\t([^\t]+)\t([^\t]+)\t([^\t]*)$")
+    local r={created=tonumber(stamp),version=version,title=title,details=details,attachment=file}
+    if content(r) and recent(r) and pack(r)==data then return r end
+end
+local function notify()
+    if ns.InboxUI then ns.InboxUI:Changed() end
+end
+local function indexOf(list,r)
+    for i,entry in ipairs(list) do if entry==r then return i end end
+end
+
+function N:Compose(title,details,attachment)
+    local r={version=ns.VERSION,created=GetServerTime(),title=title,details=details,attachment=attachment or ""}
+    if not content(r) then return nil,L["Enter a title and description. Remove links, keys and invitations or shorten the text."] end
+    r.title,r.details=ns.Trim(title),ns.Trim(details)
+    return r
+end
+function N:Inbox() return owned() and M.db.inbox or {} end
+function N:Sent() return active() and M.db.sent or {} end
+
+-- Do not put player identities, network labels or any transport fields in the
+-- export. The recipient can identify the sender separately inside the addon.
+function N:Copy(r)
+    if not content(r) then return "" end
+    local stamp=ns.Community.FormatUTC(r.created) or tostring(r.created)
+    local report="GuildLoom "..r.version.." · "..stamp.." UTC\n"..r.title.."\n\n"..r.details
+    return report..(r.attachment~="" and "\n\n--- Diagnostics ---\n"..r.attachment or "")
+end
+function N:Resolve(r)
+    if not indexOf(self:Inbox(),r) then return false end
+    r.resolved=not r.resolved
+    notify()
+    return true
+end
+local function remember(id)
+    local seen=M.db.seen
+    if count(seen)>=160 then
+        local oldest
+        for key,t in pairs(seen) do if not oldest or t<seen[oldest] then oldest=key end end
+        if oldest then seen[oldest]=nil end
+    end
+    seen[id]=GetServerTime()
+end
+function N:Remove(r)
+    for _,list in ipairs({self:Sent(),self:Inbox()}) do
+        local i=indexOf(list,r)
+        if i then
+            if list==M.db.inbox then remember(r.id) end
+            if self.job and self.job.report==r then self.job=nil end
+            self.retry[r.id]=nil
+            table.remove(list,i)
+            notify()
+            return true
+        end
+    end
+    return false
+end
+
+local function received(id)
+    if M.db.seen[id] then return true end
+    for _,r in ipairs(M.db.inbox) do if r.id==id then return true end end
+end
+local function accept(r,id,author)
+    if received(id) then return true end
+    local list=M.db.inbox
+    if #list>=80 then return false end
+    local copy={id=id,author=author,created=r.created,title=r.title,details=r.details,attachment=r.attachment,
+        version=r.version,received=GetServerTime(),resolved=false}
+    table.insert(list,1,copy)
+    if author~=A.name and GetTime()>=(N.nextNotice or 0) then
+        N.nextNotice=GetTime()+30
+        ns:Print(L["New bug report. Open /guildloom reports to read it."])
+    end
+    notify()
+    return true
+end
+function N:Submit(draft)
+    if not active() then return nil,L["Access restricted"] end
+    if not content(draft) or draft.version~=ns.VERSION or not recent(draft) then return nil,L["Review your report again."] end
+    local r=unpackReport(pack(draft))
+    if not r then return nil,L["Review your report again."] end
+    local data=M.db
+    if not owned() and not self.running then return nil,L["Report delivery is unavailable. Try /reload."] end
+    if not owned() and not ns.db.shareRoster then return nil,L["Allow bug reports in both directions in Sharing."] end
+    local owner=A:Peer(data.owner)
+    if owner and not allowed(owner) then return nil,L["Allow bug reports in both directions in Sharing."] end
+    data.serial=(data.serial or 0)+1
+    r.serial=data.serial
+    r.id=ns.Crypto.SHA256(table.concat({data.main,r.serial,pack(r)},"\t")):sub(1,16)
+    if owned() then
+        if not accept(r,r.id,A.name) then return nil,L["Inbox full. Delete an old report first."] end
+        return true
+    end
+    local list=data.sent
+    if #list>=20 then
+        local slot
+        for i=#list,1,-1 do
+            if list[i].delivered or not recent(list[i]) then slot=i;break end
+        end
+        if not slot then return nil,L["Outbox full. Remove a queued report first."] end
+        self.retry[list[slot].id]=nil
+        table.remove(list,slot)
+    end
+    r.author=A.name
+    table.insert(list,1,r)
+    self.pending,self.nextCheck=true,0
+    notify()
+    return true
+end
+
+local function cleanList(list,limit)
+    local rows={}
+    if type(list)=="table" then
+        for i=1,math.min(#list,limit) do
+            local r=list[i]
+            if content(r) and type(r.id)=="string" and #r.id==16 and r.id:match("^%x+$")
+                and valid(r.author,96) and (not r.delivered or type(r.delivered)=="number") then rows[#rows+1]=r end
+        end
+    end
+    return rows
+end
+function N:Stop()
+    self.job,self.running,self.nextCheck,self.nextClean,self.nextSend=nil,false,0,0,0
+    self.pending,self.nextNotice=false,nil
+    self.incoming,self.responses,self.rate,self.retry={},{},{},{}
+end
+function N:Start()
+    self:Stop()
+    local d=M.db
+    if d.main~=A.account.main or d.owner~=A.account.owner then
+        d.main,d.owner=A.account.main,A.account.owner
+        d.inbox,d.sent,d.seen=nil,nil,nil
+    end
+    d.inbox,d.sent=cleanList(d.inbox,80),cleanList(d.sent,20)
+    for i=#d.sent,1,-1 do
+        local r=d.sent[i]
+        if type(r.serial)~="number" or r.serial<1 or r.serial>1e10 or r.serial~=math.floor(r.serial) then
+            table.remove(d.sent,i)
+        end
+    end
+    if type(d.serial)~="number" or d.serial<0 or d.serial>1e10 then d.serial=0 end
+    if type(d.seen)~="table" or count(d.seen)>160 then d.seen={} end
+    for id,t in pairs(d.seen) do
+        if type(t)~="number" or t+TTL<GetServerTime() then d.seen[id]=nil end
+    end
+    -- An owner may have written a report on a guildless alt.
+    if owned() then
+        for _,r in ipairs(d.sent) do
+            if not r.delivered and recent(r) and accept(r,r.id,r.author) then r.delivered=GetServerTime() end
+        end
+    else
+        for _,r in ipairs(d.sent) do if not r.delivered and recent(r) then self.pending=true;break end end
+    end
+    if not self.registered and C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and C_ChatInfo.SendAddonMessage then
+        local ok,result=pcall(C_ChatInfo.RegisterAddonMessagePrefix,self.PREFIX)
+        self.registered=ok and (result==0 or result==true)
+    end
+    self.running=self.registered==true
+end
+
+-- The offer is an opaque ID plus length in chunks. No title, notes or
+-- diagnostics go to an offline, disabled or older receiver.
+local function send(name,cmd,id,i,data)
+    local msg=table.concat({cmd,ns.db.network,id,i},"|")..(data and "|"..data or "")
+    if #msg>240 then return false end
+    local ok,result=pcall(C_ChatInfo.SendAddonMessage,N.PREFIX,msg,"WHISPER",name)
+    return ok and (result==0 or result==true)
+end
+local function reply(p,cmd,id)
+    local key=p.name:lower()
+    if N.responses[key] or count(N.responses)<40 then
+        N.responses[key]={name=p.name,main=p.main,cmd=cmd,id=id,untilTime=GetTime()+15}
+    end
+end
+local function receivePart(p,cmd,id,i,body)
+    local key,t=p.name:lower(),GetTime()
+    local job=N.incoming[key]
+    if cmd=="Q" then
+        if received(id) then reply(p,"A",id);return end
+        if #M.db.inbox>=80 or (not job and count(N.incoming)>=32) then return end
+        if job and t-job.at<8 and job.id~=id then return end
+        N.incoming[key]={id=id,main=p.main,parts={},n=0,total=i,at=t}
+        reply(p,"Y",id)
+    elseif job and job.id==id and job.main==p.main and t-job.at<=20 and i<=job.total and not job.parts[i] then
+        local ok,part=pcall(ns.Crypto.Decode,body)
+        if not ok or not part or #part==0 or #part>CHUNK or (i<job.total and #part~=CHUNK)
+            or ns.Crypto.Encode(part)~=body then return end
+        job.parts[i]=part
+        job.n,job.at=job.n+1,t
+        if job.n==job.total then
+            N.incoming[key]=nil
+            local raw=table.concat(job.parts)
+            local serial,data=raw:match("^(%d+)\t(.+)$")
+            if not serial or #serial>11 or ns.Crypto.SHA256(p.main.."\t"..raw):sub(1,16)~=id then return end
+            local r=unpackReport(data)
+            if r and accept(r,id,p.name) then reply(p,"A",id) end
+        end
+    end
+end
+function N:Receive(msg,distribution,sender)
+    if not self.running or not plain(msg) or not plain(distribution) or not plain(sender)
+        or distribution~="WHISPER" or type(msg)~="string" or #msg>240 or not active() or ns.ChatGuard:IsLocked() then return end
+    local p=A:Peer(ns:CanonicalName(sender))
+    if not allowed(p) then return end
+    local cmd,network,id,num,suffix=msg:match("^([QYDA])|(%x+)|(%x+)|(%d+)(.*)$")
+    if network~=ns.db.network or #id~=16 or #num>2 then return end
+    local i=tonumber(num)
+    if cmd=="Y" or cmd=="A" then
+        if p.name~=M.db.owner or not A:PeerCan(p.name,"manage") or i~=0 or suffix~="" then return end
+        local job=self.job
+        if not job or job.report.id~=id then return end
+        if cmd=="Y" then
+            if not job.index then job.index=1 end
+        else
+            job.report.delivered=GetServerTime()
+            self.retry[id],self.job=nil,nil
+            notify()
+        end
+        return
+    end
+    if not owned() or i<1 or i>PARTS or (cmd=="Q" and suffix~="") then return end
+    local body=suffix:match("^|([%w+/=]+)$")
+    if cmd=="D" and (not body or #body>CHUNK/3*4 or #body%4~=0) then return end
+    local key,t=p.main:lower(),GetTime()
+    local rate=self.rate[key]
+    if not rate or t>=rate.untilTime then
+        if not rate and count(self.rate)>=128 then return end
+        rate={n=0,offers=0,untilTime=t+60}
+        self.rate[key]=rate
+    end
+    rate.n=rate.n+1
+    if cmd=="Q" then rate.offers=rate.offers+1 end
+    if rate.n<=160 and rate.offers<=6 then receivePart(p,cmd,id,i,body) end
+end
+
+-- One in-flight report and at most one packet per transport tick. Retry
+-- only while the intended owner and current sender are mutually verified.
+function N:Tick(t)
+    if not self.running or t<self.nextSend then return end
+    if t>=self.nextClean then
+        self.nextClean=t+5
+        for key,r in pairs(self.rate) do if t>=r.untilTime then self.rate[key]=nil end end
+        for key,j in pairs(self.incoming) do if t-j.at>20 then self.incoming[key]=nil end end
+    end
+    if not self.job and not next(self.responses) and (t<self.nextCheck or not self.pending) then return end
+    if not active() or ns.ChatGuard:IsLocked() then return end
+    local key,resp=next(self.responses)
+    if key then
+        self.responses[key]=nil
+        local p=A:Peer(resp.name)
+        if owned() and allowed(p) and p.main==resp.main and resp.untilTime>=t then
+            send(p.name,resp.cmd,resp.id,0)
+            self.nextSend=t+.2
+        end
+        return
+    end
+    local j=self.job
+    if j and (t>j.untilTime or not recent(j.report)) then
+        self.retry[j.report.id]=t+45
+        self.job,j=nil,nil
+    end
+    local queued
+    if not j then
+        self.nextCheck=t+3
+        self.pending=false
+        for i=#M.db.sent,1,-1 do
+            local r=M.db.sent[i]
+            if not r.delivered and recent(r) then
+                self.pending=true
+                if t>=(self.retry[r.id] or 0) then queued=r;break end
+            end
+        end
+        if not queued then return end
+    end
+    local p=A:Peer(M.db.owner)
+    if not allowed(p) or not A:PeerCan(p.name,"manage") then
+        self.job,self.nextCheck=nil,t+3
+        return
+    end
+    if queued then
+        local raw=queued.serial.."\t"..pack(queued)
+        self.job={report=queued,raw=raw,total=math.ceil(#raw/CHUNK),untilTime=t+15}
+        send(p.name,"Q",queued.id,self.job.total)
+        self.nextSend=t+.2
+    elseif j.index and j.index<=j.total then
+        local chunk=j.raw:sub((j.index-1)*CHUNK+1,j.index*CHUNK)
+        if send(p.name,"D",j.report.id,j.index,ns.Crypto.Encode(chunk)) then
+            j.index,j.untilTime=j.index+1,t+15
+        end
+        self.nextSend=t+.2
+    end
+end

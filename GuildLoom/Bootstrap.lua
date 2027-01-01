@@ -81,6 +81,7 @@ frame:RegisterEvent("ADDON_LOADED")
 frame:SetScript("OnEvent",function(_,event,...)
     if event == "ADDON_LOADED" then
         if (...) ~= ADDON then
+            if (...)=="GuildLoom_Reports" and ns.LoadReports then ns:LoadReports() end
             if started and ns.Plugins then
                 if (...)=="EllesmereUI" then ns.Plugins:RegisterOptions() end
                 ns.Plugins:Dispatch("OnAddonLoaded",...)
@@ -111,6 +112,10 @@ frame:SetScript("OnEvent",function(_,event,...)
             elseif event=="CHAT_MSG_ADDON" then
                 local prefix=...
                 if issecretvalue and issecretvalue(prefix) then return end
+                if ns.NetworkReports and prefix==ns.NetworkReports.PREFIX then
+                    ns.NetworkReports:Receive(select(2,...))
+                    return
+                end
                 if ns.LootSync and prefix==ns.LootSync.PREFIX then
                     ns.LootSync:Receive(select(2,...))
                     return
@@ -124,6 +129,7 @@ frame:SetScript("OnEvent",function(_,event,...)
             end
             ns.ChatGuard:OnEvent(event,...)
             ns.Access:OnEvent(event,...)
+            if event=="PLAYER_GUILD_UPDATE" and ns.InboxUI then ns.InboxUI:Changed() end
             if not ns.Access:Active() then return end
             ns.Transport:OnEvent(event,...)
             if ns.Network then ns.Network:OnEvent(event,...) end
@@ -181,6 +187,18 @@ local pluginCommands={craft="craft",pvp="pvp",games="games",chess="games",schach
 SLASH_GUILDLOOM1 = "/guildloom"
 SlashCmdList.GUILDLOOM = function(text)
     local command = ns.Trim(text):lower()
+    if command=="errors" or command=="lua" or command=="reports" or command=="bugs" or command=="bug" or command=="fehler" then
+        if not ns.Reports or not ns.ReportUI then
+            ns:Print(L["Enable this plugin in WoW AddOns and reload the UI."])
+        elseif not ns.Reports:Enabled() then
+            if ns.Plugins:Active() then ns.Plugins:Open("reports")
+            else ns:Print(L["Bug reports are disabled in GuildLoom plugins."]) end
+        elseif command=="errors" or command=="lua" or not ns.Plugins:Active() then
+            ns.ReportUI:Open()
+        elseif command=="bug" and ns.Plugins:IsEnabled("reports") then ns.InboxUI:Open("new")
+        else ns.Plugins:Open("reports") end
+        return
+    end
     if started and ns.Welcome and (command=="welcome" or command=="setup" or command=="help" or command=="hilfe") then
         ns.Welcome:Open();return
     end
@@ -218,7 +236,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print(L["HUD position and size reset."])
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|plugins|loot|bis|suite|polls|management|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|private|connect|refresh|status|reset]"])
+        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|plugins|reports|errors|loot|bis|suite|polls|management|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|private|connect|refresh|status|reset]"])
     end
 end
 SLASH_GUILDLOOMGROUP1="/loomgroup"

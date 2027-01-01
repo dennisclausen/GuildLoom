@@ -23,6 +23,9 @@ declare("pvp","GuildLoom_PvP",60,L["World"],L["PvP assistance"],
 declare("games","GuildLoom_Games",70,L["Games"],L["Games"],
     L["Play chess or tic-tac-toe and follow network chess standings."])
 
+declare("reports","GuildLoom_Reports",80,L["Other plugins"],L["Bug reports"],
+    L["Report issues to the network owner or review local Lua errors. Account-wide switch."])
+
 -- Only supplied dependencies use this bridge. Other addons keep using
 -- GuildLoom_RegisterPlugin and their own private addon tables.
 function GuildLoom_BundledPlugin(addon)

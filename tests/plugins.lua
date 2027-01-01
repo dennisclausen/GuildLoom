@@ -22,6 +22,7 @@ for _,style in ipairs({"modern","classic"}) do
     a.click(ns.SuiteUI.window.plugins)
     local f=ns.PluginUI.window
     check(f:IsShown() and f.loomBack:IsShown(),"manager from the hub")
+    a.click(f.next)
     local row
     for _,card in ipairs(f.cards) do if card.plugin==m then row=card end end
     a.click(row.toggle)

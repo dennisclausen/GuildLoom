@@ -44,10 +44,11 @@ for _,style in ipairs({"modern","classic"}) do
     assert(P:SetEnabled("loot",false))
     check(c.registered.TRADE_SKILL_SHOW and draft:GetText()=="type,name,item_id" and loot.tab=="import"
         and not loot.window.tabs.history:IsShown(),"preserve an independent import draft")
-    local disabled={games=true,loot=true,bis=true,pvp=true,craft=true,polls=true,management=true}
+    local disabled={games=true,loot=true,bis=true,pvp=true,craft=true,polls=true,management=true,reports=true}
     local alt=login("Mira West",nil,c:logout(),nil,true,"enUS",nil,nil,nil,disabled)
     ns=alt.ns
-    check(ns.Plugins:Active() and not ns.ChessMatch and not alt.registered.CRAFT_SHOW,"core alone starts on an alt")
+    check(ns.Plugins:Active() and not ns.ChessMatch and not ns.Reports and not alt.registered.CRAFT_SHOW,
+        "core alone starts on an alt")
     ns.SuiteUI:Toggle("events")
     check(ns.SuiteUI.tab=="events" and not ns.SuiteUI.window.tabs.games:IsShown(),"core alone opens calendar")
     alt.e.SlashCmdList.GUILDLOOM("chess")

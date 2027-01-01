@@ -50,6 +50,7 @@ const children = {
   Games: ['games','Chess','ChessMatch','ChessStandings','ChessUI','ChessStandingsUI','Plugin'],
   Loot: ['loot','LootCouncil'], Management: ['management','Plugin'],
   Polls: ['polls','Plugin'], PvP: ['pvp','Plugin'],
+  Reports: ['reports','Reports','NetworkReports','InboxUI','ReportUI','Plugin'],
 };
 const catalog = fs.readFileSync('GuildLoom/Bundled.lua','utf8');
 const folders = fs.readdirSync('.').filter(dir => /^GuildLoom_/.test(dir));
@@ -59,6 +60,7 @@ for (const [suffix,[id,...names]] of Object.entries(children)) {
   const manifest=fs.readFileSync(dir+'/'+dir+'.toc','utf8').trim().split(/\r?\n/);
   const fields=['## Interface: 16001','## X-Target-Build: 71619','## Version: '+version,
     '## Dependencies: GuildLoom','## X-GuildLoom-Plugin: '+id];
+  if (id==='reports') fields.push('## SavedVariables: GuildLoomReports');
   for (const key of ['Group','Category','Category-deDE','IconTexture']) {
     const field=toc.split(/\r?\n/).find(s=>s.startsWith('## '+key+': '));
     if(!field || (key==='Group' && field!=='## Group: GuildLoom')) throw Error('Invalid parent '+key);
@@ -74,4 +76,4 @@ for (const [suffix,[id,...names]] of Object.entries(children)) {
   if (names[0]!=='Plugin' && !fixture.includes(id+'={'+names.map(x=>JSON.stringify(x)).join(',')+'}'))
     throw Error('Child fixture order differs from '+dir);
 }
-console.log('Native AddOns: seven bundled plugins grouped under GuildLoom.');
+console.log(`Native AddOns: ${folders.length} bundled plugins grouped under GuildLoom.`);

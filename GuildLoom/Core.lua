@@ -122,7 +122,7 @@ ns.Categories = {
     {"roster",L["Online roster"]}, {"zone",L["Zone"]}, {"notices",L["Notice board"]},
     {"events",L["Events and sign-ups"]}, {"groups",L["Group finder and requests"]},
     {"craft",L["Professions and recipes"]}, {"polls",L["Polls and votes"]},
-    {"pvp",L["Optional map pins and calls for help"]}, {"other",L["Offices, chess and game results"]},
+    {"pvp",L["Optional map pins and calls for help"]}, {"other",L["Offices, games and bug reports"]},
     {"loot",L["Loot history and BiS lists"]},
 }
 local categories = {}
