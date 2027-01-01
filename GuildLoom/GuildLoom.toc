@@ -7,7 +7,7 @@
 ## Notes: Shared chat, online roster and hover HUD for guild networks.
 ## Notes-deDE: Gemeinsamer Gildenchat, Online-Übersicht und Hover-HUD für Gildenverbünde.
 ## Author: Dennis Clausen
-## Version: 1.14.1
+## Version: 1.14.2
 ## SavedVariables: GuildLoomDB, GuildLoomRecovery, GuildLoomData, GuildLoomPersonal, GuildLoomAccess
 ## OptionalDeps: EllesmereUI
 ## X-Category: Guild

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.2 – 2027-01-01
+
+- **GL-TOOLS, GL-UI** – Set up **Privat** as a docked WoW chat tab. Existing layouts keep their positions and filters. To dock a previously detached window, drag its tab next to General.
+- **GL-SUITE, GL-UI, GL-PLUGINS** – Find **Play chess**, **Chess leaderboard** and your rating at the top left of **Games**. The buttons under the tic-tac-toe board now control that game only.
+
 ## 1.14.1 – 2027-01-01
 
 - **GL-TOOLS, GL-PLUGINS** – WowUp can identify the complete suite for WoW Forever by its versioned `-forever.zip` filename. In **Get Addons → Install from URL**, enter `https://github.com/dennisclausen/guildloom` once. You can then turn on **Auto Update** for GuildLoom. The in-game features, membership and saved data are unchanged.

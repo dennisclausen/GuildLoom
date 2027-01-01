@@ -4,6 +4,13 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Privat and Games on 1.14.2
+
+- [ ] On Forever build 71619 with default chat, then EllesmereUI, run `/guildloom privat` out of combat. Confirm a single tab appears next to the standard tabs. The previous chat selection and an open draft should survive setup via **Chat & status**.
+- [ ] Send a message to the inactive tab, select it, reply using `/bund` and check for duplicate lines. Reload and verify the tab remains docked. Repeat setup on a layout with an existing detached Privat window. Verify it stays in place and can be docked by dragging its tab.
+- [ ] Check Classic and Modern in English and German. Open **Games** alone and with a second member online. Confirm the top-left Chess panel shows the profile rating, opens the lobby and standings, and stays visible while filtering and scrolling tic-tac-toe results.
+- [ ] Switch back from the board, start a local game, then disable and re-enable Games after the match. Confirm that other hub lists regain their full height.
+
 ## WowUp on 1.14.1
 
 - [ ] In WowUp, select the live Forever installation. Use **Get Addons → Install from URL** with `https://github.com/dennisclausen/guildloom`. Confirm that GitHub is the provider and all nine addon folders install side by side.
@@ -36,7 +43,7 @@ The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build
 
 ## Chat windows and labels on 1.11.0
 
-- [ ] Run `/guildloom privat` on build 71619 outside combat. Check the floating window at the bottom right. Move the window, use **Chat & status → Set up Privat** and verify that the same window retains its position.
+- [ ] When upgrading from 1.11.0, use **Chat & status → Set up Privat** and verify that the existing floating window retains its position.
 - [ ] Check party, raid, guild and whispers plus `/bund` with two accounts. Check current class color, link targets and channel label in WoW and EllesmereUI. Confirm that WoW filters in other windows stay unchanged.
 - [ ] Enable the main GuildLoom channel in an additional tab through WoW. Relog, check new lines in both tabs and uncheck the extra copy. Rebuild the window or change its slot. Verify that only the correct channel and named destinations return.
 - [ ] Test a missing tab, a full window list and combat. Keep a working fallback. Use `/guildloom diagnose` to switch back.
