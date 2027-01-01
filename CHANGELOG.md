@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.16.0 – 2027-01-01
 
 - **GL-WELCOME, GL-UI** – Create a network with a name and a list of guilds. GuildLoom suggests your current guild and prepares a private key locally as you move your mouse. You can still supply your own key.
 - **GL-AUTO, GL-PRIVACY** – Find networks offered by online officers in your guild. Check the owner and issuer, then join with one click or defer. The existing guild information marker still takes priority. Discovery starts enabled for new networks. Owners of existing networks can enable it under **Access → Guilds**.

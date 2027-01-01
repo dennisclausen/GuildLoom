@@ -1,3 +1,10 @@
+# 1.16.0 test results
+
+- [Discovery](../tests/discovery.lua) and [pinned guilds](../tests/guild-join.lua) covered choosing a network, two issuers, private delivery, retries, stale offers, membership changes and a partner officer. The full UI fixture clicked through to the correct account. The guild broadcast contained only a request nonce.
+- [Policy](../tests/guild-policy.lua) and [onboarding](../tests/onboarding-ui.lua) covered 32 guilds, out-of-order delivery, officer permissions, suspended and restored mains, guildless alts, retained sharing exceptions, and member, guest and personal invitations issued before a list edit. Review fixes kept local titles out of invitations and key rotation, displayed the paused state immediately and kept maximum-length offers within the packet limit.
+- Both locales passed the Lua 5.1 suite on the implementation. All 42 historical upgrade scenarios passed, including 1.15.0 as owner and officer. The largest roster simulation reached 1,000 characters in 127 simulated seconds. We also tested four mixed-client scenarios with the extracted 1.15.0 and 1.16.0 releases. Credentials, the chat label, profile and theme survived switching to a guildless alt and back.
+- The package contains 74 files across the main addon and eight bundled plugins. All matched the source files. The locale check matched 1,239 English keys to German translations. The offline renderer reported no layout warnings in 32 previews covering join offers, creation, guild management and invitations. Native fonts and chat restrictions require [live verification on build 71619](IN-GAME-TESTS.md#network-setup-on-1160).
+
 # 1.15.0 test results
 
 - Native Lua 5.1 passed 5,686 checks per locale in English and German, from source and again from the extracted Forever ZIP. All 73 files in the core addon and eight plugins matched the workspace. The 40 historical upgrade cases and the roster and hub benchmarks passed.
