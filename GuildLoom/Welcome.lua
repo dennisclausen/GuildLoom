@@ -226,8 +226,8 @@ function W:Build(v,surface,label,button)
         caption(box,copy,19,53,354,13,74)
         W[id]=button(box,action,19,138,356,function() W.path=id;W:Go("options") end)
     end
-    path("join",24,L["I have an invitation"],
-        L["Choose this if your guild already has a network. Ask an officer for a private invitation key if you need one."],
+    path("join",24,L["I want to join"],
+        L["Look for an offer from a guildmate or use a private invitation key from an officer."],
         L["Join a network"])
     path("create",440,L["I organize the network"],
         L["Choose a name and your guilds. GuildLoom prepares a private key while you move your mouse."],
@@ -261,7 +261,7 @@ function W:Build(v,surface,label,button)
 
     local join=self.pages.join
     caption(join,L["Paste with Ctrl+V. Click Join below to verify your invitation."],20,176,559,13,39,"accent")
-    caption(self.pages.create,L["Create the network on your main. Guild discovery starts on. You can change this under Access → Guilds. Share only invitations with other guilds."],20,351,808,13,58,"muted")
+    caption(self.pages.create,L["Create the network on your main. All members can help their own guild join. You can change this under Access → Guilds. Only share invitations with other guilds."],20,351,808,13,58,"muted")
     local invite=self.pages.invite
     self.kinds=v.panels.invite.kinds
     self.issueHint=caption(invite,L["Optional · You can invite more players later under /guildloom access."],20,388,808,13,nil,"accent")

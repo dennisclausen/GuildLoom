@@ -38,6 +38,7 @@ Bundled.lua
 Loot.lua
 LootSync.lua
 UI.lua
+HUDArrival.lua
 PluginUI.lua
 LootUI.lua
 EmojiUI.lua

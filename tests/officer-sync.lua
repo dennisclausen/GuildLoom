@@ -236,4 +236,73 @@ do
     member.ns.Access:Presence()
     check(previous and model.individuals[member.full:lower()]==previous,"restricted presence leaves the last valid row intact")
 end
+-- Verify both the real remote login path and frame lifetime. Mock frames
+-- deliberately need explicit OnUpdate calls, just like rendered game frames.
+do
+    local w,_,newClient=assert(loadfile("tests/access.lua"))("benchmark")
+    local listener=newClient("Sun Watch","Sunrise",nil,nil,true)
+    local reporter=newClient("Lake Watch","Lakeside")
+    local ns=listener.ns
+    local owner=ns.Access
+    assert(owner:Create("Morning Light",{"Sunrise","Lakeside"},ns.Crypto.SHA256("hud arrival fixture")))
+    assert(reporter.ns.Access:Join(assert(owner:Invite("member"))))
+    w:Advance(15)
+    ns.UI:Refresh()
+    local arrivals,hud=ns.HUDArrival,ns.UI.hud
+    check(hud:IsShown() and arrivals and not arrivals.frame,"no animation or allocated card on first snapshots")
+    check(ns.db.loginAnimations==true,"the HUD shows arrival animations by default")
+    ns.db.officerSound=false
+    hud.GetRight=function() return 1000 end
+    reporter.roster[#reporter.roster+1]="Lake Guest"
+    reporter:event("GUILD_ROSTER_UPDATE")
+    w:Advance(7)
+    local f=assert(arrivals.frame)
+    check(f:IsShown() and f.member:IsShown() and not f.crown:IsShown() and f.title:GetText()=="Lake Guest",
+        "a regular member arriving via GL4 animates while sounds are muted")
+    local tick=assert(f.scripts.OnUpdate)
+    tick(f,.25)
+    check(f.alpha==1 and f.point[2]==hud and f.point[1]=="RIGHT" and f.point[5]==0,
+        "a right-side HUD has a visible inward-facing arrival")
+    tick(f,3)
+    check(not f:IsShown() and not f.scripts.OnUpdate,"fade-out releases all idle updates")
+    local leader={name="Sun Leader-TestRealm",class="MAGE",officer=true}
+    local ordinary={name="Sun Member-TestRealm",class="MAGE",officer=false}
+    local me={name=listener.full,officer=true}
+    local function snapshot(t,reporter,...)
+        local s={source="local",guild=listener.guild,time=t,reporter=reporter,byName={}}
+        for _,r in ipairs({...}) do s.byName[r.name:lower()]=r end
+        return s
+    end
+    local old=snapshot(100,"Sun Watch")
+    local many=snapshot(101,"Sun Watch",me,ordinary,leader)
+    local function observe(before,after,stamp) ns.OfficerAlerts:Observe(before,after,listener.full,stamp) end
+    observe(old,snapshot(101,"Sun Watch",me),101)
+    observe(old,snapshot(101,"Other Watch"),101)
+    observe(old,many,100+ns.Model.TTL)
+    check(not f:IsShown(),"self, repeat rosters and stale baselines do not animate")
+    hud.GetRight=function() return 120 end
+    observe(old,many,101)
+    check(f:IsShown() and f.officer and f.crown:IsShown() and not f.member:IsShown()
+        and f.title:GetText()=="Sun Leader" and f.caption:GetText():find("+1",1,true),
+        "the same frame prioritizes an officer and counts only other new characters")
+    tick(f,.4)
+    check(f.point[1]=="LEFT" and f.stars[1]:IsShown() and f.crown:GetWidth()>22,
+        "the officer has a golden crown animation with sparks")
+    local duration=f.duration
+    observe(old,snapshot(102,"Sun Watch",ordinary),102)
+    check(f.officer and f.count==3 and f.elapsed==.4 and f.duration==duration,
+        "a rapid burst only changes the count and does not restart the animation")
+    tick(f,1)
+    check(not f.stars[1]:IsShown() and not f.stars[3]:IsShown(),"one short star burst")
+    ns.db.loginAnimations=false
+    tick(f,.1)
+    observe(old,many,104)
+    check(not f:IsShown() and not f.scripts.OnUpdate,"turning visuals off stops and suppresses notifications")
+    check(arrivals:Preview() and f:IsShown() and f.officer and not ns.db.loginAnimations,
+        "a muted preview does not change settings")
+    hud:Hide()
+    tick(f,.1)
+    check(not f:IsShown() and not f.scripts.OnUpdate and not arrivals:Preview(),
+        "hidden HUD cannot leave a detached animation")
+end
 print("Officer sync: "..checks.." checks passed")

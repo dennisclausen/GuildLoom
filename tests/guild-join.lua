@@ -287,11 +287,54 @@ do
     show(pinned,assert(owner.ns.GuildJoin:Marker()))
     owner:logout()
     world:Advance(15)
-    check(not create.broadcast and not manual.broadcast and not locked.broadcast and not waiting.broadcast and not pinned.broadcast,
-        "creation, manual draft, chat lock, pending manual claim and offline pin each suppress discovery")
+    check(not create.broadcast and not manual.broadcast and not locked.broadcast and not waiting.broadcast,
+        "creation, manual draft, chat lock and pending manual claim suppress discovery")
+    check(pinned.broadcast and not pinned.ns.Access.account,"an offline pin permits lookup but never grants automatic entry")
     check(waiting.ns.Access.pending and not waiting.ns.Access.pending.auto,"the pending personal claim keeps priority")
     locked.locked=false
     world:Advance(6)
     check(locked.broadcast,"discovery resumes after the chat restriction ends")
+end
+-- A pinned officer can be offline or playing without the addon. In either
+-- case a regular helper can offer only the pinned network after confirmation.
+for _,online in ipairs({false,true}) do
+    local world,client,owner=setup("enUS")
+    local a=owner.ns.Access
+    local pin=assert(owner.ns.GuildJoin:Marker())
+    local names={"Nora West","Sola North"}
+    local helper=client(names[1],owner.guild,nil,names)
+    helper.ns.AccessUI:Close()
+    assert(helper.ns.Access:Join(assert(a:Invite("member"))))
+    world:Advance(12)
+    assert(helper.ns.Access.account.memberDiscovery)
+    local id=a.account.id
+    owner:logout()
+    if online then names[3]=owner.full end
+    local recruit=client(names[2],owner.guild,nil,names)
+    show(helper,pin)
+    show(recruit,pin)
+    local chat=recruit.e.C_ChatInfo
+    local send=chat.SendAddonMessage
+    chat.SendAddonMessage=function(prefix,data,distribution,target)
+        if distribution~="GUILD" then return send(prefix,data,distribution,target) end
+        helper:event("CHAT_MSG_ADDON",prefix,data,distribution,recruit.full)
+        return 0
+    end
+    local g=recruit.ns.GuildJoin
+    world:Advance(7)
+    if online then
+        check(not g.query and count(world,recruit,owner,"U")==1,"named issuer has first priority")
+        world:Advance(20)
+    end
+    assert(g.query)
+    recruit:event("CHAT_MSG_ADDON","GLA4","W|"..g.query.token.."|1111111111111111|2|Other|Other Owner|"..owner.guild,
+        "WHISPER",helper.full)
+    local offers=g:Options()
+    check(#offers==1 and offers[1].id==id and offers[1].issuer==helper.full
+        and not recruit.ns.Access.account and not recruit.ns.Access.pending,"pin permits only a matching, explicit offer")
+    assert(g:Choose(id))
+    world:Advance(12)
+    connected(recruit,helper)
+    check(not helper.ns.Access:Can("invite") and not helper.ns.GuildJoin:Marker(),"fallback grants no officer rights")
 end
 print("Guild onboarding: "..checks.." checks passed (offline)")

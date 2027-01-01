@@ -35,7 +35,7 @@ local timer
 env.C_Timer={After=function(_,f) timer=f end}
 env.RCLootCouncil=false
 load("Core")
-ns.db=ns.Copy(ns.DEFAULTS)
+ns.db=dofile("tests/network-fixture.lua")(ns.Copy(ns.DEFAULTS))
 local personal,opened={},nil
 ns.Model={snapshots={remote={guild="ZDF Fernsehgarten",byName={["remote person"]={}}}},
     Personal=function() return personal end}

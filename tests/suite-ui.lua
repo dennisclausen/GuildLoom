@@ -56,7 +56,7 @@ function M:CreateTexture() return object("Texture",self) end
 function M:GetStringHeight() assert(self.kind=="FontString");local _,n=(self.text or ""):gsub("\n","");return math.max(n+1,math.ceil(#(self.text or "")/42))*14 end
 UIParent=object("Frame");UIParent:SetSize(800,600)
 CreateFrame=function(kind,_,parent) return object(kind,parent) end
-UISpecialFrames={};GuildLoomDB=nil;GuildLoomData=nil
+UISpecialFrames={};GuildLoomDB=dofile("tests/network-fixture.lua")();GuildLoomData=nil
 local clock,rank,inviteAllowed=1760000000,0,true
 GetTime=function() return clock end;GetServerTime=GetTime
 GetNormalizedRealmName=function() return "ForeverPvP" end

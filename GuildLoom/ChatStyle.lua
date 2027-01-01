@@ -32,7 +32,7 @@ function S:Label(room,custom,name)
     local label=ns:ChatLabel(custom or ns.db.chatLabel)
     if not label or label=="" then
         name=ns.Trim(name or ns.db.label)
-        if name==ns.DEFAULTS.label then name=name:match("^%S+") end
+        if name==ns.LEGACY_LABEL then name=name:match("^%S+") end
         label=ns:ChatLabel(name)
         if not label or label=="" then label=L["Loom"] end
     end

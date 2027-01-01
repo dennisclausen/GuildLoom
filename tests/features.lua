@@ -29,7 +29,7 @@ local function scenario(options)
         local n=tonumber(value,base)
         return n and n+0.0
     end
-    env.GuildLoomDB=false
+    env.GuildLoomDB=dofile("tests/network-fixture.lua")()
     env.GuildLoomData=options.data or false
     env.GetTime=function() return c.now-999900 end
     env.GetServerTime=function() return math.floor(c.now) end

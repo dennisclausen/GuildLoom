@@ -100,7 +100,7 @@ local function fixture(style)
     env.GetGuildInfo=function() return "Night Watch" end
     env.Settings=false;env.Minimap=false;env.GuildLoomDB=false;env.GuildLoomPersonal=false
     if style=="frames" then return env end
-    local ns={};loadIn("Locale",env,ns); loadIn("Core",env,ns);ns.db=ns.Copy(ns.DEFAULTS);ns.db.style=style
+    local ns={};loadIn("Locale",env,ns); loadIn("Core",env,ns);ns.db=dofile("tests/network-fixture.lua")(ns.Copy(ns.DEFAULTS));ns.db.style=style
     loadIn("Model",env,ns)
     ns.ApplyConfig=function(self,candidate) self.applied=ns.Copy(candidate);self.db=ns.Copy(candidate);return true,false end
     local state={active=false,role=nil,calls={},pending=false,members={{name="Captain-TestRealm",main="Captain-TestRealm",role="admin",expires=0,blocked=false},{name="Friend-TestRealm",main="Captain-TestRealm",role="twink",expires=1001000,blocked=false}}}
@@ -156,6 +156,42 @@ do
         "retry builds a complete access form in the same window")
     check(#env.UISpecialFrames==1,"retry registers one Escape handler")
     V:Close()
+end
+for _,style in ipairs({"modern","classic"}) do
+    local ns,_,state=fixture(style)
+    state.active,state.role=true,"admin"
+    local saved={id="test-network",guilds={"Night Watch"},discovery=true}
+    ns.Access.account=saved
+    local saves=0
+    ns.GuildPolicy={Set=function(_,names,discovery,revoke,helpers)
+        saves=saves+1
+        saved.guilds,saved.discovery,saved.revokeOnLeave,saved.memberDiscovery=names,discovery,revoke,helpers
+        return true,"Saved"
+    end}
+    local v=ns.AccessUI
+    v:Open();click(v.nav.guilds)
+    local p=v.panels.guilds
+    check(p.assist:IsEnabled() and p.assist.label:GetText()==ns.L["Officers only"] and saved.memberDiscovery==nil,
+        style.." existing networks must opt in to member help")
+    click(p.assist);v:Refresh()
+    check(p.helpers and p.assist.label:GetText()==ns.L["All members can help"] and saves==0,
+        style.." member help stays a draft during refresh")
+    click(v.nav.members);click(v.nav.guilds)
+    check(not p.helpers,style.." navigating away discards unsaved access changes")
+    click(p.assist);click(p.save)
+    check(saves==1 and saved.discovery and saved.memberDiscovery and not saved.revokeOnLeave,
+        style.." the owner can enable member help without changing the departure rule")
+    click(p.find)
+    check(not p.assist:IsEnabled() and p.assist.label:GetText()==ns.L["Member help off"],
+        style.." member help cannot operate independently of discovery")
+    click(p.save)
+    check(not saved.discovery and not saved.memberDiscovery,style.." disabling discovery also disables member help")
+    click(p.find);click(p.assist)
+    state.role="officer";v:Refresh()
+    p.save.scripts.OnClick(p.save,"LeftButton")
+    check(saves==2 and v.page=="members" and not v.nav.guilds:IsShown() and not p:IsShown(),
+        style.." an officer cannot apply a stale owner draft")
+    v:Close()
 end
 for _,style in ipairs({"modern","classic"}) do
     local ns,env,state,objects=fixture(style);local V=ns.AccessUI

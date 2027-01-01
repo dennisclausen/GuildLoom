@@ -271,18 +271,25 @@ end
 
 local function buildGuildSettings(p)
     p.heading=label(p,L["Participating guilds"],20,4,810,18)
-    label(p,L["Invite one trusted main from each partner guild. Once connected, promote them to officer under Members so they can welcome their guild."],20,34,810,13,44,"muted")
+    label(p,L["Invite one trusted member from each partner guild. Choose who can offer access to guildmates. Players review the offer before they join."],20,34,810,13,44,"muted")
     band(p,84,126)
     p.names=field(p,L["Guilds · one full name per line"],20,94,810,false,true)
     local function toggle(k)
         p[k]=not p[k];p.confirm=nil
         V:Message(true,"");V:Refresh(true)
     end
-    p.find=button(p,"",20,226,392,function() toggle("discover") end)
-    p.pause=button(p,"",438,226,392,function() toggle("revoke") end)
-    label(p,L["Show a join offer while an officer is online in the same guild. An existing guild information marker still takes priority."],20,261,385,12,76,"muted")
-    label(p,L["Pause access after the membership main leaves all listed guilds. Guildless alts keep access while their main belongs."],438,261,385,12,76,"muted")
-    p.save=button(p,L["Save changes"],20,350,253,function()
+    p.find=button(p,"",20,226,258,function() toggle("discover") end)
+    p.assist=button(p,"",296,226,258,function() if p.discover then toggle("helpers") end end)
+    p.pause=button(p,"",572,226,258,function() toggle("revoke") end)
+    local function hint(x,text)
+        local f=label(p,text,x,268,258,12,94,"muted")
+        if f.SetJustifyV then f:SetJustifyV("TOP") end
+        return f
+    end
+    hint(20,L["Let guildmates find this network without a key. A guild marker still takes priority."])
+    p.assistHint=hint(296,"")
+    hint(572,L["Pause access after the membership main leaves all listed guilds. Guildless alts keep access while their main belongs."])
+    p.save=button(p,L["Save changes"],20,382,258,function()
         if not can("manage") or V.page~="guilds" or not ns.GuildPolicy or p.network~=access.account.id then return end
         local names=guilds(p.names:GetText())
         local has,removes={},false
@@ -295,24 +302,31 @@ local function buildGuildSettings(p)
             return
         end
         p.confirm=nil
-        local ok,msg=ns.GuildPolicy:Set(names,p.discover,p.revoke)
+        local ok,msg=ns.GuildPolicy:Set(names,p.discover,p.revoke,p.discover and p.helpers)
         if ok then p.network=nil;V:InvalidateCode();V:Refresh() end
         V:Message(ok,msg)
     end,"primary")
-    label(p,L["Changes reach members when they connect to the owner. Removing a guild does not invalidate old keys."],289,337,540,12,60,"muted")
+    label(p,L["Changes reach members when they connect to the owner. Removing a guild does not invalidate old keys."],296,366,534,12,60,"muted")
 end
 local function guildSettings(p,visible,style)
     if not visible then p.network,p.confirm=nil,nil;return end
     local a=access.account
     if p.network~=a.id then
         p.network,p.discover,p.revoke=a.id,a.discovery==true,a.revokeOnLeave==true
+        p.helpers=a.memberDiscovery==true
         p.names:SetText(table.concat(a.guilds,"\n"))
         p.names:ClearFocus()
     end
     p.find.label:SetText(p.discover and L["Guild discovery on"] or L["Guild discovery off"])
+    p.assist:SetEnabled(p.discover)
+    p.assist.label:SetText(not p.discover and L["Member help off"] or p.helpers and L["All members can help"] or L["Officers only"])
+    p.assistHint:SetText(not p.discover and L["Enable guild discovery to choose who can offer access."]
+        or p.helpers and L["One online member of the same guild is enough. Guests cannot help. Only officers and the owner can issue keys."]
+        or L["Only the owner and officers can offer access. Enable this to let any member help their own guild."])
     p.pause.label:SetText(p.revoke and L["Pause on departure on"] or L["Pause on departure off"])
     if style~="classic" then
         widgets().skin(p.find,"toggle",p.discover,style)
+        widgets().skin(p.assist,"toggle",p.discover and p.helpers,style)
         widgets().skin(p.pause,"toggle",p.revoke,style)
     end
 end
@@ -456,7 +470,7 @@ function V:Create()
         if not active() and not access.pending then V:Message(ok,err) end
     end)
     label(p,L["Ask an administrator or officer for the reusable guild key or a personal invitation."],20,230,810,12,42,"muted")
-    p.guildHint=label(p,L["Choose Join via guild to look for an online officer in your guild. You can also use an invitation if nobody is online."],20,377,810,12,38,"muted")
+    p.guildHint=label(p,L["Choose Join via guild to look for an offer from a guildmate. If nobody is online, you can still use a reusable key."],20,377,810,12,38,"muted")
     p.help=CreateFrame("Frame",nil,p);p.help:SetAllPoints(p)
     label(p.help,L["Which character should I use?"],20,285,804,15,nil,"accent")
     label(p.help,L["Use a character in a listed guild for a member key. A personal invitation also works for a guildless main. Start with your main so other players can recognize your alts. Guests only have access on the invited character."],20,306,808,13,68)
@@ -486,7 +500,7 @@ function V:Create()
         if not master(key) then V:Message(false,L["The master key must contain exactly 64 hex digits (0–9, a–f)."]);return end
         if V:Call("Create",name,list,key) then createPanel.master:SetText("") end
     end,"primary")
-    p.discoveryHint=label(p,L["Guild discovery starts on. Manage it under Access → Guilds."],240,346,580,12,42,"muted")
+    p.discoveryHint=label(p,L["All members can help their own guild join. Change this under Access → Guilds."],240,346,580,12,42,"muted")
     p=self.panels.members
     p.search,p.searchTitle,p.searchBox=field(p,L["Search members"],20,0,810,false)
     p.inviteGuild=button(p,L["Invite guild members"],546,23,284,function()
@@ -823,8 +837,10 @@ function V:Refresh(localNavigation)
     invite.markerTitle:SetShown(marker~=nil)
     invite.selectMarker:SetShown(marker~=nil)
     if reusable then
-        invite.tip:SetText(can("manage") and access.account and access.account.discovery
-            and L["Your guild can join without a key. Invite one main from each partner guild, then promote them to officer under Members. The reusable key also works while you are offline."]
+        invite.tip:SetText(access.account and access.account.discovery and access.account.memberDiscovery
+            and L["Invite one member from each partner guild. Once connected, any online network member in that guild can help others join. The reusable key also works offline."]
+            or can("manage") and access.account and access.account.discovery
+            and L["Officers can offer access to guildmates. To let all members help, open Access → Guilds. The reusable key also works offline."]
             or L["One key for all listed guilds. Redeem it once on a guild character to include your alts. The issuer can be offline."])
     elseif self.kind=="personal" then
         invite.tip:SetText(L["For one named character, even without a guild. Redeem once to include their alts. Stay online together for the first sign-in."])

@@ -7,12 +7,12 @@ ns.TARGET_BUILD = 71619
 -- wire and in saved records. Changing it would duplicate old listings.
 ns.RECIPE_PREFIX = "Rezepte · "
 ns.DEFAULTS = {
-    schema = 1, network = "stories-zdf",
-    label = "G‘schichten aus dem Fernsehgarten", labelVersion = 2,
-    channel = "GuildLoomStoriesZDF", guilds = { "stories", "ZDF Fernsehgarten" },
+    schema = 1, network = "unconfigured",
+    label = L["Guild Network"], labelVersion = 2,
+    channel = "GuildLoomSetup", guilds = { L["Guild"] },
     contacts = {}, style = "modern", theme = "horizon", locked = true, scale = 1, hud = true,
     shareRoster = true, hudAnchor = "minimap", sharing = {}, chatTab = 0, chatTabName = "", chatCopies = {}, chatEmoji = true, officerSound = true,
-    compactChat = true, chatLabel = "", displayNameOnly = false, compactHUD = true, fadeHUD = true,
+    compactChat = true, chatLabel = "", displayNameOnly = false, compactHUD = true, fadeHUD = true, loginAnimations = true,
     position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 },
 }
 
@@ -251,7 +251,8 @@ function ns:ValidateConfig(candidate)
     end
     if c.compactHUD==nil then c.compactHUD=self.DEFAULTS.compactHUD end
     if c.fadeHUD==nil then c.fadeHUD=self.DEFAULTS.fadeHUD end
-    for _, k in ipairs({ "locked", "hud", "compactHUD", "fadeHUD", "shareRoster", "chatEmoji", "compactChat", "displayNameOnly", "officerSound" }) do
+    if c.loginAnimations==nil then c.loginAnimations=self.DEFAULTS.loginAnimations end
+    for _, k in ipairs({ "locked", "hud", "compactHUD", "fadeHUD", "loginAnimations", "shareRoster", "chatEmoji", "compactChat", "displayNameOnly", "officerSound" }) do
         if type(c[k]) ~= "boolean" then return nil, string.format(L["Invalid option: %s"],k) end
     end
     local p = c.position
@@ -322,8 +323,12 @@ function ns:ApplyConfig(candidate)
     return true, connectionChanged
 end
 
+-- Recognize the original public profile only for SavedVariables migration.
+-- Private GL4 credentials supply their own network, guilds and channel.
+local preset = {network="stories-zdf",channel="GuildLoomStoriesZDF",guilds={"stories","ZDF Fernsehgarten"}}
+ns.LEGACY_LABEL = "G‘schichten aus dem Fernsehgarten"
+local previousLabel = "Gschichten aus dem Fernsehgarten"
 local function isStartNetwork(config)
-    local preset = ns.DEFAULTS
     if config.network ~= preset.network or config.channel:lower() ~= preset.channel:lower()
         or #config.guilds ~= #preset.guilds then return false end
     -- Validation has already ruled out duplicate names. Guild order is cosmetic.
@@ -350,6 +355,15 @@ function ns:Initialize()
         return false
     end
     local merged = copy(self.DEFAULTS)
+    if saved.network==preset.network or saved.channel==preset.channel
+        or (saved.labelVersion==1 and saved.label==previousLabel and not saved.network and not saved.channel) then
+        for key,value in pairs(preset) do merged[key]=copy(value) end
+    elseif not saved.guilds and GetGuildInfo then
+        -- WoW may not have supplied a guild yet at ADDON_LOADED. The
+        -- creation form reads it again when the player opens setup.
+        local ok,guild=pcall(GetGuildInfo,"player")
+        if ok and not protected(guild) and clean(trim(guild),64) then merged.guilds={trim(guild)} end
+    end
     if damaged then
         GuildLoomRecovery=GuildLoomDB
         self.recoveredSettings=true
@@ -368,10 +382,10 @@ function ns:Initialize()
         self:Print(string.format(L["GuildLoom repaired your settings. %s A backup is saved in GuildLoomRecovery."],err))
     elseif saved.labelVersion == nil and (saved.label == nil or checked.label == "Gildenbund") then
         -- Migrate the former placeholder once. A later explicit "Gildenbund" must stick.
-        checked.label = isStartNetwork(checked) and self.DEFAULTS.label or saved.label or L["Guild Network"]
-    elseif saved.labelVersion == 1 and checked.label == "Gschichten aus dem Fernsehgarten"
+        checked.label = isStartNetwork(checked) and self.LEGACY_LABEL or saved.label or self.DEFAULTS.label
+    elseif saved.labelVersion == 1 and checked.label == previousLabel
         and isStartNetwork(checked) then
-        checked.label = self.DEFAULTS.label
+        checked.label = self.LEGACY_LABEL
     end
     self.db, GuildLoomDB = checked, checked
     return true

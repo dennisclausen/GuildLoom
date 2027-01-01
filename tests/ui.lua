@@ -135,7 +135,7 @@ C_Timer={After=function(_,callback) callback() end}
 local currentTime=100
 GetTime=function() return currentTime end
 GetNormalizedRealmName=function() return "ForeverPvE" end
-GuildLoomDB=nil
+GuildLoomDB=dofile("tests/network-fixture.lua")()
 GuildLoomPersonal=nil
 GetRealZoneText=function() return "Westfall" end
 UnitFactionGroup=function() return "Horde" end
@@ -201,8 +201,10 @@ for _,style in ipairs({"modern","classic"}) do
     check(window.roster:IsShown()==wide and ui.settings.fields.hud.thumb:IsShown()==wide,style.." toggles navigation and switches")
     local hud=ui.hud
     local width=hud.width
-    check(hud.symbol:IsShown() and not hud.label:IsShown() and not hud.rule:IsShown() and hud.count:GetText():find("?",1,true),
+    check(hud.symbol:IsShown() and not hud.label:IsShown() and not hud.rule:IsShown() and hud.pending:IsShown() and hud.count:GetText()=="0",
         style.." minimal HUD keeps the icon and missing report warning without the title or divider")
+    check(hud.pending.point[4]==hud.count.point[4] and hud.pending.width<=hud.count.width and hud.pending.point[5]>=2,
+        style.." coverage underline fits under the number without crossing the border")
     check(hud.height==24 and width<=64 and hud.alpha==.60,style.." minimal HUD is small and translucent at rest")
     hud.mouseOver=true;hud.scripts.OnEnter(hud);ui:Refresh()
     check(hud.alpha==1 and hud.width==width and hud.height==24 and ui.hover:IsShown()
@@ -232,14 +234,16 @@ ui:Refresh()
 check(ui.hud.label.width>=ui.hud.label:GetUnboundedStringWidth(),"fallback measures text without the preceding wrapped width")
 ui.hud.measure.GetUnboundedStringWidth=realWidthMethod
 ns.db.label=initialLabel;ui:Refresh()
-check(ui.hud.count:GetText()=="0 ?","incomplete reports are indicated directly on the HUD without relying on color")
+check(ui.hud.count:GetText()=="0" and ui.hud.pending:IsShown(),"incomplete reports add a line instead of changing the full counter")
 ui:ShowHover()
-check(ui.hover.coverage:IsShown() and ui.hover.coverage:GetText()==ns.L["? = no recent update. The roster is incomplete."]
+check(ui.hover.pending:IsShown() and ui.hover.coverage:IsShown() and ui.hover.coverage:GetText()==ns.L["Some guilds have not sent a recent update."]
     and ui.hover.footer.point[5]>=ui.hover.coverage.point[5]+15,"the HUD explains missing data without obscuring player actions")
+check(ui.hover.subtitle:GetText():find("stories: "..ns.L["waiting"],1,true)
+    and not ui.hover.subtitle:GetText():find("?",1,true),"the hover names guilds without recent reports")
 ui.hover:Hide()
 ui.window.rows[1].mouseOver=true
 ui:Toggle()
-check(ui.window.guildSummary:GetText():find("?",1,true),"unknown coverage visible")
+check(ui.window.guildSummary:GetText():find(ns.L["waiting"],1,true),"unknown coverage visible")
 check(ui.window.empty:IsShown() and ui.window.empty:GetText()==ns.L["No roster data yet. Connect to a GuildLoom user in each partner guild."],
     "opening above the pointer still loads a useful first-connection message")
 ui.window.rows[1].mouseOver=false
@@ -437,6 +441,19 @@ do
         "clearing the label restores automatic mode without changing channels or reconnecting")
     ns.OfficerAlerts={Preview=function() calls=calls+1;return true end}
     check(sound:GetChecked() and calls==0,"officer alerts are enabled by default without automatic previews")
+    local arrival,visuals=ns.HUDArrival,0
+    ns.HUDArrival={Preview=function() visuals=visuals+1;return true end}
+    check(fields.loginAnimations:GetChecked() and fields.animationPreview.label:GetText()==ns.L["Preview animation"],
+        "login animations have a separate preview and default to on")
+    fields.loginAnimations:SetChecked(false);click(save);reopen()
+    click(fields.animationPreview)
+    check(visuals==1 and calls==0 and not ns.db.loginAnimations and not fields.loginAnimations:GetChecked()
+        and ns.db.officerSound and connects==before,"silent manual preview preserves the saved switch, sound and session")
+    ns.HUDArrival=nil
+    click(fields.animationPreview)
+    check(panel.error:GetText()==ns.L["Show the HUD and exit Edit Mode to preview the animation."],"unavailable preview has an explanation")
+    ns.HUDArrival=arrival
+    fields.loginAnimations:SetChecked(true);click(save);reopen()
     check(sound.label:GetText()==ns.L["Play “Achtung!” on officer login"] and preview.label:GetText()==ns.L["Preview sound"],
         "officer sound controls identify the spoken cue and preview")
     check(sound.point[4]+sound.label.point[4]+sound.label.width<=preview.point[4]-8 and
@@ -533,6 +550,7 @@ do
             id.." saves locally without reconnecting or clearing the roster")
         check(window.loomArt==art and art.palette==p and art.line.color[1]==p.accent[1]
             and art.sidebar.color[1]==p.tones.sidebar[1] and ui.hud.symbol.color[1]==p.accent[1]
+            and ui.hud.pending.color[2]==p.gold[2]
             and window.roster.loomLine.color[1]==p.accent[1] and ui.settings.fields.hud.track.color[1]==p.tones.edge[1],
             id.." recolors existing window, navigation, HUD and switches")
         check(art.banner.color[2]==(p.banner and p.banner[2] or 1),id.." updates the banner tint")
@@ -565,7 +583,7 @@ save.scripts.OnClick(save)
 check(connects==1 and ns.db.network==priorNetwork and ns.db.scale==1.25 and ui.settings.error:GetText()~="","invalid settings stay unapplied")
 currentTime=281
 ns.Model:Expire(currentTime)
-check(ui.window.guildSummary:GetText():find(ns.L["? = no recent update. The roster is incomplete."],1,true) and not ui.window.rows[1]:IsShown(),"stale roster excluded with visible coverage warning")
+check(ui.window.guildSummary:GetText():find(ns.L["Some guilds have not sent a recent update."],1,true) and not ui.window.rows[1]:IsShown(),"stale roster excluded with visible coverage warning")
 -- The standalone fallback must also create and populate its settings panel.
 local model=ns.Model
 local savedGuilds=ns.Copy(ns.db.guilds)
@@ -596,9 +614,18 @@ do
     ui.settings:Hide()
 end
 for _,style in ipairs({"modern","classic"}) do
-    ns.db.style=style;populate(20,20);ui:ShowHover();local counts=shownGuilds()
-    check(not ui.hud.count:GetText():find("?",1,true),style.." complete reports clear the HUD warning")
-    check(not ui.hover.coverage:IsShown(),style.." complete reports remove the extra explanation")
+    ns.db.style=style
+    populate(3,0);ui:ShowHover()
+    local width=ui.hud.width
+    check(not ui.hud.pending:IsShown() and ui.hover.subtitle:GetText():find("ZDF Fernsehgarten: 0",1,true),
+        style.." a fresh zero-player report is distinct from a missing report")
+    assert(model:Replace("ZDF Fernsehgarten",{},"Partner",currentTime-model.TTL,"remote"));ui:Refresh()
+    check(ui.hud.width==width and ui.hud.count:GetText()=="3" and ui.hud.pending:IsShown()
+        and ui.hover.pending:IsShown() and ui.hover.subtitle:GetText():find("ZDF Fernsehgarten: "..ns.L["waiting"],1,true),
+        style.." losing an empty report changes only coverage, not the player count or HUD width")
+    populate(20,20);ui:ShowHover();local counts=shownGuilds()
+    check(not ui.hud.pending:IsShown() and ui.hud.count:GetText()=="40",style.." complete reports clear the HUD warning")
+    check(not ui.hover.coverage:IsShown() and not ui.hover.pending:IsShown(),style.." complete reports remove the extra explanation")
     UIParent:SetSize(480,380);ui.hud.scripts.OnEvent(ui.hud,"DISPLAY_SIZE_CHANGED")
     for _,frame in ipairs({ui.window,ui.hover}) do
         check(frame.width*frame.scale<=456.01 and frame.height*frame.scale<=356.01,style.." visible window fits after resizing")
