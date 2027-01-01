@@ -49,6 +49,22 @@ local function probe(n,twink,third,reporters)
     end
     print(string.format("GL4 2 x %d, %d clients: first=%s zone=%s peakqueue=%d packets=%d",n,#clients,tostring(ready),tostring(delay),maxqueue,#world.sent))
     assert(ready and ready<change and delay and delay<60,"auth or change failed")
+    -- In this loss-free run every client can share roster data. Revalidation
+    -- must not repeat the optional version announcement on every heartbeat.
+    local versions=0
+    for _,m in ipairs(world.sent) do
+        if m.prefix=="GLA4" and m.data:find("|version|",1,true) then versions=versions+1 end
+    end
+    for _,viewer in ipairs(clients) do
+        for _,peer in ipairs(clients) do
+            if peer~=viewer then
+                local active,version=viewer.ns.Access:AddonStatus(peer.full)
+                assert(active and version==peer.ns.VERSION,"missing or incorrect peer version")
+            end
+        end
+    end
+    assert(versions==#clients*(#clients-1),"expected one version report per directed connection")
+    print(string.format("GL4 client version reports=%d",versions))
     if reporters then
         local packets,repairs=0,0
         for _,m in ipairs(world.sent) do
