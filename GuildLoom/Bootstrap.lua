@@ -187,15 +187,18 @@ local pluginCommands={craft="craft",pvp="pvp",games="games",chess="games",schach
 SLASH_GUILDLOOM1 = "/guildloom"
 SlashCmdList.GUILDLOOM = function(text)
     local command = ns.Trim(text):lower()
-    if command=="errors" or command=="lua" or command=="reports" or command=="bugs" or command=="bug" or command=="fehler" then
+    local suggest=command=="suggest" or command=="vorschlag" or command=="idee"
+    if suggest or command=="errors" or command=="lua" or command=="reports" or command=="bugs" or command=="bug" or command=="fehler" then
         if not ns.Reports or not ns.ReportUI then
             ns:Print(L["Enable this plugin in WoW AddOns and reload the UI."])
         elseif not ns.Reports:Enabled() then
             if ns.Plugins:Active() then ns.Plugins:Open("reports")
-            else ns:Print(L["Bug reports are disabled in GuildLoom plugins."]) end
+            else ns:Print(L["Bugs & suggestions is disabled in GuildLoom plugins."]) end
+        elseif suggest and not ns.Plugins:Active() then ns:Print(L["Access restricted"])
         elseif command=="errors" or command=="lua" or not ns.Plugins:Active() then
             ns.ReportUI:Open()
-        elseif command=="bug" and ns.Plugins:IsEnabled("reports") then ns.InboxUI:Open("new")
+        elseif (suggest or command=="bug") and ns.Plugins:IsEnabled("reports") then
+            ns.InboxUI:Open(suggest and "suggestion" or "new")
         else ns.Plugins:Open("reports") end
         return
     end
@@ -236,7 +239,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print(L["HUD position and size reset."])
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|plugins|reports|errors|loot|bis|suite|polls|management|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|private|connect|refresh|status|reset]"])
+        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|plugins|bug|suggest|reports|errors|loot|bis|suite|polls|management|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|private|connect|refresh|status|reset]"])
     end
 end
 SLASH_GUILDLOOMGROUP1="/loomgroup"

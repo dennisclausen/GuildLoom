@@ -6,8 +6,10 @@ local unpack=unpack or table.unpack
 local V={page=1}
 ns.InboxUI=V
 
-local tabs={{"inbox",L["Inbox"],"requests"},{"new",L["New report"],"create"},
+local tabs={{"inbox",L["Inbox"],"requests"},{"new",L["Report a bug"],"create"},
+    {"suggestion",L["Share an idea"],"star"},
     {"sent",L["Sent reports"],"ledger"},{"local",L["Local Lua errors"],"settings"}}
+local filters={{"all",L["All"],68},{"bug",L["Bugs"],80},{"suggestion",L["Suggestions"],112}}
 local shortcut=L["Press Ctrl+C to copy (Cmd+C on Mac)."]
 local function allowed()
     return ns.Plugins:IsEnabled("reports") and V.network==ns.db.network
@@ -39,11 +41,17 @@ local function message(value,warn)
     t:SetText(ns:SafeText(value))
     t:SetTextColor(unpack(warn and p.gold or p.accent))
 end
-local function resetDraft()
-    local a=V.window.form
-    V.draft,V.attachment,V.kind=nil,"",1
+local function clearForm(a)
     a.title:ClearFocus();a.details:ClearFocus()
     a.title:SetText("");a.details:SetText("")
+end
+local function resetDraft(category)
+    if category~="suggestion" then
+        clearForm(V.window.form)
+        V.attachment,V.kind="",1
+    end
+    if category~="bug" then clearForm(V.window.idea) end
+    V.draft=nil
     V.window.review.edit:Display(nil)
 end
 local function switch(mode)
@@ -68,8 +76,9 @@ local function selectFile(b)
     V:Refresh()
 end
 local function review()
-    local f=V.window.form
-    local draft,err=N:Compose(f.title:GetText(),f.details:GetText(),V.attachment)
+    local idea=V.mode=="suggestion"
+    local f=idea and V.window.idea or V.window.form
+    local draft,err=N:Compose(f.title:GetText(),f.details:GetText(),idea and "" or V.attachment,idea and "suggestion" or "bug")
     if not draft then message(err,true);return end
     V.draft=draft
     switch("review")
@@ -78,18 +87,27 @@ local function send()
     if V.mode~="review" or not V.draft then return end
     local ok,err=N:Submit(V.draft)
     if not ok then message(err,true);return end
-    resetDraft()
+    local category=V.draft.category
+    resetDraft(category)
+    V.filter="all"
     switch(V.manager and "inbox" or "sent")
-    message(V.manager and L["Saved in your inbox."] or L["Report queued. Check Sent reports for delivery."])
+    message(V.manager and L["Saved in your inbox."] or category=="suggestion" and L["Suggestion queued. Check Sent reports for delivery."]
+        or L["Report queued. Check Sent reports for delivery."])
 end
-local function buildForm(body)
+local function buildForm(body,idea)
     local form=panel(body,0,0,802,448)
     form.recipient=label(form,"",18,6,766,16,38)
     form.policy=label(form,"",18,43,766,13,32)
     form.title=W.input(form,L["Title"],18,-80,766,32)
-    form.details=W.input(form,L["What did you do? What did you expect? What happened instead?"],18,-147,766,139,true)
-    if form.title.SetMaxBytes then form.title:SetMaxBytes(96);form.details:SetMaxBytes(1200) end
+    local prompt=idea and L["What would you change? Who would benefit, and how?"] or L["What did you do? What did you expect? What happened instead?"]
+    form.details=W.input(form,prompt,18,-147,766,idea and 209 or 139,true)
+    if form.title.SetMaxBytes then form.title:SetMaxBytes(idea and N.suggestionTitleBytes or 96);form.details:SetMaxBytes(1200) end
     form.title:SetScript("OnEnterPressed",function() form.details:SetFocus() end)
+    if idea then
+        form.hint=label(form,L["Only your text and the addon version and time are included. Keep keys and invitations private."],18,388,530,13,46)
+        form.review=button(form,L["Review suggestion"],561,398,223,review,"primary")
+        return form
+    end
     form.files={}
     form.caption=label(form,L["Optional diagnostics"],18,323,766)
     for i,name in ipairs({L["No attachment"],L["System report"],L["Latest Lua error"]}) do
@@ -105,7 +123,9 @@ local function buildReview(body)
     r.recipient=label(r,"",18,3,766,15,38)
     r.field=panel(r,17,45,768,337)
     r.edit=child.ReportText(r.field)
-    r.back=button(r,L["Edit report"],18,398,180,function() switch("new") end)
+    r.back=button(r,L["Edit report"],18,398,180,function()
+        switch(V.draft and V.draft.category=="suggestion" and "suggestion" or "new")
+    end)
     r.copy=button(r,L["Select report"],211,398,180,function() r.edit:SelectReport();message(shortcut) end)
     r.send=button(r,L["Send report"],561,398,223,send,"primary")
     return r
@@ -140,14 +160,25 @@ local function remove()
 end
 local function buildList(body)
     local list=panel(body,0,0,284,448)
-    list.title=label(list,"",14,12,256,15)
+    list.filters={}
+    local x=8
+    for _,spec in ipairs(filters) do
+        local b=button(list,spec[2],x,6,spec[3],function(row)
+            V.filter=row.category
+            switch(V.mode)
+        end,"tab")
+        b.category=spec[1]
+        list.filters[b.category]=b
+        x=x+spec[3]+4
+    end
     list.rows={}
     for i=1,6 do
         local b=CreateFrame("Button",nil,list)
         b:SetSize(274,59);b:SetPoint("TOPLEFT",5,-41-(i-1)*60)
         b.title=label(b,"",10,8,254,14)
-        b.when=label(b,"",10,33,157,12)
-        b.status=label(b,"",168,33,96,12)
+        b.categoryLabel=label(b,"",10,33,45,12)
+        b.when=label(b,"",57,33,132,12)
+        b.status=label(b,"",190,33,74,12)
         b.status:SetJustifyH("RIGHT")
         local hover=b:CreateTexture(nil,"HIGHLIGHT")
         hover:SetAllPoints();hover:SetColorTexture(1,1,1,.08)
@@ -165,7 +196,9 @@ local function buildList(body)
     local d=panel(body,296,0,506,448)
     d.empty=label(d,"",42,161,422,15,62)
     d.empty:SetJustifyH("CENTER")
-    d.create=button(d,L["New report"],145,237,216,function() switch("new") end,"primary")
+    d.create=button(d,L["Report a bug"],145,237,216,function()
+        switch(V.filter=="suggestion" and "suggestion" or "new")
+    end,"primary")
     d.contents=CreateFrame("Frame",nil,d);d.contents:SetAllPoints()
     local c=d.contents
     d.author=label(c,"",14,14,341,15)
@@ -186,7 +219,14 @@ end
 
 local function renderList(f,p)
     local list,d=f.list,f.detail
-    local rows=V.manager and N:Inbox() or N:Sent()
+    local rows={}
+    for _,r in ipairs(V.manager and N:Inbox() or N:Sent()) do
+        if V.filter=="all" or V.filter==r.category then rows[#rows+1]=r end
+    end
+    for id,b in pairs(list.filters) do
+        W.skin(b,"tab",V.filter==id)
+        if ns.db.style=="classic" then b.label:SetTextColor(unpack(V.filter==id and p.accent or p.muted)) end
+    end
     local selected
     for i,r in ipairs(rows) do if r==V.selected then selected=r;V.page=math.ceil(i/#list.rows);break end end
     V.pages=math.max(1,math.ceil(#rows/#list.rows))
@@ -194,13 +234,15 @@ local function renderList(f,p)
     local offset=(V.page-1)*#list.rows
     if not selected then selected=rows[offset+1];V.confirm=nil end
     V.selected=selected
-    list.title:SetText((V.manager and L["Inbox"] or L["Sent reports"]).."  ·  "..#rows)
-    list.title:SetFont(p.heading,15,"")
+    f.title:SetText((V.manager and L["Inbox"] or L["Sent reports"]).."  ·  "..#rows)
     for i,b in ipairs(list.rows) do
         local r=rows[offset+i]
         b.entry=r;b:SetShown(r~=nil)
         if r then
             W.stripe(b,i,selected==r)
+            local kind=r.category=="suggestion" and L["Idea"] or L["Bug"]
+            b.categoryLabel:SetText(kind)
+            b.categoryLabel:SetTextColor(unpack(r.category=="suggestion" and p.accent or p.muted))
             b.title:SetText(ns:SafeText(r.title))
             b.title:SetTextColor(unpack(selected==r and p.accent or p.text))
             b.status:SetText(statusNames[state(r)]);b.status:SetTextColor(unpack(p.gold))
@@ -212,7 +254,9 @@ local function renderList(f,p)
     list.prev:SetEnabled(V.page>1);list.next:SetEnabled(V.page<V.pages)
     for _,obj in ipairs({list.prev,list.page,list.next}) do obj:SetShown(V.pages>1) end
     d.empty:SetShown(not selected);d.create:SetShown(not selected);d.contents:SetShown(selected~=nil)
-    d.empty:SetText(V.manager and L["No reports received yet."] or L["No reports sent yet."])
+    d.empty:SetText(V.filter=="suggestion" and L["No suggestions yet."] or V.filter=="bug" and L["No bug reports yet."]
+        or V.manager and L["No reports received yet."] or L["No reports sent yet."])
+    d.create.label:SetText(V.filter=="suggestion" and L["Share an idea"] or L["Report a bug"])
     d.edit:Display(selected and N:Copy(selected))
     if not selected then message("");return end
     local status=state(selected)
@@ -236,7 +280,8 @@ local function reset(f)
     V.selected,V.confirm=nil,nil
     f.detail.edit:Display(nil);f.detail.author:SetText("")
     f.form.recipient:SetText("");f.review.recipient:SetText("");f.subtitle:SetText("")
-    for _,row in ipairs(f.list.rows) do row.entry=nil;row.title:SetText("") end
+    f.idea.recipient:SetText("")
+    for _,row in ipairs(f.list.rows) do row.entry=nil;row.title:SetText("");row.categoryLabel:SetText("") end
     V.network,V.main,V.owner=nil,nil,nil
 end
 local function build()
@@ -258,6 +303,7 @@ local function build()
     body:SetSize(802,448)
     f.body=body
     f.form=buildForm(body)
+    f.idea=buildForm(body,true)
     f.review=buildReview(body)
     f.list,f.detail=buildList(body)
     f.message=label(c,"",18,565,802,13,34)
@@ -266,6 +312,7 @@ local function build()
     f:SetScript("OnShow",function() V:Refresh() end)
     f:SetScript("OnHide",function()
         f.form.title:ClearFocus();f.form.details:ClearFocus()
+        f.idea.title:ClearFocus();f.idea.details:ClearFocus()
         f.review.edit:ClearFocus();f.detail.edit:ClearFocus()
         if not V.toLocal then reset(f) end
     end)
@@ -277,10 +324,12 @@ function V:Refresh()
     if not f or not f:IsShown() then return end
     if not allowed() then self:Close();return end
     local p,modern=W.theme(),ns.db.style=="modern"
-    local writing,reviewing=self.mode=="new",self.mode=="review"
-    W.shell(f,f.content,838,604,"requests",L["Bug reports"],ns.db.style)
+    local writing,reviewing=self.mode=="new" or self.mode=="suggestion",self.mode=="review"
+    local idea=self.mode=="suggestion" or reviewing and self.draft.category=="suggestion"
+    W.shell(f,f.content,838,604,"requests",L["Bugs & suggestions"],ns.db.style)
     f.title:SetFont(p.heading,23,"")
-    f.title:SetText(reviewing and L["Review report"] or writing and L["New report"]
+    f.title:SetText(reviewing and (idea and L["Review suggestion"] or L["Review report"])
+        or writing and (idea and L["Share an idea"] or L["Report a bug"])
         or self.manager and L["Inbox"] or L["Sent reports"])
     f.subtitle:SetText(ns:SafeText(ns.db.label));f.subtitle:SetTextColor(unpack(p.muted))
     f.body:ClearAllPoints();f.body:SetPoint("TOPLEFT",18,modern and -92 or -110)
@@ -293,19 +342,22 @@ function V:Refresh()
         b:SetShown(visible)
         if visible then
             index=index+1
-            local selected=id==self.mode or reviewing and id=="new"
+            local selected=id==self.mode or reviewing and id==(idea and "suggestion" or "new")
             if modern then W.rail(b,f,index,t[3],selected)
             else
-                b:ClearAllPoints();b:SetPoint("TOPLEFT",18+(index-1)*270,-68);b:SetSize(262,30)
+                b:ClearAllPoints();b:SetPoint("TOPLEFT",18+(index-1)*202,-68);b:SetSize(196,30)
                 W.skin(b,"tab",selected)
                 b.label:SetTextColor(unpack(selected and p.accent or p.muted))
             end
         end
     end
-    local a,r=f.form,f.review
-    a:SetShown(writing);r:SetShown(reviewing)
+    local a,r=idea and f.idea or f.form,f.review
+    for _,form in ipairs({f.form,f.idea}) do
+        form:SetShown(writing and form==a)
+        if not form:IsShown() then form.title:ClearFocus();form.details:ClearFocus() end
+    end
+    r:SetShown(reviewing)
     f.list:SetShown(not writing and not reviewing);f.detail:SetShown(f.list:IsShown())
-    if not writing then a.title:ClearFocus();a.details:ClearFocus() end
     if not reviewing then r.edit:Display(nil);self.draft=nil end
     if writing or reviewing then
         f.detail.edit:Display(nil)
@@ -321,8 +373,8 @@ function V:Refresh()
                 e:SetFont(p.font,13,"");e:SetTextColor(unpack(p.text))
                 W.skin(e.container,"input");e.caption:SetTextColor(unpack(p.accent))
             end
-            a.files[3]:SetEnabled(ns.Reports:List()[1]~=nil or self.kind==3)
-            for i,b in ipairs(a.files) do
+            if a.files then a.files[3]:SetEnabled(ns.Reports:List()[1]~=nil or self.kind==3) end
+            for i,b in ipairs(a.files or {}) do
                 W.skin(b,"tab",i==self.kind)
                 if not modern then b.label:SetTextColor(unpack(i==self.kind and p.accent or p.muted)) end
             end
@@ -331,7 +383,9 @@ function V:Refresh()
             W.skin(r.field,"input")
             r.edit:SetFont(p.font,13,"");r.edit:SetTextColor(unpack(p.text))
             r.edit:Display(N:Copy(self.draft))
-            r.send.label:SetText(self.manager and L["Save report"] or L["Send report"])
+            r.back.label:SetText(idea and L["Edit suggestion"] or L["Edit report"])
+            r.send.label:SetText(idea and (self.manager and L["Save suggestion"] or L["Send suggestion"])
+                or self.manager and L["Save report"] or L["Send report"])
             message(L["Review the report before sharing."])
         end
     else
@@ -357,7 +411,8 @@ function V:Open(mode)
     if not allowed() then reset(f) end
     self.main,self.owner,self.network=A.account.main,A.account.owner,ns.db.network
     self.manager=A:Can("manage")
-    self.mode=mode=="new" and "new" or self.manager and "inbox" or "new"
+    self.mode=mode=="suggestion" and "suggestion" or mode=="new" and "new" or self.manager and "inbox" or "new"
+    self.filter="all"
     self.selected,self.confirm,self.page=nil,nil,1
     local shown=f:IsShown()
     ns.UI:Present(f)

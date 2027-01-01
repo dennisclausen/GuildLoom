@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0 – 2027-01-01
+
+- **GL-REPORTS, GL-UI** – Use `/guildloom suggest`, `/guildloom vorschlag` or `/guildloom idee` to send an improvement idea to the owner. The new form keeps its own draft and sends no diagnostic attachment.
+- **GL-PLUGINS, GL-TOOLS** – The same plugin now appears as **Bugs & suggestions**. Filter the inbox and sent items by type. Review, copy, resolve, reopen and delete suggestions using the existing controls.
+- **GL-PRIVACY, GL-ACCESS** – Keep the existing private delivery rules. Owners on 1.12.0 can read suggestions with a `[Suggestion]` title prefix. Updating restores the category and preserves existing reports and queued deliveries.
+
 ## 1.12.0 – 2027-01-01
 
 - **GL-REPORTS, GL-UI** – Members can describe any problem with `/guildloom bug`. Review the exact text and choose whether to include a system snapshot or the latest local Lua error. The owner can read, copy, resolve, reopen and delete reports in `/guildloom reports`.
