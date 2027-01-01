@@ -132,7 +132,7 @@ local function makeChat()
         if not GameTooltip then return end
         GameTooltip:SetOwner(b,"ANCHOR_RIGHT")
         GameTooltip:SetText(L["Set up Privat"])
-        GameTooltip:AddLine(L["Create or reuse a WoW window for party, raid, guild, whispers and GuildLoom. Other chat filters stay unchanged."],.8,.85,.9,true)
+        GameTooltip:AddLine(L["Add a docked chat tab for party, raid, guild, whispers and GuildLoom. If Privat already exists, it stays where it is."],.8,.85,.9,true)
         GameTooltip:Show()
     end)
     p.private:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end end)
