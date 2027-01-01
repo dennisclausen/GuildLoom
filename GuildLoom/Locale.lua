@@ -4,6 +4,16 @@ local _, ns = ...
 local translations = {}
 if GetLocale and GetLocale() == "deDE" then
     translations = {
+        ["Feedback recipient saved. Members receive the update when they connect to you."] = "Feedback-Empfänger gespeichert. Die Mitglieder erhalten die Änderung, sobald sie mit dir verbunden sind.",
+        ["Assign feedback recipient"] = "Feedback-Empfänger festlegen",
+        ["Reset to owner"] = "Zurücksetzen",
+        ["Suggestions go to %s. Bugs go to the owner."] = "Vorschläge an %s. Fehler an die Verbundleitung.",
+        ["Stopped"] = "Gestoppt",
+        ["Review again"] = "Erneut prüfen",
+        ["Waiting for the recipient. Both players need the plugin and sharing enabled. Delivery expires after 7 days."] = "Wartet auf den Empfänger. Beide Spieler brauchen das Plugin und aktive Freigaben. Der Versand endet nach 7 Tagen.",
+        ["The recipient changed. Delivery stopped. Choose Review again to check the new recipient before resending."] = "Der Empfänger hat sich geändert. Versand gestoppt. Wähle „Erneut prüfen“, um den neuen Empfänger vor dem Senden zu prüfen.",
+        ["The recipient changed. Go back and review your message again."] = "Der Empfänger hat sich geändert. Gehe zurück und prüfe deine Nachricht erneut.",
+        ["The recipient changed. Edit and review your message again."] = "Der Empfänger hat sich geändert. Klicke auf „Bearbeiten“ und prüfe deine Nachricht erneut.",
         ["Share an idea"] = "Idee vorschlagen",
         ["Bugs"] = "Fehler",
         ["Suggestions"] = "Vorschläge",
@@ -21,7 +31,7 @@ if GetLocale and GetLocale() == "deDE" then
         ["Check the title length and remove any links or keys."] = "Prüfe die Titellänge und entferne Links oder Schlüssel.",
         ["Leave out the [Suggestion] prefix. Choose Share an idea to add it automatically."] = "Lass [Suggestion] im Titel weg. Unter „Idee vorschlagen“ ergänzt GuildLoom das automatisch.",
         ["New suggestion. Open /guildloom reports to read it."] = "Neuer Vorschlag. Lies ihn mit /guildloom reports.",
-        ["Waiting for the owner. Both players need the plugin and sharing enabled. Delivery expires after 7 days."] = "Wartet auf die Verbundleitung. Beide Spieler brauchen das Plugin und aktive Freigaben. Der Versand endet nach 7 Tagen.",
+
         ["Inbox"] = "Posteingang",
         ["Report a bug"] = "Problem melden",
         ["Sent reports"] = "Eigene Meldungen",
@@ -54,7 +64,7 @@ if GetLocale and GetLocale() == "deDE" then
         ["Save report"] = "Meldung speichern",
         ["Bugs & suggestions is disabled in GuildLoom plugins."] = "„Fehler & Vorschläge“ ist in den GuildLoom-Plugins deaktiviert.",
         ["Bugs & suggestions"] = "Fehler & Vorschläge",
-        ["Send bugs and ideas to the network owner. Review local Lua errors. Account-wide switch."] = "Probleme und Ideen melden. Lokale Lua-Fehler ansehen. Schalter gilt für den Account.",
+        ["Send bugs and ideas to the listed recipient. Review local Lua errors. Account-wide switch."] = "Probleme und Ideen melden. Lokale Lua-Fehler ansehen. Schalter gilt für den Account.",
         ["Enter a title and description. Remove links, keys and invitations or shorten the text."] = "Gib Titel und Beschreibung ein. Entferne Links, Schlüssel und Einladungen oder kürze den Text.",
         ["New bug report. Open /guildloom reports to read it."] = "Neue Fehlermeldung. Lies sie mit /guildloom reports.",
         ["Review your report again."] = "Prüfe deine Meldung erneut.",

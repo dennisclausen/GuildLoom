@@ -23,7 +23,7 @@ The in-game switches take effect immediately. All eight default to on for new me
 | `GuildLoom_Crafting` | Profession scanning, recipes and crafting offers | `/guildloom craft` |
 | `GuildLoom_PvP` | Help requests, temporary map pins and waypoints | `/guildloom pvp` |
 | `GuildLoom_Games` | Chess, ratings, leaderboard and tic-tac-toe | `/guildloom games` |
-| `GuildLoom_Reports` | [Improvement suggestions, bug reports, the owner's inbox and local Lua errors](../README.md#bug-reports) | `/guildloom suggest`, `/guildloom bug`, `/guildloom reports`, `/guildloom errors` |
+| `GuildLoom_Reports` | [Improvement suggestions, bug reports, private inboxes and local Lua errors](../README.md#bug-reports) | `/guildloom suggest`, `/guildloom bug`, `/guildloom reports`, `/guildloom errors` |
 
 Finish a chess match and wait for confirmation before turning Games off. A player on an earlier version may still see a disabled opponent in the lobby until reconnecting. Disabling Crafting leaves trade chat available. Install RCLootCouncil separately for native loot voting. GuildLoom can import wishlists without that addon.
 

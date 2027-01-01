@@ -1,5 +1,10 @@
 # GuildLoom requirements
 
+## Version 1.14.0
+
+- **GL-REPORTS, GL-ACCESS, GL-PLUGINS** – Allow the owner to appoint, replace or revoke a single main as suggestion recipient. Keep bug reports, optional diagnostics, invitation and administration privileges separate.
+- **GL-PRIVACY, GL-UI, GL-TOOLS** – Identify the actual character before submission, check the appointment on both ends and stop stale deliveries. Provide an explicit review step for resubmission. Retain private inbox and sent history across upgrades and support both styles and locales.
+
 ## Version 1.13.0
 
 - **GL-REPORTS, GL-UI, GL-TOOLS** – Provide an improvement form with its own draft and preview. Filter the owner's inbox and the sender's history by category. Keep types visible when copying and reloading.

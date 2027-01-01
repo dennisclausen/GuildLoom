@@ -61,7 +61,7 @@ local function exercise(locale,style)
     click(r.send)
     check(v.mode=="sent" and #n:Sent()==1 and d.edit:GetText()==body and d.status:GetText()==L["Queued"],"send once after review")
     check(form.title:GetText()=="" and form.details:GetText()=="" and v.kind==1 and not v.draft,"clear submitted data")
-    check(not d.resolve:IsVisible() and d.delete.label:GetText()==L["Cancel delivery"],"only owner resolves")
+    check(not d.resolve:IsVisible() and d.delete.label:GetText()==L["Cancel delivery"],"only inbox entries can be resolved")
     click(d.delete)
     check(d.delete.label:GetText()==L["Confirm"] and #n:Sent()==1,"confirm cancellation")
     n:Sent()[1].delivered=member.e.GetServerTime();v:Changed()
@@ -194,7 +194,128 @@ local function ideas(locale,style)
     assert(b.Plugins:SetEnabled("reports",false))
     check(not f:IsVisible() and idea.title:GetText()=="" and issue.title:GetText()=="","disable wipes both drafts")
 end
+local function delegation(locale,style)
+    local world,_,login=assert(loadfile("tests/access.lua"))("benchmark")
+    local function join(name,guild)
+        local player=login(name,guild,{GuildLoomDB={style=style}},nil,true,locale)
+        player.e.UIParent:SetSize(800,550)
+        return player
+    end
+    local owner=join("Mira","stories")
+    local writer=join("June","ZDF Fernsehgarten")
+    local recipient=join("Max","stories")
+    local a,b,c=owner.ns,writer.ns,recipient.ns
+    local function click(button)
+        assert(button and button:IsVisible() and button:IsEnabled(),"unavailable feedback control")
+        writer.click(button)
+    end
+    assert(a.Access:Create(a.db.label,a.db.guilds,a.Crypto.SHA256("offline feedback UI")))
+    local invite=assert(a.Access:Invite("member"))
+    assert(b.Access:Join(invite))
+    assert(c.Access:Join(invite))
+    world:Advance(16)
+    writer.e.SlashCmdList.GUILDLOOM("suggest")
+    local f,L=assert(b.InboxUI.window),b.L
+    f.idea.title:SetText("Calendar");f.idea.details:SetText("Show holidays.")
+    click(f.idea.review)
+    recipient.e.SlashCmdList.GUILDLOOM("bug")
+    local g=assert(c.InboxUI.window)
+    g.form.details:SetText("In progress");g.form.details:SetFocus()
+    assert(a.Access:SetFeedbackRecipient(recipient.full))
+    world:Advance(5)
+    check(g.tabs.inbox:IsVisible() and g.tabs.sent:IsVisible() and g.form.details.focused
+        and g.form.details:GetText()=="In progress","delegate gains the inbox without losing an active draft")
+    local right=0
+    for _,id in ipairs({"inbox","new","suggestion","sent","local"}) do
+        local tab=g.tabs[id]
+        check(tab:IsVisible() and tab.label:GetUnboundedStringWidth()<=tab.label:GetWidth(),"tab label fits "..id)
+        if style=="classic" then
+            local _,x=tab:GetPoint()
+            check(x>=right and x+tab:GetWidth()<=g:GetWidth()-18,"five tabs fit in Classic")
+            right=x+tab:GetWidth()
+        end
+    end
+    check(f.review.recipient:GetText():find(owner.full,1,true) and not f.review.send:IsEnabled()
+        and f.message:GetText()==L["The recipient changed. Edit and review your message again."],
+        "a new assignment cannot silently redirect the preview")
+    click(f.review.back)
+    check(f.idea.recipient:GetText():find(recipient.full,1,true) and f.idea.title:GetText()=="Calendar",
+        "edit retains the idea and shows the new recipient")
+    click(f.idea.review)
+    check(f.review.send:IsEnabled() and f.review.recipient:GetText():find(recipient.full,1,true),
+        "new review allows sending to the delegate")
+    click(f.review.send)
+    check(f.detail.author:GetText()==recipient.full and not f.detail.resolve:IsVisible(),"sent item shows reviewed character")
+    world:Advance(10)
+    recipient.e.SlashCmdList.GUILDLOOM("reports")
+    check(g.list:IsVisible() and g.detail.resolve:IsVisible() and g.detail.author:GetText()==writer.full
+        and g.detail.edit:GetText():find("Calendar",1,true),"delegate opens directly in the private inbox")
+    click(g.detail.resolve)
+    check(g.detail.status:GetText()==L["Resolved"],"delegate manages incoming suggestions")
+    click(g.tabs.suggestion)
+    g.idea.title:SetText("My idea");g.idea.details:SetText("New map icons.")
+    click(g.idea.review)
+    check(g.review.recipient:GetText():find(recipient.full,1,true) and g.review.send.label:GetText()==L["Save suggestion"],
+        "the recipient reviews their own idea as a local copy")
+    click(g.review.send)
+    check(c.InboxUI.mode=="inbox" and g.detail.author:GetText()==recipient.full and #c.NetworkReports:Sent()==0,
+        "saving an idea locally opens the delegate inbox")
+    click(g.tabs.new)
+    check(g.form.recipient:GetText():find(owner.full,1,true) and g.form.details:GetText()=="In progress",
+        "delegate can still send a separate bug report to the owner")
+    g.form.title:SetText("UI trouble");click(g.form.review);click(g.review.send)
+    check(c.InboxUI.mode=="sent" and g.detail.author:GetText()==owner.full and not g.detail.resolve:IsVisible(),
+        "delegate's outgoing bug opens Sent")
+    click(g.tabs.inbox)
+    owner.e.SlashCmdList.GUILDLOOM("suggest")
+    local h=assert(a.InboxUI.window)
+    h.idea.title:SetText("Reminders");h.idea.details:SetText("Optional sounds.")
+    click(h.idea.review);click(h.review.send)
+    check(h.tabs.inbox:IsVisible() and h.tabs.sent:IsVisible() and h.detail.author:GetText()==recipient.full,
+        "owner can send an idea to the designated character")
+    world:Advance(10)
+    -- Keep this delivery queued until the owner revokes the assignment.
+    local api=writer.e.C_ChatInfo
+    local send=api.SendAddonMessage
+    api.SendAddonMessage=function(prefix,...)
+        if prefix==b.NetworkReports.PREFIX then return 0 end
+        return send(prefix,...)
+    end
+    click(f.tabs.suggestion)
+    f.idea.title:SetText("Time zones");f.idea.details:SetText("Display local times.")
+    click(f.idea.review);click(f.review.send)
+    click(f.tabs.suggestion);f.idea.title:SetText("Unsent idea")
+    click(f.tabs.new);f.form.details:SetText("Unsent bug");click(f.form.files[2])
+    click(f.tabs.sent)
+    assert(a.Access:SetFeedbackRecipient(nil))
+    world:Advance(5)
+    api.SendAddonMessage=send
+    check(not g.tabs.inbox:IsVisible() and not g.detail:IsVisible() and g.detail.edit:GetText()==""
+        and g.detail.author:GetText()=="" and not g.list.rows[1].entry,"revoke clears visible and hidden inbox details")
+    check(h.tabs.sent:IsVisible() and h.detail.author:GetText()==recipient.full,"owner retains Sent history after revocation")
+    check(f.detail.status:GetText()==L["Stopped"] and f.detail.author:GetText()==recipient.full and f.detail.retry:IsVisible(),
+        "stopped delivery retains its original destination")
+    click(f.detail.retry)
+    check(f.review.recipient:GetText():find(owner.full,1,true) and f.review.edit:GetText():find("Time zones",1,true)
+        and #b.NetworkReports:Sent()==2,"review again shows the new target without submitting")
+    assert(a.Access:SetFeedbackRecipient(recipient.full))
+    world:Advance(5)
+    check(not f.review.send:IsEnabled() and f.review.recipient:GetText():find(owner.full,1,true)
+        and f.message:GetText()==L["The recipient changed. Go back and review your message again."],
+        "a second reassignment invalidates the retry preview too")
+    assert(a.Access:SetFeedbackRecipient(nil))
+    world:Advance(5)
+    check(not f.review.send:IsEnabled(),"a later assignment back to the same person also needs a fresh review")
+    click(f.review.back)
+    check(f.detail.retry:IsVisible() and f.detail.author:GetText()==recipient.full,"cancel returns to the stopped message")
+    click(f.detail.retry);click(f.review.send)
+    check(f.detail.author:GetText()==owner.full and f.idea.title:GetText()=="Unsent idea"
+        and f.form.details:GetText()=="Unsent bug" and b.InboxUI.kind==2,"resubmit preserves both drafts and diagnostics")
+    world:Advance(10)
+    check(f.detail.status:GetText()==L["Delivered"] and a.NetworkReports:Inbox()[1].title=="Time zones",
+        "reviewed replacement reaches the owner")
+end
 for _,style in ipairs({"modern","classic"}) do
-    for _,locale in ipairs({"enUS","deDE"}) do exercise(locale,style);ideas(locale,style) end
+    for _,locale in ipairs({"enUS","deDE"}) do exercise(locale,style);ideas(locale,style);delegation(locale,style) end
 end
 print("Report inbox UI: "..checks.." checks passed (offline)")

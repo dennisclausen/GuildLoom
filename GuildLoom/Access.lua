@@ -292,6 +292,59 @@ local roles={admin=true,officer=true,member=true,twink=true,guest=true}
 local function timestamp(value)
     return type(value)=="number" and value>=0 and value<10000000000 and value==math.floor(value)
 end
+-- Feedback routing is a single owner decision, separate from access roles.
+-- An explicit clear keeps its revision so a delayed assignment cannot win.
+local function validFeedback(a,name,revision)
+    return timestamp(revision) and revision>0 and revision<=epoch()+300
+        and (name==nil or (profileCharacter(name) and not same(name,a.owner)
+            and (not ns:RegionalNames() or name:match("^%S+ %S+$"))))
+end
+local function clearBlockedFeedback(a)
+    local f=a.feedback
+    f.name=nil
+    -- If an officer's block reached the owner's alt, the owner's next
+    -- main login must still publish a strictly newer clear to other peers.
+    if same(a.main,a.owner) then f.revision=math.max(epoch(),f.revision+1) end
+end
+local function restoreFeedback(a)
+    local f=a.feedback
+    if a.guest or type(f)~="table" or not validFeedback(a,f.name,f.revision) then
+        a.feedback=nil
+    elseif f.name and a.blocked[f.name:lower()] then
+        clearBlockedFeedback(a)
+    end
+end
+function A:FeedbackRecipient()
+    if not self:Active() or self.account.guest then return nil end
+    local f=self.account.feedback
+    if f and f.name and not self.account.blocked[f.name:lower()] then return f.name end
+    return nil
+end
+local function feedbackChanged()
+    if ns.InboxUI then ns.InboxUI:Changed() end
+    if ns.AccessUI then ns.AccessUI:Refresh() end
+end
+function A:SetFeedbackRecipient(name)
+    if not self:Can("manage") or not plain(name) then return nil,L["Insufficient permissions or invalid character."] end
+    local a=self.account
+    if name~=nil then
+        local full=ns:CanonicalName(name)
+        local m=full and a.known[full:lower()]
+        if not m or not same(m.main,m.name) or (m.role~="member" and m.role~="officer")
+            or a.blocked[full:lower()] or m.expires~=0 then return nil,L["Select a known member."] end
+        name=m.name
+    end
+    local previous=a.feedback
+    if name==(previous and previous.name) then return true,L["Saved."] end
+    local revision=math.max(epoch(),previous and previous.revision+1 or 1)
+    if not validFeedback(a,name,revision) then return nil,L["Insufficient permissions or invalid character."] end
+    a.feedback={name=name,revision=revision}
+    for _,p in pairs(self.online) do
+        if p.ready and p.role~="guest" then p.feedbackPending=true end
+    end
+    feedbackChanged()
+    return true,L["Feedback recipient saved. Members receive the update when they connect to you."]
+end
 -- Validate nested SavedVariables before timers, member lists or pending
 -- invitations can consume them. Leave a damaged profile in place for recovery.
 local function validLists(a)
@@ -354,6 +407,7 @@ function A:Activate(a,beforeCommit)
     self.account,self.key,self.chat,self.pending,self.problem=a,key,chat,nil,nil
     self.store.accounts[self.scope]=a
     ns.db,GuildLoomDB=c,c
+    restoreFeedback(a)
     restoreProfile(a,self.name)
     saveDisplay(a)
     remember(a,self.name,a.main,self:Role(),a.expires)
@@ -655,6 +709,8 @@ function A:Verify(sender,f)
         p.chess=previous.chess
         p.chessChanged=previous.chessChanged
         p.scorePending=previous.scorePending or previous.scoreRetry
+        p.feedbackPending=previous.feedbackPending or previous.feedbackRetry
+        p.feedbackSent=previous.feedbackSent
         p.profile,p.profilePending=previous.profile,previous.profilePending or previous.profileRetry
         if ns.Transport.peers[sender] then ns.Transport.peers[sender].last=p.last end
     end
@@ -708,6 +764,7 @@ function A:Confirm(sender)
         if ns.ChessStandings then ns.ChessStandings:OnConnect(p) end
         if ns.LootSync then ns.LootSync:OnConnect(p) end
         self:SendRules(sender)
+        if self.account.feedback and self:Can("manage") and p.role~="guest" then p.feedbackPending=true end
         self:Presence(sender)
         local profile=self.account.profile
         if profile.nickname or profile.displayMain then p.profilePending=true end
@@ -809,6 +866,11 @@ local function applyRule(sender,kind,name,value,stamp)
         if p and p.native and same(p.main,p.name) then p.role=value and "officer" or "member" end
     else
         a.blocked[k]=value or nil
+        if value and a.feedback and same(a.feedback.name,name) then
+            -- An unblock never silently restores a previously revoked inbox.
+            if A:Can("manage") then A:SetFeedbackRecipient(nil)
+            else clearBlockedFeedback(a);feedbackChanged() end
+        end
         if ns.Loot then ns.Loot:Changed() end
         local standings=ns.ChessStandingsUI
         if standings and standings.window and standings.window:IsShown() then standings:Refresh() end
@@ -893,6 +955,13 @@ function A:Receive(message,distribution,sender)
     if not p then return end
     if f[1]=="E" and ns.ChessStandings then
         ns.ChessStandings:Receive(p,f)
+    elseif f[1]=="H" and #f==4 and not self.account.guest and same(sender,self.account.owner)
+        and self:PeerCan(sender,"manage") and f[3]:match("^[1-9]%d*$") then
+        local a,revision,name=self.account,tonumber(f[3]),f[4]~="" and f[4] or nil
+        if not validFeedback(a,name,revision) or (a.feedback and revision<=a.feedback.revision) then return end
+        if name and a.blocked[name:lower()] then name=nil end
+        a.feedback={name=name,revision=revision}
+        feedbackChanged()
     elseif f[1]=="N" and #f==4 and allowProfile(p,"receive") then
         -- The WoW whisper sender is the only subject. Older clients ignore N.
         local nickname=self:Nickname(f[3])
@@ -978,6 +1047,14 @@ function A:Tick()
             local kind=b.packet:sub(1,1)
             local profilePeer=kind=="N" and self.online[b.target:lower()]
             local packet=b.packet
+            local feedbackPeer=kind=="H" and self:Peer(b.target)
+            if kind=="H" then
+                local f=self.account.feedback
+                if feedbackPeer and t-b.created>35 then feedbackPeer.feedbackPending=true end
+                -- Recheck the assignment at send time, even after a chat pause.
+                if not feedbackPeer or feedbackPeer.role=="guest" or not self:Can("manage") or not f
+                    or packet~=table.concat({"H",self.account.id,f.revision,f.name or ""},"|") then packet=nil end
+            end
             local scorePeer=kind=="E" and self.online[b.target:lower()]
             if kind=="E" then
                 packet=ns.ChessStandings and ns.ChessStandings:Packet(scorePeer)
@@ -988,12 +1065,16 @@ function A:Tick()
                 or (kind=="Y" and not self:PeerCan(b.target,"roster"))
                 or (kind=="F" and packet:match("|chess[01]$") and not chessAllowed(self:Peer(b.target)))
                 or (kind=="N" and not allowProfile(profilePeer,"send"))
-                or not packet or send(packet,b.target) then table.remove(self.outbox,1)
+                or not packet then table.remove(self.outbox,1)
+            elseif send(packet,b.target) then
+                if feedbackPeer then feedbackPeer.feedbackSent=self.account.feedback.revision end
+                table.remove(self.outbox,1)
             else
                 b.retries=(b.retries or 0)+1
                 if b.retries>3 then
                     -- Wait for the next peer verification before retrying a failed update.
                     if profilePeer then profilePeer.profileRetry=true end
+                    if feedbackPeer then feedbackPeer.feedbackRetry=true end
                     if scorePeer then scorePeer.scoreRetry=true end
                     table.remove(self.outbox,1)
                 end
@@ -1016,6 +1097,12 @@ function A:Tick()
     for _,p in pairs(self.online) do
         if (p.ready and not self:Peer(p.name)) or (not p.ready and t-p.last>40) then
             self:Drop(p.name)
+        elseif p.feedbackPending and #self.outbox<32 and not restricted() then
+            local f=self.account.feedback
+            if f and self:Can("manage") and p.role~="guest" then
+                self:Queue(p.name,{"H",self.account.id,f.revision,f.name or ""})
+            end
+            p.feedbackPending=nil
         elseif p.profilePending and #self.outbox<32 and not restricted() then
             -- Reserve queue capacity for access proofs and roster traffic.
             if allowProfile(p,"send") then

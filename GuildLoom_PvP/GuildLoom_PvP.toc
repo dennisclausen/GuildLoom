@@ -8,7 +8,7 @@
 ## Notes: Share temporary map pins, call for help and set waypoints.
 ## Notes-deDE: Kurzzeitig Kartenmarkierungen teilen, Hilfe rufen und Wegpunkte setzen.
 ## Author: Dennis Clausen
-## Version: 1.13.0
+## Version: 1.14.0
 ## Dependencies: GuildLoom
 ## X-Target-Build: 71619
 ## X-GuildLoom-Plugin: pvp
