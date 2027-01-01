@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.15.0 – 2027-01-01
 
 - **GL-UI, GL-WELCOME** – Choose Obsidian for a near-black interface with rose highlights or Ember for charcoal and copper. The existing blue Modern theme is now Horizon. Classic keeps its original layout. Hover over the HUD for an explanation of the question mark when a guild report is missing.
 - **GL-UI, GL-ACCESS, GL-PRIVACY, GL-AUTO** – A small GuildLoom logo beside the level identifies your own character and confirmed clients with roster access. Hover over a player to see their reported version. Older clients can appear with an unknown version. An unmarked character may still have the addon.

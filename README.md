@@ -5,7 +5,7 @@ GuildLoom connects guilds in the same region, game mode and faction through a sh
 
 [Set up automatic updates](#install-or-update) · [Latest release](https://github.com/dennisclausen/GuildLoom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.14.2** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#privat-and-games-on-1142) is pending.
+**Version 1.15.0** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#themes-and-roster-on-1150) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
@@ -56,7 +56,7 @@ Use **Back** to return to the previous view with your search or draft intact. In
 
 ## First login
 
-If you haven't set up GuildLoom yet, the welcome guide opens on your first login for this local WoW account, region, game mode and faction. It introduces network chat, the online roster and the hover HUD. Choose whether to join or create a network, pick **Classic** or **Modern** and decide [what GuildLoom can share](#activities-and-sharing) before you enter a key.
+If you haven't set up GuildLoom yet, the welcome guide opens on your first login for this local WoW account, region, game mode and faction. It introduces network chat, the online roster and the hover HUD. Choose whether to join or create a network, preview a [theme](#roster-and-hud) and decide [what GuildLoom can share](#activities-and-sharing) before you enter a key.
 
 Select **Explore features** to browse the five optional topics covering chat, the HUD, groups and raids, crafting and tools, and access and privacy. You can return to setup at any time.
 
@@ -232,14 +232,22 @@ Local guild alerts work with roster sharing off. For another guild, you need an 
 
 <img src="docs/compact-hud.png" width="540" alt="Offline preview of the Modern and Classic counters at rest, on hover and in Edit Mode">
 
-The HUD starts beside the minimap. It shows a small player icon and the online count. A **?** means some reports are missing or stale. The button uses 60% opacity until you hover. Hover to see the network name and players, left-click for the roster or right-click for settings.
+The HUD starts beside the minimap. It shows a small player icon and the known online count. **3 ?** means GuildLoom knows of three players online and at least one guild has no current report. Hover to see which guild is missing data. The question mark clears when every guild has reported within the last three minutes. The button uses 60% opacity until you hover. Left-click for the roster or right-click for settings.
+
+Under **Settings → Theme**, choose **Obsidian** for black and rose, **Ember** for warm charcoal and copper, **Horizon** for the original blue Modern layout or **Classic** for the traditional WoW frame. Click **Save**. You can change the theme without reloading or reconnecting. Upgrades keep your previous appearance.
+
+![Offline HUD previews of Obsidian, Ember, Horizon and Classic with a missing guild report](docs/hud-themes.png)
 
 - **Move it.** Open **Esc → Edit Mode** and drag the highlighted button with the left mouse button. This also works in **EllesmereUI Unlock Mode** when its listener is available. GuildLoom saves each drop immediately, independently of the editor's Save or Discard buttons. Moving the HUD undocks it. Use `/guildloom reset` to return it to the minimap.
 - **Change its appearance.** In `/guildloom settings`, turn off **Compact HUD** to show the full name or **Dim HUD until hovered** to keep it fully visible. Clear **Only move HUD in Edit Mode** to allow dragging during play. Click **Save**.
 
 You can assign a roster shortcut under **Key Bindings → AddOns → GuildLoom**. Search and sort the roster or filter by guild, level range, class, zone and favorites.
 
-Hover over the HUD for a scrollable preview. It divides 14 rows among active guilds. For example, two guilds with 20 players each get seven rows each. With two and 20 players they get two and twelve rows. Favorites and nearby players take priority within each guild. **Modern** uses charcoal backgrounds, thin borders, cyan headings and abbreviated guild tags. **Classic** uses Blizzard frames and warm accents.
+Hover over the HUD for a scrollable preview. It divides 14 rows among active guilds. For example, two guilds with 20 players each get seven rows each. With two and 20 players they get two and twelve rows. Favorites and nearby players take priority within each guild. The Modern themes use short guild tags. Classic shows the full guild names when space permits.
+
+In the full roster, the small GuildLoom logo beside the level marks your character and directly confirmed clients with roster access. Hover over the row to see the version that character reported. Older releases can show **Version unknown**. A missing logo means GuildLoom cannot confirm the client. A guild report alone cannot reveal who installed the addon.
+
+![Offline Obsidian roster with sample players and a version tooltip](docs/obsidian-roster.png)
 
 Left-click a player to whisper. Right-click for a group invitation draft, favorites, personal notes and main character links. Press Enter to send an invitation draft. **Group alts** groups characters by their assigned main. Manual links stay local and grant no permissions. Hovered rows and open menus keep their target when the list refreshes.
 
