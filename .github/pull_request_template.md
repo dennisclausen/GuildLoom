@@ -8,6 +8,7 @@
 
 | Requirement | Commit | Tests and observed results |
 | --- | --- | --- |
+| GL-REPORTS | | |
 | GL-PLUGINS | | |
 | GL-LOOT | | |
 | GL-BIS | | |

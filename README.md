@@ -3,9 +3,9 @@
 
 GuildLoom connects guilds in the same region, game mode and faction through a shared WoW chat channel, a searchable online roster and a compact hover HUD. The default guild network, **G‘schichten aus dem Fernsehgarten**, includes **stories** and **ZDF Fernsehgarten** on Horde, EU PvP. You can choose a different name and up to 32 guilds during setup.
 
-[Download GuildLoom 1.11.0](https://github.com/dennisclausen/guildloom/releases/download/v1.11.0/GuildLoom-1.11.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
+[Download GuildLoom 1.12.0](https://github.com/dennisclausen/guildloom/releases/download/v1.12.0/GuildLoom-1.12.0.zip) · [1.0.0 review](docs/REVIEW-1.0.0.md) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.11.0** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with seven optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#chat-windows-and-labels-on-1110) is pending.
+**Version 1.12.0** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md#bug-reports-on-1120) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
@@ -15,12 +15,12 @@ The roster and [welcome guide](docs/modern-guide.png) are offline previews with 
 
 ## Install or update
 
-1. Download **GuildLoom-1.11.0.zip** from the release assets. Close WoW. Replace the old `GuildLoom` addon folder and extract **all eight folders side by side** in `World of Warcraft/_forever_/Interface/AddOns/`. Check for both `AddOns/GuildLoom/GuildLoom.toc` and `AddOns/GuildLoom_Games/GuildLoom_Games.toc`. Keep your `WTF` folder. GitHub's automatic source archives have a different layout.
+1. Download **GuildLoom-1.12.0.zip** from the release assets. Close WoW. Replace the old `GuildLoom` addon folder and extract **all nine folders side by side** in `World of Warcraft/_forever_/Interface/AddOns/`. Check for both `AddOns/GuildLoom/GuildLoom.toc` and `AddOns/GuildLoom_Reports/GuildLoom_Reports.toc`. Keep your `WTF` folder. GitHub's automatic source archives have a different layout.
 2. Leave your WoW SavedVariables in place. Start WoW and enable GuildLoom.
-3. **Updating from 0.4 through 1.10.1** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
+3. **Updating from 0.4 through 1.11.0** preserves existing data. GuildLoom restores membership automatically in the same game environment. A profile saved under a previous realm name stays separate from a regional profile. If the guide opens unexpectedly, check your region, mode and faction before joining again.
 4. **Coming from 0.3 or earlier?** Update together and use the guide to set up an invite-only network. Old GL1 profiles cannot grant access. Previously saved data stays in its original storage area. Older public rooms may still exist outside GuildLoom.
 
-Expand **GuildLoom** under **AddOns** to see all seven modules. Open `/guildloom plugins` for the [plugin manager](docs/PLUGINS.md). Existing members can skip setup.
+Expand **GuildLoom** under **AddOns** to see all eight modules. Open `/guildloom plugins` for the [plugin manager](docs/PLUGINS.md). Existing members can skip setup.
 
 ## Start playing
 
@@ -31,6 +31,7 @@ Expand **GuildLoom** under **AddOns** to see all seven modules. Open `/guildloom
 | Chat with both guilds | Type `/bund Hello :wave:`, then press Enter in the opened chat editor. `/g` stays in your guild. |
 | See who is online | Hover over the count near the minimap or type `/guildloom`. Bind the main window under **Key Bindings → AddOns → GuildLoom**. |
 | Change the look or mute the officer alert | Right-click the HUD or type `/guildloom settings`, make your changes and click **Save**. |
+| Report a problem | Describe it with `/guildloom bug`. The network owner reads the [inbox](#bug-reports) with `/guildloom reports`. |
 | Get help | Use `/guildloom help` for the guide or [check your connection](#connection-help). |
 
 Use **Back** to return to the previous view with your search or draft intact. In the [Modern hub](docs/hub-navigation.png) it appears at the bottom of the sidebar. In Classic it appears in the header. **×** closes the current view. Saving or canceling [My profile](#my-profile) returns you to the view that opened it.
@@ -120,7 +121,10 @@ Type `/loom Hello` or `/bund Hello` and press Enter to run the command. The nati
 
 | Command | Alias | Action |
 | --- | --- | --- |
-| `/guildloom plugins` | | Manage seven plugins for the current network |
+| `/guildloom plugins` | | Manage the eight bundled plugins |
+| `/guildloom bug` | | Write a report and preview it |
+| `/guildloom reports` | `/guildloom fehler` | Review network reports as the owner or see your own submissions |
+| `/guildloom errors` | `/guildloom lua` | View local GuildLoom Lua errors or copy a system report |
 | `/guildloom loot` | `/guildloom beute` | Open raid history, statistics and RCLootCouncil |
 | `/guildloom bis` | `/guildloom tmb` | Inspect priorities, import lists and export awards |
 | `/loom` | `/bund` | Network chat |
@@ -233,9 +237,19 @@ One authorized character per guild must be online and sharing for a complete ros
 
 When reporting a problem, include your GuildLoom version, WoW build, language, style, steps and the exact error with private details removed. Keep invitations, chat history and SavedVariables out of public reports.
 
+## Bug reports
+
+**Members** can type `/guildloom bug` to report anything that went wrong. Enter a short title, what you did, what you expected and what actually happened. You can send text alone. If useful, select a system report or the latest local GuildLoom Lua error. Review the complete report, verify the recipient and click **Send report**. Keep passwords, invitations, keys, private messages and personal details out of the text.
+
+**Network owners** can type `/guildloom reports` on their owner character to read the inbox. Select a report, click **Select report**, then press **Ctrl+C** or **Cmd+C** on a Mac. The copied text omits the automatic sender field. Read through the member's own words before sharing. Mark reports resolved, reopen them or delete your copy. Owners can also save a report locally.
+
+**Delivery** uses direct addon whispers. Both sides need 1.12.0 or later with Bug reports enabled and **Offices, games and bug reports** allowed in both directions. The sender and the network owner must be online together at some point within seven days. The sender can check **Sent reports** or cancel pending delivery. **Delivered** means the receiver acknowledged the report. It may still be unread.
+
+**Local diagnostics** are available even during setup via `/guildloom errors`. The local viewer keeps up to 30 distinct GuildLoom errors on this WoW account. See [storage and delivery](docs/ACCESS.md#bug-reports) for limits and privacy.
+
 ## Raid loot and plugins
 
-Open `/guildloom plugins` to search or enable **Loot**, **That's My BiS**, **Polls**, **Guild management**, **Crafting**, **PvP assistance** and **Games**. A compatible EllesmereUI installation also exposes these switches in its settings.
+Open `/guildloom plugins` to search or enable **Loot**, **That's My BiS**, **Polls**, **Guild management**, **Crafting**, **PvP assistance**, **Games** and **Bug reports**. A compatible EllesmereUI installation also exposes these switches in its settings.
 
 - Before the raid, use `/guildloom bis` → **Import lists** to preview a website CSV or Gargul Raw JSON. Apply it locally and check item tooltips.
 - Use `/guildloom loot` → **RCLootCouncil** to link an event, open native voting or import history. Install RCLootCouncil for Forever separately for voting and live awards. Keep its loot history enabled.
@@ -255,7 +269,7 @@ Open `/guildloom plugins` to search or enable **Loot**, **That's My BiS**, **Pol
 
 ### Chess between pulls
 
-1. Both players need GuildLoom 1.7.0 or later, active membership in the same network and sharing enabled in both directions for **Offices, chess and game results**. Guests cannot play.
+1. Both players need GuildLoom 1.7.0 or later, active membership in the same network and sharing enabled in both directions for **Offices, games and bug reports**. Guests cannot play.
 2. Open **Games → Chess** or type `/guildloom chess`. Choose an available member, select **Untimed** or **3**, **5** or **10 minutes per player**, and click **Challenge**. The other player has one minute to accept. Invitations also appear in chat when the board is closed.
 3. The challenger plays white. Select a piece and a highlighted square. For castling, move your king two squares. For promotion, pick the new piece. Close and reopen the board during the same session. A running clock keeps counting. No increment is added.
 4. Open `/guildloom profile` to see your personal Elo, wins, losses and draws. All time controls share one rating per membership across your characters. New players start at 1,200. The rating uses a K-factor of 32. Checkmate, resignation and timeouts decide games. Stalemate, insufficient material, threefold repetition and the 50-move rule produce automatic draws.
@@ -266,7 +280,7 @@ Your opponent receives your rating, time control and moves directly. Chess histo
 
 Open **Games → Chess leaderboard** or use `/guildloom leaderboard`. After your first rated game, you get a single entry under the character that joined the network. Choosing another display name or main and playing on alts keeps the same Elo, wins, losses and draws. Equal Elo shares a rank.
 
-Players on 1.8.0 or later share their own cumulative totals directly while online together. The board keeps the latest received result for offline players. Members who have never connected to you may be missing. There is no central scoreboard or forwarding of another player's results. Only the opponent receives moves. **Network options → Offices, chess and game results** controls score exchange by guild. Turning off sharing cannot erase results already saved by others.
+Players on 1.8.0 or later share their own cumulative totals directly while online together. The board keeps the latest received result for offline players. Members who have never connected to you may be missing. There is no central scoreboard or forwarding of another player's results. Only the opponent receives moves. **Network options → Offices, games and bug reports** controls score exchange by guild. Turning off sharing cannot erase results already saved by others.
 
 ### Sharing
 

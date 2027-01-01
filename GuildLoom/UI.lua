@@ -417,6 +417,7 @@ function UI:Present(frame)
             history={}
         elseif not returning and (current==self.window or current==self.settingsFallback or current==self.settings
             or ns.PluginUI and current==ns.PluginUI.window
+            or ns.InboxUI and current==ns.InboxUI.window
             or ns.SuiteUI and current==ns.SuiteUI.window or ns.NetworkUI and current==ns.NetworkUI.window) then
             history[#history+1]=current
         end
@@ -1271,6 +1272,8 @@ local function input(parent, title, x, y, width, height, multiline)
     if not multiline then edit:SetScript("OnEnterPressed", function(self) self:ClearFocus() end) end
     return edit
 end
+
+UI.Widgets.input=input
 
 local function previewLine(channel,sender,level,rgb)
     local color="|cff"..rgb

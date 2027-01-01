@@ -1,0 +1,365 @@
+local addon,child=...
+local ns,M=GuildLoom_BundledPlugin(addon)
+if not M or not ns.UI or not ns.UI.Widgets then return end
+local L,W,N,A=ns.L,ns.UI.Widgets,ns.NetworkReports,ns.Access
+local unpack=unpack or table.unpack
+local V={page=1}
+ns.InboxUI=V
+
+local tabs={{"inbox",L["Inbox"],"requests"},{"new",L["New report"],"create"},
+    {"sent",L["Sent reports"],"ledger"},{"local",L["Local Lua errors"],"settings"}}
+local shortcut=L["Press Ctrl+C to copy (Cmd+C on Mac)."]
+local function allowed()
+    return ns.Plugins:IsEnabled("reports") and V.network==ns.db.network
+        and V.owner==A.account.owner and V.main==A.account.main and V.manager==A:Can("manage")
+end
+local function label(parent,text,x,y,w,size,wrap)
+    local t=W.text(parent,size or 13,"TOPLEFT",x,-y,w)
+    if wrap then t:SetWordWrap(true);t:SetHeight(wrap) end
+    t:SetText(text)
+    return t
+end
+local function panel(parent,x,y,w,h)
+    local p=W.surface("Frame",nil,parent)
+    p:SetPoint("TOPLEFT",x,-y);p:SetSize(w,h)
+    return p
+end
+local function button(parent,title,x,y,w,fn,role)
+    local b=W.button(parent,title,w,x,-y,function(self)
+        if not V.window:IsShown() then return end
+        if not allowed() then V:Close();return end
+        fn(self)
+    end)
+    b:SetHeight(31)
+    W.skin(b,role or "button")
+    return b
+end
+local function message(value,warn)
+    local p,t=W.theme(),V.window.message
+    t:SetText(ns:SafeText(value))
+    t:SetTextColor(unpack(warn and p.gold or p.accent))
+end
+local function resetDraft()
+    local a=V.window.form
+    V.draft,V.attachment,V.kind=nil,"",1
+    a.title:ClearFocus();a.details:ClearFocus()
+    a.title:SetText("");a.details:SetText("")
+    V.window.review.edit:Display(nil)
+end
+local function switch(mode)
+    V.mode,V.page,V.selected,V.confirm=mode,1,nil,nil
+    V:Refresh()
+end
+local function navigation(b)
+    if b.mode=="local" then
+        -- Returning from the local viewer must preserve unsent input.
+        V.toLocal=true
+        ns.ReportUI:Open()
+        V.toLocal=nil
+    else switch(b.mode) end
+end
+local function selectFile(b)
+    local r=ns.Reports:List()[1]
+    if b.index==3 and not r then return end
+    -- Freeze diagnostics at selection time, even if a different error
+    -- occurs while the player is still writing or reviewing the report.
+    V.kind=b.index
+    V.attachment=b.index==1 and "" or ns.Reports:Export(b.index==3 and r or nil)
+    V:Refresh()
+end
+local function review()
+    local f=V.window.form
+    local draft,err=N:Compose(f.title:GetText(),f.details:GetText(),V.attachment)
+    if not draft then message(err,true);return end
+    V.draft=draft
+    switch("review")
+end
+local function send()
+    if V.mode~="review" or not V.draft then return end
+    local ok,err=N:Submit(V.draft)
+    if not ok then message(err,true);return end
+    resetDraft()
+    switch(V.manager and "inbox" or "sent")
+    message(V.manager and L["Saved in your inbox."] or L["Report queued. Check Sent reports for delivery."])
+end
+local function buildForm(body)
+    local form=panel(body,0,0,802,448)
+    form.recipient=label(form,"",18,6,766,16,38)
+    form.policy=label(form,"",18,43,766,13,32)
+    form.title=W.input(form,L["Title"],18,-80,766,32)
+    form.details=W.input(form,L["What did you do? What did you expect? What happened instead?"],18,-147,766,139,true)
+    if form.title.SetMaxBytes then form.title:SetMaxBytes(96);form.details:SetMaxBytes(1200) end
+    form.title:SetScript("OnEnterPressed",function() form.details:SetFocus() end)
+    form.files={}
+    form.caption=label(form,L["Optional diagnostics"],18,323,766)
+    for i,name in ipairs({L["No attachment"],L["System report"],L["Latest Lua error"]}) do
+        local b=button(form,name,18+(i-1)*258,345,250,selectFile)
+        b.index=i;form.files[i]=b
+    end
+    form.hint=label(form,L["Check the full report before sending. Never include keys or invitations."],18,388,530,13,46)
+    form.review=button(form,L["Review report"],561,398,223,review,"primary")
+    return form
+end
+local function buildReview(body)
+    local r=panel(body,0,0,802,448)
+    r.recipient=label(r,"",18,3,766,15,38)
+    r.field=panel(r,17,45,768,337)
+    r.edit=child.ReportText(r.field)
+    r.back=button(r,L["Edit report"],18,398,180,function() switch("new") end)
+    r.copy=button(r,L["Select report"],211,398,180,function() r.edit:SelectReport();message(shortcut) end)
+    r.send=button(r,L["Send report"],561,398,223,send,"primary")
+    return r
+end
+
+local statusNames={resolved=L["Resolved"],open=L["Open"],delivered=L["Delivered"],expired=L["Expired"],queued=L["Queued"]}
+local function state(r)
+    if V.manager then return r.resolved and "resolved" or "open" end
+    if r.delivered then return "delivered" end
+    if r.created+604800<=GetServerTime() then return "expired" end
+    return "queued"
+end
+local function choose(row)
+    if not allowed() then V:Close();return end
+    V.selected,V.confirm=row.entry,nil
+    V:Refresh()
+end
+local function page(step)
+    V.page,V.selected,V.confirm=V.page+step,nil,nil
+    V:Refresh()
+end
+local function remove()
+    local r=V.selected
+    if not r then return end
+    if not V.confirm or V.confirm~=state(r) then
+        V.confirm=state(r)
+        V:Refresh()
+        return
+    end
+    V.selected,V.confirm=nil,nil
+    N:Remove(r)
+end
+local function buildList(body)
+    local list=panel(body,0,0,284,448)
+    list.title=label(list,"",14,12,256,15)
+    list.rows={}
+    for i=1,6 do
+        local b=CreateFrame("Button",nil,list)
+        b:SetSize(274,59);b:SetPoint("TOPLEFT",5,-41-(i-1)*60)
+        b.title=label(b,"",10,8,254,14)
+        b.when=label(b,"",10,33,157,12)
+        b.status=label(b,"",168,33,96,12)
+        b.status:SetJustifyH("RIGHT")
+        local hover=b:CreateTexture(nil,"HIGHLIGHT")
+        hover:SetAllPoints();hover:SetColorTexture(1,1,1,.08)
+        b:SetScript("OnClick",choose)
+        list.rows[i]=b
+    end
+    list.prev=button(list,"<",12,405,36,function() page(-1) end)
+    list.next=button(list,">",236,405,36,function() page(1) end)
+    list.page=label(list,"",52,412,180)
+    list.page:SetJustifyH("CENTER")
+    list:EnableMouseWheel(true)
+    list:SetScript("OnMouseWheel",function(_,d)
+        if allowed() and (d>0 and V.page>1 or d<0 and V.page<V.pages) then page(d>0 and -1 or 1) end
+    end)
+    local d=panel(body,296,0,506,448)
+    d.empty=label(d,"",42,161,422,15,62)
+    d.empty:SetJustifyH("CENTER")
+    d.create=button(d,L["New report"],145,237,216,function() switch("new") end,"primary")
+    d.contents=CreateFrame("Frame",nil,d);d.contents:SetAllPoints()
+    local c=d.contents
+    d.author=label(c,"",14,14,341,15)
+    d.status=label(c,"",359,14,133,14)
+    d.status:SetJustifyH("RIGHT")
+    d.field=panel(c,14,45,478,337)
+    d.edit=child.ReportText(d.field)
+    d.copy=button(c,L["Select report"],14,398,159,function()
+        V.confirm=nil;V:Refresh();d.edit:SelectReport();message(shortcut)
+    end,"primary")
+    d.resolve=button(c,L["Resolve"],183,398,142,function()
+        V.confirm=nil
+        if V.selected then N:Resolve(V.selected) end
+    end)
+    d.delete=button(c,"",335,398,157,remove,"danger")
+    return list,d
+end
+
+local function renderList(f,p)
+    local list,d=f.list,f.detail
+    local rows=V.manager and N:Inbox() or N:Sent()
+    local selected
+    for i,r in ipairs(rows) do if r==V.selected then selected=r;V.page=math.ceil(i/#list.rows);break end end
+    V.pages=math.max(1,math.ceil(#rows/#list.rows))
+    V.page=math.max(1,math.min(V.page,V.pages))
+    local offset=(V.page-1)*#list.rows
+    if not selected then selected=rows[offset+1];V.confirm=nil end
+    V.selected=selected
+    list.title:SetText((V.manager and L["Inbox"] or L["Sent reports"]).."  ·  "..#rows)
+    list.title:SetFont(p.heading,15,"")
+    for i,b in ipairs(list.rows) do
+        local r=rows[offset+i]
+        b.entry=r;b:SetShown(r~=nil)
+        if r then
+            W.stripe(b,i,selected==r)
+            b.title:SetText(ns:SafeText(r.title))
+            b.title:SetTextColor(unpack(selected==r and p.accent or p.text))
+            b.status:SetText(statusNames[state(r)]);b.status:SetTextColor(unpack(p.gold))
+            b.when:SetText((ns.Community.FormatUTC(r.created) or "—").." UTC")
+            b.when:SetTextColor(unpack(p.muted))
+        end
+    end
+    list.page:SetText(V.page.." / "..V.pages)
+    list.prev:SetEnabled(V.page>1);list.next:SetEnabled(V.page<V.pages)
+    for _,obj in ipairs({list.prev,list.page,list.next}) do obj:SetShown(V.pages>1) end
+    d.empty:SetShown(not selected);d.create:SetShown(not selected);d.contents:SetShown(selected~=nil)
+    d.empty:SetText(V.manager and L["No reports received yet."] or L["No reports sent yet."])
+    d.edit:Display(selected and N:Copy(selected))
+    if not selected then message("");return end
+    local status=state(selected)
+    if V.confirm~=status then V.confirm=nil end
+    local pending=status=="queued"
+    d.author:SetText(ns:SafeText(V.manager and selected.author or V.owner))
+    d.status:SetText(statusNames[status]);d.status:SetTextColor(unpack(p.accent))
+    d.resolve:SetShown(V.manager)
+    d.resolve.label:SetText(selected.resolved and L["Reopen"] or L["Resolve"])
+    d.delete.label:SetText(V.confirm and L["Confirm"] or pending and L["Cancel delivery"] or L["Delete report"])
+    if V.confirm then
+        message(pending and L["Stop retrying and remove this report? Copies already received will remain."]
+            or L["Delete this local copy? Other copies will remain."],true)
+    elseif pending then
+        message(L["Waiting for the owner. Both players need the plugin and sharing enabled. Delivery expires after 7 days."])
+    else message(shortcut) end
+end
+
+local function reset(f)
+    resetDraft()
+    V.selected,V.confirm=nil,nil
+    f.detail.edit:Display(nil);f.detail.author:SetText("")
+    f.form.recipient:SetText("");f.review.recipient:SetText("");f.subtitle:SetText("")
+    for _,row in ipairs(f.list.rows) do row.entry=nil;row.title:SetText("") end
+    V.network,V.main,V.owner=nil,nil,nil
+end
+local function build()
+    local f=W.surface("Frame","GuildLoomInboxWindow",UIParent)
+    f:Hide();f:SetFrameStrata("HIGH");f:SetPoint("CENTER");W.movable(f)
+    if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="GuildLoomInboxWindow" end
+    ns.UI:AddBackButton(f,694)
+    local c=CreateFrame("Frame",nil,f)
+    f.content=c
+    f.close=W.button(c,"×",28,794,-13,function() V:Close() end)
+    f.title=label(c,"",18,9,626,23)
+    f.subtitle=label(c,"",19,43,621,13)
+    f.tabs={}
+    for _,t in ipairs(tabs) do
+        local b=button(f,t[2],0,0,190,navigation)
+        b.mode=t[1];f.tabs[t[1]]=b
+    end
+    local body=CreateFrame("Frame",nil,c)
+    body:SetSize(802,448)
+    f.body=body
+    f.form=buildForm(body)
+    f.review=buildReview(body)
+    f.list,f.detail=buildList(body)
+    f.message=label(c,"",18,565,802,13,34)
+    f:RegisterEvent("UI_SCALE_CHANGED");f:RegisterEvent("DISPLAY_SIZE_CHANGED")
+    f:SetScript("OnEvent",function() V:Refresh() end)
+    f:SetScript("OnShow",function() V:Refresh() end)
+    f:SetScript("OnHide",function()
+        f.form.title:ClearFocus();f.form.details:ClearFocus()
+        f.review.edit:ClearFocus();f.detail.edit:ClearFocus()
+        if not V.toLocal then reset(f) end
+    end)
+    V.window=f
+end
+
+function V:Refresh()
+    local f=self.window
+    if not f or not f:IsShown() then return end
+    if not allowed() then self:Close();return end
+    local p,modern=W.theme(),ns.db.style=="modern"
+    local writing,reviewing=self.mode=="new",self.mode=="review"
+    W.shell(f,f.content,838,604,"requests",L["Bug reports"],ns.db.style)
+    f.title:SetFont(p.heading,23,"")
+    f.title:SetText(reviewing and L["Review report"] or writing and L["New report"]
+        or self.manager and L["Inbox"] or L["Sent reports"])
+    f.subtitle:SetText(ns:SafeText(ns.db.label));f.subtitle:SetTextColor(unpack(p.muted))
+    f.body:ClearAllPoints();f.body:SetPoint("TOPLEFT",18,modern and -92 or -110)
+    f.message:ClearAllPoints();f.message:SetPoint("TOPLEFT",18,modern and -549 or -564)
+    local index=0
+    for _,t in ipairs(tabs) do
+        local id=t[1]
+        local b=f.tabs[id]
+        local visible=id~="inbox" and id~="sent" or (id=="inbox")==self.manager
+        b:SetShown(visible)
+        if visible then
+            index=index+1
+            local selected=id==self.mode or reviewing and id=="new"
+            if modern then W.rail(b,f,index,t[3],selected)
+            else
+                b:ClearAllPoints();b:SetPoint("TOPLEFT",18+(index-1)*270,-68);b:SetSize(262,30)
+                W.skin(b,"tab",selected)
+                b.label:SetTextColor(unpack(selected and p.accent or p.muted))
+            end
+        end
+    end
+    local a,r=f.form,f.review
+    a:SetShown(writing);r:SetShown(reviewing)
+    f.list:SetShown(not writing and not reviewing);f.detail:SetShown(f.list:IsShown())
+    if not writing then a.title:ClearFocus();a.details:ClearFocus() end
+    if not reviewing then r.edit:Display(nil);self.draft=nil end
+    if writing or reviewing then
+        f.detail.edit:Display(nil)
+        local card=writing and a or r
+        card.recipient:SetText(self.manager and L["This report stays in your inbox."] or
+            string.format(L["Private report to %s. The recipient will see your character name."],ns:SafeText(self.owner)))
+        card.recipient:SetTextColor(unpack(p.accent))
+        if writing then
+            a.policy:SetText(self.manager and L["Write down a problem to review later or copy it for support."]
+                or L["GuildLoom retries delivery for up to 7 days when both players are online."])
+            a.policy:SetTextColor(unpack(p.muted));a.hint:SetTextColor(unpack(p.muted))
+            for _,e in ipairs({a.title,a.details}) do
+                e:SetFont(p.font,13,"");e:SetTextColor(unpack(p.text))
+                W.skin(e.container,"input");e.caption:SetTextColor(unpack(p.accent))
+            end
+            a.files[3]:SetEnabled(ns.Reports:List()[1]~=nil or self.kind==3)
+            for i,b in ipairs(a.files) do
+                W.skin(b,"tab",i==self.kind)
+                if not modern then b.label:SetTextColor(unpack(i==self.kind and p.accent or p.muted)) end
+            end
+            message("")
+        else
+            W.skin(r.field,"input")
+            r.edit:SetFont(p.font,13,"");r.edit:SetTextColor(unpack(p.text))
+            r.edit:Display(N:Copy(self.draft))
+            r.send.label:SetText(self.manager and L["Save report"] or L["Send report"])
+            message(L["Review the report before sharing."])
+        end
+    else
+        W.skin(f.detail.field,"input")
+        f.detail.edit:SetFont(p.font,13,"");f.detail.edit:SetTextColor(unpack(p.text))
+        renderList(f,p)
+    end
+    for _,card in ipairs({a,r,f.list,f.detail}) do W.skin(card,"card") end
+end
+function V:Changed()
+    if not self.window or not self.window:IsShown() then return end
+    if not allowed() then self:Close();return end
+    if self.mode=="inbox" or self.mode=="sent" then renderList(self.window,W.theme()) end
+end
+function V:Close()
+    if not self.window then return end
+    if self.window:IsShown() then self.window:Hide() else reset(self.window) end
+end
+function V:Open(mode)
+    if not ns.Plugins:IsEnabled("reports") then self:Close();return end
+    if not self.window then build() end
+    local f=self.window
+    if not allowed() then reset(f) end
+    self.main,self.owner,self.network=A.account.main,A.account.owner,ns.db.network
+    self.manager=A:Can("manage")
+    self.mode=mode=="new" and "new" or self.manager and "inbox" or "new"
+    self.selected,self.confirm,self.page=nil,nil,1
+    local shown=f:IsShown()
+    ns.UI:Present(f)
+    if shown then self:Refresh() end
+end

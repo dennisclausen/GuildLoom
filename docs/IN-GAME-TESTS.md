@@ -4,6 +4,15 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Bug reports on 1.12.0
+
+- [ ] Install all nine folders. Check the new child under GuildLoom on build 71619. Open `/guildloom errors` before joining and after login, with BugGrabber and without. Check the original error viewer still works, including when Bug reports is disabled.
+- [ ] From a member in a different guild, open `/guildloom bug`. Submit text only, then try each optional attachment. Verify preview, edit, copy, cancel and send in Classic and Modern, English and German.
+- [ ] Confirm delivery to the owner character only. Check an officer cannot see the inbox. Disable sharing in each direction and check the queue. Try a blocked character and an older or disabled receiver.
+- [ ] Log out the owner, queue a report, reload the sender, switch to a guildless alt and log the owner back in. Verify a single delivery, the displayed sender and status. Repeat with a canceled report.
+- [ ] Use `/guildloom reports` on the owner. Mark resolved, reopen, confirm delete, and paste a selected report into a text editor. Verify multiline text, no automatic sender field, no chat history, keys or locals. Recheck after a normal logout.
+- [ ] Test chat restrictions, reload during a transfer and a change of active network. Verify no input crosses networks and no message is posted in public chat.
+
 ## Chat windows and labels on 1.11.0
 
 - [ ] Run `/guildloom privat` on build 71619 outside combat. Check the floating window at the bottom right. Move the window, use **Chat & status → Set up Privat** and verify that the same window retains its position.

@@ -1,3 +1,14 @@
+# 1.12.0 test results
+
+Lua 5.1 passed 5,325 checks per language in English and German from source and again from the extracted ZIP. All 73 packaged files matched. The JavaScript Lua runner passed both locales. Checks covered 98 Lua files, all nine manifests, 1,166 translations, 32 emoji and the offline key generator. The 40 historical upgrade cases and the roster and hub benchmarks passed.
+
+- [Network reports](../tests/network-reports.lua) passed 59 checks. A maximum-size report with UTF-8 content arrived once despite a lost receipt and character change. Unverified recipients, officers, malformed text, incorrect channels, blocked senders, duplicate chunks, incorrect content, expired submissions and disabled routes were covered.
+- [Inbox and form](../tests/inbox-ui.lua) passed 140 checks. [Local viewer](../tests/report-ui.lua) passed 104. Both languages and styles, small screens, review before sending, preserving selections, canceling pending delivery and clearing on access loss were covered. Twelve offline previews of three views across the styles and locales had no layout warnings.
+- [Local observer](../tests/reports.lua) passed 44 checks with simulated [WoW errors](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_ScriptErrors/Blizzard_ScriptErrors.lua#L43-L94) and [BugGrabber](https://repos.wowace.com/wow/bug-grabber/trunk/BugGrabber.lua) callbacks. No existing error history is imported.
+- Two upgrades from the installed 1.11.0 package preserved the chat label, Privat tab and enabled or disabled Games preference. A guildless alt submitted a report, the main resumed delivery and the owner's selected text included the details without the automatic sender field.
+
+[Live tests on Forever build 71619](IN-GAME-TESTS.md#bug-reports-on-1120) remain pending. Only the game can verify native error handling, transport restrictions, clipboard shortcuts and rendering.
+
 # 1.11.0 test results
 
 Lua 5.1 passed 4,974 checks per language in English and German from source and again from the extracted ZIP. All 67 files matched. Syntax and localization checks covered 89 Lua files and 1,114 translation pairs. All 40 historical upgrade cases and the roster and hub benchmarks passed. Two additional offline upgrades from 1.10.1 verified both saved and empty labels, editing on a guildless alt, an invalid paste, returning to the main and clearing before reload.

@@ -28,7 +28,7 @@ function world:Advance(seconds)
         end
     end
 end
-local function login(name,guild,account,roster,fullUI,locale,faction,version,regional,disabled)
+local function login(name,guild,account,roster,fullUI,locale,faction,version,regional,disabled,api)
     local c={ns={},playing=true,account=account or {},name=name,full=name.."-TestRealm",guild=guild,zone="Thunder Bluff",tickers={},joins=0,roster=roster or {name}}
     local e=setmetatable({},{__index=_G})
     e._G=e;e.SlashCmdList={};c.e=e
@@ -115,6 +115,7 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
         return {RegisterEvent=function(_,name) c.registered[name]=true end,
             UnregisterEvent=function(_,name) c.registered[name]=nil end,SetScript=function(_,ev,fn) if ev=="OnEvent" then c.event=fn end end}
     end
+    for key,value in pairs(api or {}) do e[key]=value end
     local ns=c.ns
     if version then
         -- Load non-UI modules shipped by this release. Historical names
@@ -147,6 +148,7 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
         self:event("PLAYER_LOGOUT")
         self.playing=false
         for _,k in ipairs({"GuildLoomDB","GuildLoomAccess","GuildLoomPersonal","GuildLoomData"}) do self.account[k]=e[k] end
+        if self.reportsLoaded then self.account.GuildLoomReports=e.GuildLoomReports end
         return self.account
     end
     c:event("ADDON_LOADED","GuildLoom")
@@ -154,7 +156,8 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
         -- A child gets its own private table in WoW. Exercise the bridge and
         -- child load order even in the JS test runtime, where io.lines is absent.
         local files={loot={"LootCouncil"},bis={"BiS"},
-            games={"Chess","ChessMatch","ChessStandings","ChessUI","ChessStandingsUI","Plugin"}}
+            games={"Chess","ChessMatch","ChessStandings","ChessUI","ChessStandingsUI","Plugin"},
+            reports={"Reports","NetworkReports","InboxUI","ReportUI","Plugin"}}
         function c:loadChild(id)
             local addon=ns.Plugins.byID[id].addon
             local private={}
@@ -166,6 +169,12 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
                     else chunk=assert(loadfile(path,"t",e)) end
                     chunk(addon,private)
                 end
+            end
+            -- WoW restores child SavedVariables after loading its scripts
+            -- and before the child's ADDON_LOADED event.
+            if id=="reports" then
+                c.reportsLoaded=true
+                e.GuildLoomReports=c.account.GuildLoomReports
             end
             c:event("ADDON_LOADED",addon)
         end

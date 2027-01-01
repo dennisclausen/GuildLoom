@@ -7,7 +7,9 @@ ns.Plugins=P
 local function call(module,method,...)
     local f=module[method]
     if not f then return true end
-    return pcall(f,module,...)
+    local ok,result,reason=pcall(f,module,...)
+    if not ok and ns.Reports then pcall(ns.Reports.Capture,ns.Reports,result) end
+    return ok,result,reason
 end
 local function stop(m)
     if m.enabled then
@@ -26,6 +28,8 @@ local function start(m)
     if m.installed==false then return end
     local settings=P.store[m.id]
     if type(settings)~="table" then settings={};P.store[m.id]=settings end
+    -- Local error collection also runs during setup, before a network exists.
+    if m.id=="reports" and ns.Reports then settings.enabled=ns.Reports:Enabled() end
     if settings.enabled==false or (settings.enabled==nil and m.defaultEnabled==false) then return end
     if type(settings.data)~="table" then settings.data={} end
     m.db,m.enabled,m.failed=settings.data,true,nil
@@ -107,6 +111,7 @@ function P:SetEnabled(id,enabled)
         local ok,allowed,reason=call(m,"CanDisable")
         if not ok or not allowed then return false,ok and reason or L["Action unavailable."] end
     end
+    if id=="reports" and ns.Reports then ns.Reports:SetEnabled(enabled) end
     self.store[id].enabled=enabled
     if enabled then start(m) else stop(m);m.failed=nil end
     self:Changed(m)

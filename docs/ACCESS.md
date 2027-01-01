@@ -4,6 +4,16 @@
 
 A [plugin setting](PLUGINS.md) controls local availability. Network membership, guild policies and sharing checks still apply. Disabling a plugin preserves saved data. It cannot revoke records already received by other members. WoW must load the corresponding child addon before the in-game setting can take effect.
 
+## Bug reports
+
+The [Bug reports plugin](../README.md#bug-reports) stores up to 30 local Lua error summaries in `GuildLoomReports`. It observes new errors after the plugin loads. It uses BugGrabber callbacks when available and otherwise chains the WoW error handler if supported. Existing BugSack history and errors that happened before plugin initialization are outside this viewer. It keeps recognized error categories, GuildLoom source locations, counts, times and selected diagnostics. It discards raw exception text and local variables. The plugin switch applies account-wide, including the setup screen.
+
+Only an explicit **Send report** queues a submission. A member can attach the system summary or the most recent sanitized error. The preview includes the entered text, addon version, time and the selected attachment. The recipient also sees the character that delivers the report. Review the free text yourself. The addon rejects WoW markup, obvious GL4 invitations and long hexadecimal keys but cannot identify every secret in a description.
+
+The owner receives reports on their administrator character. Officers, guests and other members cannot open that inbox. Members and guildless alts with plugin access can submit. The GLMR1 addon whispers require a verified peer on the same network and permission in both directions for the two guilds. The receiver accepts an offer before any report text is sent. Transfers stop during chat restrictions. There is no external server, automatic public post or end-to-end encryption.
+
+The plugin keeps up to 20 sent or pending entries and 80 received reports in local `GuildLoomPersonal` plugin storage for the network. The sender retries for seven days. Expired entries remain visible until removed or displaced. A full inbox needs a deletion before it can accept more reports. Canceling a queued entry stops future attempts. Deleting a copy cannot recall text another player has already received. A receipt means the receiving addon accepted the report into its local list. WoW writes SavedVariables on a normal logout or UI reload.
+
 ## Optional raid loot
 
 The [loot plugins](LOOT.md) keep local lists, awards and received copies in GuildLoomPersonal by environment, faction and network. Disabling a plugin retains its local data. Guests have no plugin storage access. Only install third-party plugins you trust. They run in WoW's shared Lua environment.

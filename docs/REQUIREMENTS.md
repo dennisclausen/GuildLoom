@@ -1,5 +1,11 @@
 # GuildLoom requirements
 
+## Version 1.12.0
+
+- **GL-REPORTS, GL-UI** – Members can report a problem without a Lua exception. Show the final report and recipient before sending. Give the owner a private inbox with copy, resolve, reopen and delete actions in both visual styles and languages.
+- **GL-PLUGINS, GL-TOOLS** – Package Bug reports under GuildLoom. Keep a bounded, local viewer for sanitized GuildLoom errors and system information during setup. Make diagnostics optional for every submission.
+- **GL-ACCESS, GL-PRIVACY** – Enforce membership, owner identity and sharing settings on delivery. Acknowledge complete reports, retry pending submissions for seven days, suppress duplicates and allow cancellation. Exclude automatic player identities from exports.
+
 ## Version 1.11.0
 
 - **GL-TOOLS, GL-UI** – Offer a native, movable Privat window for social chat and GuildLoom. Keep manual window selection, native player links and EllesmereUI rendering.
