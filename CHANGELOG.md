@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.18.0 – 2027-01-01
 
 - **GL-TOOLS, GL-UI, GL-SUITE** – Search shared recipes, professions, names and guilds with `/guildloom craft [words]`. Sort the crafter directory and select a character to browse matching recipes and offers.
 - **GL-PLUGINS** – Filter rare and epic crafted items by WoW output quality. Existing lists remain searchable. Scan and share again to add quality information.

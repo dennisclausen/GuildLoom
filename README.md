@@ -369,6 +369,8 @@ Open **Network hub → Crafting** or type `/guildloom craft`. The directory comb
 - **Crafters** lists one row per character. Click **Sort** to cycle between name, profession, matching recipe count and guild. Click a crafter for their matching entries. Use **Reset** to clear all filters.
 - **Rare & epic** starts with epic items in purple followed by rare items in blue. Filter either quality separately. Only the crafted item's WoW quality counts. Difficulty, recipe scroll color, offers and unknown items never qualify.
 
+![Offline preview of rare and epic results in Obsidian with sample crafters](.previews/05-crafting.png)
+
 To share, open your own profession, clear filters and expand categories. Select **Scan**, then **Share list**. Review the complete preview and recipients before clicking **Confirm**. This replaces only your selected profession. Repeat for each profession. Previously shared lists remain searchable. **Scan and share again after updating** to supply item qualities. Earlier clients can display short quality markers such as `[Q3]` in recipe names.
 
 Select your profession at the bottom and choose **Withdraw → Confirm** to remove a shared list, even after unlearning the profession. Private scans and manual offers stay intact. Other clients can retain copies until synchronization is possible. Use **Manage offers** for free-text listings.
