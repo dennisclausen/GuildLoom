@@ -404,6 +404,11 @@ function S:RefreshDetails()
             b:Show(); b.label:SetText(state and state.board[i] or ""); b:SetEnabled(state~=nil and state.status=="playing" and state.board[i]=="")
             b.label:SetTextColor(unpack(state and state.board[i]=="O" and palette().muted or palette().accent))
         end
+        -- A manual update can leave the previous Games folder in place.
+        if not self.showChess and ns.ChessUI and ns.ChessStandingsUI then
+            add(L["Play chess"],function() ns.ChessUI:Open() end)
+            add(L["Chess leaderboard"],function() ns.ChessStandingsUI:Open() end)
+        end
         add(L["New game"],function() S:Action(function() return ns.Activities:NewGame() end,L["Started a new local game."]) end)
         add(L["Copy game results"],function() S:ShowCopy(L["Tic-tac-toe – self-reported results"],ns.Features:ExportCSV("GAME")) end)
     elseif self.tab=="notice" then add(L["Post notice"],function() S:Action(function() return ns.Features:PostNotice(values()[1]) end,L["Notice saved. Sharing follows the settings shown."]) end)
@@ -618,7 +623,7 @@ function S:Refresh()
     W.shell(f,f.content,900,720,"community",L["Network hub"],ns.db.style)
     local theme,scale=palette(),f:GetEffectiveScale()
     local reflow=self.appliedTheme~=theme or self.appliedScale~=scale or self.hudScale~=ns.db.scale
-    local showChess=self.tab=="games" and ns.ChessUI~=nil and self:AllowedTab()
+    local showChess=self.tab=="games" and ns.ChessUI and ns.ChessUI.CreateLauncher and self:AllowedTab() or false
     if reflow or self.showChess~=showChess then
         layoutPanels(f,theme,modern,showChess)
         self.showChess=showChess

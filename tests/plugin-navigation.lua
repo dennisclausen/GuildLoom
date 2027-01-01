@@ -77,5 +77,12 @@ for _,style in ipairs({"modern","classic"}) do
     check(not ns.Plugins:IsEnabled("polls") and ns.Plugins:IsEnabled("games"),"restore individual settings on an alt")
     ns.SuiteUI:Toggle("games")
     check(ns.SuiteUI.window.chess.play:IsVisible(),"games loaded after the hub still adds the chess panel")
+    ns.ChessUI.CreateLauncher=nil
+    ns.SuiteUI:Refresh()
+    local oldHub=ns.SuiteUI.window
+    check(not oldHub.chess:IsVisible() and oldHub.visibleRows==11 and oldHub.actions[1].label:GetText()==ns.L["Play chess"],
+        "an older Games folder can still offer chess through the existing controls")
+    alt.click(oldHub.actions[1])
+    check(ns.ChessUI.window:IsVisible(),"older Games can still open chess")
 end
 print("Plugin navigation: "..checks.." checks passed (offline)")
