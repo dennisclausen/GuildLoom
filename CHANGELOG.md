@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **GL-TOOLS, GL-UI, GL-SUITE** – Search shared recipes, professions, names and guilds with `/guildloom craft [words]`. Sort the crafter directory and select a character to browse matching recipes and offers.
+- **GL-PLUGINS** – Filter rare and epic crafted items by WoW output quality. Existing lists remain searchable. Scan and share again to add quality information.
+- **GL-PRIVACY, GL-AUTO** – Preview a complete list before sharing. Withdraw a profession independently of free-text offers. Recheck access after guild changes and reuse unchanged recipe batches while searching.
+
 ## 1.17.0 – 2027-01-01
 
 - **GL-AUTO, GL-ACCESS, GL-PRIVACY** – An online member of your listed guild can help you join while officers are away. Choose the offer to join. Existing networks keep their permissions until the owner enables **Guild discovery** and **All members can help** under **Access → Guilds**. Manual invitation keys still require an officer or the owner.

@@ -20,7 +20,7 @@ The in-game switches take effect immediately. All eight default to on for new me
 | `GuildLoom_BiS` | That's My BiS wishlists, priorities and notes | `/guildloom bis` |
 | `GuildLoom_Polls` | Polls, votes and results | `/guildloom polls` |
 | `GuildLoom_Management` | Guild applications, decisions and the local ledger | `/guildloom management` |
-| `GuildLoom_Crafting` | Profession scanning, recipes and crafting offers | `/guildloom craft` |
+| `GuildLoom_Crafting` | [Crafter directory](../README.md#find-a-crafter), profession scans, rare and epic results, manual offers | `/guildloom craft [words]` |
 | `GuildLoom_PvP` | Help requests, temporary map pins and waypoints | `/guildloom pvp` |
 | `GuildLoom_Games` | Chess, ratings, leaderboard and tic-tac-toe | `/guildloom games` |
 | `GuildLoom_Reports` | [Improvement suggestions, bug reports, private inboxes and local Lua errors](../README.md#bug-reports) | `/guildloom suggest`, `/guildloom bug`, `/guildloom reports`, `/guildloom errors` |
