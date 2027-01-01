@@ -404,8 +404,6 @@ function S:RefreshDetails()
             b:Show(); b.label:SetText(state and state.board[i] or ""); b:SetEnabled(state~=nil and state.status=="playing" and state.board[i]=="")
             b.label:SetTextColor(unpack(state and state.board[i]=="O" and palette().muted or palette().accent))
         end
-        add(L["Chess"],function() ns.ChessUI:Open() end)
-        add(L["Chess leaderboard"],function() ns.ChessStandingsUI:Open() end)
         add(L["New game"],function() S:Action(function() return ns.Activities:NewGame() end,L["Started a new local game."]) end)
         add(L["Copy game results"],function() S:ShowCopy(L["Tic-tac-toe – self-reported results"],ns.Features:ExportCSV("GAME")) end)
     elseif self.tab=="notice" then add(L["Post notice"],function() S:Action(function() return ns.Features:PostNotice(values()[1]) end,L["Notice saved. Sharing follows the settings shown."]) end)
@@ -503,6 +501,26 @@ local function place(widget,x,y,width,height)
     if height then widget:SetHeight(height) end
 end
 
+-- Reserve four list rows for chess above the game history. All other
+-- sections use the full list and keep their original scroll range.
+local function layoutPanels(f,theme,modern,showChess)
+    local width,height=modern and 475 or 548,modern and 574 or 520
+    local y,rowHeight=modern and 87 or 146,modern and 40 or 34
+    local reserved=showChess and 4 or 0
+    local inset=reserved*rowHeight
+    if showChess then
+        f.chess=f.chess or ns.ChessUI:CreateLauncher(f.content)
+        place(f.chess,18,y,width,inset-12)
+        ns.ChessUI:LayoutLauncher(f.chess,width,inset-12,theme,modern)
+    end
+    if f.chess then f.chess:SetShown(showChess) end
+    f.visibleRows=#f.rows-reserved
+    place(f.right,32+width,y,modern and 375 or 302,height)
+    place(f.left,18,y+inset,width,height-inset)
+    place(f.scroll,width-22,81,8,f.visibleRows*rowHeight)
+    place(f.count,14,(modern and 541 or 502)-inset,width-33)
+end
+
 -- Keep the same edit boxes, selection, scroll positions and callbacks across
 -- style switches. Only move controls when the theme or display scale changes.
 function S:Layout(theme,modern)
@@ -524,11 +542,7 @@ function S:Layout(theme,modern)
         place(f.sharingLink,740,42,90,26)
         f.sharingLink.label:SetWidth(80)
     end
-    local leftWidth=modern and 475 or 548
-    local rightWidth=modern and 375 or 302
-    local y, height=modern and 87 or 146,modern and 574 or 520
-    place(f.left,18,y,leftWidth,height)
-    place(f.right,32+leftWidth,y,rightWidth,height)
+    local leftWidth,rightWidth=f.left:GetWidth(),f.right:GetWidth()
     f.searchBG:SetWidth(leftWidth-28)
     if f.searchIcon then f.searchIcon:SetShown(modern) end
     local inset=modern and f.searchIcon and 34 or 8
@@ -546,9 +560,7 @@ function S:Layout(theme,modern)
         place(row.meta,pad,modern and 21 or 20,leftWidth-50-pad)
         row.meta:SetFont(theme.font,modern and 11 or 10,"")
     end
-    place(f.scroll,leftWidth-22,81,8,11*rowHeight)
     f.scroll:GetThumbTexture():SetVertexColor(unpack(theme.accent))
-    place(f.count,14,modern and 541 or 502,leftWidth-33)
     place(f.empty,modern and 28 or 20,modern and 130 or 106,leftWidth-58)
     f.empty:SetJustifyH(modern and "CENTER" or "LEFT")
     f.empty:SetTextColor(unpack(modern and theme.muted or theme.text))
@@ -606,10 +618,16 @@ function S:Refresh()
     W.shell(f,f.content,900,720,"community",L["Network hub"],ns.db.style)
     local theme,scale=palette(),f:GetEffectiveScale()
     local reflow=self.appliedTheme~=theme or self.appliedScale~=scale or self.hudScale~=ns.db.scale
+    local showChess=self.tab=="games" and ns.ChessUI~=nil and self:AllowedTab()
+    if reflow or self.showChess~=showChess then
+        layoutPanels(f,theme,modern,showChess)
+        self.showChess=showChess
+    end
     if reflow then
         self.appliedTheme,self.appliedScale,self.hudScale=theme,scale,ns.db.scale
         self:Layout(theme,modern)
     end
+    if showChess then ns.ChessUI:RefreshLauncher(f.chess) end
     if f.plugins then
         f.plugins:SetShown(ns.Plugins:Active())
         f.loot:SetShown(ns.Plugins:Active() and ns.LootCouncil and ns.LootCouncil.enabled or false)
@@ -654,13 +672,14 @@ function S:Refresh()
     end
     self.items=self:GetItems() or {}
     if self.selected[self.tab]==nil and self.items[1] then self.selected[self.tab]=self.items[1].id or self.items[1].zone end
-    self.maxOffset=math.max(0,#self.items-11); self.offset=math.max(0,math.min(self.offset,self.maxOffset))
+    self.maxOffset=math.max(0,#self.items-f.visibleRows); self.offset=math.max(0,math.min(self.offset,self.maxOffset))
     f.scroll:SetMinMaxValues(0,self.maxOffset); f.scroll:SetValue(self.offset); f.scroll:SetShown(self.maxOffset>0)
-    f.listTitle:SetText(self.tab=="rooms" and L["CHAT ROOMS"] or self.tab=="map" and L["ZONES · REPORTED PLAYERS"] or self.tab=="games" and L["SELF-REPORTED GAME HISTORY"] or byID[self.tab].label:upper())
+    f.listTitle:SetText(self.tab=="rooms" and L["CHAT ROOMS"] or self.tab=="map" and L["ZONES · REPORTED PLAYERS"] or self.tab=="games" and L["TIC-TAC-TOE · SELF-REPORTED RESULTS"] or byID[self.tab].label:upper())
     if self.tab=="ledger" then local _,guild=ns.Features:Self(); local balance=ns.Features:LedgerBalance(guild)
         f.listTitle:SetText(string.format(L["RECORDED ENTRIES · %s: %s"],single(guild or L["no guild"]),single(ns.Features:FormatMoney(balance or 0)))) end
     for i,row in ipairs(f.rows) do
-        local item=self.items[i+self.offset]; row.item=item; row:SetShown(item~=nil)
+        local item=i<=f.visibleRows and self.items[i+self.offset] or nil
+        row.item=item; row:SetShown(item~=nil)
         if item then
             local selected=self.selected[self.tab]==(item.id or item.zone)
             row.background:SetColorTexture(1,1,1,modern and 0 or selected and .10 or i%2==0 and .035 or 0)
@@ -677,7 +696,7 @@ function S:Refresh()
         end
     end
     f.empty:SetShown(#self.items==0)
-    f.count:SetText(#self.items==0 and L["No entries"] or string.format(L["%d–%d of %d · Scroll with the mouse wheel"],self.offset+1,math.min(#self.items,self.offset+11),#self.items))
+    f.count:SetText(#self.items==0 and L["No entries"] or string.format(L["%d–%d of %d · Scroll with the mouse wheel"],self.offset+1,math.min(#self.items,self.offset+f.visibleRows),#self.items))
     f.count:SetTextColor(unpack(palette().muted)); f.searchHint:SetShown((f.search:GetText() or "")==""); f.searchHint:SetTextColor(unpack(palette().muted))
     self:RefreshDetails(); self.refreshing=false
 end

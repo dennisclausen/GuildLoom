@@ -45,6 +45,51 @@ local function setPiece(t,piece,mirror)
     if mirror then left,right=right,left end
     t:SetTexCoord(left,right,v+.5/128,v+.5-.5/128)
 end
+
+-- This panel belongs to Games. The board and standings are still built
+-- only when opened, even when the network has no opponents online.
+function V:CreateLauncher(parent)
+    local f=W.surface("Frame",nil,parent)
+    setPiece(pieceIcon(f,42,"TOPLEFT",12,-11),"N")
+    f.title=label(f,L["Chess"],62,14,205,17)
+    f.rating=label(f,"",0,15,114,15,"RIGHT")
+    f.rating:ClearAllPoints()
+    f.rating:SetPoint("TOPRIGHT",-14,-15)
+    f.modes=label(f,L["Play a network member with or without a clock."],62,37,390,12)
+    f.stats=label(f,"",14,64,430,12)
+    f.play=W.button(f,L["Play chess"],200,14,0,function() V:Open() end)
+    f.standings=W.button(f,L["Chess leaderboard"],200,0,0,function() ns.ChessStandingsUI:Open() end)
+    return f
+end
+
+function V:LayoutLauncher(f,width,height,p,modern)
+    W.skin(f,"card")
+    f.title:SetFont(p.heading,modern and 17 or 15,"")
+    f.title:SetTextColor(unpack(p.text))
+    f.rating:SetFont(p.heading,15,"")
+    f.rating:SetTextColor(unpack(p.accent))
+    f.modes:SetWidth(width-76)
+    f.modes:SetTextColor(unpack(p.muted))
+    f.stats:SetWidth(width-28)
+    f.stats:SetTextColor(unpack(p.text))
+    f.stats:ClearAllPoints()
+    f.stats:SetPoint("TOPLEFT",14,modern and -70 or -58)
+    local w,h=math.floor((width-36)/2),modern and 30 or 26
+    for i,b in ipairs({f.play,f.standings}) do
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT",14+(i-1)*(w+8),-height+h+12)
+        b:SetSize(w,h)
+        b.label:SetWidth(w-10)
+        W.skin(b,i==1 and "primary" or "button")
+    end
+end
+
+function V:RefreshLauncher(f)
+    local profile=ns.ChessMatch:Profile()
+    f.rating:SetText(profile.elo.." "..L["Elo"])
+    f.stats:SetText(string.format(L["Wins %d · Losses %d · Draws %d"],profile.wins,profile.losses,profile.draws))
+end
+
 local function clearInput()
     V.from,V.targets,V.promotion,V.confirming=nil,nil,nil,nil
 end

@@ -24,11 +24,9 @@ local function rows(c) return c.ns.ChessStandings:Rows() end
 local function leaderboard(c)
     c.e.SlashCmdList.GUILDLOOM("games")
     local hub=c.ns.SuiteUI.window
-    for _,button in ipairs(hub.actions) do
-        if button:IsVisible() and button.label:GetText()==c.ns.L["Chess leaderboard"] then
-            c.click(button);break
-        end
-    end
+    local button=hub.chess.standings
+    check(button:IsVisible() and button.label:GetText()==c.ns.L["Chess leaderboard"],"standings in the chess panel")
+    c.click(button)
     local board=c.ns.ChessStandingsUI.window
     check(board and board:IsVisible() and not hub:IsShown(),"Games opens the leaderboard in its own view")
     return board

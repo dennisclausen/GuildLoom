@@ -63,9 +63,9 @@ check(not outsider.ns.ChessUI.window or not outsider.ns.ChessUI.window:IsVisible
 -- Use the modern and classic controls for Fool's Mate.
 a.e.SlashCmdList.GUILDLOOM("games")
 local hub=a.ns.SuiteUI.window
-for _,button in ipairs(hub.actions) do
-    if button:IsVisible() and button.label:GetText()==a.ns.L["Chess"] then click(a,button);break end
-end
+check(hub.chess.title:GetText()==a.ns.L["Chess"] and hub.chess.play.label:GetText()==a.ns.L["Play chess"],
+    "chess has its own heading and play button")
+click(a,hub.chess.play)
 b.e.SlashCmdList.GUILDLOOM("schach")
 check(not hub:IsShown() and a.ns.ChessUI.window:IsShown() and b.ns.ChessUI.window:IsShown(),"Games button and shortcut")
 local left,right=a.ns.ChessUI.window,b.ns.ChessUI.window

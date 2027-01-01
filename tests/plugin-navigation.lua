@@ -3,15 +3,34 @@ local checks=0
 local function check(ok,label) checks=checks+1;assert(ok,label) end
 for _,style in ipairs({"modern","classic"}) do
     local _,_,login=assert(loadfile("tests/access.lua"))("benchmark")
-    local c=login("Mira North","stories",{GuildLoomDB={style=style}},nil,true,"enUS")
+    local c=login("Mira North","stories",{GuildLoomDB={style=style}},nil,true,style=="modern" and "enUS" or "deDE")
     local ns=c.ns
     assert(ns.Access:Create(ns.db.label,ns.db.guilds,ns.Crypto.SHA256("offline plugin navigation")))
     local P,S,V,loot=ns.Plugins,ns.SuiteUI,ns.NetworkUI,ns.LootUI
     S:Toggle("games")
     local tabs=S.window.tabs
     check(S.tab=="games" and tabs.games:IsShown(),"games active")
+    local hub,card=S.window,S.window.chess
+    check(card.play:IsVisible() and card.standings:IsVisible() and card.rating:GetText()=="1200 Elo"
+        and not ns.ChessUI.window,"show chess before the first match without building the board")
+    check(card.point[3]==hub.right.point[3] and card.point[3]-card:GetHeight()>hub.left.point[3]
+        and card:GetWidth()==hub.left:GetWidth(),"chess sits above history beside tic-tac-toe")
+    c.click(card.play)
+    check(ns.ChessUI.window.empty:IsVisible() and not hub:IsShown(),"lobby opens even with no opponents")
+    c.click(ns.ChessUI.window.loomBack)
+    check(card.play:IsVisible() and hub.gameCells[1]:IsVisible(),"return to both games")
+    for _=1,12 do
+        assert(ns.Features:Create("GAME",{"Tic-tac-toe · Computer","Draw","9 moves · local game"}))
+    end
+    S:Refresh()
+    check(S.maxOffset==5 and hub.rows[7]:IsVisible() and not hub.rows[8]:IsVisible(),"history fits below chess")
+    hub.scroll.scripts.OnValueChanged(hub.scroll,S.maxOffset)
+    check(hub.rows[7].item==S.items[12] and card.play:IsVisible(),"last result reachable without scrolling chess")
+    hub.search:SetText("no such result")
+    check(hub.empty:IsVisible() and card.play:IsVisible() and card.standings:IsVisible(),"search only filters results")
     assert(P:SetEnabled("games",false))
-    check(S.tab=="groups" and not tabs.games:IsShown(),"switch away from disabled games")
+    check(S.tab=="groups" and not tabs.games:IsShown() and not card:IsVisible()
+        and hub.visibleRows==11 and hub.left:GetHeight()==hub.right:GetHeight(),"restore the full list when Games closes")
     assert(P:SetEnabled("management",false))
     assert(P:SetEnabled("polls",false))
     check(not tabs.polls:IsShown() and not tabs.applications:IsShown() and not tabs.ledger:IsShown()
@@ -56,5 +75,7 @@ for _,style in ipairs({"modern","classic"}) do
     alt:loadChild("polls")
     alt:loadChild("games")
     check(not ns.Plugins:IsEnabled("polls") and ns.Plugins:IsEnabled("games"),"restore individual settings on an alt")
+    ns.SuiteUI:Toggle("games")
+    check(ns.SuiteUI.window.chess.play:IsVisible(),"games loaded after the hub still adds the chess panel")
 end
 print("Plugin navigation: "..checks.." checks passed (offline)")
