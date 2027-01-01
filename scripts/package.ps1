@@ -80,7 +80,9 @@ $outputRoot = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
     [System.IO.Path]::GetFullPath((Join-Path $projectRoot $OutputDirectory))
 }
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
-$archivePath = Join-Path $outputRoot "GuildLoom-$addonVersion.zip"
+# WowUp's GitHub provider selects Forever by suffix and uses the asset
+# filename as its version. Keep one distinct filename per stable release.
+$archivePath = Join-Path $outputRoot "GuildLoom-$addonVersion-forever.zip"
 # Include only the runtime manifest and explicitly shipped assets. Stage and
 # verify the complete archive before replacing any existing build.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
