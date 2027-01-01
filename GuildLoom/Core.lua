@@ -11,7 +11,7 @@ ns.DEFAULTS = {
     label = "G‘schichten aus dem Fernsehgarten", labelVersion = 2,
     channel = "GuildLoomStoriesZDF", guilds = { "stories", "ZDF Fernsehgarten" },
     contacts = {}, style = "modern", locked = true, scale = 1, hud = true,
-    shareRoster = true, hudAnchor = "minimap", sharing = {}, chatTab = 0, chatEmoji = true, officerSound = true,
+    shareRoster = true, hudAnchor = "minimap", sharing = {}, chatTab = 0, chatTabName = "", chatCopies = {}, chatEmoji = true, officerSound = true,
     compactChat = true, chatLabel = "", displayNameOnly = false, compactHUD = true, fadeHUD = true,
     position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 },
 }
@@ -215,6 +215,16 @@ function ns:ValidateConfig(candidate)
     if type(c.chatTab) ~= "number" or c.chatTab ~= math.floor(c.chatTab) or c.chatTab < 0 or c.chatTab > 50 then
         return nil, L["Invalid chat window."]
     end
+    if c.chatTab==0 or not clean(c.chatTabName,128) then c.chatTabName="" end
+    local copies={}
+    if type(c.chatCopies)=="table" then
+        for id,title in pairs(c.chatCopies) do
+            if type(id)=="number" and id>=1 and id<=50 and id==math.floor(id) and clean(title,128) then
+                copies[id]=title
+            end
+        end
+    end
+    c.chatCopies=copies
     if c.compactChat==nil then c.compactChat=true end
     if c.displayNameOnly==nil then c.displayNameOnly=false end
     if c.chatLabel==nil then c.chatLabel="" end
@@ -294,7 +304,7 @@ function ns:ApplyConfig(candidate)
     local connectionChanged=not old or old.network~=checked.network or old.channel~=checked.channel or old.shareRoster~=checked.shareRoster
         or sharingKey(old)~=sharingKey(checked)
         or table.concat(old.guilds,"\031")~=table.concat(checked.guilds,"\031") or table.concat(old.contacts,"\031")~=table.concat(checked.contacts,"\031")
-    if self.Network and old and (old.chatTab~=checked.chatTab or old.channel~=checked.channel) then
+    if self.Network and old and (old.chatTab~=checked.chatTab or old.chatTabName~=checked.chatTabName or old.channel~=checked.channel) then
         self.Network:SwitchTab(old)
     end
     if connectionChanged then

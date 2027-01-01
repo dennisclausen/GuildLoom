@@ -197,6 +197,9 @@ SlashCmdList.GUILDLOOM = function(text)
     elseif ns.NetworkUI and (command=="options" or command=="privacy"
         or command=="craft" or command=="stats" or command=="pvp" or command=="diagnose") then
         ns.NetworkUI:Toggle(command=="options" and "privacy" or command)
+    elseif ns.Network and (command=="privat" or command=="private") then
+        local _,message=ns.Network:UsePrivateChat()
+        ns:Print(message)
     elseif command == "connect" then ns.Transport:Connect(); ns:Print(ns:Status())
     elseif command == "refresh" then ns.Transport:RequestRefresh(); ns:Print(ns:Status())
     elseif ns.Plugins and (command=="loot" or command=="beute") then ns.Plugins:Open("loot")
@@ -215,7 +218,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print(L["HUD position and size reset."])
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|plugins|loot|bis|suite|polls|management|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|connect|refresh|status|reset]"])
+        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|plugins|loot|bis|suite|polls|management|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|private|connect|refresh|status|reset]"])
     end
 end
 SLASH_GUILDLOOMGROUP1="/loomgroup"

@@ -106,6 +106,14 @@ Open `/guildloom settings` and enter your personal **Chat label** of up to 16 ch
 
 These settings only change your local display. The technical channel name remains available under **Chat & status**. When GuildLoom sets the channel password as owner, it filters the immediate confirmation for your character. Errors and other players' changes remain visible.
 
+### Separate social chat window
+
+Type `/guildloom privat` (or `/guildloom private`) out of combat, or open **Chat & status → Set up Privat**. GuildLoom creates a movable WoW window named **Privat** at the bottom right. Run setup once per WoW chat layout. If a window named **Privat** already exists, setup adds the missing groups and leaves its position and current subscriptions alone.
+
+The window receives party, raid, raid warnings, guild, whispers, Battle.net whispers and instance chat where supported. GuildLoom uses it for the network channel and open group and trade rooms. Your other windows keep their regular WoW filters, so party and guild lines can still appear in General. WoW's whisper pop-out preference continues to apply.
+
+Use `/guildloom diagnose` to change the destination, including returning to the default window. GuildLoom remembers the tab name even if WoW changes its number. If it is unavailable, the default window temporarily receives chat. Use setup again if another character has a different layout without **Privat**. For additional copies of the main GuildLoom channel, check that channel under **Channels** in the other tab's WoW settings. GuildLoom remembers additional selections made while connected. Give tabs distinct names. Test with a new message as earlier chat history keeps its original formatting.
+
 Type `/loom Hello` or `/bund Hello` and press Enter to run the command. The native chat editor reopens with **Hello** in the network channel. Check the destination and press Enter again to send. Your guild chat stays separate. The original commands work on every client, including existing macros.
 
 **Chat connected** means GuildLoom has joined the channel. The **Peers** counter tracks confirmed addon connections separately. You can open a draft with zero peers. If a whisper takes focus while the draft is opening, finish it and use `/bund` without text to recover the draft.
@@ -129,6 +137,7 @@ Use `/guildloom` alone to toggle the roster. Add one of these subcommands after 
 | --- | --- |
 | `settings` | Edit the local network name, chat label, contacts, sharing, HUD and style |
 | `privacy` | Configure sending and receiving by guild and category, then click **Save** |
+| `privat`, `private` | Create or reuse the Privat social chat window and route GuildLoom to it |
 | `diagnose` | Pick a chat tab, check channel membership and roster age, or reconnect |
 | `suite` | Open the network hub with enabled sections |
 | `polls`, `management` | Open polls or guild management |

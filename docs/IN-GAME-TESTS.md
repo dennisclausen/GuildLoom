@@ -4,7 +4,12 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
-## Chat label on 1.10.2
+## Chat windows and labels on 1.11.0
+
+- [ ] Run `/guildloom privat` on build 71619 outside combat. Check the floating window at the bottom right. Move the window, use **Chat & status → Set up Privat** and verify that the same window retains its position.
+- [ ] Check party, raid, guild and whispers plus `/bund` with two accounts. Check current class color, link targets and channel label in WoW and EllesmereUI. Confirm that WoW filters in other windows stay unchanged.
+- [ ] Enable the main GuildLoom channel in an additional tab through WoW. Relog, check new lines in both tabs and uncheck the extra copy. Rebuild the window or change its slot. Verify that only the correct channel and named destinations return.
+- [ ] Test a missing tab, a full window list and combat. Keep a working fallback. Use `/guildloom diagnose` to switch back.
 
 - [ ] Enter `GF` in the chat label field and edit the network name. Close without Save. Verify that only the chat label persists. Repeat with Enter and a pasted label, in Classic and Modern.
 - [ ] With short channel names enabled, check the header and the next message in native chat and EllesmereUI. Confirm that the chat channel, current draft and another player's label stay unchanged.
