@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.0 – 2027-01-01
 
 - **GL-TOOLS, GL-UI** – Set up an optional floating WoW window named **Privat** with `/guildloom privat` or **Chat & status**. Reuse an existing window and preserve its layout. Include party, raid, guild, whispers, instance chat and GuildLoom.
 - **GL-AUTO, GL-PRIVACY** – Restore the selected tab by name after reconnecting or renumbering. Remember additional windows checked in WoW for the main GuildLoom channel. Restore custom labels and class colors when EllesmereUI reuses a display.
