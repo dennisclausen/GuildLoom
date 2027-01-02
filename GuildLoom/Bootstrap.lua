@@ -28,7 +28,7 @@ function ns:AccessChanged(active)
         if ns.Services then ns.Services:Reconfigure() end
         if ns.Network then ns.Network:Reset() end
         if ns.Activities then ns.Activities:Reconfigure() end
-        for _,module in pairs({ns.UI,ns.SuiteUI,ns.NetworkUI,ns.ChessStandingsUI}) do
+        for _,module in pairs({ns.UI,ns.SuiteUI,ns.NetworkUI,ns.ChessStandingsUI,ns.RankUI}) do
             if module.window then module.window:Hide() end
             if module.copy then module.copy:Hide() end
         end
@@ -208,6 +208,12 @@ SlashCmdList.GUILDLOOM = function(text)
         ns.Welcome:Open();return
     end
     if started and (command=="access" or command=="zugang") then ns.AccessUI:Open();return end
+    if started and ns.RankUI and (command=="ranks" or command=="raenge" or command=="ränge") then
+        if not ns.Access:Active() then ns.AccessUI:Open()
+        elseif ns.Access:Role()=="guest" then ns:Print(L["Access restricted"])
+        else ns.RankUI:Open("ranks") end
+        return
+    end
     if started and (command=="profile" or command=="profil") then ns.UI:OpenProfile();return end
     if not ready() then return end
     local id=pluginCommands[command]
@@ -242,7 +248,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print(L["HUD position and size reset."])
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|plugins|bug|suggest|reports|errors|loot|bis|suite|polls|management|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|private|connect|refresh|status|reset]"])
+        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|ranks|plugins|bug|suggest|reports|errors|loot|bis|suite|polls|management|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|private|connect|refresh|status|reset]"])
     end
 end
 SLASH_GUILDLOOMGROUP1="/loomgroup"

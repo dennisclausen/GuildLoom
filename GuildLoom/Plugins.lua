@@ -24,10 +24,18 @@ local function fault(m)
     -- Do not echo third-party exceptions containing player data or CSV.
     ns:Print(string.format(L["%s stopped. Enable the plugin again to retry."],m.title))
 end
+-- The user's per-network choice and the rank policy are independent.
+-- Only bundled modules declare a network-wide permission.
+function P:Permitted(id,peer)
+    local m=self.byID[id]
+    return not m or not m.permission or not ns.Ranks or not ns.Ranks.Can or ns.Ranks:Can(m.permission,peer)==true
+end
 local function start(m)
     if m.installed==false then return end
     local settings=P.store[m.id]
     if type(settings)~="table" then settings={};P.store[m.id]=settings end
+    m.restricted=not P:Permitted(m.id)
+    if m.restricted then return end
     -- Local error collection also runs during setup, before a network exists.
     if m.id=="reports" and ns.Reports then settings.enabled=ns.Reports:Enabled() end
     if settings.enabled==false or (settings.enabled==nil and m.defaultEnabled==false) then return end
@@ -58,7 +66,7 @@ function P:IsInstalled(id)
 end
 function P:IsEnabled(id)
     local m=self.byID[id]
-    return m~=nil and m.enabled==true and not not self:Active()
+    return m~=nil and m.enabled==true and not not self:Active() and self:Permitted(id)
 end
 function P:Install(m)
     if not m or self.byID[m.id]~=m or m.installed~=false then return end
@@ -86,6 +94,28 @@ function P:Start()
     self:Dispatch("OnPluginsReady")
     if ns.LootSync then ns.LootSync:Start() end
 end
+-- Settle all changes before notifying listeners. In particular a revoked
+-- loot plugin must not access the other plugin while it is being stopped.
+function P:RanksChanged()
+    if self.updatingRanks or not self:Active() then return end
+    self.updatingRanks=true
+    local changed={}
+    for _,m in ipairs(self.list) do
+        if m.permission and self:IsInstalled(m.id) then
+            local restricted=not self:Permitted(m.id)
+            if restricted~=m.restricted then
+                m.restricted=restricted
+                if restricted then stop(m)
+                elseif not m.failed then start(m) end
+                changed[#changed+1]=m
+            end
+        end
+    end
+    for _,m in ipairs(changed) do self:Changed(m) end
+    -- A publisher can be demoted without changing any local plugin setting.
+    if ns.Loot and ns.Loot.Changed then ns.Loot:Changed() end
+    self.updatingRanks=nil
+end
 function P:Changed(m)
     local id=m.id
     if id=="loot" or id=="bis" then
@@ -106,6 +136,7 @@ function P:SetEnabled(id,enabled)
     local m=self.byID[id]
     if not m or not self:Active() or type(enabled)~="boolean" then return false end
     if not self:IsInstalled(id) then return false,L["Enable this plugin in WoW AddOns and reload the UI."] end
+    if not self:Permitted(id) then return false,L["Access restricted"] end
     if m.enabled==enabled and not m.failed then return true end
     if not enabled and m.enabled and m.CanDisable then
         local ok,allowed,reason=call(m,"CanDisable")
@@ -120,13 +151,13 @@ end
 function P:Dispatch(method,...)
     if not self:Active() then return end
     for _,m in ipairs(self.list) do
-        if m.enabled and m[method] and not call(m,method,...) then fault(m) end
+        if m.enabled and m[method] and self:Permitted(m.id) and not call(m,method,...) then fault(m) end
     end
 end
 function P:Open(id)
     if not self:Active() then ns:Print(L["Access restricted"]);return end
     local m=self.byID[id]
-    if m and m.enabled and m.Open then
+    if m and self:IsEnabled(id) and m.Open then
         if call(m,"Open") then return end
         fault(m)
     end
@@ -147,7 +178,7 @@ function P:RegisterOptions()
                 if P:Active() then
                     for _,module in ipairs(P.list) do
                         local m=module
-                        if P:IsInstalled(m.id) then
+                        if P:IsInstalled(m.id) and P:Permitted(m.id) then
                             _,height=w:Toggle(parent,m.title,y,function() return m.enabled end,
                                 function(v)
                                     local ok,err=P:SetEnabled(m.id,v==true)

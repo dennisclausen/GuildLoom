@@ -319,10 +319,10 @@ local function guildSettings(p,visible,style)
     end
     p.find.label:SetText(p.discover and L["Guild discovery on"] or L["Guild discovery off"])
     p.assist:SetEnabled(p.discover)
-    p.assist.label:SetText(not p.discover and L["Member help off"] or p.helpers and L["All members can help"] or L["Officers only"])
+    p.assist.label:SetText(not p.discover and L["Member help off"] or p.helpers and L["All members can help"] or L["Invite permission"])
     p.assistHint:SetText(not p.discover and L["Enable guild discovery to choose who can offer access."]
-        or p.helpers and L["One online member of the same guild is enough. Guests cannot help. Only officers and the owner can issue keys."]
-        or L["Only the owner and officers can offer access. Enable this to let any member help their own guild."])
+        or p.helpers and L["One online member of the same guild is enough. Guests cannot help. Issuing keys requires invitation rights."]
+        or L["Only ranks with invitation rights can offer access. Enable this to let any member help their own guild."])
     p.pause.label:SetText(p.revoke and L["Pause on departure on"] or L["Pause on departure off"])
     if style~="classic" then
         widgets().skin(p.find,"toggle",p.discover,style)
@@ -469,7 +469,7 @@ function V:Create()
         V:Refresh()
         if not active() and not access.pending then V:Message(ok,err) end
     end)
-    label(p,L["Ask an administrator or officer for the reusable guild key or a personal invitation."],20,230,810,12,42,"muted")
+    label(p,L["Ask someone with invitation rights for the reusable guild key or a personal invitation."],20,230,810,12,42,"muted")
     p.guildHint=label(p,L["Choose Join via guild to look for an offer from a guildmate. If nobody is online, you can still use a reusable key."],20,377,810,12,38,"muted")
     p.help=CreateFrame("Frame",nil,p);p.help:SetAllPoints(p)
     label(p.help,L["Which character should I use?"],20,285,804,15,nil,"accent")
@@ -503,6 +503,7 @@ function V:Create()
     p.discoveryHint=label(p,L["All members can help their own guild join. Change this under Access → Guilds."],240,346,580,12,42,"muted")
     p=self.panels.members
     p.search,p.searchTitle,p.searchBox=field(p,L["Search members"],20,0,810,false)
+    if ns.RankUI then p.ranks=button(p,L["Ranks"],407,23,126,function() ns.RankUI:Open("members") end) end
     p.inviteGuild=button(p,L["Invite guild members"],546,23,284,function()
         if can("invite") then V:Go("invite") end
     end,"primary")
@@ -525,7 +526,7 @@ function V:Create()
     p.prev=button(p,L["Previous"],20,399,100,function() V.selected=nil;V.offset=math.max(0,V.offset-10);V:Refresh(true) end)
     p.next=button(p,L["Next"],130,399,100,function() V.selected=nil;V.offset=math.min(V.maxOffset or 0,V.offset+10);V:Refresh(true) end)
     p.selection=label(p,"",248,407,582,11)
-    p.block=button(p,L["Block"],20,438,180,function() local member=V:Selected();if member and can("invite") then V:Call("Block",member.name,not member.blocked) end end,"danger")
+    p.block=button(p,L["Block"],20,438,180,function() local member=V:Selected();if member and can("block") then V:Call("Block",member.name,not member.blocked) end end,"danger")
     p.officer=button(p,L["Promote to officer"],213,438,220,function() local member=V:Selected();if member and role()=="admin" then V:Call("Officer",member.name,member.role~="officer") end end)
     p.recipient=label(p,"",230,0,600,12,nil,"accent")
     p.feedback=button(p,L["Assign feedback recipient"],446,438,225,function()
@@ -750,7 +751,9 @@ function V:Refresh(localNavigation)
     end
     local panel=self.panels.members;local query=(panel.search:GetText() or ""):lower();local rows={}
     panel.inviteGuild:SetShown(mayInvite)
-    local searchWidth=mayInvite and 512 or 810
+    local showRanks=panel.ranks and enabled and role()~="guest"
+    if panel.ranks then panel.ranks:SetShown(showRanks) end
+    local searchWidth=showRanks and 374 or mayInvite and 512 or 810
     panel.searchBox:SetWidth(searchWidth)
     local feedback=enabled and access.FeedbackRecipient and can("other")
     local recipient=feedback and access:FeedbackRecipient()
@@ -787,7 +790,9 @@ function V:Refresh(localNavigation)
     panel.selection:SetText(selected and string.format(L["Selected: %s"],safe(selected.name)) or L["Select a member to see available actions."])
     local other=selected and selected.name~=access.name and selected.role~="admin"
     local officer=selected and selected.role=="officer"
-    panel.block:SetShown(mayInvite);panel.block:SetEnabled(other and mayInvite and (not officer or can("manage")) or false)
+    local mayBlock=can("block")
+    panel.block:SetShown(mayBlock)
+    panel.block:SetEnabled(other and mayBlock and (not ns.Ranks or ns.Ranks:CanBlock(selected.name)) or false)
     panel.block.label:SetText(selected and selected.blocked and L["Unblock"] or L["Block"])
     panel.officer:SetShown(role()=="admin")
     panel.officer:SetEnabled(other and role()=="admin" and not selected.blocked and (officer or selected.role=="member") or false)
@@ -840,7 +845,7 @@ function V:Refresh(localNavigation)
         invite.tip:SetText(access.account and access.account.discovery and access.account.memberDiscovery
             and L["Invite one member from each partner guild. Once connected, any online network member in that guild can help others join. The reusable key also works offline."]
             or can("manage") and access.account and access.account.discovery
-            and L["Officers can offer access to guildmates. To let all members help, open Access → Guilds. The reusable key also works offline."]
+            and L["Ranks with invitation rights can offer access. To let all members help, open Access → Guilds. The reusable key also works offline."]
             or L["One key for all listed guilds. Redeem it once on a guild character to include your alts. The issuer can be offline."])
     elseif self.kind=="personal" then
         invite.tip:SetText(L["For one named character, even without a guild. Redeem once to include their alts. Stay online together for the first sign-in."])

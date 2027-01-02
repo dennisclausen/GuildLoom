@@ -66,7 +66,9 @@ function A:Role()
     if a.guest then return "guest" end
     if not guild() or not same(self.name,a.main) then return "twink" end
     if same(self.name,a.owner) then return "admin" end
-    return a.officers[self.name:lower()] and "officer" or "member"
+    local k=self.name:lower()
+    local assigned=a.ranks and type(a.ranks)=="table" and type(a.ranks.assigned)=="table" and a.ranks.assigned[k]
+    return (assigned=="officer" or not assigned and a.officers[k]) and "officer" or "member"
 end
 local function allowed(role,flags,category)
     if not role then return false end
@@ -81,7 +83,10 @@ local function allowed(role,flags,category)
         category=="pvp" or category=="other" or category=="craft" or category=="polls"
 end
 function A:Can(category)
-    return self:Active() and allowed(self:Role(),self.account.flags,category)
+    if not self:Active() then return false end
+    if ns.Ranks and not self.account.guest and (category=="invite" or category=="block" or
+        category=="roster" or category=="zone") then return ns.Ranks:Can(category) end
+    return allowed(self:Role(),self.account.flags,category=="block" and "invite" or category)
 end
 function A:Peer(name)
     if not self:Active() or type(name)~="string" then return end
@@ -92,7 +97,9 @@ end
 function A:PeerCan(name,category)
     local p=self:Peer(name)
     if p and p.retired then return category=="manage" and p.role=="admin" end
-    return p and allowed(p.role,p.flags,category) or false
+    if ns.Ranks and p and p.role~="guest" and (category=="invite" or category=="block" or
+        category=="roster" or category=="zone") then return ns.Ranks:Can(category,name) end
+    return p and allowed(p.role,p.flags,category=="block" and "invite" or category) or false
 end
 
 -- A display name is optional, untrusted text. Count the supported visible
@@ -110,6 +117,9 @@ local function profileText(value,limit)
 end
 function A:Nickname(value)
     return profileText(value,20)
+end
+function A:RankName(value)
+    return profileText(value,24)
 end
 local function profileCharacter(name)
     return validName(name) and profileText(name,96)==name
@@ -240,12 +250,15 @@ function A:Status()
 end
 function A:Members()
     if not self:Active() then return {} end
-    local result,canManage={},self:Can("invite")
+    local result,canManage={},self:Can("invite") or self:Can("block")
     for key,m in pairs(self.account.known) do
         if canManage or same(self.name,m.name) then
             local row=ns.Copy(m)
             row.blocked=self.account.blocked[key]==true
-            if row.role=="member" or row.role=="officer" then row.role=self.account.officers[key] and "officer" or "member" end
+            if row.role=="member" or row.role=="officer" then
+                local rank=ns.Ranks and ns.Ranks:For(row.name)
+                row.role=(rank and rank.id=="officer" or not rank and self.account.officers[key]) and "officer" or "member"
+            end
             result[#result+1]=row
         end
     end
@@ -421,6 +434,7 @@ local function prepare(a)
     for _,g in ipairs(c.guilds) do if same(g,a.home) then return c,key,chat end end
 end
 function A:ResetOnline()
+    if ns.Ranks then ns.Ranks:ResetSync() end
     self.online,self.challenges,self.outbox,self.rates,self.passwords,self.waiting={},{},{},{},nil,{}
     self.sessions={}
     if self.session then self.session=C.SHA256(self.session.."/reset/"..now()):sub(1,24) end
@@ -448,6 +462,7 @@ function A:Activate(a,beforeCommit)
     self.account,self.key,self.chat,self.pending,self.problem=a,key,chat,nil,nil
     self.store.accounts[self.scope]=a
     ns.db,GuildLoomDB=c,c
+    if ns.Ranks then ns.Ranks:Start() end
     restoreFeedback(a)
     restoreProfile(a,self.name)
     saveDisplay(a)
@@ -473,6 +488,12 @@ local function create(self,label,guilds,master,beforeCommit)
     for _,g in ipairs(checked.guilds) do
         if same(g,actual) then
             local a=newAccount(checked.label,checked.guilds,self.name,self.name,g)
+            a.newRankSetup=not self.account
+            if self.account and ns.Ranks and ns.Ranks.policy then
+                -- A key rotation invalidates identities, not the owner's rank templates.
+                a.ranks=ns.Copy(ns.Ranks.policy)
+                a.ranks.assigned={}
+            end
             a.networkLabel=self.account and self.account.networkLabel or checked.label
             a.policyRevision=1
             a.discovery=not self.account or self.account.discovery==true
@@ -544,7 +565,7 @@ local function issue(self,kind,target,days,roster,events,automatic)
     return "GL4."..C.Encode(raw).."."..digest
 end
 function A:Invite(kind,target,days,roster,events)
-    if not self:Can("invite") then return nil,L["Only the administrator and officers can invite players."] end
+    if not self:Can("invite") then return nil,L["Your network rank cannot issue invitations."] end
     return issue(self,kind,target,days,roster,events)
 end
 -- No reusable, guest or arbitrary personal keys for helpers. The applicant
@@ -834,6 +855,7 @@ function A:Verify(sender,f)
 end
 local function chessAllowed(p)
     return p and A:Can("other") and A:PeerCan(p.name,"other")
+        and (not ns.Plugins or not ns.Plugins.Permitted or ns.Plugins:Permitted("games",p.name))
         and ns:Allows(p.home,"other","send") and ns:Allows(p.home,"other","receive")
 end
 -- Leave unrelated GL4 traffic and office sharing intact. Use the regular
@@ -886,6 +908,7 @@ function A:Confirm(sender)
         if ns.LootSync then ns.LootSync:OnConnect(p) end
         self:SendRules(sender)
         if ns.GuildPolicy then ns.GuildPolicy:Connected(p) end
+        if ns.Ranks then ns.Ranks:Connected(p) end
         if self.account.feedback and self:Can("manage") and p.role~="guest" then p.feedbackPending=true end
         self:Presence(sender)
         local profile=self.account.profile
@@ -919,7 +942,7 @@ function A:Presence(target)
     end
     for _,p in pairs(self.online) do
         if (not target or same(target,p.name)) and self:PeerCan(p.name,"roster") and ns:Allows(p.home,"roster","send") then
-            local location=ns:Allows(p.home,"zone","send") and p.role~="guest" and zone or ""
+            local location=ns:Allows(p.home,"zone","send") and self:PeerCan(p.name,"zone") and zone or ""
             if #location>160 or location:find("[|%c]") then location="" end
             self:Queue(p.name,{"Y",self.account.id,level,class,status,location})
         end
@@ -983,7 +1006,12 @@ local function applyRule(sender,kind,name,value,stamp)
     if not validName(name) or same(name,a.owner) or not timestamp(stamp) or stamp>epoch()+5 or stamp<1 then return end
     local k=name:lower()
     if kind~="O" and kind~="B" then return end
-    if not same(sender,a.owner) and (kind=="O" or not a.officers[sender:lower()] or a.officers[k]) then return end
+    if not same(sender,a.owner) then
+        if kind=="O" then return end
+        if ns.Ranks then
+            if not ns.Ranks:CanBlock(name,not same(sender,A.name) and sender or nil) then return end
+        elseif not a.officers[sender:lower()] or a.officers[k] then return end
+    end
     local id=kind..k
     local old=a.rules[id]
     if old and (old.time>stamp or old.time==stamp and old.value==value) then return end
@@ -1024,10 +1052,11 @@ local function applyRule(sender,kind,name,value,stamp)
         A:Leave(L["Access blocked."],a.blocked[A.name:lower()] and not a.blocked[a.main:lower()])
     end
     if ns.AccessUI then ns.AccessUI:Refresh() end
+    if ns.Ranks and kind=="O" and A:Active() then ns.Ranks:Refresh() end
     return true
 end
 function A:SendRules(target)
-    if not self:Can("invite") then return end
+    if not self:Can("block") then return end
     for _,r in pairs(self.account.rules) do
         if same(self.name,r.author) or (r.kind=="B" and self:Can("manage")) then
             self:Queue(target,{"R",self.account.id,r.kind,r.name,r.value and "1" or "0",r.time})
@@ -1036,7 +1065,7 @@ function A:SendRules(target)
 end
 local function change(kind,name,value)
     name=ns:CanonicalName(name)
-    if not A:Can(kind=="O" and "manage" or "invite") or type(value)~="boolean" or not name or same(name,A.name) then
+    if not A:Can(kind=="O" and "manage" or "block") or type(value)~="boolean" or not name or same(name,A.name) then
         return nil,L["Insufficient permissions or invalid character."]
     end
     local a=A.account
@@ -1054,7 +1083,15 @@ local function change(kind,name,value)
     return true,kind=="O" and L["Role saved."] or L["Access rule saved. Rotate the key to permanently exclude a member."]
 end
 function A:Block(name,value) return change("B",name,value) end
-function A:Officer(name,value) return change("O",name,value) end
+function A:RemoveOfficerGrant(name) return change("O",name,false) end
+function A:Officer(name,value)
+    if ns.Ranks and self:Can("manage") and type(name)=="string" and ns.Ranks.policy.assigned[name:lower()] and type(value)=="boolean" then
+        return ns.Ranks:Assign(ns:CanonicalName(name),value and "officer" or ns.Ranks:Default())
+    end
+    local ok,msg=change("O",name,value)
+    if ok and ns.Ranks then ns.Ranks:Log(self.name,name.." · "..(value and L["Officer"] or L["Member"])) end
+    return ok,msg
+end
 
 function A:Receive(message,distribution,sender)
     if restricted() or not plain(message) or not plain(sender) or not plain(distribution) or (distribution~="WHISPER" and distribution~="GUILD") or
@@ -1097,6 +1134,7 @@ function A:Receive(message,distribution,sender)
     if not p then return end
     if f[1]=="I" and ns.GuildPolicy then ns.GuildPolicy:Receive(p,f);return end
     if p.retired then return end
+    if f[1]=="Z" and ns.Ranks then ns.Ranks:Receive(p,f);return end
     if f[1]=="E" and ns.ChessStandings then
         ns.ChessStandings:Receive(p,f)
     elseif f[1]=="H" and #f==4 and not self.account.guest and same(sender,self.account.owner)
@@ -1146,7 +1184,7 @@ function A:Receive(message,distribution,sender)
     elseif f[1]=="Y" and #f==6 and not p.native and self:Can("roster") and self:PeerCan(sender,"roster")
         and ns:Allows(p.home,"roster","receive") then
         ns.Model:PersonalRow(sender,p.home,p.main,p.role,tonumber(f[3]),f[4],self:Can("zone") and ns:Allows(p.home,"zone","receive") and f[6] or "",f[5])
-    elseif f[1]=="R" and #f==6 and (f[5]=="1" or f[5]=="0") and self:PeerCan(sender,"invite") then
+    elseif f[1]=="R" and #f==6 and (f[5]=="1" or f[5]=="0") and self:PeerCan(sender,"block") then
         applyRule(sender,f[3],f[4],f[5]=="1",tonumber(f[6]))
     elseif f[1]=="L" and #f==2 then
         if ns.Transport.PeerLeft then ns.Transport:PeerLeft(p.name) end
@@ -1208,6 +1246,8 @@ function A:Tick()
             local kind=b.packet:sub(1,1)
             local profilePeer=kind=="N" and self.online[b.target:lower()]
             local packet=b.packet
+            if kind=="Y" and not self:PeerCan(b.target,"zone") then packet=packet:gsub("[^|]*$","") end
+            if kind=="Z" and (not ns.Ranks or not ns.Ranks:AllowQueued(b)) then packet=nil end
             if kind=="I" and not (ns.GuildPolicy and ns.GuildPolicy:AllowQueued(b,t)) then packet=nil end
             local versionPacket=kind=="F" and packet:find("|version|",1,true)
             local versionPeer=versionPacket and self.online[b.target:lower()]
@@ -1249,6 +1289,7 @@ function A:Tick()
             end
         end
     end
+    if ns.Ranks and self.account and not restricted() then ns.Ranks:Tick(t) end
     if t<(self.nextCheck or 0) then return end
     self.nextCheck=t+1
     if self.chessLobbyChanged then

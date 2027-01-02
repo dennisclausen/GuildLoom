@@ -106,6 +106,12 @@ function S:SenderLabel(name,nickname,main,characterText,displayNameOnly,class)
     return alias.." · "..characterText
 end
 
+function S:RankTag(name)
+    if not ns.db.showChatRanks or not ns.Ranks or not name then return "" end
+    local label=ns.Ranks:Label(name)
+    return label and ("["..label.."] ") or ""
+end
+
 -- Only the first player link following the channel can be the sender.
 -- Leave its target and the original event untouched.
 local function decorateSender(text,afterChannelLink,sender)
@@ -139,6 +145,12 @@ local function decorateSender(text,afterChannelLink,sender)
     local characterText=text:sub(label,close-1)
     local styled=S:SenderLabel(name,nickname,main,characterText,ns.db.displayNameOnly,class)
     if styled~=characterText then text=text:sub(1,label-1)..styled..text:sub(close) end
+    -- Keep rank outside both links, preserving the original clickable
+    -- character, its color, and the rest of the line on native and EUI.
+    local rank=S:RankTag(name)
+    if rank~="" and not text:sub(channelEnd+2,first-1):find(rank,1,true) then
+        text=text:sub(1,channelEnd+1).." "..rank..text:sub(channelEnd+2):gsub("^ ","")
+    end
     return text
 end
 
@@ -256,7 +268,10 @@ local function filter(frame,event,text,sender,language,display,other,flags,zone,
         end
     end
     if not room then return false end
-    if event=="CHAT_MSG_CHANNEL" then watchOutput(frame,base) end
+    if event=="CHAT_MSG_CHANNEL" then
+        if ns.Ranks and ns.Ranks.Muted and ns.Ranks:Muted(sender) then return true end
+        watchOutput(frame,base)
+    end
     if not ns.db.compactChat then return false end
     local name=guard.rooms[room].name
     return false,text,sender,language,channelDisplay(room,id,name),other,flags,zone,id,base,...

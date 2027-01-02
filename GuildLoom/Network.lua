@@ -232,6 +232,9 @@ local function available(kind)
     if ns.Plugins and ns.Plugins.AllowsKind and not ns.Plugins:AllowsKind(kind) then return false end
     return ns.Access:Can(ns:RecordCategory(kind))
 end
+local function canShare(kind,peer)
+    return not ns.Features.CanPublish or ns.Features:CanPublish(kind,peer)
+end
 function A:OnPluginChanged(id,enabled)
     if enabled then return end
     if id=="craft" then
@@ -257,7 +260,7 @@ local function position()
     return id,math.floor(x*1000+.5),math.floor(y*1000+.5)
 end
 function A:SendPoint(help)
-    if not available("HELP") then return nil,L["You do not have permission to request PvP help."] end
+    if not available("HELP") or not canShare("HELP") then return nil,L["You do not have permission to request PvP help."] end
     if not ns.db.shareRoster or not ns.Services or not ns.Services.started or not GetServerTime then return nil,L["Data sharing is off."] end
     if now()<(self.nextPoint or 0) then return nil,L["Please wait before sending another call for help."] end
     local owner,guild=ns.Features:Self()
@@ -278,6 +281,7 @@ function A:SendPoint(help)
 end
 function A:ReceivePoint(record,sender)
     if not available("HELP") or type(record)~="table" or type(record.fields)~="table" then return false end
+    if not canShare("HELP",sender) then return false end
     local me,home=ns.Features:Self()
     if same(record.owner,me) then
         if sender or not same(record.guild,home) then return false end
@@ -317,7 +321,7 @@ function A:Points()
         elseif ns:Allows(p.guild,"pvp","receive") then
             local peer=ns.Access:Peer(p.owner)
             if (same(p.owner,me) and same(p.guild,home))
-                or (peer and same(p.guild,peer.home) and ns.Access:PeerCan(p.owner,"pvp")) then rows[#rows+1]=p end
+                or (peer and same(p.guild,peer.home) and ns.Access:PeerCan(p.owner,"pvp") and canShare("HELP",p.owner)) then rows[#rows+1]=p end
         end
     end
     table.sort(rows,function(a,b) if a.time~=b.time then return a.time>b.time end return a.owner<b.owner end)
@@ -486,7 +490,7 @@ local function sharedBatches(profession)
     return existing
 end
 function A:WithdrawRecipes(profession)
-    if not available("CRAFT") then return nil,L["You do not have permission to share professions."] end
+    if not available("CRAFT") or not canShare("CRAFT") then return nil,L["You do not have permission to share professions."] end
     local existing,err=sharedBatches(profession)
     if not existing then return nil,err end
     if #existing==0 then return nil,L["No shared list for this profession."] end
@@ -497,7 +501,7 @@ function A:WithdrawRecipes(profession)
     return true,L["List withdrawn. Private scans and offers are unchanged."]
 end
 function A:PublishRecipes(profession)
-    if not available("CRAFT") then return nil,L["You do not have permission to share professions."] end
+    if not available("CRAFT") or not canShare("CRAFT") then return nil,L["You do not have permission to share professions."] end
     local recipes=self.recipes[profession]
     if not recipes or #recipes==0 then return nil,L["Open your profession window first."] end
     local groups={}

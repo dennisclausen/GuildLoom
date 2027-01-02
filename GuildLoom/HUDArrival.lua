@@ -64,7 +64,7 @@ local function update(f, elapsed)
 end
 
 local function label(f)
-    f.caption:SetText((f.officer and L["Officer online"] or L["Now online"])
+    f.caption:SetText((f.rankTitle or (f.officer and L["Officer online"] or L["Now online"]))
         .. (f.count > 1 and ("   +"..(f.count-1)) or ""))
 end
 
@@ -86,6 +86,9 @@ function Arrival:Show(row, count, stamp, preview)
     end
     f.started, f.session, f.preview = stamp, ns.Access.session, preview
     f.elapsed, f.duration, f.officer, f.count = 0, row.officer and 3.2 or 2.5, row.officer, count
+    -- An officer-style entrance can be selected for any network rank.
+    -- Display that rank's actual title instead of implying officer status.
+    f.rankTitle=row.rank and ns:SafeText(row.rank.name)
     f:SetFrameStrata(preview and "TOOLTIP" or "MEDIUM")
     local theme = ns.UI.Widgets.theme()
     local accent = row.officer and theme.gold or theme.accent
@@ -108,7 +111,8 @@ function Arrival:Show(row, count, stamp, preview)
     end
     f.line:SetColorTexture(unpack(accent))
     f.title:SetWidth(220)
-    local width = math.min(220,math.max(132,f.title:GetStringWidth()+2))
+    f.caption:SetWidth(220)
+    local width = math.min(220,math.max(132,f.title:GetStringWidth()+2,f.caption:GetStringWidth()+2))
     f.title:SetWidth(width)
     f.caption:SetWidth(width)
     f:SetWidth(width+60)

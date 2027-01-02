@@ -818,13 +818,31 @@ do
         and client.db.style=="modern","chat preview follows the pending style without changing the saved theme")
     fields.chatLabel:SetText("")
     check(previewHas("Raid"),"clearing the draft label previews the current network name")
+    local rank=client.Copy(client.Ranks:For(player.full))
+    rank.name,rank.icon,rank.color="Storm lead","star","40ccee"
+    local tag="|cff40cceeStorm lead|r"
+    assert(client.Ranks:Save(rank.id,rank))
+    check(not fields.showChatRanks:GetChecked() and not client.db.showChatRanks,"chat rank visibility is opt-in")
+    fields.showChatRanks:SetChecked(true);player.click(fields.showChatRanks)
+    check(client.db.showChatRanks and preview:GetText():find(tag,1,true),"enabling rank tags updates preview and saved settings")
     roster.settingsFallback:Hide()
     assert(client.Access:SetProfile("Miri",player.full))
+    roster:OpenProfile()
+    check(roster.profile.rank:GetText():find(tag,1,true) and roster.profile.preview:GetText():find(tag,1,true),
+        "the profile lists the current network rank and previews the selected chat style")
+    roster.profile:Hide()
+    roster:OpenSettings()
+    check(fields.showChatRanks:GetChecked(),"chat rank visibility survives reopening settings")
+    fields.showChatRanks:SetChecked(false);player.click(fields.showChatRanks)
+    roster.settingsFallback:Hide()
     roster:Toggle()
     for _,style in ipairs({"modern","classic"}) do
         client.db.style=style
         roster:Refresh()
         check(roster.window.rows[1].addonBadge:IsShown(),style.." own character has a badge without peers")
+        local member=roster.window.rows[1]
+        check(member.rankIcon:IsShown() and member.rank:GetText()==rank.name
+            and member.rank.point[4]+member.rank.width<member.zone.point[4],style.." rank icon and label fit beside the zone")
         roster.hud.scripts.OnEnter(roster.hud)
         for _,row in ipairs({roster.window.rows[1],roster.hover.rows[1]}) do
             assert(row:IsShown() and row.item.name=="Mira North")
@@ -833,6 +851,8 @@ do
                 style.." roster and HUD tooltips preserve the full regional name")
             check(tooltip.lines[2].text==string.format(client.L["GuildLoom · Version %s"],client.VERSION),
                 style.." roster and HUD tooltips show the local version for the current character")
+            check(tooltip.lines[3].text==string.format(client.L["Network rank · %s"],tag),
+                style.." roster and HUD tooltips show the colored network rank")
             local escaped,displayName,main=false,false,false
             for _,line in ipairs(tooltip.lines) do
                 if line.wrap and line.text:find("Tank ||cffff0000ready||r",1,true) then escaped=true end

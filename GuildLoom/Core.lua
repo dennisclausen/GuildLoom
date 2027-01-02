@@ -12,7 +12,7 @@ ns.DEFAULTS = {
     channel = "GuildLoomSetup", guilds = { L["Guild"] },
     contacts = {}, style = "modern", theme = "horizon", locked = true, scale = 1, hud = true,
     shareRoster = true, hudAnchor = "minimap", sharing = {}, chatTab = 0, chatTabName = "", chatCopies = {}, chatEmoji = true, officerSound = true,
-    compactChat = true, chatLabel = "", displayNameOnly = false, compactHUD = true, fadeHUD = true, loginAnimations = true,
+    compactChat = true, chatLabel = "", displayNameOnly = false, showChatRanks = false, compactHUD = true, fadeHUD = true, loginAnimations = true,
     position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 },
 }
 
@@ -227,6 +227,7 @@ function ns:ValidateConfig(candidate)
     c.chatCopies=copies
     if c.compactChat==nil then c.compactChat=true end
     if c.displayNameOnly==nil then c.displayNameOnly=false end
+    if c.showChatRanks==nil then c.showChatRanks=false end
     if c.chatLabel==nil then c.chatLabel="" end
     c.chatLabel=self:ChatLabel(c.chatLabel)
     if not c.chatLabel then return nil,L["Use up to 16 characters for the chat label. Avoid brackets, colons, percent signs and vertical bars."] end
@@ -252,7 +253,7 @@ function ns:ValidateConfig(candidate)
     if c.compactHUD==nil then c.compactHUD=self.DEFAULTS.compactHUD end
     if c.fadeHUD==nil then c.fadeHUD=self.DEFAULTS.fadeHUD end
     if c.loginAnimations==nil then c.loginAnimations=self.DEFAULTS.loginAnimations end
-    for _, k in ipairs({ "locked", "hud", "compactHUD", "fadeHUD", "loginAnimations", "shareRoster", "chatEmoji", "compactChat", "displayNameOnly", "officerSound" }) do
+    for _, k in ipairs({ "locked", "hud", "compactHUD", "fadeHUD", "loginAnimations", "shareRoster", "chatEmoji", "compactChat", "displayNameOnly", "showChatRanks", "officerSound" }) do
         if type(c[k]) ~= "boolean" then return nil, string.format(L["Invalid option: %s"],k) end
     end
     local p = c.position
@@ -274,6 +275,7 @@ function ns:Changed()
     if self.UI and self.UI.Refresh then self.UI:Refresh() end
     if self.SuiteUI and self.SuiteUI.window then self.SuiteUI:Refresh() end
     if self.NetworkUI then self.NetworkUI:Refresh() end
+    if self.RankUI and self.RankUI.window then self.RankUI:Refresh() end
     local loot=self.LootUI
     if loot and loot.window and loot.window:IsShown() then loot:Refresh() end
     local standings=self.ChessStandingsUI

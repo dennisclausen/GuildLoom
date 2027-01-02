@@ -377,11 +377,13 @@ local function craftData(self,p)
     p.placeholder:SetShown(p.search:GetText()=="")
     p.placeholder:SetTextColor(unpack(W.theme().muted))
     p.prof.label:SetText(ns:SafeText(A.lastProfession or L["No profession"]))
-    local pending=pendingShare()
-    local withdrawing=A.lastProfession and self.confirm=="withdraw:"..A.lastProfession and p.shared[A.lastProfession]
+    local mayShare=not ns.Features.CanPublish or ns.Features:CanPublish("CRAFT")
+    local pending=mayShare and pendingShare()
+    local withdrawing=mayShare and A.lastProfession and self.confirm=="withdraw:"..A.lastProfession and p.shared[A.lastProfession]
     if self.confirm and not pending and not withdrawing then self.confirm=nil;message(true,"") end
     p.withdraw.label:SetText(withdrawing and L["Confirm"] or L["Withdraw"])
-    if p.withdraw.SetEnabled then p.withdraw:SetEnabled(p.shared[A.lastProfession]==true) end
+    if p.send.SetEnabled then p.send:SetEnabled(mayShare) end
+    if p.withdraw.SetEnabled then p.withdraw:SetEnabled(mayShare and p.shared[A.lastProfession]==true) end
     W.skin(p.withdraw,"danger")
     p.send.label:SetText(pending and L["Confirm"] or L["Share list"])
     p.guild.label:SetText(ns:SafeText(f.guild or L["All guilds"]))
@@ -399,7 +401,8 @@ local function craftData(self,p)
     p.empty:SetText(f.mode=="special" and L["No rare or epic items found. Scan a profession and share it again to add item quality."]
         or L["No matches. Reset the filters or open a profession to scan your recipes."])
     if self.status:GetText()=="" or self.status:GetText()==p.lastHint then
-        p.lastHint=f.mode=="crafters" and L["Select a crafter to see matching recipes and offers. Only connected players with shared data are listed alongside your scans."]
+        p.lastHint=not mayShare and L["You do not have permission to share professions."]
+            or f.mode=="crafters" and L["Select a crafter to see matching recipes and offers. Only connected players with shared data are listed alongside your scans."]
             or f.mode=="special" and L["Only rare and epic crafted items reported by WoW. Click a provider to whisper."]
             or L["Search by recipe, profession or player. Open a profession to scan visible recipes locally. Click a crafter to whisper."]
         self.status:SetText(p.lastHint)
@@ -456,6 +459,10 @@ function V:Data(p)
     elseif self.active=="craft" then
         return craftData(self,p)
     elseif self.active=="pvp" then
+        local mayShare=not ns.Features.CanPublish or ns.Features:CanPublish("HELP")
+        if not mayShare then self.confirm=nil end
+        if p.help.SetEnabled then p.help:SetEnabled(mayShare);p.point:SetEnabled(mayShare) end
+        p.hint:SetText(mayShare and L["Shares your location once with approved guilds. There is no tracking. Click a row to replace your current waypoint."] or L["You do not have permission to request PvP help."])
         p.help.label:SetText(self.confirm=="help" and L["Confirm call"] or L["Call for PvP help"])
         p.point.label:SetText(self.confirm=="point" and L["Confirm location"] or L["Share location"])
         for _,r in ipairs(A:Points()) do

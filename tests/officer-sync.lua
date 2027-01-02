@@ -294,6 +294,31 @@ do
         "a rapid burst only changes the count and does not restart the animation")
     tick(f,1)
     check(not f.stars[1]:IsShown() and not f.stars[3]:IsShown(),"one short star burst")
+    do
+        tick(f,2)
+        local original,sounds=ns.Ranks,0
+        local lead={name="Raid lead",animation="officer",sound="on"}
+        local quiet={name="Trial",animation="off",sound="off"}
+        ns.Ranks=setmetatable({For=function(_,name) return name==ordinary.name and lead or quiet end},{__index=original})
+        ns.db.officerSound=true
+        listener.e.PlaySoundFile=function() sounds=sounds+1;return true end
+        observe(old,many,105)
+        check(f:IsShown() and f.officer and f.count==1 and f.caption:GetText()=="Raid lead" and sounds==1,
+            "a rank can select the special entrance without claiming the officer title")
+        check(leader.officer and not ordinary.officer,"rank effects do not change native flags")
+        tick(f,4)
+        lead.animation="off"
+        quiet.animation="normal"
+        observe(old,many,108)
+        check(f:IsShown() and not f.officer and f.caption:GetText()=="Trial" and sounds==2,
+            "an ordinary entrance and a different member's sound are independent")
+        tick(f,4)
+        quiet.animation="off"
+        ns.db.officerSound=false
+        observe(old,many,111)
+        check(not f:IsShown() and sounds==2,"per-rank animation suppression and global sound mute are honored")
+        ns.Ranks=original
+    end
     ns.db.loginAnimations=false
     tick(f,.1)
     observe(old,many,104)

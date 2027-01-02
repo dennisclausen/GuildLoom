@@ -18,6 +18,8 @@ Core.lua
 OfficerAlerts.lua
 Crypto.lua
 Access.lua
+Ranks.lua
+RankSync.lua
 GuildJoin.lua
 GuildPolicy.lua
 ChatGuard.lua
@@ -43,6 +45,7 @@ PluginUI.lua
 LootUI.lua
 EmojiUI.lua
 SuiteUI.lua
+RankUI.lua
 EventPicker.lua
 NetworkUI.lua
 MasterKeyUI.lua

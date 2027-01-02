@@ -258,7 +258,7 @@ local function details(f,item,events)
     d.info:SetText(table.concat(lines,"\n"))
     local can=ns.Loot:Can("publish")
     local published=ns.Loot:Published(bis and "bis" or "history")
-    local policy=L["Only authorized officers can publish to the network."]
+    local policy=L["Publishing requires a main character with loot publication rights."]
     if can then
         local count=0
         for _,guild in ipairs(ns.db.guilds) do

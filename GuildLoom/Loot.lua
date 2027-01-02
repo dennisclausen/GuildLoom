@@ -4,9 +4,30 @@ local _,ns=...
 local L,A=ns.L,ns.Access
 local M={}
 ns.Loot=M
-function M:Can(action)
+-- Network invitations and publication of loot snapshots are independent.
+-- An alt inheriting its main's rank cannot publish as that main.
+function M:Publisher(name,kind)
     if not ns.Plugins:Active() then return false end
-    if action=="publish" then return A:Can("invite") end
+    local account=A.account
+    local me=not name or name==A.name
+    if me then
+        if A.name~=account.main or account.guest or not A:Can("local") then return false end
+    else
+        local known=account.known[name:lower()]
+        if not known or known.main~=name or known.role=="guest" or known.role=="twink"
+            or account.blocked[name:lower()] then return false end
+    end
+    if ns.Ranks and ns.Ranks.For then
+        local rank=ns.Ranks:For(name)
+        if not rank or not rank.permissions.lootPublish then return false end
+        return not kind or rank.permissions[kind=="history" and "plugin_loot" or "plugin_bis"]==true
+    end
+    name=name or A.name
+    return name==account.owner or account.officers[name:lower()]==true
+end
+function M:Can(action)
+    if not ns.Plugins:Active() or not (ns.LootCouncil.enabled or ns.BiS.enabled) then return false end
+    if action=="publish" then return self:Publisher() end
     if action=="import" then return true end
     return ns.LootCouncil.enabled and (action=="award" or action=="voting" or action=="council")
 end

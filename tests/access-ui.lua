@@ -108,7 +108,7 @@ local function fixture(style)
     env.ChatFrameUtil={OpenChat=function() state.chat=state.chat+1 end}
     ns.Access={Active=function() return state.active end,Role=function() return state.role end,
         Status=function() return state.active and "Active" or "Access blocked" end,
-        Can=function(_,cap) return state.active and (cap=="invite" and (state.role=="admin" or state.role=="officer") or cap=="manage" and state.role=="admin" or (cap=="roster" or cap=="events") and state.role~="guest") end,
+        Can=function(_,cap) return state.active and ((cap=="invite" or cap=="block") and (state.role=="admin" or state.role=="officer") or cap=="manage" and state.role=="admin" or (cap=="roster" or cap=="events") and state.role~="guest") end,
         Members=function() state.reads=(state.reads or 0)+1;return ns.Copy(state.members) end}
     local function count(name,...) state.calls[name]=state.calls[name] or {};state.calls[name][#state.calls[name]+1]={...} end
     state.marker="[GuildLoom:0123456789abcdef:Captain-TestRealm]"
@@ -171,7 +171,7 @@ for _,style in ipairs({"modern","classic"}) do
     local v=ns.AccessUI
     v:Open();click(v.nav.guilds)
     local p=v.panels.guilds
-    check(p.assist:IsEnabled() and p.assist.label:GetText()==ns.L["Officers only"] and saved.memberDiscovery==nil,
+    check(p.assist:IsEnabled() and p.assist.label:GetText()==ns.L["Invite permission"] and saved.memberDiscovery==nil,
         style.." existing networks must opt in to member help")
     click(p.assist);v:Refresh()
     check(p.helpers and p.assist.label:GetText()==ns.L["All members can help"] and saves==0,

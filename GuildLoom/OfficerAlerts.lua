@@ -33,19 +33,28 @@ function Alerts:Observe(previous, current, player, stamp)
         or stamp-current.time>=ns.Model.TTL or previous.source~=current.source
         or previous.guild~=current.guild then return end
     if not ns.Access:Can("roster") or ns.Access:Role()=="guest" then return end
-    -- One notice per batch. Reuse the validated roster indexes and prefer
-    -- an officer if both types of login are present in the same update.
+    -- Sound and animation are independent presentation preferences. Never
+    -- mutate the native officer flag or the original roster during selection.
     local selfKey, first, count = player:lower(), nil, 0
+    local audible
     for key, row in pairs(current.byName) do
         if key ~= selfKey and not previous.byName[key] then
-            count = count + 1
-            if not first or (row.officer and not first.officer) then first = row end
+            local rank=ns.Ranks and ns.Ranks:For(row.name)
+            local cue=rank and rank.sound or "auto"
+            local animation=rank and rank.animation or "auto"
+            if sound and (cue=="on" or (cue=="auto" and row.officer)) then audible=true end
+            if visual and animation~="off" then
+                count=count+1
+                local special=animation=="officer" or (animation=="auto" and row.officer)
+                if not first or (special and not first.officer) then
+                    first={name=row.name,class=row.class,officer=special,rank=animation~="auto" and rank or nil}
+                end
+            end
         end
     end
-    if not first then return end
-    if sound and first.officer then
+    if audible then
         self.nextSound = stamp + 2
         self:Preview()
     end
-    if visual then ns.HUDArrival:Show(first, count, stamp) end
+    if first then ns.HUDArrival:Show(first, count, stamp) end
 end

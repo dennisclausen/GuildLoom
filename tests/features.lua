@@ -145,30 +145,30 @@ do
     check((c.plainSends or 0)==0 and #c.invitations==0,"booking must not transfer money or perform native social actions")
 end
 
--- Native rank and invitation capabilities remain authoritative even when a
--- remote record claims to assign a powerful-looking title to the current user.
+-- Titles cannot grant permissions. Only inviting into an actual WoW guild
+-- checks the character's native capability.
 do
     local c,F=scenario()
-    check(not F:CanManage() and not F:CanBook() and not F:CanInvite(),"ordinary native members must begin without management permissions")
-    check(not F:AssignOffice("Other","Gildenmeister") and not F:Book(1,"No rights"),"titles and ledger writes require current native rights")
+    check(not F:CanManage() and F:CanBook() and not F:CanInvite(),"ordinary members can keep a private ledger without management permissions")
+    check(not F:AssignOffice("Other","Gildenmeister") and F:Book(1,"Private note"),"a personal booking does not confer authority to assign titles")
     local claim=record(c,"OFFICE","remote:office",{F:Self(),"Gildenmeister"})
     check(not F:Receive(claim,"reported",claim.owner),"ordinary network members cannot report offices")
     c.peer(claim.owner,claim.guild,"admin")
     check(F:Receive(claim,"reported",claim.owner),"verified administrator titles may be stored as reported claims")
-    check(not F:CanManage() and not F:CanBook() and not F:CanInvite(),"a reported title must never elevate native permissions")
+    check(not F:CanManage() and F:CanBook() and not F:CanInvite(),"a reported title must never elevate permissions")
     check(F:Find(claim.id).source=="reported","foreign claims must retain their reported provenance")
     c.rank=0; c.canInvite=true
     check(not F:CanManage() and not F:CanInvite(),"native rank alone cannot grant network management or invitation rights")
     c,F=scenario({role="admin",rank=0})
-    check(F:CanManage("stories") and not F:CanManage("ZDF Fernsehgarten"),"the native leader may manage only the current guild")
+    check(F:CanManage("stories") and not F:CanManage("ZDF Fernsehgarten"),"the network leader writes records from their current home")
     local office=assert(F:AssignOffice("Other Story","Organisator"))
     check(office.guild=="stories" and office.owner==F:Self(),"office assignment must retain the actual author and guild")
     c.rank=1
-    check(not F:CanManage() and F:CanBook(),"rank1 may book but cannot assign titles")
+    check(F:CanManage() and F:CanBook(),"native demotion leaves network titles and private bookings available")
     c.canInvite=true
     check(F:CanInvite("stories") and not F:CanInvite("ZDF Fernsehgarten"),"invite capability must be scoped to the current guild")
     c.rank=4
-    check(F:CanInvite() and not F:CanBook(),"a custom invite-enabled native rank need not have ledger authority")
+    check(F:CanInvite() and F:CanBook() and F:CanManage(),"native capability changes do not affect titles or ledger authority")
     c.canInvite=false
     check(not F:CanInvite(),"revoking native invite permission must take effect immediately")
 end
@@ -231,6 +231,8 @@ do
     local c,F=scenario({rank=1})
     local booking=assert(F:Book(100,"Original booking"))
     c.rank=4
+    check(F:CanBook(),"WoW demotion cannot revoke a local booking permission")
+    c.ns.Ranks={Can=function(_,key) return key~="ledger" end}
     check(not F:Update(booking.id,{"200","Changed booking",""}),"loss of booking rank must block ledger edits")
     check(not F:Delete(booking.id),"loss of booking rank must also block deletion of an existing ledger entry")
 end

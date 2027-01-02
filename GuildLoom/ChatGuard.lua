@@ -19,6 +19,8 @@ local function channelID(name)
     if plain(id) and type(id)=="number" and id>0 then return id end
 end
 local function can(room)
+    -- The primary channel also discovers peers. Closing it would lock a
+    -- read-only member out of future permission updates from the owner.
     return rights[room] and ns.Access:Active() and ns.Access:Can("chat")
         and (room=="all" or ns.Access:Can(rights[room]))
 end

@@ -135,9 +135,10 @@ local function renderCard(c,m,p,modern)
     c:SetShown(m~=nil)
     if not m then return end
     local loaded=installed(m)
-    local active=loaded and m.enabled
+    local denied=loaded and P.Permitted and not P:Permitted(m.id)
+    local active=loaded and m.enabled and not denied
     local missing=active and m==ns.LootCouncil and (not m.Available or not m:Available())
-    local restricted=active and m.id=="management" and not ns.Access:Can("local")
+    local restricted=denied or (active and m.id=="management" and not ns.Access:Can("local"))
     local warning=not loaded or m.failed or missing or restricted
     W.skin(c,"card")
     c.title:SetFont(p.heading,16,"")
@@ -162,7 +163,7 @@ local function renderCard(c,m,p,modern)
         or missing and L["RCLootCouncil not loaded"] or restricted and L["Access restricted"]
         or modern and "" or status)
     c.state:SetTextColor(unpack(warning and p.gold or active and p.accent or p.muted))
-    c.toggle:SetEnabled(loaded)
+    c.toggle:SetEnabled(loaded and not denied)
     c.toggle.label:SetText(modern and status or active and L["Disable"] or L["Enable"])
     W.skin(c.toggle,modern and loaded and "toggle" or "button",active)
     c.open:SetEnabled(active and not restricted and type(m.Open)=="function" or false)

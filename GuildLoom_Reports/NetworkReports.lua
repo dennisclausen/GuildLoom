@@ -63,7 +63,8 @@ local function active()
 end
 local function owned() return active() and A:Can("manage") end
 local function allowed(p)
-    return p and A:PeerCan(p.name,"other") and ns:Allows(p.home,"other","send") and ns:Allows(p.home,"other","receive")
+    return p and A:PeerCan(p.name,"other") and (not ns.Plugins.Permitted or ns.Plugins:Permitted("reports",p.name))
+        and ns:Allows(p.home,"other","send") and ns:Allows(p.home,"other","receive")
 end
 -- Access identifies a specific character. Neither a profile nickname nor
 -- a display main is proof of permission to read a private message.

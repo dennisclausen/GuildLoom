@@ -23,6 +23,22 @@ function F:CanUse(kind)
     if ns.Plugins and ns.Plugins.AllowsKind and not ns.Plugins:AllowsKind(kind) then return false end
     return ns.Access:Can(self:Category(kind))
 end
+-- Authoring is distinct from reading or replying. A member can sign up
+-- for a raid, request a spot, or vote without being able to create one.
+local writes={OFFICE="offices",LEDGER="ledger",NOTICE="notices",EVENT="events",
+    GROUP="groups",POLL="polls",CRAFT="craft",HELP="pvp"}
+function F:CanPublish(kind,peer)
+    if peer and ns.Plugins and ns.Plugins.AllowsKind and not ns.Plugins:AllowsKind(kind,peer) then return false end
+    local key=writes[kind]
+    if not key then return true end
+    if ns.Ranks and ns.Ranks.Can then return ns.Ranks:Can(key,peer)==true end
+    if kind=="OFFICE" then
+        if peer then return ns.Access:PeerCan(peer,"manage") end
+        return ns.Access:Can("manage") and ns.Access:Role()=="admin"
+    end
+    if kind=="LEDGER" then return ns.Access:Can("local") and ns.Access:Role()~="guest" and ns.Access:Role()~="twink" end
+    return true
+end
 local function nativeGuild()
     local guild=GetGuildInfo and GetGuildInfo("player")
     return plain(guild) and ns:GuildName(guild) or nil
@@ -34,24 +50,29 @@ function F:Self()
     return name,ns:GuildName(guild)
 end
 function F:CanManage(guild)
-    if not ns.Access:Can("manage") then return false end
-    local own=nativeGuild()
-    if not own or (guild and ns:GuildName(guild)~=own) then return false end
-    local _,_,rank=GetGuildInfo("player")
-    return plain(rank) and rank==0
+    local _,home=self:Self()
+    return home~=nil and (not guild or ns:GuildName(guild)==home)
+        and self:CanUse("OFFICE") and self:CanPublish("OFFICE")
+end
+function F:CanRecruit(targetGuild)
+    local _,home=self:Self()
+    return home~=nil and (not targetGuild or ns:GuildName(targetGuild)==home)
+        and self:CanUse("APPLICATION") and ns.Access:Can("invite")
 end
 function F:CanInvite(targetGuild)
-    if not self:CanUse("APPLICATION") or not ns.Access:Can("invite") then return false end
+    if not self:CanRecruit(targetGuild) then return false end
     local guild=nativeGuild();if not guild or (targetGuild and ns:GuildName(targetGuild)~=guild) then return false end
     if CanGuildInvite then return CanGuildInvite()==true end
     if C_GuildInfo and C_GuildInfo.CanInvite then return C_GuildInfo.CanInvite()==true end
-    return self:CanManage(guild)
+    -- If the client lacks an invite capability API, only the native guild
+    -- leader is known to have this particular WoW privilege.
+    local _,_,rank=GetGuildInfo("player")
+    return plain(rank) and rank==0
 end
 function F:CanBook(targetGuild)
-    if not self:CanUse("LEDGER") then return false end
-    local guild=nativeGuild();if not guild or (targetGuild and ns:GuildName(targetGuild)~=guild) then return false end
-    local _,_,rank=GetGuildInfo("player")
-    return plain(rank) and type(rank)=="number" and (rank==0 or rank==1)
+    local _,home=self:Self()
+    return home~=nil and (not targetGuild or ns:GuildName(targetGuild)==home)
+        and self:CanUse("LEDGER") and self:CanPublish("LEDGER")
 end
 local function validFields(r,stored)
     local f=r.fields
@@ -144,12 +165,13 @@ function F:Receive(r,source,sender)
     local name,home=self:Self()
     if source=="local" then
         if not same(valid.owner,name) or not same(valid.guild,home) then return nil,L["This record does not belong to this character and home guild."] end
+        if not self:CanPublish(valid.kind) then return nil,L["Your network rank does not allow this action."] end
     else
         local peer=type(sender)=="string" and ns.Access:Peer(sender)
         local category=self:Category(valid.kind)
         if not peer or not same(valid.owner,sender) or not same(valid.guild,peer.home)
             or not ns.Access:PeerCan(sender,category) then return nil,L["Unverified data source."] end
-        if valid.kind=="OFFICE" and not ns.Access:PeerCan(sender,"manage") then return nil,L["This source cannot report offices."] end
+        if not self:CanPublish(valid.kind,sender) then return nil,L["Unverified data source."] end
         if not ns:Allows(valid.guild,category,"receive") then return nil,L["Receiving this type of data is disabled."] end
         if same(valid.owner,name) then return nil,L["Other players cannot overwrite your own records."] end
     end
@@ -225,7 +247,7 @@ function F:Visible(r,name,home)
     local peer=ns.Access:Peer(r.owner)
     local category=self:Category(r.kind)
     return peer and same(peer.home,r.guild) and ns.Access:PeerCan(r.owner,category)
-        and (r.kind~="OFFICE" or ns.Access:PeerCan(r.owner,"manage"))
+        and self:CanPublish(r.kind,r.owner)
         and ns:Allows(r.guild,category,"receive") or false
 end
 function F:Find(id)
@@ -236,16 +258,16 @@ function F:Allowed(kind,fields,recordGuild)
     if not self:CanUse(kind) then return nil,L["You do not have permission to use this section."] end
     local name,guild=self:Self()
     if not name or not guild then return nil,L["Your guild is not in the network."] end
-    if kind=="OFFICE" and not self:CanManage(recordGuild or guild) then return nil,L["Only the guild master can assign offices in that guild."] end
-    if kind=="LEDGER" and not self:CanBook(recordGuild or guild) then return nil,L["Ledger entries require guild master or rank 1 in the relevant guild."] end
+    if not self:CanPublish(kind) then return nil,L["Your network rank does not allow this action."] end
+    if recordGuild and not same(recordGuild,guild) then return nil,L["This record does not belong to this character and home guild."] end
     if kind=="APPLICATION" and (ns:CanonicalName(fields[1]) or ""):lower()~=name:lower()
-        and (not self:CanInvite() or ns:GuildName(fields[2])~=guild) then return nil,L["Adding other applicants requires invite permissions in the target guild."] end
+        and not self:CanRecruit(fields[2]) then return nil,L["A recruiting member needs network invitation rights and the same home guild."] end
     if kind=="DECISION" then
         local a=self:Find(fields[1])
         if not a or a.kind~="APPLICATION" or a.deleted then return nil,L["Application not found."] end
         if fields[2]=="withdrawn" then
             if a.owner:lower()~=name:lower() then return nil,L["You can only withdraw your own application."] end
-        elseif not self:CanInvite() or ns:GuildName(a.fields[2])~=guild then return nil,L["Only members with invite permissions in the target guild can decide on applications."] end
+        elseif not self:CanRecruit(a.fields[2]) then return nil,L["A recruiting member needs network invitation rights and the same home guild."] end
     end
     if ns.Community and ns.Community.Allowed then
         return ns.Community:Allowed(kind,fields,recordGuild)
@@ -301,7 +323,7 @@ function F:Apply(guild,note,role)
     local name=self:Self();return self:Create("APPLICATION",{name or "",ns:GuildName(guild) or "",ns.Trim(note),ns.Trim(role)})
 end
 function F:AddCandidate(name,guild,note,role)
-    if not self:CanInvite() then return nil,L["You do not have permission to invite players in WoW."] end
+    if not self:CanRecruit(guild) then return nil,L["A recruiting member needs network invitation rights and the same home guild."] end
     return self:Create("APPLICATION",{ns:CanonicalName(name) or "",ns:GuildName(guild) or "",ns.Trim(note),ns.Trim(role)})
 end
 function F:Decide(id,status,note) return self:Create("DECISION",{id,status,ns.Trim(note)}) end

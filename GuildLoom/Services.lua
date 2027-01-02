@@ -72,6 +72,12 @@ end
 local function enabled(kind)
     return not ns.Plugins or not ns.Plugins.AllowsKind or ns.Plugins:AllowsKind(kind)
 end
+local function writer(kind,peer)
+    if ns.Features and ns.Features.CanPublish then return ns.Features:CanPublish(kind,peer) end
+    if kind~="OFFICE" then return true end
+    if peer then return ns.Access:PeerCan(peer,"manage") end
+    return ns.Access:Can("manage")
+end
 local function deliverable(record,route)
     local category=ns:RecordCategory(record.kind)
     if not category or not enabled(record.kind) then return false end
@@ -81,7 +87,8 @@ local function deliverable(record,route)
     local peer=confirmed(route.distribution,route.target)
     if not peer or not same(record.owner,name) or not same(record.guild,guild)
         or not ns.Access:Can(category) or not ns.Access:PeerCan(route.target,category) then return false end
-    if record.kind=="OFFICE" and (not ns.Access:Can("manage") or not ns.Features or not ns.Features.CanManage or not ns.Features:CanManage(record.guild)) then return false end
+    if not writer(record.kind) then return false end
+    if ns.Plugins and ns.Plugins.AllowsKind and not ns.Plugins:AllowsKind(record.kind,route.target) then return false end
     return addressed(record,peer.guild) and ns:Allows(peer.guild,category,"send")
 end
 local function recordKey(r)
@@ -227,7 +234,7 @@ function S:Routes()
     return routes
 end
 function S:Schedule(record, raw)
-    if not enabled(record.kind) then return false end
+    if not enabled(record.kind) or not writer(record.kind) then return false end
     local category=ns:RecordCategory(record.kind)
     local name,guild=own()
     if not category or not same(record.owner,name) or not same(record.guild,guild) or not ns.Access:Can(category) then return false end
@@ -247,7 +254,7 @@ function S:Publish(record)
     if not self.queue then self:Reconfigure() end
     local name=own()
     if not same(record and record.owner,name) then return nil,"owner" end
-    if not enabled(record.kind) then return nil,"permission" end
+    if not enabled(record.kind) or not writer(record.kind) then return nil,"permission" end
     local category=ns:RecordCategory(record.kind)
     if not category then return true end -- local-only
     -- Withdrawals must still reach the original recipients on a later
@@ -428,11 +435,11 @@ function S:Receive(packet, distribution, rawSender)
         if not category or not addressed(record,guild) then return end
         if not same(record.owner,sender) or not same(record.guild,peer.guild)
             or not ns.Access:Can(category) or not ns.Access:PeerCan(sender,category) then return end
-        if record.kind=="OFFICE" and not ns.Access:PeerCan(sender,"manage") then return end
         -- Count complete, authorized deliveries, even when local preferences
         -- discard their contents. Otherwise one muted category stalls all
         -- later pages from this author. Never cache or relay those contents.
         self:PageProgress(sender,distribution,pending.query,record)
+        if not writer(record.kind,sender) then return end
         if not ns:Allows(record.guild,category,"receive") then return end
         if not enabled(record.kind) then
             if record.kind~="HELP" then
