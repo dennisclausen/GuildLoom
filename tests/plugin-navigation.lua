@@ -165,6 +165,7 @@ for _,style in ipairs({"modern","classic"}) do
     check(not profile.chess:IsShown() and profile.chess:GetText()=="","hide inactive game stats")
     assert(P:SetEnabled("games",true))
     check(profile.chess:IsShown() and profile.chess:GetText():find("Elo"),"restore stats on an open profile")
+    assert(P:SetEnabled("loot",true))
     loot:Open("import")
     local draft=loot.window.transfer.edit
     draft:SetText("type,name,item_id")

@@ -14,6 +14,8 @@ local a,b=officer.ns,peer.ns
 assert(a.Access:Create(a.db.label,a.db.guilds,a.Crypto.SHA256("offline loot")))
 local invite=assert(a.Access:Invite("member"))
 assert(b.Access:Join(invite))
+assert(a.Plugins:SetEnabled("loot",true))
+assert(b.Plugins:SetEnabled("loot",true))
 world:Advance(14)
 check(a.Loot:Can("publish") and not b.Loot:Can("publish"),"network publishing is officer only")
 check(a.LootCouncil.enabled and a.BiS.enabled and not a.LootCouncil:Available(),"optional native dependency")
@@ -111,6 +113,21 @@ check(#b.Loot:History()==1,"receive restored")
 local late=join("Late Recruit","stories")
 assert(late.ns.Access:Join(invite))
 world:Advance(18)
+-- The publisher cannot know the recipient's plugin choice. An offer
+-- contains only a revision and length. No history should be requested.
+local offered,requested,delivered=false,false,false
+for _,m in ipairs(world.sent) do
+    if m.prefix=="GLML1" and m.data:match("^%u|%x+|h|") then
+        local cmd=m.data:sub(1,1)
+        if m.target==late.full and cmd=="O" then offered=true end
+        if m.sender==late.full and cmd:match("[QPR]") then requested=true end
+        if m.target==late.full and cmd:match("[DU]") then delivered=true end
+    end
+end
+check(offered and not requested and not delivered and not late.ns.LootCouncil.enabled
+    and not late.ns.LootCouncil.db and #late.ns.Loot:History()==0,"default-off Loot ignores offers without transferring or storing awards")
+assert(late.ns.Plugins:SetEnabled("loot",true))
+world:Advance(67)
 check(#late.ns.Loot:History()==1 and #late.ns.BiS:Rows()==0,"late arrivals get the last publication only")
 local fake="O|"..b.db.network.."|h|1700000200|0|"
 peer:event("CHAT_MSG_ADDON","GLML1",fake,"WHISPER",late.full)
@@ -145,6 +162,7 @@ local nextHost=join("Mira Center","stories")
 assert(nextHost.ns.Access:Create("Other network",a.db.guilds,a.Crypto.SHA256("different network")))
 assert(alt.ns.Access:Join(assert(nextHost.ns.Access:Invite("personal",alt.full))))
 world:Advance(10)
+assert(alt.ns.Plugins:SetEnabled("loot",true))
 check(alt.ns.Access.account.id~=old and #alt.ns.Loot:History()==0 and #alt.ns.BiS:Rows()==0,"no cross-network leakage")
 
 -- A fresh network for the opt-in workflow. The other guild is deliberately
@@ -158,6 +176,9 @@ assert(h.Access:Create(h.db.label,h.db.guilds,h.Crypto.SHA256("automatic loot"))
 local key=assert(h.Access:Invite("member"))
 assert(r.Access:Join(key))
 assert(outside.ns.Access:Join(key))
+assert(h.Plugins:SetEnabled("loot",true))
+assert(r.Plugins:SetEnabled("loot",true))
+assert(outside.ns.Plugins:SetEnabled("loot",true))
 world:Advance(15)
 local function award(i,source)
     local record=h.Copy(row)
@@ -241,6 +262,7 @@ world:Advance(13)
 check(size()==46 and #outside.ns.Loot:History()==46,"confirming again includes newly chosen routes and catches up")
 local newcomer=join("Paula Late","stories")
 assert(newcomer.ns.Access:Join(key))
+assert(newcomer.ns.Plugins:SetEnabled("loot",true))
 world:Advance(15)
 check(#newcomer.ns.Loot:History()==46,"late joiner receives a complete current history")
 award(47)
@@ -303,6 +325,8 @@ check(not r.LootSync:AutoHistory() and not r.LootSync.running,"leaving the netwo
 local separate=join("Paula Third","stories")
 assert(separate.ns.Access:Create("Unrelated",h.db.guilds,h.Crypto.SHA256("unrelated network")))
 assert(r.Access:Join(assert(separate.ns.Access:Invite("member"))))
+check(not r.LootCouncil.enabled,"opting into Loot in one network never opts in elsewhere")
+assert(r.Plugins:SetEnabled("loot",true))
 world:Advance(8)
 check(not r.LootSync:AutoConfigured() and not r.LootSync:AutoHistory() and not r.LootCouncil.db.autoHistory and not r.LootCouncil.db.publication,
     "consent and publications never follow the account to a different network")

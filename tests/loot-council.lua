@@ -36,7 +36,9 @@ local combat=false
 env.InCombatLockdown=function() return combat end
 local timer
 env.C_Timer={After=function(_,f) timer=f end}
-env.RCLootCouncil=false
+local nativeTouches=0
+local function touched() nativeTouches=nativeTouches+1 end
+env.RCLootCouncil=setmetatable({},{__index=touched,__newindex=touched})
 load("Core")
 ns.db=dofile("tests/network-fixture.lua")(ns.Copy(ns.DEFAULTS))
 local personal,opened={},nil
@@ -68,6 +70,14 @@ ns.BiS.Priority=function(_,name,id) return name=="Verified Friend" and id==18803
 load("LootCouncil")
 local C=ns.LootCouncil
 ns.Plugins:Start()
+ns.Plugins:Dispatch("OnAddonLoaded","RCLootCouncil")
+ns.Plugins:Open("loot")
+check(C.installed and not C.enabled and not C.db and not opened and not ns.Loot.refreshes and not ns.Loot.tooltips,
+    "fresh installs leave experimental raid loot, tracking and tooltips off")
+check(not C:Available() and nativeTouches==0 and not timer,
+    "default-off leaves RCLC untouched during load, login and late addon events")
+env.RCLootCouncil=false
+assert(ns.Plugins:SetEnabled("loot",true))
 ns.BiS.enabled=true -- Stand-in service until the production storage checks below.
 ns.Plugins:Open("loot")
 check(C.enabled and opened=="history" and not C:Available(),"the local plugin opens without RCLootCouncil")

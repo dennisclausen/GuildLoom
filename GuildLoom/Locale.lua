@@ -305,6 +305,7 @@ if GetLocale and GetLocale() == "deDE" then
         ["Prio"] = "Prio",
         ["Wish"] = "Wunsch",
         ["+%d more"] = "+%d weitere",
+        ["Loot (experimental)"] = "Beute (experimentell)",
         ["Track raid loot and show wishlists and previous awards in RCLootCouncil."] = "Erfasse Raidbeute und zeige Wunschlisten und bisherige Vergaben in RCLootCouncil an.",
         ["Enable RCLootCouncil for WoW Forever first."] = "Aktiviere zuerst RCLootCouncil für WoW Forever.",
         ["You cannot open this RCLootCouncil page right now."] = "Du kannst diese RCLootCouncil-Seite derzeit nicht öffnen.",

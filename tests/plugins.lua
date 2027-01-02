@@ -17,6 +17,11 @@ for _,style in ipairs({"modern","classic"}) do
     check(not register(a) and not p:Register("Bad id",{}),"stable unique identifiers")
     assert(ns.Access:Create(ns.db.label,ns.db.guilds,ns.Crypto.SHA256("offline plugins")))
     check(activations==1 and m.db.counter==1 and m.enabled,"enabled at login")
+    -- Older versions initialized Loot data without writing an enabled flag.
+    -- Existing data must neither opt the account in nor be lost on upgrade.
+    local previous=p.store.loot
+    check(previous.enabled==nil and not p:IsEnabled("loot") and p:IsEnabled("bis"),"Loot alone defaults off")
+    previous.data={groupPlayers=true,awards={}}
     p:Open("sample");check(opens==1,"open callback")
     ns.SuiteUI:Toggle("events")
     a.click(ns.SuiteUI.window.plugins)
@@ -34,6 +39,8 @@ for _,style in ipairs({"modern","classic"}) do
     m=register(alt)
     check(p:Active() and not m.enabled and activations==1,"disabled setting follows character")
     check(p:SetEnabled("sample",true) and m.db.counter==2,"reactivation keeps storage")
+    check(not ns.LootCouncil.db and not p:IsEnabled("loot") and p.store.loot.data.groupPlayers,
+        "untouched 1.21.0 settings remain dormant with saved data")
     local broken=p:Register("fault",{title="Fault",Enable=function() error("simulated failure") end})
     check(broken.failed and not broken.enabled and m.enabled,"isolate failing extension")
     local page,widgets,toggles=nil,{},{}
@@ -43,6 +50,12 @@ for _,style in ipairs({"modern","classic"}) do
     alt:event("ADDON_LOADED","EllesmereUI")
     check(page and page.buildPage("Plugins",{},0)==20+30*#p.list,"Ellesmere options builder")
     check(toggles.Sample[1](),"Ellesmere reads network settings")
+    local loot=assert(toggles[ns.L["Loot (experimental)"]])
+    check(not loot[1](),"Ellesmere mirrors the experimental default")
+    loot[2](true)
+    check(loot[1]() and p.store.loot.enabled and ns.LootCouncil.db.groupPlayers,"opt-in restores previous data")
+    loot[2](false)
+    check(not loot[1]() and p.store.loot.enabled==false and not ns.LootCouncil.db,"explicit opt-out releases storage")
     toggles.Sample[2](false);check(not m.enabled,"Ellesmere changes the same setting")
     alt.e.SlashCmdList.GUILDLOOM("plugins")
     check(ns.PluginUI.window:IsShown(),"manager command")

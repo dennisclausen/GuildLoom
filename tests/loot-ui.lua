@@ -57,6 +57,7 @@ local function exercise(locale,style)
     local ns=c.ns
     c.ns.AccessUI:Close()
     assert(ns.Access:Create(ns.db.label,ns.db.guilds,ns.Crypto.SHA256("offline loot view")))
+    assert(ns.Plugins:SetEnabled("loot",true))
     local v=ns.LootUI
     local function click(button)
         assert(button and button:IsVisible(),"hidden loot control")

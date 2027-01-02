@@ -10,6 +10,7 @@ local function enter(saved)
     local ns=c.ns
     if not saved then
         assert(ns.Access:Create("Northern Lights",{"Oak","Pine"},ns.Crypto.SHA256("offline tracker")))
+        assert(ns.Plugins:SetEnabled("loot",true))
     end
     ns.Loot.RaidUpdated=function() updates=updates+1 end
     ns.Loot.OnRaidFinished=function(_,raid) recaps[#recaps+1]=raid.id end

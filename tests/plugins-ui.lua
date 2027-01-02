@@ -9,7 +9,7 @@ for _,style in ipairs({"modern","classic"}) do
         local P,V,L=ns.Plugins,ns.PluginUI,ns.L
         assert(ns.Access:Create(ns.db.label,ns.db.guilds,ns.Crypto.SHA256("offline plugin browser")))
         c.e.UIParent:SetSize(800,550)
-        P:Open()
+        c.e.SlashCmdList.GUILDLOOM("loot")
         local f=V.window
         check(f:IsVisible() and #P.list==8 and not f.next:IsVisible(),"complete suite on the first page")
         check(f:GetWidth()*f.scale<=776 and f:GetHeight()*f.scale<=526,"manager fits small screens")
@@ -17,6 +17,10 @@ for _,style in ipairs({"modern","classic"}) do
             local row=f.cards[i]
             check(row.plugin==P.byID[id] and row.info:GetText()~="" and row.toggle:IsEnabled(),"grouped row "..id)
         end
+        check(f.cards[1].title:GetText()==L["Loot (experimental)"] and not f.cards[1].open:IsEnabled()
+            and not P:IsEnabled("loot") and P:IsEnabled("bis") and not P.store.loot.data,
+            "experimental Loot is opt-in and does not change BiS")
+        click(f.cards[1].toggle)
         check(f.cards[1].state:GetText()==L["RCLootCouncil not loaded"] and f.cards[1].open:IsEnabled(),
             "a missing dependency leaves local loot available")
         click(f.filters[4])
@@ -72,6 +76,9 @@ for _,style in ipairs({"modern","classic"}) do
         local panel=manager.window
         check(panel.cards[1].native:IsVisible() and panel.cards[2].open:IsEnabled(),
             "BiS stays usable without the native loot module")
+        alt:loadChild("loot")
+        check(alt.ns.Plugins:IsEnabled("loot") and panel.cards[1].open:IsEnabled(),
+            "remember an explicit opt-in on a guildless alt after late loading")
         check(not panel.cards[4].open:IsEnabled() and panel.cards[4].state:GetText()==L["Access restricted"],
             "guildless alts cannot open local guild management")
         panel.search:SetText("CrAfT")
