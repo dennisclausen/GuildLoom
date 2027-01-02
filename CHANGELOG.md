@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.0 – 2027-01-02
+
+- **GL-RANKS, GL-ACCESS** – Define independent network ranks, assign them to members across guilds and review changes with `/guildloom ranks`. Keep existing GL4 access, invitation keys and shared titles.
+- **GL-PLUGINS, GL-PRIVACY, GL-SUITE** – Choose 23 permissions per rank. Network owners can delegate lower-rank assignments and restrict network features without changing personal plugin settings.
+- **GL-UI, GL-OFFI** – Customize rank badges, login animations and sounds. Show ranks in the roster and profiles, with an optional chat badge.
+
 ## 1.18.0 – 2027-01-01
 
 - **GL-TOOLS, GL-UI, GL-SUITE** – Search shared recipes, professions, names and guilds with `/guildloom craft [words]`. Sort the crafter directory and select a character to browse matching recipes and offers.
