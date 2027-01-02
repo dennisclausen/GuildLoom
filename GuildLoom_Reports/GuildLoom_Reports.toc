@@ -8,7 +8,7 @@
 ## Notes: Send bugs and ideas to the listed recipient. Review and copy local Lua errors.
 ## Notes-deDE: Probleme und Vorschläge an den angezeigten Empfänger senden. Lokale Lua-Fehler ansehen und kopieren.
 ## Author: Dennis Clausen
-## Version: 1.22.0
+## Version: 1.22.1
 ## Dependencies: GuildLoom
 ## OptionalDeps: !BugGrabber
 ## SavedVariables: GuildLoomReports

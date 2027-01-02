@@ -1,3 +1,9 @@
+# 1.22.1 test results
+
+- Both Lua 5.1 suites passed 7,364 counted checks per language from source and again from the extracted ZIP. All 95 packaged files matched. Static checks covered 144 Lua files and 1,504 translation pairs. The offline key generator and emoji checks passed.
+- [Native popup tests](../tests/rolls-windows.lua) passed 26 checks in Lua 5.1 and Fengari. Cases include identical items, scrolling, reuse, protected and forbidden controls, partial input changes, rejected actions, preview, gamepad, transmog and plugin shutdown.
+- Thirty-two mixed-version cases passed across 16 releases including 1.22.0. Closed network, roster and hub simulations passed. Eight offline settings previews reported no layout warnings. [In-game testing](IN-GAME-TESTS.md#single-roll-display-on-1221) remains pending.
+
 # 1.22.0 test results
 
 - Both native Lua 5.1 suites passed 7,338 counted checks per language from source and again from the extracted release ZIP. All 94 installation files matched the workspace. Static checks covered 142 Lua files and 1,503 localization pairs. The offline key generator and emoji checks passed.

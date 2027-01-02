@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.22.1 – 2027-01-02
+
+- When Loot rolls is enabled, hide duplicate WoW group roll popups by default. The HUD still supports scrolling through simultaneous drops. Switch off **Hide WoW roll windows** under `/guildloom rolls` → **Settings** to see both.
+- Restore the original popup and mouse controls if a roll fails or the HUD closes. Keep WoW's queue and confirmations intact. Leave gamepad and unsupported choices to WoW.
+
 ## 1.22.0 – 2027-01-02
 
 - Add **Loot rolls** as an independent, experimental plugin. Enable it in `/guildloom plugins`, try `/guildloom rolltest` and open the journal with `/guildloom rolls`.
