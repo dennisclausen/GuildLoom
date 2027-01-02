@@ -20,7 +20,8 @@ const names=[
   "refresh-cw","log-out","circle-help","crown","messages-square","clipboard-check","book-open","map",
   "gamepad-2","megaphone","calendar-days","hammer","users-round","arrow-left-right","chart-column","lock",
   "user","swords","activity","search","refresh-cw","star","link","x",
-  null,null,"chevron-up","chevron-down","check","chevron-right",null
+  null,null,"chevron-up","chevron-down","check","chevron-right",null,"dices",
+  "coins","wand-sparkles","lock-open","history","gem",null,null
 ];
 const atlas=createCanvas(256,256);
 const brush=atlas.getContext("2d");
@@ -31,6 +32,13 @@ for(const [i,name] of names.entries()){
         .replace("currentColor","#fff").replace('stroke-width="2"','stroke-width="1.8"')
         .replace('width="24"','width="32"').replace('height="24"','height="32"');
     brush.drawImage(await loadImage(Buffer.from(svg)),x,y,32,32);
+  }else if(i===45||i===46){
+    // Both fades are tinted in the HUD. Leave a transparent gutter at the edges.
+    const fade=i===45 ? brush.createRadialGradient(x+16,y+16,0,x+16,y+16,15)
+                      : brush.createLinearGradient(x+1,y,x+31,y);
+    fade.addColorStop(0,"#ffffffff");fade.addColorStop(.5,i===45?"#ffffff42":"#ffffff73");
+    fade.addColorStop(1,"#ffffff00");
+    brush.fillStyle=fade;brush.fillRect(x+1,y+1,30,30);
   }else{
     brush.beginPath();brush.fillStyle="#fff";
     if(i===32)brush.roundRect(x+1,y+7,30,18,9);

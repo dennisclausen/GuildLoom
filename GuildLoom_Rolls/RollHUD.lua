@@ -6,6 +6,7 @@ local L,W=ns.L,ns.UI.Widgets
 local unpack=unpack or table.unpack
 local WIDTH,HEADER,STEP,MAX=386,34,81,3
 local choices={"need","greed","de","pass"}
+local glyphs={need="dice",greed="coins",de="disenchant",pass="close"}
 local outcomes={passed=L["All passed"],cancelled=L["Cancelled"],expired=L["Expired"]}
 local urgent={1,.40,.30,1}
 local fallback={[0]={.66,.66,.66},[1]={1,1,1},[2]={.12,1,0},[3]={.22,.60,1},[4]={.78,.42,1},[5]={1,.55,.12}}
@@ -16,6 +17,9 @@ local function quality(d)
 end
 local function safe(value) return ns:SafeText(value) end
 local function done(d) return d.winner or d.reason end
+local function settled(d,now)
+    return done(d) or d.master or not d.rollID or not d.ends or d.ends<=now
+end
 local function result(d)
     if d.winner then
         local vote=d.votes and d.votes[d.winner:lower()]
@@ -185,11 +189,21 @@ local function rowFrame(f,i)
     r.context=text(r,58,24,306,11)
     r.track=bar(r,"BACKGROUND",58,40,306,2)
     r.fill=bar(r,"ARTWORK",58,40,306,2)
+    r.spark=W.icon(r,"glow",16,"LEFT",0,0)
+    r.spark:ClearAllPoints()
+    r.spark:SetPoint("CENTER",r.fill,"RIGHT",0,0)
+    r.spark:SetSize(22,10)
+    r.tip=bar(r,"OVERLAY",0,0,2,4)
+    r.tip:ClearAllPoints()
+    r.tip:SetPoint("CENTER",r.fill,"RIGHT",-1,0)
+    r.tip:SetColorTexture(1,1,1,.95)
     r.result=text(r,58,48,306,13)
+    r.mark=W.icon(r,"crown",13,"TOPLEFT",58,-39)
     r.buttons={}
     for _,choice in ipairs(choices) do
         local b=W.button(r,"",98,58,-46,click)
         b.choice=choice
+        b.choiceIcon=W.icon(b,glyphs[choice],13,"LEFT",6,0)
         b:SetScript("OnMouseDown",function(self) self.down=self.row.drop end)
         b:SetHeight(25)
         tooltip(b,r)
@@ -211,6 +225,8 @@ local function build()
         stop(f);leave()
     end)
     f:EnableMouseWheel(true);f:SetScript("OnMouseWheel",scroll)
+    f.wash=W.icon(f,"wash",32,"TOPLEFT",1,-1)
+    f.wash:SetSize(118,32);f.wash:SetAlpha(.12)
     f.symbol=W.icon(f,"ledger",17,"TOPLEFT",11,-8)
     f.title=text(f,35,8,131,13)
     f.count=text(f,162,9,68,12);f.count:SetJustifyH("RIGHT")
@@ -228,7 +244,10 @@ local function build()
 end
 local function clock(r,now,p)
     local d=r.drop
-    if not d or done(d) or not d.ends or d.master then r.time:SetText("");r.fill:Hide();return end
+    if not d or done(d) or not d.ends or d.master then
+        r.time:SetText("");r.fill:Hide();r.spark:Hide();r.tip:Hide()
+        return
+    end
     local remaining=math.max(0,d.ends-now)
     local total=math.max(1,d.ends-(d.started or now))
     local low=unanswered(d,now) and remaining<=(tonumber(R.db.warning) or 10)
@@ -238,12 +257,42 @@ local function clock(r,now,p)
     r.fill:SetColorTexture(unpack(low and urgent or p.accent))
     r.fill:SetAlpha(low and (.68+.32*math.sin(7*now)) or 1)
     r.fill:SetShown(remaining>0)
+    local shine=p.tones~=nil and remaining>0
+    r.tip:SetShown(shine);r.spark:SetShown(shine)
+    if shine then
+        r.spark:SetVertexColor(unpack(low and urgent or p.accent))
+        r.spark:SetAlpha(low and .95 or .65)
+    end
+end
+local function place(obj,anchor,x,y)
+    obj:ClearAllPoints();obj:SetPoint(anchor,x,y)
+end
+local function styleChoice(b,p,width,name,n,selected)
+    local modern=p.tones~=nil
+    b.label:SetText(name..(modern and not n and "" or "  "..(n or 0)))
+    W.skin(b,modern and "rollChoice" or b.choice=="need" and "primary" or "button",selected)
+    -- Keep the name and vote count legible even with four actions and a wide fallback font.
+    local space=width-6
+    local label=b.label
+    local length=modern and label.GetUnboundedStringWidth and label:GetUnboundedStringWidth() or space
+    local showIcon=modern and length+17<=space
+    b.choiceIcon:SetShown(showIcon)
+    if showIcon then place(b.choiceIcon,"LEFT",math.floor((width-length-17)/2),0) end
+    place(label,"CENTER",showIcon and 8 or 0,0)
+    label:SetWidth(space-(showIcon and 17 or 0))
+    if not modern and selected then
+        label:SetTextColor(unpack(p.accent));b:SetBackdropBorderColor(unpack(p.accent))
+    end
 end
 local function row(r,d,p,now)
     r.drop=d
     r:SetShown(d~=nil)
     if not d then return end
-    W.skin(r,"card")
+    local modern=p.tones~=nil
+    W.skin(r,modern and "rollCard" or "card")
+    local compact=r.step<STEP
+    place(r.item,"TOPLEFT",9,compact and -6 or -9)
+    place(r.tag,"TOPLEFT",4,compact and -47 or -53)
     r.edge:SetColorTexture(quality(d))
     r.texture:SetTexture(d.icon or 134400)
     style(r.amount,(d.amount or 1)>1 and tostring(d.amount) or "",p.text,13,true)
@@ -263,25 +312,34 @@ local function row(r,d,p,now)
         local key=vote.choice or "unknown"
         stats[key]=(stats[key] or 0)+1
     end
-    local settled=done(d) or d.master or not d.rollID or not d.ends or d.ends<=now
+    local finished=settled(d,now)
     r.pending=d.pending and d.pending>now and d.pending or nil
-    r.result:SetShown(not not settled)
-    if settled then style(r.result,result(d),d.winner and p.gold or p.muted,13,true) end
+    r.track:SetShown(not modern or not finished)
+    r.result:SetShown(not not finished)
+    r.mark:SetShown(modern and not not (d.winner or d.master))
+    if finished then
+        local mark=r.mark:IsShown()
+        local y=compact and -39 or -48
+        if mark then
+            W.glyph(r.mark,d.winner and "crown" or "gem",d.winner and p.gold or p.muted)
+            place(r.mark,"TOPLEFT",58,y)
+        end
+        place(r.result,"TOPLEFT",mark and 76 or 58,y)
+        r.result:SetWidth(mark and 288 or 306)
+        style(r.result,result(d),d.winner and p.gold or p.muted,modern and 12 or 13,true)
+    end
     local offset,width=58,d.canDE and 73 or 99
     for _,choice in ipairs(choices) do
         local b=r.buttons[choice]
-        local visible=not settled and (choice~="de" or d.canDE)
+        local visible=not finished and (choice~="de" or d.canDE)
         b:SetShown(not not visible)
         if visible then
             b:ClearAllPoints();b:SetPoint("TOPLEFT",offset,-46);b:SetWidth(width)
-            b.label:SetWidth(width-6)
             offset=offset+width+4
             local selected=d.picked==choice
             local name=choice=="de" and "DE" or R:ChoiceLabel(choice)
-            b.label:SetText(name.."  "..(stats[choice] or 0))
             b:SetEnabled(not r.pending and not d.picked and not not allowed(d,choice))
-            W.skin(b,choice=="need" and "primary" or "button",selected)
-            if selected then b.label:SetTextColor(unpack(p.accent));b:SetBackdropBorderColor(unpack(p.accent)) end
+            styleChoice(b,p,width,name,stats[choice],selected)
         end
     end
 end
@@ -325,22 +383,35 @@ function R:DrawHUD()
         for _,r in ipairs(f.rows) do if r.slot then reserved[r.slot]=true end end
     end
     f.slots=visible
-    f:SetHeight(HEADER+STEP*visible+3)
     if not f.dragging then position(f) end
     W.skin(f,"window")
-    f.symbol:SetVertexColor(unpack(p.accent))
+    f.wash:SetShown(p.tones~=nil)
+    f.wash:SetVertexColor(unpack(p.accent))
+    W.glyph(f.symbol,p.tones and "dice" or "ledger",p.accent)
+    W.glyph(f.lock.symbol,p.tones and (self.db.locked and "privacy" or "unlock") or "access")
+    W.glyph(f.report.symbol,p.tones and "history" or "stats")
     style(f.title,drops[1].demo and L["Preview"] or L["Loot rolls"],p.text,13,true)
     style(f.count,#drops>MAX and (f.first.."–"..(f.first+MAX-1).." / "..#drops) or tostring(#drops),p.accent,12,true)
+    if p.tones then
+        local titleWidth=math.min(123,math.ceil(f.title:GetStringWidth()))
+        place(f.count,"TOPLEFT",44+titleWidth,-9)
+        f.count:SetJustifyH("LEFT")
+    else
+        place(f.count,"TOPLEFT",162,-9)
+        f.count:SetJustifyH("RIGHT")
+    end
     f.lock.hint=self.db.locked and L["Unlock position"] or L["Lock position"]
     f.prev:SetShown(#drops>MAX);f.next:SetShown(#drops>MAX)
     f.prev:SetEnabled(f.first>1);f.next:SetEnabled(f.first<f.limit)
     for _,b in ipairs({f.prev,f.next,f.lock,f.reset,f.report}) do
         local on=b==f.lock and self.db.locked
-        W.skin(b,on and "tab" or "quiet",on)
-        b.symbol:SetVertexColor(unpack(on and p.accent or b:IsEnabled() and p.text or p.border))
+        W.skin(b,on and not p.tones and "tab" or "quiet",on)
+        b.symbol:SetVertexColor(unpack(on and p.accent or b:IsEnabled() and (p.tones and p.muted or p.text) or p.border))
     end
+    local y=HEADER
     for i,r in ipairs(f.rows) do
         local d=drops[f.first+i-1]
+        local occupied=r.slot~=nil
         if fixed and r.slot and (not d or d.key~=r.slot) then
             -- A removed item leaves a non-clickable gap until the cursor exits.
             d=byID[r.slot]
@@ -353,8 +424,20 @@ function R:DrawHUD()
         elseif not fixed then
             r.slot=d and d.key
         end
+        if i<=visible then
+            local step=p.tones and d and settled(d,now) and 66 or STEP
+            -- When an earlier roll finishes, the button under the mouse must
+            -- stay put. Compact result rows only after the pointer has left.
+            if fixed and occupied and r.step and r.step~=step and (not d or settled(d,now)) then
+                step,f.pending=r.step,true
+            end
+            r.step=step
+            place(r,"TOPLEFT",6,-y);r:SetHeight(step-4)
+            y=y+step
+        end
         row(r,d,p,now)
     end
+    f:SetHeight(y+3)
     f:Show()
     if self.SyncRollFrames then self:SyncRollFrames() end
     if hover then
@@ -383,7 +466,9 @@ function R:TickHUD(now)
     end
     for _,r in ipairs(f.rows) do
         local d=r.drop
-        if d and ((r.pending and now>=r.pending) or (d.ends and d.ends<=now and not r.result:IsShown())) then row(r,d,f.palette,now)
+        if d and d.ends and d.ends<=now and not r.result:IsShown() then
+            self:DrawHUD();break
+        elseif d and r.pending and now>=r.pending then row(r,d,f.palette,now)
         else clock(r,now,f.palette) end
     end
 end

@@ -134,13 +134,15 @@ local iconIDs={
     games=16, notice=17, events=18, craft=19, groups=20, requests=21, polls=22, privacy=23,
     profile=24, pvp=25, stats=26, search=27, refresh=28, star=29, connect=30, close=31,
     track=32, thumb=33, up=34, down=35, check=36, arrow=37, online=38, guide=10, diagnose=4,
+    dice=39,coins=40,disenchant=41,unlock=42,history=43,gem=44,glow=45,wash=46,
 }
 local function glyph(tex,name,color)
     local n=iconIDs[name] or 1
     if tex.SetTexture and tex.SetTexCoord then
         tex:SetTexture(MEDIA.."Icons.tga")
         local u,v=n%8/8,math.floor(n/8)/8
-        tex:SetTexCoord(u,u+1/8,v,v+1/8)
+        local inset=name=="wash" and 1.5/256 or 0
+        tex:SetTexCoord(u+inset,u+1/8-inset,v+inset,v+1/8-inset)
         tex:SetVertexColor(unpack(color or theme().text))
     end
 end
@@ -190,6 +192,12 @@ local function paint(f)
             bg=hot and tones.hot or tones.hidden
             edge=tones.hidden
             fg=on and p.accent or hot and p.text or p.muted
+        elseif role=="rollCard" then
+            bg,edge=tones.card,tones.hidden
+        elseif role=="rollChoice" then
+            bg=hot and tones.hot or (on or f.choice=="need") and tones.active or tones.button
+            edge=(hot or on) and tones.edge or tones.hidden
+            fg=(on or f.choice=="need") and p.accent or p.text
         elseif role=="button" or role=="tab" then
             bg=hot and tones.hot or on and tones.active or tones.button
             edge=(hot or on) and tones.edge or p.border
@@ -197,13 +205,18 @@ local function paint(f)
         end
         if f.IsEnabled and f:IsEnabled()==false then
             fg=tones.dim
-            if role=="rail" then bg,edge=tones.hidden,tones.hidden
+            if role=="rollChoice" then
+                bg=on and tones.active or tones.input
+                edge=on and tones.edge or tones.hidden
+                if on then fg=p.accent end
+            elseif role=="rail" then bg,edge=tones.hidden,tones.hidden
             else bg,edge=tones.input,p.border end
         end
     elseif hot then edge=p.accent end
     f:SetBackdropColor(unpack(bg));f:SetBackdropBorderColor(unpack(edge))
     if f.label and f.label.SetTextColor then f.label:SetTextColor(unpack(fg)) end
     if role=="rail" and f.loomIcon then f.loomIcon:SetVertexColor(unpack(fg)) end
+    if role=="rollChoice" and f.choiceIcon then f.choiceIcon:SetVertexColor(unpack(fg)) end
 end
 local function enterControl(f) f.loomHot=true;paint(f) end
 local function leaveControl(f) f.loomHot=nil;paint(f) end
@@ -573,6 +586,63 @@ function UI:HideHoverLater()
     end
 end
 
+local function hoverRowHighlight(row,on)
+    if not row.loomStripe or not theme().tones then return end
+    stripe(row,row.index,on)
+    row.focus:SetShown(on)
+end
+
+local function styleHover(f,p)
+    local modern=p.tones~=nil
+    f.palette=p
+    f.pending:SetColorTexture(unpack(p.gold))
+    f.symbol:SetVertexColor(unpack(p.accent))
+    f.rule:SetColorTexture(unpack(p.border))
+    f.rule:SetShown(modern)
+    f.art:SetShown(modern)
+    if f.art.SetDesaturated then f.art:SetDesaturated(p.banner~=nil) end
+    f.art:SetVertexColor(unpack(p.banner or {1,1,1}))
+    f.title:SetFont(p.heading,modern and 15 or 14,"")
+    f.title:SetWidth(modern and 350 or 558)
+    f.count:SetShown(modern)
+    f.count:SetFont(p.heading,13,"")
+    f.count:SetTextColor(unpack(p.accent))
+    f.accent:SetShown(modern)
+    f.accent:SetColorTexture(unpack(p.accent))
+    f.divider:SetShown(modern)
+    f.divider:SetColorTexture(unpack(p.border))
+    f.headers[2]:SetJustifyH(modern and "CENTER" or "LEFT")
+    f.headers[3]:SetWidth(modern and 74 or 165)
+    f.headers[4]:SetWidth(modern and 158 or 178)
+    for i,header in ipairs(f.headers) do
+        move(header,"TOPLEFT",f,({14,199,244,modern and 326 or 416})[i],modern and -62 or -56)
+        header:SetFont(modern and p.heading or p.font,11,"")
+        header:SetTextColor(unpack(p.muted))
+    end
+    for i,row in ipairs(f.rows) do
+        local dy=modern and -5 or 0
+        move(row,"TOPLEFT",f,14,modern and -81-(i-1)*25 or -75-(i-1)*21)
+        row:SetSize(modern and 472 or 580,modern and 25 or 21)
+        move(row.level,"TOPLEFT",row,185,dy)
+        row.level:SetJustifyH(modern and "CENTER" or "LEFT")
+        move(row.guild,"TOPLEFT",row,230,dy)
+        row.guild:SetWidth(modern and 74 or 165)
+        row.guild:SetTextColor(unpack(modern and p.muted or p.text))
+        move(row.zone,"TOPLEFT",row,modern and 312 or 402,dy)
+        row.zone:SetWidth(modern and 158 or 178)
+        row.star:SetVertexColor(unpack(p.gold))
+        row.focus:SetColorTexture(unpack(p.accent))
+        local hot=modern and row:IsMouseOver()
+        row.focus:SetShown(hot)
+        stripe(row,i,hot)
+        if row.loomStripe then
+            row.loomStripe:ClearAllPoints()
+            row.loomStripe:SetPoint("TOPLEFT",-5,0)
+            row.loomStripe:SetPoint("BOTTOMRIGHT",5,0)
+        end
+    end
+end
+
 function UI:ShowHover(summary)
     if self.hud.editing or self.hud.moving or self:DialogOpen() then return end
     if not ns.Access:Can("roster") then if self.hover then self.hover:Hide() end;return end
@@ -588,7 +658,14 @@ function UI:ShowHover(summary)
         end)
         self.hover:SetScript("OnHide",function() UI.hoverSnapshot=nil;UI.hoverOffset=0 end)
         self.hover:SetScript("OnLeave", function() UI:HideHoverLater() end)
+        local art=self.hover:CreateTexture(nil,"ARTWORK")
+        art:SetSize(208,52);art:SetPoint("TOPRIGHT",-1,-1)
+        if art.SetTexture then art:SetTexture(MEDIA.."Horizon.tga") end
+        art:SetAlpha(.4)
+        self.hover.art=art
         self.hover.symbol = icon(self.hover,"roster",16,"TOPLEFT",14,-13,theme().accent)
+        self.hover.count=text(self.hover,13,"TOPRIGHT",-14,-14,94)
+        self.hover.count:SetJustifyH("RIGHT")
         self.hover.title = text(self.hover, 14, "TOPLEFT", 36, -13, 558)
         self.hover.subtitle = text(self.hover, 11, "TOPLEFT", 14, -34, 580)
         self.hover.headers = {}
@@ -600,8 +677,9 @@ function UI:ShowHover(summary)
         self.hover.rows = {}
         for i = 1, 14 do
             local row = CreateFrame("Button", nil, self.hover)
-            row:SetPoint("TOPLEFT", 14, -75 - (i - 1) * 21)
-            row:SetSize(580, 21)
+            row.index=i
+            row.star=icon(row,"star",12,"LEFT",0,0)
+            row.focus=bar(row,"LEFT",-5,0,2,17,theme().accent)
             row.name = text(row, 12, "TOPLEFT", 0, 0, 180)
             row.level = text(row, 12, "TOPLEFT", 185, 0, 38)
             row.guild = text(row, 11, "TOPLEFT", 230, 0, 165)
@@ -610,12 +688,18 @@ function UI:ShowHover(summary)
             row:SetScript("OnClick",function(self,mouseButton)
                 if mouseButton=="RightButton" then UI:OpenPlayerMenu(self.playerName,self) else whisper(self.playerName) end
             end)
-            row:SetScript("OnEnter",function(self) UI:PlayerTooltip(self,self.item) end)
-            row:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end UI:HideHoverLater() end)
+            row:SetScript("OnEnter",function(self) hoverRowHighlight(self,true);UI:PlayerTooltip(self,self.item) end)
+            row:SetScript("OnLeave",function(self)
+                hoverRowHighlight(self,false)
+                if GameTooltip then GameTooltip:Hide() end
+                UI:HideHoverLater()
+            end)
             self.hover.rows[i] = row
         end
         self.hover.footer = text(self.hover, 11, "BOTTOMLEFT", 14, 12, 580)
-        self.hover.rule=bar(self.hover,"TOPLEFT",14,-49,472,1,theme().border)
+        self.hover.rule=bar(self.hover,"TOPLEFT",14,-53,472,1,theme().border)
+        self.hover.accent=bar(self.hover,"TOPLEFT",14,-53,30,2,theme().accent)
+        self.hover.divider=bar(self.hover,"BOTTOMLEFT",14,34,472,1,theme().border)
         self.hover.pending=bar(self.hover,"BOTTOMLEFT",14,17,12,2,theme().gold)
         self.hover.coverage=text(self.hover,11,"BOTTOMLEFT",33,12,453)
         self.hover.coverage:SetText(L["Some guilds have not sent a recent update."])
@@ -637,29 +721,16 @@ function UI:ShowHover(summary)
     summary = summary or ns.Model:Summary(stamp)
     local count = math.min(#rows, #self.hover.rows)
     local incomplete=summary.fresh<summary.total
-    self.hover:SetHeight((count==0 and 130 or 108 + count * 21)+(incomplete and 17 or 0))
+    local modern=theme().tones~=nil
+    local height=modern and (count==0 and 148 or 122+count*25) or (count==0 and 130 or 108+count*21)
+    self.hover:SetHeight(height+(incomplete and 17 or 0))
+    move(self.hover.divider,"BOTTOMLEFT",self.hover,14,(incomplete and 51 or 34)+(count==0 and 25 or 0))
     self.hover.pending:SetShown(incomplete)
     self.hover.coverage:SetShown(incomplete)
     self.hover.coverage:SetTextColor(unpack(theme().gold))
     move(self.hover.footer,"BOTTOMLEFT",self.hover,14,incomplete and 29 or 12)
-    local modern=ns.db.style=="modern"
     self.hover:SetWidth(modern and 500 or 610)
-    if self.hover.palette~=theme() then
-        self.hover.palette=theme()
-        self.hover.pending:SetColorTexture(unpack(theme().gold))
-        self.hover.symbol:SetVertexColor(unpack(theme().accent))
-        self.hover.rule:SetColorTexture(unpack(theme().border))
-        self.hover.rule:SetShown(modern)
-        self.hover.title:SetFont(theme().heading,14,"")
-        for i,row in ipairs(self.hover.rows) do
-            stripe(row,i,false)
-            if row.loomStripe then
-                row.loomStripe:ClearAllPoints()
-                row.loomStripe:SetPoint("TOPLEFT",-5,4)
-                row.loomStripe:SetPoint("BOTTOMRIGHT",5,4)
-            end
-        end
-    end
+    if self.hover.palette~=theme() then styleHover(self.hover,theme()) end
     fit(self.hover)
     self.hover:ClearAllPoints()
     local scale=self.hud.GetScale and self.hud:GetScale() or 1
@@ -669,15 +740,12 @@ function UI:ShowHover(summary)
     local side=right and right*scale>UIParent:GetWidth()/2 and "RIGHT" or "LEFT"
     self.hover:SetPoint((below and "TOP" or "BOTTOM")..side,self.hud,
         (below and "BOTTOM" or "TOP")..side,0,below and -3 or 3)
-    self.hover.title:SetWidth(modern and 450 or 558)
-    self.hover.headers[3]:SetWidth(modern and 74 or 165)
-    self.hover.headers[4]:SetWidth(modern and 158 or 178)
-    self.hover.title:SetText(safe(ns.db.label) .. "  ·  " .. string.format(L["%d online"], summary.online))
+    local online=string.format(L["%d online"],summary.online)
+    self.hover.title:SetText(safe(ns.db.label)..(modern and "" or "  ·  "..online))
+    self.hover.count:SetText(online)
     self.hover.subtitle:SetText(guildSummary(summary))
     self.hover.subtitle:SetTextColor(unpack(theme().muted))
-    for _, header in ipairs(self.hover.headers) do header:SetTextColor(unpack(modern and theme().accent or theme().muted)) end
     for i, row in ipairs(self.hover.rows) do
-        row:SetWidth(modern and 472 or 580)
         local original = rows[i]
         local item=original
         if original and fresh then
@@ -688,20 +756,20 @@ function UI:ShowHover(summary)
         if item then
             row.item=item
             row.playerName = item.name
-            row.name:SetText((item.favorite and "* " or "")..rosterName(item)
+            local star=modern and item.favorite
+            row.star:SetShown(not not star)
+            move(row.name,"TOPLEFT",row,star and 16 or 0,modern and -5 or 0)
+            row.name:SetWidth(star and 164 or 180)
+            row.name:SetText((item.favorite and not modern and "* " or "")..rosterName(item)
                 ..(item.obsolete and " ["..L["waiting"].."]" or item.status == "AFK" and " [AFK]" or item.status == "DND" and " [DND]" or ""))
             local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[item.class]
             row.name:SetTextColor(color and color.r or theme().text[1], color and color.g or theme().text[2], color and color.b or theme().text[3])
             row.level:SetText(tostring(item.level or "?"))
-            row.guild:SetWidth(modern and 74 or 165)
             row.guild:SetText(safe(item.affiliation or (modern and ns.Model:GuildTag(item.guild) or item.guild)))
-            row.zone:ClearAllPoints();row.zone:SetPoint("TOPLEFT",modern and 312 or 402,0)
-            row.zone:SetWidth(modern and 158 or 178)
             row.zone:SetText(safe(item.zone ~= "" and item.zone or L["Unknown"]))
             row.zone:SetTextColor(unpack(item.sameZone and theme().accent or theme().text))
         end
     end
-    self.hover.headers[4]:ClearAllPoints();self.hover.headers[4]:SetPoint("TOPLEFT",modern and 326 or 416,-56)
     self.hover.subtitle:SetWidth(modern and 472 or 580);self.hover.footer:SetWidth(modern and 472 or 580)
     self.hover.footer:SetWordWrap(count==0)
     self.hover.footer:SetHeight(count==0 and 40 or 15)
@@ -730,6 +798,12 @@ end
 
 local function updateHUDAlpha(hud)
     local idle = not (hud.hovered or hud.moving or hud.editing)
+    local p=theme()
+    if p.tones and hud.idle~=idle then
+        hud:SetBackdropBorderColor(unpack(idle and p.border or p.accent))
+        hud.wash:SetAlpha(idle and .13 or .23)
+        hud.idle=idle
+    end
     local alpha = idle and ns.db.fadeHUD and .60 or 1
     if hud.lastAlpha ~= alpha then
         hud:SetAlpha(alpha)
@@ -815,7 +889,9 @@ local function createHUD()
     hud.label = text(hud, 12, "LEFT", 12, 0, 124)
     hud.count = text(hud, 14, "RIGHT", -12, 0, 52)
     hud.count:SetJustifyH("RIGHT")
+    hud.wash=icon(hud,"wash",22,"LEFT",1,0,theme().accent)
     hud.symbol=icon(hud,"roster",17,"LEFT",10,0,theme().accent)
+    hud.live=icon(hud,"online",8,"LEFT",18,-5,{.40,.93,.72,1})
     hud.rule=bar(hud,"RIGHT",-63,0,1,17,theme().border)
     -- This underline has no effect on the measured width or the click area.
     hud.pending=bar(hud,"BOTTOMRIGHT",-6,2,12,2,theme().gold)
@@ -885,6 +961,10 @@ local function sizeHUD(hud)
     measure:SetWidth(0)
     measure:SetWordWrap(false)
     hud.label:SetShown(not compact)
+    hud.wash:SetShown(p.tones~=nil)
+    hud.wash:SetVertexColor(unpack(p.accent))
+    hud.wash:SetSize(compact and 32 or 69,compact and 22 or 34)
+    move(hud.live,"LEFT",hud,compact and 17 or 23,compact and -5 or -6)
     hud.symbol:SetShown(compact or p.tones~=nil)
     hud.rule:SetShown(not compact and p.tones~=nil)
     hud.rule:SetColorTexture(unpack(p.border))
@@ -1958,6 +2038,9 @@ function UI:Refresh()
     local scale = UIParent:GetEffectiveScale()
     if self.appliedTheme~=p or self.appliedScale~=ns.db.scale or self.parentScale~=scale then
         self.appliedTheme,self.appliedScale,self.parentScale=p,ns.db.scale,scale
+        self.hud.idle,self.hud.lastWidth=nil,nil
+        if self.hover then self.hover.palette=nil end
+        if ns.Rolls and ns.Rolls.hud then ns.Rolls.hud.palette=nil end
         for _, item in ipairs(self.fonts or {}) do
             item.object:SetFont(p.font, item.size, "")
             item.object:SetTextColor(unpack(p.text))
@@ -1997,6 +2080,7 @@ function UI:Refresh()
     local summary = ns.Model:Summary(now())
     self.hud.label:SetText(safe(ns.db.label))
     self.hud.pending:SetShown(summary.fresh < summary.total)
+    self.hud.live:SetShown(p.tones~=nil and summary.total>0 and summary.fresh==summary.total)
     self.hud.count:SetText(tostring(summary.online))
     sizeHUD(self.hud)
     updateHUDAlpha(self.hud)
