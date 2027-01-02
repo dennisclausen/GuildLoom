@@ -3,7 +3,7 @@
 local versions={...}
 if #versions==0 then
     versions={"0.4.0","0.5.0","0.6.0","0.7.0","0.8.0","1.0.0","1.0.1","1.1.0",
-        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0","1.6.1","1.7.0","1.8.0","1.9.0","1.15.0","1.16.0","1.17.0"}
+        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0","1.6.1","1.7.0","1.8.0","1.9.0","1.15.0","1.16.0","1.17.0","1.18.0"}
 end
 
 -- Use the actual 1.6.1 formatter and service transport. Older players must
@@ -80,6 +80,7 @@ for _,v in ipairs(versions) do
         w:Advance(2)
         local alt=login("QA Alt",nil,profile,nil,true,"deDE")
         assert(alt.ns.Access:Active() and alt.ns.Access:Role()=="twink" and alt.ns.db.style=="classic")
+        assert(not alt.ns.Ranks:Can("invite") and not alt.ns.Ranks:Can("assign"),"upgraded alt has no admin powers")
         assert(not alt.ns:Allows("stories","zone","send"))
         if v=="1.7.0" or v=="1.8.0" or v=="1.9.0" then
             local board=alt.ns.ChessStandings:Rows()
@@ -113,6 +114,23 @@ for _,v in ipairs(versions) do
             assert(a.key==key and a.account.id==id and main.ns.db.channel==channel)
         end
         assert(main.ns.Features:Find(note.id) and main.ns.Model:IsFavorite("QA Favorite"))
+        if v=="1.17.0" or v=="1.18.0" then
+            -- Upgrade the actual main after the alt. Preserve historical
+            -- officer access until the owner deliberately changes it.
+            local owner=oldHost and main or host
+            local officer=oldHost and partner or main
+            w:Advance(25)
+            local ranks=owner.ns.Ranks
+            assert(officer.ns.Ranks:For().id=="officer" and officer.ns.Ranks:Can("invite"))
+            if oldHost then assert(not officer.ns.Ranks:Can("assign")) end
+            local ok,reason,rankID=ranks:Create("Organizer")
+            assert(ok,reason)
+            assert(ranks:Assign(officer.full,rankID))
+            w:Advance(25)
+            assert(officer.ns.Ranks:For().id==rankID and not officer.ns.Access:Can("invite"))
+            assert(not officer.ns.Access.account.officers[officer.full:lower()])
+            assert(a.key==key and a.account.id==id and main.ns.db.channel==channel)
+        end
         main.e.SlashCmdList.GUILDLOOMCHAT("Test :heart:")
         assert(main.editor=="/7 Test :heart:")
         main.e.GuildLoom_ToggleMain()
