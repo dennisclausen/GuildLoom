@@ -16,6 +16,10 @@ ns.LootCouncil=declare("loot","GuildLoom_Loot",10,L["Raid loot"],L["Loot (experi
 ns.LootCouncil.defaultEnabled=false
 ns.BiS=declare("bis","GuildLoom_BiS",20,L["Raid loot"],L["That's My BiS"],
     L["Import wishlists, priorities and item notes. Export awarded loot for That's My BiS."])
+ns.Rolls=declare("rolls","GuildLoom_Rolls",25,L["Raid loot"],L["Loot rolls (experimental)"],
+    L["Roll on group loot, track winners and see BiS drops without RCLootCouncil."])
+ns.Rolls.defaultEnabled=false
+ns.Rolls.permission="plugin_loot"
 declare("polls","GuildLoom_Polls",30,L["Community"],L["Polls"],
     L["Create network polls, cast votes and review results."])
 declare("management","GuildLoom_Management",40,L["Community"],L["Guild management"],

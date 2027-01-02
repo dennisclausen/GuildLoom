@@ -330,6 +330,7 @@ function ns:ApplyConfig(candidate)
     end
     if connectionChanged then
         if self.LootSync then self.LootSync:Start() end
+        if self.Rolls and self.Rolls.enabled then self.Rolls:HistoryChanged() end
         if self.Model then self.Model:Reset() end
         if self.Transport then self.Transport:Reconfigure(old) end
         if self.Features then self.Features:Reconfigure() end

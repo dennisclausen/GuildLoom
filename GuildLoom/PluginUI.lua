@@ -12,6 +12,7 @@ local categories={}
 for i=2,#groups-1 do categories[groups[i][1]]=i end
 -- Recognize familiar addon names and slash aliases even on localized clients.
 local aliases={
+    rolls="roll rolls dice loot würfeln wuerfeln masterloot need greed",
     reports="bugs bug fehler melden reports lua feedback suggest ideas idee vorschlag verbesserung",loot="rclc rclootcouncil",bis="tmb thatsmybis",games="chess schach elo leaderboard",
 }
 

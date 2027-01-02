@@ -11,9 +11,9 @@ for _,style in ipairs({"modern","classic"}) do
         c.e.UIParent:SetSize(800,550)
         c.e.SlashCmdList.GUILDLOOM("loot")
         local f=V.window
-        check(f:IsVisible() and #P.list==8 and not f.next:IsVisible(),"complete suite on the first page")
+        check(f:IsVisible() and #P.list==9 and f.next:IsVisible(),"nine supplied plugins with paging")
         check(f:GetWidth()*f.scale<=776 and f:GetHeight()*f.scale<=526,"manager fits small screens")
-        for i,id in ipairs({"loot","bis","polls","management","craft","pvp","games","reports"}) do
+        for i,id in ipairs({"loot","bis","rolls","polls","management","craft","pvp","games"}) do
             local row=f.cards[i]
             check(row.plugin==P.byID[id] and row.info:GetText()~="" and row.toggle:IsEnabled(),"grouped row "..id)
         end
@@ -50,10 +50,10 @@ for _,style in ipairs({"modern","classic"}) do
         local first=P:Register("guest_module_one",{title="Extra A",description="special [case]"})
         local last=P:Register("guest_module_two",{title="Extra B"})
         V:Open(last.id)
-        check(V.page==2 and f.cards[1].plugin==first and f.cards[2].plugin==last and not f.next:IsEnabled(),
+        check(V.page==2 and f.cards[1].plugin==P.byID.reports and f.cards[2].plugin==first and f.cards[3].plugin==last and not f.next:IsEnabled(),
             "open an extension on the right page")
         click(f.prev)
-        check(f.cards[8].plugin==P.byID.reports and f.next:IsEnabled(),"stable paging with third-party plugins")
+        check(f.cards[8].plugin==P.byID.games and f.next:IsEnabled(),"stable paging with third-party plugins")
         click(f.filters[6])
         check(f.cards[1].plugin==P.byID.reports and f.cards[2].plugin==first and f.cards[3].plugin==last,
             "other plugins include reports and uncategorized extensions")
@@ -79,7 +79,7 @@ for _,style in ipairs({"modern","classic"}) do
         alt:loadChild("loot")
         check(alt.ns.Plugins:IsEnabled("loot") and panel.cards[1].open:IsEnabled(),
             "remember an explicit opt-in on a guildless alt after late loading")
-        check(not panel.cards[4].open:IsEnabled() and panel.cards[4].state:GetText()==L["Access restricted"],
+        check(not panel.cards[5].open:IsEnabled() and panel.cards[5].state:GetText()==L["Access restricted"],
             "guildless alts cannot open local guild management")
         panel.search:SetText("CrAfT")
         local blocked=panel.cards[1]

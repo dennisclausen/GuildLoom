@@ -54,7 +54,7 @@ foreach ($line in $toc) {
 # Each bundled plugin has its own load boundary in the native AddOns list.
 # Only files explicitly declared in the corresponding TOC enter the ZIP.
 $files = @($files | ForEach-Object { "GuildLoom/$_" })
-$children = @('BiS','Crafting','Games','Loot','Management','Polls','PvP','Reports')
+$children = @('BiS','Crafting','Games','Loot','Management','Polls','PvP','Reports','Rolls')
 foreach ($child in $children) {
     $folder = "GuildLoom_$child"
     $manifest = "$folder/$folder.toc"

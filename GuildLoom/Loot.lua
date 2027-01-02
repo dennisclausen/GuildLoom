@@ -34,6 +34,7 @@ end
 function M:Changed()
     self.previous,self.history,self.itemIndex,self.reports,self.links=nil,nil,nil,nil,nil
     if ns.BiS and ns.BiS.enabled then ns.BiS:Invalidate() end
+    if ns.Rolls and ns.Rolls.enabled then ns.Rolls:HistoryChanged() end
     local v=ns.LootUI
     if v and v.window and v.window:IsShown() then ns:DataChanged() end
 end

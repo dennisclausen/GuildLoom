@@ -133,6 +133,10 @@ frame:SetScript("OnEvent",function(_,event,...)
                     ns.NetworkReports:Receive(select(2,...))
                     return
                 end
+                if ns.RollSync and prefix==ns.RollSync.PREFIX then
+                    if ns.RollSync.running then ns.RollSync:Receive(select(2,...)) end
+                    return
+                end
                 if ns.LootSync and prefix==ns.LootSync.PREFIX then
                     ns.LootSync:Receive(select(2,...))
                     return
@@ -172,6 +176,21 @@ end
 BINDING_HEADER_GUILDLOOM = "GuildLoom"
 BINDING_NAME_GUILDLOOM_TOGGLE = L["Toggle the GuildLoom main window"]
 BINDING_NAME_GUILDLOOM_READER = L["Toggle GuildLoom chat"]
+BINDING_NAME_GUILDLOOM_NEED = L["Loot rolls"].." · "..L["Need"]
+BINDING_NAME_GUILDLOOM_GREED = L["Loot rolls"].." · "..L["Greed"]
+BINDING_NAME_GUILDLOOM_PASS = L["Loot rolls"].." · "..L["Pass"]
+function GuildLoom_RollChoice(choice)
+    local r=ns.Rolls
+    if not r or not r.enabled or not r:Active() or not r.hud or not r.hud:IsVisible() then return end
+    for _,row in ipairs(r.hud.rows) do
+        local d=row.drop
+        if row:IsVisible() and d and d.rollID and not d.master and not d.reason and not d.picked then
+            local ok,err=r:Choose(d,choice)
+            if not ok and err then ns:Print(err) end
+            return
+        end
+    end
+end
 function GuildLoom_ToggleReader()
     if ready() and ns.ChatUI then ns.ChatUI:Toggle() end
 end
@@ -255,6 +274,8 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print(message)
     elseif command == "connect" then ns.Transport:Connect(); ns:Print(ns:Status())
     elseif command == "refresh" then ns.Transport:RequestRefresh(); ns:Print(ns:Status())
+    elseif ns.Plugins and command=="rolltest" and ns.Plugins:IsEnabled("rolls") then ns.Rolls:Demo()
+    elseif ns.Plugins and (command=="rolls" or command=="würfeln" or command=="rolltest") then ns.Plugins:Open("rolls")
     elseif ns.Plugins and (command=="loot" or command=="beute") then ns.Plugins:Open("loot")
     elseif ns.LootUI and (command=="recap" or command=="raidbericht") then ns.LootUI:Open("reports")
     elseif ns.Plugins and (command=="bis" or command=="tmb") then ns.Plugins:Open("bis")
