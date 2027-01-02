@@ -49,6 +49,7 @@ const children = {
   BiS: ['bis','BiS'], Crafting: ['craft','Directory','Plugin'],
   Games: ['games','Chess','ChessMatch','ChessStandings','ChessUI','ChessStandingsUI','Plugin'],
   Loot: ['loot','LootCouncil'], Management: ['management','Plugin'],
+  Rolls: ['rolls','Rolls','Native','Sync','Insights','RollHUD','RollUI','Plugin'],
   Polls: ['polls','Plugin'], PvP: ['pvp','Plugin'],
   Reports: ['reports','Reports','NetworkReports','InboxUI','ReportUI','Plugin'],
 };

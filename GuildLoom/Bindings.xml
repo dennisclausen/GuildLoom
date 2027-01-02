@@ -5,4 +5,13 @@
     <Binding name="GUILDLOOM_READER" category="ADDONS">
         GuildLoom_ToggleReader();
     </Binding>
+    <Binding name="GUILDLOOM_NEED" category="ADDONS">
+        GuildLoom_RollChoice("need");
+    </Binding>
+    <Binding name="GUILDLOOM_GREED" category="ADDONS">
+        GuildLoom_RollChoice("greed");
+    </Binding>
+    <Binding name="GUILDLOOM_PASS" category="ADDONS">
+        GuildLoom_RollChoice("pass");
+    </Binding>
 </Bindings>

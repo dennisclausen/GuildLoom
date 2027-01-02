@@ -13,6 +13,7 @@
 | GL-REPORTS | | |
 | GL-PLUGINS | | |
 | GL-LOOT | | |
+| GL-ROLLS | | |
 | GL-BIS | | |
 | GL-OFFI | | |
 | GL-EMOJI | | |

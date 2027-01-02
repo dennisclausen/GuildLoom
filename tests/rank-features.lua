@@ -106,8 +106,9 @@ p:Start()
 check(not p:IsEnabled("craft") and p.store.games.enabled==false,"a restart cannot bypass policy or lose manual choices")
 for _,plugin in ipairs(all) do modules["plugin_"..plugin]=true end
 set(modules)
-check(not p:IsEnabled("games") and p:IsEnabled("craft") and p:IsEnabled("reports") and p:IsEnabled("loot")
+check(not p:IsEnabled("games") and p:IsEnabled("craft") and p:IsEnabled("reports") and not p:IsEnabled("loot")
     and p:IsEnabled("bis") and p:IsEnabled("pvp"),"restored permissions respect personal disabled modules")
+assert(p:SetEnabled("loot",true))
 check(f:Find(entry.id) and f:Find(offer.id) and f:Find(poll.id) and not f:CanBook(),"saved data returns with writes still restricted")
 set({notices=true,ledger=true,events=true,offices=true})
 check(f:CanBook() and f:Update(entry.id,{"200","Allowed",""}) and f:CanManage() and a.Features:Find(authored.id),

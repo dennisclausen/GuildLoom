@@ -165,6 +165,7 @@ for _,style in ipairs({"modern","classic"}) do
     check(not profile.chess:IsShown() and profile.chess:GetText()=="","hide inactive game stats")
     assert(P:SetEnabled("games",true))
     check(profile.chess:IsShown() and profile.chess:GetText():find("Elo"),"restore stats on an open profile")
+    assert(P:SetEnabled("loot",true))
     loot:Open("import")
     local draft=loot.window.transfer.edit
     draft:SetText("type,name,item_id")
@@ -172,7 +173,7 @@ for _,style in ipairs({"modern","classic"}) do
     assert(P:SetEnabled("loot",false))
     check(c.registered.TRADE_SKILL_SHOW and draft:GetText()=="type,name,item_id" and loot.tab=="import"
         and not loot.window.tabs.history:IsShown(),"preserve an independent import draft")
-    local disabled={games=true,loot=true,bis=true,pvp=true,craft=true,polls=true,management=true,reports=true}
+    local disabled={games=true,loot=true,bis=true,rolls=true,pvp=true,craft=true,polls=true,management=true,reports=true}
     local alt=login("Mira West",nil,c:logout(),nil,true,"enUS",nil,nil,nil,disabled)
     ns=alt.ns
     check(ns.Plugins:Active() and not ns.ChessMatch and not ns.Reports and not alt.registered.CRAFT_SHOW,

@@ -15,6 +15,9 @@ local function run(locale,style)
     c.e.TooltipDataProcessor={AddTooltipPostCall=function(_,cb) hooks[#hooks+1]=cb end}
     c.e.Enum={TooltipDataType={Item=1}}
     assert(ns.Access:Create("Northern Lights",{"Oak","Pine"},ns.Crypto.SHA256("offline insights")))
+    check(#hooks==1 and ns.BiS.enabled and not ns.LootCouncil.enabled and not ns.Loot.tipsInstalled,
+        "only BiS installs its tooltip before Loot is enabled")
+    assert(ns.Plugins:SetEnabled("loot",true))
     local m,v,db=ns.Loot,ns.LootUI,ns.LootCouncil.db
     local stamp=c.e.GetServerTime()
     local alt,other="Mira South","Liam West"

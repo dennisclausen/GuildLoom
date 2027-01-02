@@ -167,13 +167,14 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
         -- A child gets its own private table in WoW. Exercise the bridge and
         -- child load order even in the JS test runtime, where io.lines is absent.
         local files={loot={"LootCouncil"},bis={"BiS"},craft={"Directory","Plugin"},
+            rolls={"Rolls","Native","Sync","Insights","RollHUD","RollUI","Plugin"},
             games={"Chess","ChessMatch","ChessStandings","ChessUI","ChessStandingsUI","Plugin"},
             reports={"Reports","NetworkReports","InboxUI","ReportUI","Plugin"}}
         function c:loadChild(id)
             local addon=ns.Plugins.byID[id].addon
             local private={}
             for _,name in ipairs(files[id] or {"Plugin"}) do
-                if fullUI or not name:match("UI$") then
+                if fullUI or not (name:match("UI$") or name=="RollHUD") then
                     local path=addon.."/"..name..".lua"
                     local chunk
                     if setfenv then chunk=setfenv(assert(loadfile(path)),e)

@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 local L = ns.L
-ns.VERSION = "1.21.0"
+ns.VERSION = "1.22.0"
 ns.PREFIX = "GLM4"
 ns.TARGET_BUILD = 71619
 -- Version 0.4 uses this literal to identify generated recipe batches on the
@@ -330,6 +330,7 @@ function ns:ApplyConfig(candidate)
     end
     if connectionChanged then
         if self.LootSync then self.LootSync:Start() end
+        if self.Rolls and self.Rolls.enabled then self.Rolls:HistoryChanged() end
         if self.Model then self.Model:Reset() end
         if self.Transport then self.Transport:Reconfigure(old) end
         if self.Features then self.Features:Reconfigure() end

@@ -916,6 +916,7 @@ function A:Confirm(sender)
         end
         if ns.ChessStandings then ns.ChessStandings:OnConnect(p) end
         if ns.LootSync then ns.LootSync:OnConnect(p) end
+        if ns.RollSync and ns.RollSync.running then ns.RollSync:OnConnect(p) end
         self:SendRules(sender)
         if ns.GuildPolicy then ns.GuildPolicy:Connected(p) end
         if ns.Ranks then ns.Ranks:Connected(p) end

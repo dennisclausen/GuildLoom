@@ -6,7 +6,7 @@ GuildLoom uses Semantic Versioning and Conventional Commits. The release path is
 
 Version 1.0.0 defines the compatibility surface as documented commands and aliases, the main binding, saved profile upgrades and access to GL4 networks. Use 1.0.1 for compatible fixes and 1.1.0 for compatible new features. Removing a public command, invalidating valid memberships or requiring an incompatible migration needs a major release, migration notes, `!` and a `BREAKING CHANGE:` footer. Internal Lua modules and visual layout may change.
 
-All nine TOCs, Core, package metadata, lockfile and changelog must agree. Change the protocol and SavedVariables versions only when their formats require it. A change to a display label alone does not require either.
+All ten TOCs, Core, package metadata, lockfile and changelog must agree. Change the protocol and SavedVariables versions only when their formats require it. A change to a display label alone does not require either.
 
 ## Development and review
 
@@ -33,6 +33,7 @@ Tests: tests/ui.lua, tests/locale.lua
 
 | ID | Behavior | Relevant checks |
 | --- | --- | --- |
+| GL-ROLLS | Group loot, master loot, personal result sharing, local rolls, odds and BiS | `tests/rolls-native.lua`, `tests/rolls-hud.lua`, `tests/rolls-sync.lua`, `tests/rolls-journal.lua` |
 | GL-READER | Channel isolation, chat reader, guild cache, scoped retention, names and explicit native actions | `tests/chat-ui.lua`, `tests/chat-actions.lua`, `tests/chat-people.lua`, `tests/chat-inbox.lua`, `tests/chat-archive.lua` |
 | GL-RANKS | Network hierarchy, delegation, permission gates, policy sync and appearance | `tests/ranks.lua`, `tests/rank-ui.lua`, `tests/rank-features.lua`, `tests/ui.lua`, `tests/officer-sync.lua` |
 | GL-REPORTS | Member reports, improvement suggestions, delegated inbox, delivery, diagnostics and manual copy | `tests/access-feedback.lua`, `tests/feedback-delivery.lua`, `tests/suggestions.lua`, `tests/network-reports.lua`, `tests/inbox-ui.lua`, `tests/reports.lua`, `tests/report-ui.lua` |
@@ -56,6 +57,6 @@ Use `git log --all --oneline --grep='Refs:.*GL-UI'` to trace a requirement. A do
 ## Checks and publication
 
 - Run `npm ci`, `npm run check` and `npm test`. CI checks Lua 5.1 syntax, the manifest, versions, localization, both offline suites, two roster benchmarks, the offline key generator and packaging.
-- Build with `./scripts/package.ps1`. Inspect the ZIP for `GuildLoom/` and eight sibling `GuildLoom_*` plugin directories, the correct manifest, bindings and offline generator. Exclude developer tools, credentials and private data.
+- Build with `./scripts/package.ps1`. Inspect the ZIP for `GuildLoom/` and nine sibling `GuildLoom_*` plugin directories, the correct manifest, bindings and offline generator. Exclude developer tools, credentials and private data.
 - Tag the verified merge commit on `main` with an annotated tag such as `v1.0.0`. Publish the single `GuildLoom-<version>-forever.zip` produced by `scripts/package.ps1` with content type `application/zip`. [WowUp selects the Forever suffix](https://wowup.io/guide/get-addons/overview) and [uses the entire filename as the version](https://github.com/WowUp/WowUp/blob/v2.26.0/wowup-electron/app/services/addon-providers/github-addon-provider.ts#L253-L265). Link the PR, commit, completed checks and tag in the public release. Verify the [latest release](https://github.com/dennisclausen/guildloom/releases/latest) points to this tag and that the downloaded asset matches the local archive. Give WowUp users the repository URL `https://github.com/dennisclausen/guildloom`.
 - State pending live checks prominently. The [in-game checklist](IN-GAME-TESTS.md) covers multiple guilds, late joins, mixed locales, login and reload, permissions, roster age, instances, chat restrictions, both styles, minimap placement and key bindings. Mock clients cannot establish live behavior.

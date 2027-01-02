@@ -1,0 +1,22 @@
+## Interface: 16001
+## Title: GuildLoom - Loot rolls (experimental)
+## Title-deDE: GuildLoom - Beutewürfe (experimentell)
+## Group: GuildLoom
+## Category: Guild
+## Category-deDE: Gilde
+## IconTexture: Interface\AddOns\GuildLoom\Media\GuildLoom.tga
+## Notes: Group rolls, master loot, history, stats and BiS alerts. Off by default.
+## Notes-deDE: Gruppenwürfe, Plündermeister, Verlauf, Statistik und BiS-Hinweise. Standardmäßig aus.
+## Author: Dennis Clausen
+## Version: 1.22.0
+## Dependencies: GuildLoom
+## X-Target-Build: 71619
+## X-GuildLoom-Plugin: rolls
+
+Rolls.lua
+Native.lua
+Sync.lua
+Insights.lua
+RollHUD.lua
+RollUI.lua
+Plugin.lua
