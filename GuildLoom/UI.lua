@@ -956,11 +956,9 @@ function UI:PlayerTooltip(owner,item)
     GameTooltip:AddLine(L["Left-click to whisper · Right-click for actions"],.36,.88,.74);GameTooltip:Show()
 end
 function UI:InvitePlayer(name)
-    local full=ns:CanonicalName(name);if not full then return end
-    local open=ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
-    if not open then ns:Print(L["Chat input is unavailable."]);return end
-    open("/invite "..full,DEFAULT_CHAT_FRAME)
-    ns:Print(L["Group invite ready. Press Enter to send it."])
+    local ok,reason=ns:InviteToParty(name)
+    if not ok then ns:Print(reason) end
+    return ok,reason
 end
 function UI:EditPersonal(name,kind)
     if not self.personalEditor then

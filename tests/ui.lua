@@ -6,6 +6,7 @@ local function check(value, label) checks=checks+1; assert(value, label) end
 local globals = { "CreateFrame", "UIParent", "Minimap", "UISpecialFrames", "Settings", "C_Timer",
     "EventRegistry", "EditModeManagerFrame", "EllesmereUI",
     "ChatFrameUtil", "ChatFrame_SendTell", "ChatFrame_OpenChat", "GameTooltip", "RAID_CLASS_COLORS",
+    "C_PartyInfo", "InviteUnit", "InCombatLockdown",
     "GuildLoomDB", "GuildLoomAccess", "GetServerTime", "GetGuildInfo", "GuildLoomPersonal", "GetTime", "GetNormalizedRealmName", "GetRealZoneText", "GetZoneText", "UnitFactionGroup", "LOCALIZED_CLASS_NAMES_MALE", "C_GuildInfo" }
 local original = {}
 for _, key in ipairs(globals) do original[key] = _G[key] end
@@ -659,11 +660,20 @@ local target=ui.hover.rows[1].playerName
 click(ui.hover.rows[1],"RightButton");check(ui.playerMenu.target==target,"right-click menu captures full identity")
 assert(model:Replace("stories",fixture("Changed",3),"Reporter",currentTime,"local"))
 click(ui.playerMenu.actions[1]);check(whispered==target,"open menu action keeps target across incoming roster change")
-local invitationDraft,guildInvites=nil,0
+local invitationDraft,guildInvites,partyInvites=nil,0,{}
 ChatFrameUtil.OpenChat=function(text) invitationDraft=text end
 C_GuildInfo={Invite=function() guildInvites=guildInvites+1 end}
+C_PartyInfo={InviteUnit=function(full) partyInvites[#partyInvites+1]=full end}
+InviteUnit=function(full) partyInvites[#partyInvites+1]=full end
 ui:OpenPlayerMenu(target,ui.hud);click(ui.playerMenu.actions[2])
-check(invitationDraft=="/invite "..target and guildInvites==0,"party invitation is a manual native draft and never a guild invite")
+check(#partyInvites==1 and partyInvites[1]==target and not invitationDraft and guildInvites==0,"one click directly invites the captured character without a draft")
+C_PartyInfo.InviteUnit=function() error("blocked") end
+check(not ns:InviteToParty(target) and #partyInvites==1,"a rejected invitation never triggers a second API call")
+C_PartyInfo=nil
+check(ns:InviteToParty(target) and partyInvites[2]==target,"older clients can invite directly")
+InCombatLockdown=function() return true end
+check(not ns:InviteToParty(target) and #partyInvites==2 and not invitationDraft,"combat protection never queues or opens a draft")
+InCombatLockdown=nil;InviteUnit=nil
 ui:OpenPlayerMenu(target,ui.hud);local previousFavorite=model:IsFavorite(target);click(ui.playerMenu.actions[3])
 check(model:IsFavorite(target)~=previousFavorite,"favorite menu action persists local preference")
 ui:OpenPlayerMenu(target,ui.hud);click(ui.playerMenu.actions[4]);ui.personalEditor.edit:SetText("Privat: kann tanken")

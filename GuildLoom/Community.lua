@@ -172,13 +172,8 @@ function F:InviteParty(name,category)
     name=ns:CanonicalName(name)
     if not self:CanPublish(category=="events" and "EVENT" or "GROUP") or not ns.Access:Can(category or "groups")
         or not ns.Access:PeerCan(name,category or "groups") then return nil,L["You do not have permission to send this group invitation."] end
-    local me=self:Self();if same(name,me) then return nil,L["You cannot invite yourself."] end
-    if not name or not self:CanLeadGroup() or (InCombatLockdown and InCombatLockdown()) then return nil,L["To invite someone, leave combat and check your group permissions and the character name."] end
-    local invite=C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
-    if not invite then return nil,L["WoW group invitations are unavailable."] end
-    local ok,result=pcall(invite,name)
-    if not ok or result==false then return nil,L["WoW rejected the group invitation."] end
-    return true
+    if not self:CanLeadGroup() then return nil,L["To invite someone, leave combat and check your group permissions and the character name."] end
+    return ns:InviteToParty(name)
 end
 function F:InviteGroup(requestID)
     local request=self:Find(requestID);local me=self:Self()

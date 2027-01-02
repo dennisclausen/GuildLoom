@@ -107,6 +107,22 @@ function ns:PlayerName()
     end
     return self:CanonicalName(name)
 end
+-- A click on a character invites that character, including players who
+-- do not run GuildLoom. Event and request eligibility is checked by the
+-- organizer's workflow before it calls this same native action.
+function ns:InviteToParty(name)
+    local full=self:CanonicalName(name)
+    local me=self:PlayerName()
+    if full and me and full:lower()==me:lower() then return nil,L["You cannot invite yourself."] end
+    if not full or (InCombatLockdown and InCombatLockdown()) then
+        return nil,L["To invite someone, leave combat and check your group permissions and the character name."]
+    end
+    local invite=C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
+    if not invite then return nil,L["WoW group invitations are unavailable."] end
+    local ok,result=pcall(invite,full)
+    if not ok or protected(result) or result==false then return nil,L["WoW rejected the group invitation."] end
+    return true
+end
 function ns:IsMemberGuild(guild)
     return self:GuildName(guild)~=nil
 end
