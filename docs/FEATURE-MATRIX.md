@@ -1,5 +1,15 @@
 # GuildLoom feature matrix and acceptance checks
 
+## Version 1.19.0
+
+| Area | Offline evidence | Live check |
+| --- | --- | --- |
+| Network ranks | [Rank rules and sync](../tests/ranks.lua), [editor](../tests/rank-ui.lua) | Create a rank, edit its permissions and assign it to a member of another guild. Verify the assignment survives a reload and a WoW guild promotion. |
+| Offices and recruitment | [Rank actions](../tests/rank-features.lua), [network hub](../tests/suite-ui.lua) | Assign a title from a permitted main with a low WoW guild rank. Confirm the recipient gains no privileges. Record an application decision with network invitation rights. An actual guild invitation still requires WoW permission. |
+| Shared records | [Feature permissions](../tests/rank-features.lua), [record sync](../tests/access-services.lua) | Remove creation rights while a notice is queued. After both clients receive the policy, verify the notice stays local. A reader can still sign up for an event, request a spot or vote when the relevant plugin is available. |
+| Plugin access and private records | [Feature permissions](../tests/rank-features.lua) | Revoke and restore a plugin with its window open. Check that the user's previous enable setting and data survive. Verify a read-only ledger keeps existing entries private on the same device. |
+| Loot sharing | [Publication permissions](../tests/rank-features.lua), [snapshot sync](../tests/loot-sync.lua) | Grant publication rights without invitation rights. Check the main can publish history and wishlists only for permitted plugins. Verify the alt cannot publish. |
+
 ## Version 1.10.0
 
 | Area | Acceptance check |
@@ -104,6 +114,8 @@ GuildLoom was implemented independently. The [reference review](REFERENCE-REVIEW
 | **GL-KEY** · Keybinding | Bind the main roster window under AddOns → GuildLoom. The addon assigns no default key. | Check the menu entry, binding conflicts and toggling in the client. | `Bindings.xml`, `Bootstrap.lua`, `tests/bootstrap.lua` |
 
 ### Six requested areas in 0.2
+
+These checks describe the original release. See [version 1.19.0](#version-1190) for current network permissions.
 
 | Area | Available workflow | Limits | Offline coverage |
 | --- | --- | --- | --- |

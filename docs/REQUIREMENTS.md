@@ -1,5 +1,12 @@
 # GuildLoom requirements
 
+## Version 1.19.0
+
+- **GL-RANKS** – Let the network owner define, name, reorder, customize and retire ranks independently of WoW guild ranks. Allow one rank per membership main across all guilds, with safe inheritance for alts. Keep title text separate. Record the actor and time for changes.
+- **GL-ACCESS, GL-PRIVACY** – Preserve existing GL4 access. Only the owner may change policy. Constrain delegated assignments to subordinate members and permissions. Accept a complete, newer policy from a verified owner session and keep the last valid revision on disconnect.
+- **GL-SUITE, GL-PLUGINS, GL-LOOT** – Support independently selectable administrative rights, chat and roster controls, feature actions and all eight plugins. Enforce rights when actions occur, while preserving local preferences, native WoW rules and sharing limits.
+- **GL-UI, GL-OFFI** – Provide English and German rank management across all themes, roster and profile badges, opt-in chat labels and rank-specific login effects subject to local preferences.
+
 ## Version 1.18.0
 
 - **GL-TOOLS, GL-UI, GL-SUITE** – Search across connected guilds using multiple literal words. Show one row per crafter, matching professions, counts and a path to whisper the character. Separate free-text offers from profession scans.

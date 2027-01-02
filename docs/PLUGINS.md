@@ -15,7 +15,7 @@ The in-game switches take effect immediately. All eight default to on for new me
 
 | Folder | Features | Shortcut |
 | --- | --- | --- |
-| `GuildLoom` | Access, profiles, chat, roster, HUD, calendar, groups, notices, offices, requests, map and settings | `/guildloom` |
+| `GuildLoom` | Access, profiles, chat, roster, HUD, calendar, groups, notices, ranks, titles, requests, map and settings | `/guildloom` |
 | `GuildLoom_Loot` | Award history and [RCLootCouncil integration](LOOT.md) | `/guildloom loot` |
 | `GuildLoom_BiS` | That's My BiS wishlists, priorities and notes | `/guildloom bis` |
 | `GuildLoom_Polls` | Polls, votes and results | `/guildloom polls` |

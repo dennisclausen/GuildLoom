@@ -4,6 +4,15 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Network ranks on 1.19.0
+
+- [ ] Upgrade an existing GL4 network and an officer from 1.18.0. Confirm the old channel, contacts, officer privileges, titles, profile and keys remain usable. Check an existing officer has no new delegation rights by default.
+- [ ] Open `/guildloom ranks` on an owner main with a low WoW guild rank. Create a rank, move it above Member and set custom permissions, icon and alerts. Assign a main in the other guild. Change that player's native guild rank and verify GuildLoom permissions stay the same.
+- [ ] Verify the roster, tooltip, profile and optional chat badge after a reload and on a guildless alt. Check that the alt cannot issue keys, block, delegate, assign titles, publish loot or post to the ledger. Test the local sound and animation switches independently.
+- [ ] Grant a delegate lower-rank assignments. Try assigning a peer, a higher rank and a permission the delegate lacks. Check the owner history for a valid assignment. Disconnect the owner, try again and verify the clear offline message. Reconnect and verify convergence.
+- [ ] Revoke zone, roster, chat, event and plugin permissions during use. Try slash commands, numbered sends, the hub and an existing draft. Re-enable the plugin and check saved local options. Verify guest invitation limits survive. Repeat in English and German with both UI styles.
+- [ ] Change the default and invite a new main. Confirm established members keep their ranks. Retire a custom rank, verify affected members return to the default and compare all clients after reconnecting directly with the owner.
+
 ## Crafting on 1.18.0
 
 - [ ] Use two accounts in one guild and a third in a partner guild. Scan a personal profession with all groups expanded. Verify the preview against the client and confirm nothing arrives remotely until **Share list → Confirm**. Test linked windows, uncached items and recipes with no crafted item.

@@ -5,6 +5,7 @@ This document records the 0.2 design for WoW Forever build 71619, Horde EU PvP. 
 - Since 0.3, applications, decisions and ledger entries stay local.
 - Since 0.4, invite-only guild networks require credentials and use direct communication with confirmed peers.
 - In 0.5.0, interface text defaults to English. German clients (`deDE`) select German automatically. Localizing the interface leaves record values, identifiers and player content intact.
+- Since 1.19.0, [network ranks](FEATURE-MATRIX.md#version-1190) determine who can assign office titles, post ledger entries or record recruiting decisions. WoW still enforces actual guild invitations. The native rank checks described below belong to version 0.2.
 
 ## Module boundaries in 0.2
 

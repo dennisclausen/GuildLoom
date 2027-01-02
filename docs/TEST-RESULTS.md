@@ -1,3 +1,10 @@
+# 1.19.0 test results
+
+- Both Lua 5.1 suites passed 6,475 counted checks per locale from source and again from the extracted Forever ZIP. All 79 files in the core and eight plugins matched the workspace. Static checks covered 116 Lua files, 1,366 English and German localization pairs, TOCs, bindings and emoji. The offline key generator test passed.
+- [Network ranks](../tests/ranks.lua) exercised a low WoW guild rank on the owner, custom permissions across two guilds, delegate hierarchy and owner confirmation, alt inheritance, compatibility grants, lost transfers and persistence. [Feature checks](../tests/rank-features.lua) covered publication, action and plugin permissions. [UI checks](../tests/rank-ui.lua) used the actual menu controls. Review caught hidden roster entries appearing in the member selector and a missed retry when an entire transfer was lost. Both cases have regression coverage.
+- 48 standard and 16 additional [upgrade cases](../scripts/check-upgrade.lua) passed. The 1.17.0 and 1.18.0 cases include revoking a previous officer grant after upgrading through a guildless alt. Four mixed 1.18.0/1.19.0 extracted ZIP cases covered both owner directions and languages, recipe sharing, membership identity, a newly assigned rank and an alt round trip. The authenticated 13-client, 1,000-character simulation reached a complete roster in 127 simulated seconds.
+- Offline rendering reported no layout warnings for 80 rank views and 32 roster, tooltip, profile and settings views across four themes and both languages. These previews use simulated clients and example data. [Live verification on Forever build 71619](IN-GAME-TESTS.md#network-ranks-on-1190) is pending.
+
 # 1.18.0 test results
 
 - Both Lua 5.1 suites passed 6,234 counted checks per locale from source and again from the extracted Forever ZIP. All 76 files across the core and eight plugins matched the workspace. Static checks covered 110 Lua files, 1,274 English and German localization pairs, TOCs, bindings and emoji.
