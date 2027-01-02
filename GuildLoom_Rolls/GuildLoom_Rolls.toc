@@ -8,7 +8,7 @@
 ## Notes: Group rolls, master loot, history, stats and BiS alerts. Off by default.
 ## Notes-deDE: Gruppenwürfe, Plündermeister, Verlauf, Statistik und BiS-Hinweise. Standardmäßig aus.
 ## Author: Dennis Clausen
-## Version: 1.22.0
+## Version: 1.22.1
 ## Dependencies: GuildLoom
 ## X-Target-Build: 71619
 ## X-GuildLoom-Plugin: rolls
@@ -17,6 +17,7 @@ Rolls.lua
 Native.lua
 Sync.lua
 Insights.lua
+RollWindows.lua
 RollHUD.lua
 RollUI.lua
 Plugin.lua

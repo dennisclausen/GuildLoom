@@ -206,7 +206,10 @@ local function build()
         if R:Active() and not R.db.locked then f:StartMoving();f.dragging=true end
     end)
     f:SetScript("OnDragStop",stop)
-    f:SetScript("OnHide",function() stop(f);leave() end)
+    f:SetScript("OnHide",function()
+        if R.RestoreRollFrames then R:RestoreRollFrames() end
+        stop(f);leave()
+    end)
     f:EnableMouseWheel(true);f:SetScript("OnMouseWheel",scroll)
     f.symbol=W.icon(f,"ledger",17,"TOPLEFT",11,-8)
     f.title=text(f,35,8,131,13)
@@ -353,6 +356,7 @@ function R:DrawHUD()
         row(r,d,p,now)
     end
     f:Show()
+    if self.SyncRollFrames then self:SyncRollFrames() end
     if hover then
         if hover:IsVisible() and (not GameTooltip or not GameTooltip.IsOwned or GameTooltip:IsOwned(hover)) then
             tips(hover)

@@ -8,7 +8,7 @@
 ## Notes: Optional RCLootCouncil integration. Off by default. Enable in /guildloom plugins.
 ## Notes-deDE: Optionale RCLootCouncil-Anbindung. Standardmäßig aus. Aktivieren mit /guildloom plugins.
 ## Author: Dennis Clausen
-## Version: 1.22.0
+## Version: 1.22.1
 ## Dependencies: GuildLoom
 ## OptionalDeps: RCLootCouncil
 ## X-Target-Build: 71619

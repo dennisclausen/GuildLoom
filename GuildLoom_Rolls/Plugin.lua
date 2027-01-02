@@ -14,6 +14,7 @@ function R:Enable()
     if ns.RollSync and ns.RollSync.Start then ns.RollSync:Start() end
 end
 function R:Disable()
+    if self.RestoreRollFrames then self:RestoreRollFrames() end
     if ns.RollSync and ns.RollSync.Reset then ns.RollSync:Reset() end
     if self.StopNative then self:StopNative() end
     if self.HideHUD then self:HideHUD() end
@@ -34,6 +35,7 @@ function R:Tick(now)
         self.recheck=now+5
     end
     if self.TickHUD then self:TickHUD(now) end
+    if self.SyncRollFrames and (next(self.live) or self.maskingRolls) then self:SyncRollFrames() end
     if self.refreshJournal then
         self.refreshJournal=nil
         self:RefreshUI()

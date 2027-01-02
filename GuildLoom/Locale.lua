@@ -4,6 +4,7 @@ local _, ns = ...
 local translations = {}
 if GetLocale and GetLocale() == "deDE" then
     translations = {
+        ["Hide WoW roll windows"] = "WoW-Würfelfenster ausblenden",
         ["%d other open wishes"] = "%d weitere offene Wünsche",
         ["%d higher · %d tied"] = "%d höher · %d gleich",
         ["%d drops · %d awarded"] = "%d Drops · %d vergeben",
