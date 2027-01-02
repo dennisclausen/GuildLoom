@@ -1,5 +1,9 @@
 # GuildLoom requirements
 
+## Version 1.21.1
+
+- **GL-LOOT, GL-PLUGINS, GL-PRIVACY, GL-UI** – Mark Loot as experimental. Only start its RCLootCouncil adapter, raid tracking and history sync after explicit per-network activation. Preserve saved choices, data and independent BiS functionality.
+
 ## Version 1.21.0
 
 - **GL-LOOT, GL-PRIVACY, GL-ACCESS** – Allow an authorized main to opt into automatic history updates within a fixed network and guild audience. Recheck permissions before sending. Keep imports, alt participation and withdrawal transparent. Leave BiS publication separate.

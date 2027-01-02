@@ -4,6 +4,11 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Experimental Loot on 1.21.1
+
+- [ ] On a fresh install and an upgrade from 1.21.0 without a saved Loot choice, keep the companion folder checked. Confirm **Loot (experimental)** is off in GuildLoom. Verify normal RCLootCouncil voting, columns, colors and history without GuildLoom tracking or history sync.
+- [ ] Enable Loot via `/guildloom plugins`, switch to a guildless alt, reload and verify previous awards and settings. Repeat after explicitly disabling Loot. Confirm That's My BiS remains available separately.
+
 ## Raid loot on 1.21.0
 
 - [ ] Upgrade a 1.20.1 main and an alt with saved awards. Check grouping and automatic publication are initially off. Verify existing access, history, BiS lists and publications.

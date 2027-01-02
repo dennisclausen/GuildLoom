@@ -3,7 +3,7 @@
 local versions={...}
 if #versions==0 then
     versions={"0.4.0","0.5.0","0.6.0","0.7.0","0.8.0","1.0.0","1.0.1","1.1.0",
-        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0","1.6.1","1.7.0","1.8.0","1.9.0","1.15.0","1.16.0","1.17.0","1.18.0"}
+        "1.1.1","1.2.0","1.2.1","1.3.0","1.3.1","1.4.0","1.5.0","1.6.0","1.6.1","1.7.0","1.8.0","1.9.0","1.15.0","1.16.0","1.17.0","1.18.0","1.20.1","1.21.0"}
 end
 
 -- Use the actual 1.6.1 formatter and service transport. Older players must
@@ -73,6 +73,17 @@ for _,v in ipairs(versions) do
             assert(old.ns.BiS:Apply(draft))
             assert(old.ns.Plugins:SetEnabled("bis",false))
         end
+        if v=="1.21.0" then
+            -- The extracted historical core includes the registry and storage.
+            -- Simulate one default-on profile and one explicit opt-in.
+            local plugins=old.ns.Plugins
+            plugins:Install(plugins.byID.loot)
+            assert(plugins:IsEnabled("loot") and plugins.store.loot.enabled==nil)
+            old.ns.Loot:SetGrouped(true)
+            if oldHost then
+                assert(plugins:SetEnabled("loot",false) and plugins:SetEnabled("loot",true))
+            end
+        end
         local id,key,channel=old.ns.Access.account.id,old.ns.Access.key,old.ns.db.channel
         local originalDiscovery=old.ns.Access.account.discovery
         local memberDiscovery=old.ns.Access.account.memberDiscovery==true
@@ -90,9 +101,17 @@ for _,v in ipairs(versions) do
         if v=="1.9.0" then
             assert(alt.ns.Plugins:IsInstalled("bis") and not alt.ns.Plugins:IsEnabled("bis"))
             assert(alt.ns.Plugins:SetEnabled("bis",true) and #alt.ns.BiS:LocalRows()==1)
-            assert(alt.ns.Plugins:IsEnabled("games") and alt.ns.Plugins:IsEnabled("loot"))
+            assert(alt.ns.Plugins:IsEnabled("games") and not alt.ns.Plugins:IsEnabled("loot"))
+        end
+        if v=="1.21.0" then
+            assert(alt.ns.Plugins:IsEnabled("loot")==oldHost,"manual opt-in survives, implicit enablement expires")
+            assert(alt.ns.Plugins.store.loot.data.groupPlayers,"previously saved Loot settings are retained")
         end
         local main=login(old.name,old.guild,alt:logout(),nil,true,"enUS")
+        if v=="1.21.0" then
+            assert(main.ns.Plugins:IsEnabled("loot")==oldHost)
+            assert(main.ns.Plugins:SetEnabled("loot",true) and main.ns.Loot:Grouped())
+        end
         assert(main.ns.Access:Active() and main.ns.Access:Role()==(oldHost and "admin" or "officer"))
         local a=main.ns.Access
         assert(a.account.id==id and a.key==key and main.ns.db.channel==channel)

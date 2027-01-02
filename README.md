@@ -5,7 +5,7 @@ GuildLoom connects up to 32 guilds in the same region, game mode and faction thr
 
 [Set up automatic updates](#install-or-update) · [Latest release](https://github.com/dennisclausen/GuildLoom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.21.0** targets WoW Forever 1.60.1, build 71619, interface 16001. It adds [automatic loot history sync, optional alt grouping and raid reports](docs/LOOT.md). The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md) is pending.
+**Version 1.21.1** targets WoW Forever 1.60.1, build 71619, interface 16001. The [experimental Loot integration](docs/LOOT.md) is now opt-in. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
@@ -65,7 +65,7 @@ If you close the guide or select **Set up later**, it stops opening automaticall
 
 ### Join an existing network
 
-Log in on the character you want as your membership main. **Already a member?** Keep your current setup. Updating to 1.21.0 requires no new invitation.
+Log in on the character you want as your membership main. **Already a member?** Keep your current setup. Updating to 1.21.1 requires no new invitation.
 
 - **Guild discovery** lets you join without typing a key. With **All members can help** enabled, one online network member in your own WoW guild is enough. Check the network name, owner and offering character in the guide, then select **Join network**. Use the arrows to compare offers. If nothing appears, try **Access → Join → Join via guild**.
 - **[Automatic access](#automatic-guild-access)** works when guild leadership has placed a marker in **Guild Information**. The designated issuer can sign you in automatically. If that character is unavailable, you may see an offer for the same network that you can accept yourself.
@@ -361,7 +361,7 @@ Owners using 1.12.0 see `[Suggestion]` in the title. Updating restores the filte
 Open `/guildloom plugins` to search or enable **Loot**, **That's My BiS**, **Polls**, **Guild management**, **Crafting**, **PvP assistance**, **Games** and **Bugs & suggestions**. A compatible EllesmereUI installation also exposes these switches in its settings.
 
 - Before the raid, use `/guildloom bis` → **Import lists** to preview a website CSV or Gargul Raw JSON. Apply it locally and check item tooltips.
-- Use `/guildloom loot` → **RCLootCouncil** to link an event, open native voting or import history. Install RCLootCouncil for Forever separately for voting and live awards. Keep its loot history enabled.
+- Enable **Loot (experimental)** in `/guildloom plugins` to use raid history and reports. The integration starts off unless you explicitly enabled it. Then use `/guildloom loot` → **RCLootCouncil** to link an event, open native voting or import history. Install RCLootCouncil for Forever separately for voting and live awards. Keep its loot history enabled.
 - To share automatically, use **Loot history → Enable auto-sync** on the authorized main and confirm the guilds. The master looter needs Loot enabled for live capture. You can also import eligible RCLootCouncil awards later. BiS lists still require manual publication.
 - Use **Loot statistics → Last 4 raids** to see observed attendees and awards. Choose **Group alts** to aggregate linked characters locally. Open **Raid reports** to copy individual awards and their original recipients.
 - After the raid, use **Export awards** and paste the CSV into That's My BiS. Review before submitting on the site. No companion service or website token is required.

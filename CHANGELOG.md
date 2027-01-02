@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.21.1 – 2027-01-02
+
+- **GL-LOOT, GL-PLUGINS** – Loot (experimental) now starts off. Use `/guildloom plugins` to enable it per network. Existing explicit on and off choices, stored awards and sharing settings are preserved. Previously automatic activation alone no longer starts the integration.
+- **GL-PRIVACY, GL-UI** – Before opt-in GuildLoom leaves RCLootCouncil untouched and skips raid tracking, loot tooltips and history transfers. That's My BiS remains independent.
+
 ## 1.21.0 – 2027-01-02
 
 - **GL-LOOT, GL-PRIVACY** – Enable automatic loot history sync once on an authorized main. GuildLoom sends current and future awards, including imports and alts, to the confirmed guilds. New networks and upgrades start with automatic sharing off. BiS publication stays manual.

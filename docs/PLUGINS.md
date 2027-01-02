@@ -7,7 +7,7 @@
 1. **WoW → AddOns → GuildLoom** controls which folders the client loads. Expand the GuildLoom group to see the eight plugins. Keep the parent enabled. Reload after changing a native setting. If a folder is missing, reinstall the complete ZIP with the client closed.
 2. **GuildLoom → Plugins** or `/guildloom plugins` controls the loaded plugins for your membership. Search by name or feature, or choose a category. Alts on the same account and network share these switches. A compatible EllesmereUI also exposes the loaded modules in its settings.
 
-The in-game switches take effect immediately. All eight default to on for new members. The **Bugs & suggestions** switch applies to your whole WoW account so local error capture also respects it before joining a network. WoW's loading choices take precedence. Switching a feature off preserves its records and personal settings. Access and guild sharing rules still apply. Guests cannot manage plugins.
+The in-game switches take effect immediately. **Loot (experimental)** starts off. Its folder can be checked in WoW while the integration stays inactive inside GuildLoom. The other seven plugins keep their existing defaults. The **Bugs & suggestions** switch applies to your whole WoW account so local error capture also respects it before joining a network. WoW's loading choices take precedence. Switching a feature off preserves its records and personal settings. Access and guild sharing rules still apply. Guests cannot manage plugins.
 
 ![English Modern plugin manager, offline rendering](plugins.png)
 
