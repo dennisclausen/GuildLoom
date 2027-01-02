@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.20.0 – 2027-01-02
+
+- **GL-READER, GL-UI** – Open the new chat reader from the roster, network hub, a key binding, `/guildloom chat` or `/guildloom guild`. Search conversations, follow unread counts, copy filtered results and select a character to whisper.
+- **GL-PRIVACY, GL-ACCESS** – Keep eight destinations separate. Read available guild history from WoW. Optionally store up to 200 new network messages locally per character. Never relay guild, officer, party, raid or private messages.
+- **GL-SUITE, GL-UI** – Invite a character directly to your party with one click from the roster, HUD or chat. No additional Enter or chat draft.
+
 ## 1.19.0 – 2027-01-02
 
 - **GL-RANKS, GL-ACCESS** – Define independent network ranks, assign them to members across guilds and review changes with `/guildloom ranks`. Keep existing GL4 access, invitation keys and shared titles.
