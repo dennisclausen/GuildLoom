@@ -267,7 +267,9 @@ local function reconcileChannel(self,seen,stamp)
             if not p.missingSince or p.last>p.missingSince then
                 p.missingSince=stamp
             elseif stamp-p.missingSince>=DISCOVERY_INTERVAL then
-                self:PeerLeft(name)
+                -- A temporary cache gap can affect both players at once.
+                -- Reserve stale-row suppression for an actual logout.
+                self.contactRetry[key]=nil
                 ns.Access:Drop(name)
             end
         end

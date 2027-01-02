@@ -420,6 +420,25 @@ do
     w:Advance(20)
     check(a.ns.Access:Peer(b.full),"unreadable channel rows cannot establish a departure")
 end
+-- Both clients can temporarily report only themselves. WoW need not send
+-- another join event when the two caches fill in again.
+do
+    local w=worldNew(true)
+    local a=w:Add("Me","stories",{row("Me")},{"Friend-TestRealm"})
+    local b=w:Add("Friend","ZDF Fernsehgarten",{row("Friend")},{a.full})
+    w:Start();w:Advance(15)
+    check(a.ns.Access:Peer(b.full) and b.ns.Access:Peer(a.full),"cross-guild pair starts connected")
+    a.memberNames,b.memberNames={a.name},{b.name}
+    w:Advance(12)
+    check(not a.ns.Access:Peer(b.full) and not b.ns.Access:Peer(a.full),"two complete absences retire both routes")
+    local before=#w.sent
+    w:Advance(25)
+    check(#w.sent==before,"no traffic while both channel lists remain empty of peers")
+    a.memberNames,b.memberNames=nil,nil
+    w:Advance(12)
+    check(a.ns.Access:Peer(b.full) and b.ns.Access:Peer(a.full),
+        "returning channel rows reconnect without a join event or a manual retry")
+end
 do
     local w=worldNew(true)
     local list={row("Me"),row("Friend")}
