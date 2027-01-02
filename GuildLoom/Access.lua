@@ -892,6 +892,7 @@ function A:Confirm(sender)
             return
         end
         remember(self.account,sender,p.main,p.role,p.expires)
+        if ns.Loot and ns.Loot.LinksChanged then ns.Loot:LinksChanged() end
         local t=ns.Transport
         if t.PeerArrived then t:PeerArrived(sender) end
         -- A disconnect can lose the old character's logout packet. Once

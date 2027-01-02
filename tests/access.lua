@@ -138,7 +138,7 @@ local function login(name,guild,account,roster,fullUI,locale,faction,version,reg
             end
         end
     else
-        for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","Ranks","RankSync","GuildJoin","GuildPolicy","ChatGuard","Emoji","ChatStyle","Protocol","Model","RosterSync","Transport","Features","Community","Activities","ChatArchive","ChatInbox","ChatActions","ChatPeople","Services","Network","PrivateChat","Plugins","Bundled","Loot","LootSync"}) do
+        for _,module in ipairs({"Locale","Core","OfficerAlerts","Crypto","Access","Ranks","RankSync","GuildJoin","GuildPolicy","ChatGuard","Emoji","ChatStyle","Protocol","Model","RosterSync","Transport","Features","Community","Activities","ChatArchive","ChatInbox","ChatActions","ChatPeople","Services","Network","PrivateChat","Plugins","Bundled","Loot","RaidTracker","LootInsights","LootSync"}) do
             if fullUI or module~="Emoji" then loadIn(module,e,ns) end
         end
     end

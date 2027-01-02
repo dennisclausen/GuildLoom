@@ -107,6 +107,14 @@ frame:SetScript("OnEvent",function(_,event,...)
     elseif initialized then
         if event == "PLAYER_LOGIN" then start() end
         if started then
+            if event=="PLAYER_REGEN_ENABLED" and ns.LootCouncil and ns.LootCouncil.AfterCombat then
+                ns.LootCouncil:AfterCombat()
+            end
+            if ns.LootCouncil and ns.LootCouncil.enabled and ns.Loot and ns.Loot.RefreshRaid
+                and (event=="PLAYER_ENTERING_WORLD" or event=="ZONE_CHANGED_NEW_AREA" or event=="GROUP_JOINED"
+                or event=="GROUP_LEFT" or event=="GROUP_ROSTER_UPDATE" or event=="PLAYER_REGEN_ENABLED" or event=="PLAYER_LOGOUT") then
+                ns.Loot:RefreshRaid(event)
+            end
             if event=="UPDATE_CHAT_WINDOWS" and ns.ChatStyle then ns.ChatStyle:WatchFrames() end
             if event=="PLAYER_LOGOUT" then
                 if ns.ChatUI then ns.ChatUI:Reset() end
@@ -248,6 +256,7 @@ SlashCmdList.GUILDLOOM = function(text)
     elseif command == "connect" then ns.Transport:Connect(); ns:Print(ns:Status())
     elseif command == "refresh" then ns.Transport:RequestRefresh(); ns:Print(ns:Status())
     elseif ns.Plugins and (command=="loot" or command=="beute") then ns.Plugins:Open("loot")
+    elseif ns.LootUI and (command=="recap" or command=="raidbericht") then ns.LootUI:Open("reports")
     elseif ns.Plugins and (command=="bis" or command=="tmb") then ns.Plugins:Open("bis")
     elseif ns.Plugins and command=="plugins" then ns.Plugins:Open()
     elseif ns.Plugins and (command=="management" or command=="polls") then ns.Plugins:Open(command)

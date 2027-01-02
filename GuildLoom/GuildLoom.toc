@@ -42,6 +42,8 @@ PrivateChat.lua
 Plugins.lua
 Bundled.lua
 Loot.lua
+RaidTracker.lua
+LootInsights.lua
 LootSync.lua
 UI.lua
 HUDArrival.lua

@@ -494,6 +494,7 @@ function T:Tick()
     if ns.ChessMatch and ns.ChessMatch.ready then ns.ChessMatch:Tick(stamp) end
     if not restricted and ns.NetworkReports and ns.NetworkReports.running then ns.NetworkReports:Tick(stamp) end
     if not restricted and ns.LootSync and ns.LootSync.running then ns.LootSync:Tick(stamp) end
+    if not restricted and ns.LootCouncil and ns.LootCouncil.enabled and ns.Loot and ns.Loot.RaidTick then ns.Loot:RaidTick(stamp) end
     if restricted and not self.wasBlocked then
         self.wasBlocked = true
         -- A paused transfer can outlive its observation. Restart complete fresh

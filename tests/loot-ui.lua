@@ -21,6 +21,10 @@ local function sample(ns)
     function mock:History() return self.history end
     function mock:Events() return self.events end
     function mock:SelectedEvent() return self.selected end
+    function mock:LinkedEvent() return self.selected end
+    function mock:Grouped() return false end
+    function mock:Identity(name) return name end
+    function mock:CurrentRaid() end
     function mock:SelectEvent(id) self.selected=id;return true end
     function mock:Published(key) return self.published[key] end
     function mock:Publish(key) self.published[key]=1798639000;return true end
@@ -39,7 +43,7 @@ local function sample(ns)
         return result
     end
     ns.Loot=mock
-    ns.LootCouncil={enabled=true}
+    ns.LootCouncil={enabled=true,db={}}
     function ns.LootCouncil:Available() return mock.native end
     function ns.LootCouncil:OpenNative(page) mock.nativePage=page;return true end
     function ns.LootCouncil:ImportHistory() mock.imported=true;return true end
