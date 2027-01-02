@@ -4,6 +4,8 @@ Open `/guildloom plugins`, choose **Raid loot** and enable **Loot rolls (experim
 
 Use `/guildloom rolltest` to try the movable display before the raid. Preview buttons simulate decisions locally. Live drops replace the preview.
 
+In [modern themes](../README.md#roster-and-hud), the light on the countdown tracks the remaining time. It turns red when an unanswered roll reaches your warning threshold. Numbers on actions show observed votes. Master loot and results take less space. If you are hovering over a button, the row above waits until you move away before shrinking.
+
 ![German roll journal with simulated results](rolls.png)
 
 ## During a run

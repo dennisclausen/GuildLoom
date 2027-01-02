@@ -1,5 +1,12 @@
 # In-game verification
 
+## Modern HUD on 1.22.2
+
+- [ ] On Forever 71619, compare Horizon, Obsidian, Ember and Classic. Switch between the full and compact HUD, check hover and idle opacity, move in Edit Mode and change UI scale.
+- [ ] Check the mint dot with all guilds reporting, then let one report expire. Confirm the amber underline, guild name and explanation. Hover a favorite, scroll and verify the row and whisper target stay together.
+- [ ] Preview a login, then observe a normal login and an officer arrival. Check that the officer glow plays once and the card clears. Switch themes during an arrival.
+- [ ] Enable Loot rolls and run `/guildloom rolltest`. Hover a lower action while the first result comes in. Move away and verify the result compacts. Repeat with real loot, checking item art, timer, confirmations and fallback to the native windows.
+
 ## Single roll display on 1.22.1
 
 - [ ] On Forever 71619, test one drop and a batch of five. Scroll the GuildLoom HUD, click through the native window's previous position and confirm a queued item can take over a released slot.

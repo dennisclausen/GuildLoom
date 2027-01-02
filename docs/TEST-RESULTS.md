@@ -1,3 +1,9 @@
+# 1.22.2 test results
+
+- Both Lua 5.1 suites passed 7,395 counted checks per language from source and again from the extracted ZIP. All 95 packaged files matched. Static checks covered 144 Lua files and 1,504 translation pairs. The offline key generator and emoji checks passed.
+- [HUD](../tests/ui.lua), [arrival](../tests/officer-sync.lua), [roll display](../tests/rolls-hud.lua) and [native popup](../tests/rolls-windows.lua) tests verified the missing-report indicator, favorites, animation, compact rows, pointer stability and native fallback. All 34 mixed-version scenarios passed across 17 releases including 1.22.1. Closed network, roster and hub simulations passed.
+- The offline renderer reported no layout warnings in 80 previews across four themes and two languages. Ten German Classic PNGs matched the same scenes rendered with the 1.22.1 code byte for byte. The previews use sample players and placeholder item art. [Live verification on build 71619](IN-GAME-TESTS.md#modern-hud-on-1222) is pending.
+
 # 1.22.1 test results
 
 - Both Lua 5.1 suites passed 7,364 counted checks per language from source and again from the extracted ZIP. All 95 packaged files matched. Static checks covered 144 Lua files and 1,504 translation pairs. The offline key generator and emoji checks passed.
