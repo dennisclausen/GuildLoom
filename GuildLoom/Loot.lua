@@ -32,7 +32,7 @@ function M:Can(action)
     return ns.LootCouncil.enabled and (action=="award" or action=="voting" or action=="council")
 end
 function M:Changed()
-    self.previous,self.history=nil,nil
+    self.previous,self.history,self.itemIndex,self.reports,self.links=nil,nil,nil,nil,nil
     if ns.BiS and ns.BiS.enabled then ns.BiS:Invalidate() end
     local v=ns.LootUI
     if v and v.window and v.window:IsShown() then ns:DataChanged() end
@@ -52,8 +52,18 @@ function M:SelectedEvent()
     local event=ns.Features:Find(db.event)
     if event and event.kind=="EVENT" and not event.deleted and ns.Features:Visible(event) then return event.id end
 end
-function M:EventWindow()
+function M:LinkedEvent(live)
     local id=self:SelectedEvent()
+    if id and not live then return id end
+    local db=ns.LootCouncil.db
+    local raid=db and self.CurrentRaid and self:CurrentRaid()
+    if not raid or not raid.event or (raid.automatic and db.autoRaid==false) or not A:Can("events") then return id end
+    local event=ns.Features:Find(raid.event)
+    if event and event.kind=="EVENT" and not event.deleted and ns.Features:Visible(event) then return event.id end
+    return id
+end
+function M:EventWindow(live)
+    local id=self:LinkedEvent(live)
     if not id then return end
     local f=ns.Features:Find(id).fields
     local pull=tonumber(f[4])
@@ -71,6 +81,7 @@ function M:SelectEvent(id)
         end
     end
     db.event=id
+    if self.RefreshRaid then self:RefreshRaid() end
     return true,id and L["Raid linked."] or L["Raid unlinked."]
 end
 local function valid(r)
@@ -97,7 +108,7 @@ function M:Record(row,source)
     local awards=historyStore()
     if not awards then return nil,"denied" end
     if awards[row.id] then return nil,"duplicate" end
-    local first,last,eventID=self:EventWindow()
+    local first,last,eventID=self:EventWindow(source=="award")
     if first and (row.time<first or row.time>last) then
         if source=="import" then return nil,"outside" end
         eventID=nil
@@ -116,8 +127,12 @@ function M:Record(row,source)
     end
     local copy=ns.Copy(row)
     copy.issuer,copy.event,copy.shared=A.name,eventID,false
+    local raid=self.CurrentRaid and self:CurrentRaid()
+    if raid and row.time>=raid.start and (source=="award" or (eventID and raid.event==eventID)
+        or (not eventID and row.instance and row.instance==raid.instance)) then copy.raid=raid.id end
     awards[row.id]=copy
-    self.previous,self.history=nil,nil
+    self.previous,self.history,self.itemIndex,self.reports=nil,nil,nil,nil
+    if ns.LootSync and ns.LootSync.HistoryChanged then ns.LootSync:HistoryChanged() end
     if source=="award" then self:Changed() end
     return true
 end
@@ -146,19 +161,66 @@ function M:History()
     self.history=result
     return result
 end
+function M:Grouped()
+    return ns.LootCouncil.db and ns.LootCouncil.db.groupPlayers==true or false
+end
+function M:SetGrouped(on)
+    if not self:Can("voting") then return end
+    ns.LootCouncil.db.groupPlayers=on==true
+    self:LinksChanged()
+end
+function M:LinksChanged()
+    self.previous,self.links,self.reports=nil,nil,nil
+end
+-- Mirror the roster's explicit links, then use verified network membership.
+-- Display names are not unique and are never identity keys.
+function M:MainFor(name)
+    self.links=self.links or {}
+    if self.links[name] then return self.links[name] end
+    local account=A.account
+    local manual=ns.Model:Personal().mains
+    local current,path,seen=name,{},{}
+    for i=1,64 do
+        local key=current:lower()
+        if seen[key] then
+            -- A user can choose a verified alt as their preferred main.
+            -- Break mixed cycles at the same manual target from every entry.
+            local chosen
+            for j=seen[key],#path do
+                local target=manual[path[j]]
+                if type(target)=="string" and (not chosen or target<chosen) then chosen=target end
+            end
+            current=chosen or current
+            break
+        end
+        path[i],seen[key]=key,i
+        local known=account.known[key]
+        local target=manual[key] or (account.profile and account.profile.characters[key] and account.main)
+            or (known and known.main)
+        if type(target)~="string" or target=="" then break end
+        current=target
+        if target:lower()==key then break end
+    end
+    self.links[name]=current
+    return current
+end
+function M:Identity(name)
+    return self:Grouped() and self:MainFor(name) or name
+end
 function M:Stats(rows)
     local stats,order={},{}
     for _,r in ipairs(rows or self:History()) do
-        local key=r.name:lower()
+        local name=self:Identity(r.name)
+        local key=name:lower()
         local player=stats[key]
         if not player then
-            local known=A.account.known[key]
-            player={name=r.name,count=0,last=0,main=known and known.main or ns.Model:Main(r.name) or r.name}
+            player={name=name,count=0,last=0,offspec=0,main=self:MainFor(name)}
             stats[key]=player
             order[#order+1]=player
         end
         player.last=math.max(player.last,r.time)
         player.count=player.count+1
+        if r.offspec then player.offspec=player.offspec+1 end
     end
     table.sort(order,function(x,y)
         if x.count==y.count then return x.name<y.name end
@@ -172,13 +234,13 @@ function M:Previous(name,itemID)
     if not self.previous then
         self.previous={}
         for _,r in ipairs(self:History()) do
-            local key=r.name:lower()
+            local key=self:Identity(r.name):lower()
             local row=self.previous[key] or {last=r.time}
             self.previous[key]=row
             row[r.itemID]=(row[r.itemID] or 0)+1
         end
     end
-    local person=self.previous[name:lower()]
+    local person=self.previous[self:Identity(name):lower()]
     if not person then return "–" end
     local days=math.max(0,math.floor((GetServerTime()-person.last)/86400))
     local age=days==0 and L["Today"] or string.format(L["%d d ago"],days)

@@ -27,7 +27,10 @@ env.GetGuildInfo=function() return guild end
 env.GetNumGuildMembers=function() return 2 end
 env.GetGuildRosterInfo=function(i) return i==1 and "Guild Friend" or secret end
 env.GetNumGroupMembers=function() return 1 end
-env.GetRaidRosterInfo=function() return "Raid Guest" end
+env.GetRaidRosterInfo=function(i)
+    if i==2 then error("temporarily unavailable") end
+    if i==40 then return "Raid Guest" end
+end
 env.IsInRaid=function() return true end
 local combat=false
 env.InCombatLockdown=function() return combat end
@@ -48,6 +51,9 @@ local allowed={import=true,award=true,council=true,voting=true}
 local entries,seen={},{}
 ns.Loot={
     Changed=function(self) self.changes=(self.changes or 0)+1 end,
+    RefreshRaid=function(self) self.refreshes=(self.refreshes or 0)+1 end,
+    StopRaidTracking=function(self) self.stops=(self.stops or 0)+1 end,
+    EnableTooltips=function(self) self.tooltips=(self.tooltips or 0)+1 end,
     Can=function(_,action) return allowed[action] end,
     Previous=function(_,name,id) return name=="Verified Friend" and id==18803 and "2 x" or "" end,
     Record=function(_,entry,source)
@@ -59,12 +65,13 @@ ns.Loot={
 }
 load("Plugins");load("Bundled")
 ns.BiS.Priority=function(_,name,id) return name=="Verified Friend" and id==18803 and "P1" or "" end
-ns.BiS.enabled=nil
 load("LootCouncil")
 local C=ns.LootCouncil
 ns.Plugins:Start()
+ns.BiS.enabled=true -- Stand-in service until the production storage checks below.
 ns.Plugins:Open("loot")
 check(C.enabled and opened=="history" and not C:Available(),"the local plugin opens without RCLootCouncil")
+check(ns.Loot.refreshes==1 and ns.Loot.tooltips==1,"raid tracking and item tooltips start without RCLC")
 check(not C:ImportHistory() and not C:OpenNative("voting"),"native features need an available client")
 local link="|cffa335ee|Hitem:18803:::::::::60::::::|h[Aura]|h|r"
 local vote={columns={name={colName="name"}},adds=0,removes=0,session=2}
@@ -133,6 +140,14 @@ vote.session=2
 data[2].name=secret
 check(draw(previous,true)=="","restricted candidates never reach a lookup")
 data[2].name="Verified Friend"
+allowed.voting=false
+check(draw(priority,true)=="" and not C:OpenNative("voting"),"native council access does not bypass network restrictions")
+allowed.voting=true
+local throwing={text={SetText=function() error("destroyed cell") end}}
+check(pcall(priority.DoCellUpdate,nil,throwing,data,nil,1,2,1,true),"a failed cell write cannot break the native draw pass")
+frame.text.value="Foreign"
+priority.DoCellUpdate(nil,frame,data,{{colName="Other"}},1,2,1,true)
+check(frame.text.value=="Foreign","a stale callback cannot overwrite a reassigned native cell")
 rc.isCouncil=false
 check(not C:OpenNative("voting") and draw(priority,true)=="","GuildLoom cannot override voting visibility")
 rc.mldb.observe=true
@@ -159,8 +174,9 @@ award(row,secret)
 guild="Wrong Guild";award(row,player);guild="stories"
 player="Wrong Character";award(row,"Verified Friend");player=ns.Access.name
 allowed.award=false;award(row,player);allowed.award=true
-check(#entries==0,"live history requires the right ML, network, guild, character and recipient")
+check(#entries==0 and ns.Loot.refreshes==1,"live history requires the right ML, network, guild, character and recipient")
 award(row,"Verified Friend")
+check(ns.Loot.refreshes==2,"an accepted award refreshes the raid context before storage")
 local accepted=entries[1].row
 check(entries[1].source=="award" and accepted.id==row.id and accepted.time==clock-1 and accepted.itemID==18803 and
     accepted.name=="Verified Friend" and accepted.item==link and accepted.class=="MAGE" and accepted.offspec
@@ -207,18 +223,139 @@ check(not C:ImportHistory() and C.enabled,"foreign API errors do not disable loc
 active=false
 check(not C:ImportHistory() and not C:OpenNative("history") and draw(priority,true)=="","lost access suppresses native actions and columns")
 active=true
+local stale=next(hooks)
 check(ns.Plugins:SetEnabled("loot",false) and vote.removes==2 and not next(hooks) and vote.columns.name,
     "disabling releases just our hooks and our two columns")
+check(ns.Loot.stops==1 and not C:Available() and not C:OpenNative("settings"),"disabled plugins cannot run RCLC commands")
 award(history(0),player)
 check(#entries==308 and draw(previous,true)=="","stale callbacks are inert")
 local replacement={colName=previous.colName,DoCellUpdate=function() end}
 vote.columns[previous.colName]=replacement
 check(ns.Plugins:SetEnabled("loot",true) and vote.adds==3 and registrations==2,"re-enable preserves a conflicting foreign column")
+stale:OnLootHistory("RCMLLootHistorySend",history(0),player)
+check(#entries==308,"an old AceEvent registration cannot deliver to a newly enabled plugin")
 ns.Plugins:Dispatch("OnAddonLoaded","RCLootCouncil")
 ns.Plugins:Stop()
 timer()
 check(vote.removes==3 and not next(hooks) and vote.columns[previous.colName]==replacement and not C.db,
     "logout and late-load callbacks leave no listener, foreign column changes or active storage")
+
+-- A live RCLC 3.26.4 voting frame caches data and header/cell objects in
+-- lib-st even after RemoveColumn. Another addon can append after our cells.
+do
+    local nameCell={colName="name",value="Friend"}
+    local cells={nameCell}
+    local head,rowFrame={cols={}},{cols={}}
+    local st={cols={vote.columns.name},head=head,rows={rowFrame},data={{cols=cells}}}
+    local live={frame={st=st},changes=0}
+    local function show(self) self.visible=true end
+    local function hide(self) self.visible=false end
+    local function setText(self,value) self.value=value end
+    function live:GetColumnIndex(key)
+        for i,col in ipairs(st.cols) do if col.colName==key then return i end end
+    end
+    function live:GetColumn(key) return st.cols[self:GetColumnIndex(key)] end
+    function live:AddColumn(spec)
+        self.changes=self.changes+1
+        st.cols[#st.cols+1]=ns.Copy(spec)
+        local i=#st.cols
+        head.cols[i]=head.cols[i] or {Show=show,Hide=hide,visible=true}
+        rowFrame.cols[i]=rowFrame.cols[i] or {Show=show,visible=true,text={SetText=setText}}
+        rowFrame.cols[i].text.value=spec.name
+    end
+    function live:RemoveColumn(key)
+        self.changes=self.changes+1
+        local last=#st.cols
+        table.remove(st.cols,assert(self:GetColumnIndex(key)))
+        rowFrame.cols[last].visible=false
+    end
+    local originalModule=rc.GetActiveModule
+    function rc:GetActiveModule() return live end
+    ns.Plugins:Start()
+    ns.BiS.enabled=true
+    C:Refresh()
+    check(#cells==3 and #st.cols==3 and cells[1]==nameCell,"late attachment aligns cached candidate rows")
+    local foreignCell={colName="foreign",value="Keep me"}
+    live:AddColumn(foreignCell)
+    cells[#cells+1]=foreignCell
+    assert(C:ToggleStyle())
+    local updates,layout=rc.restyles,live.changes
+    combat=true
+    check(ns.Plugins:SetEnabled("loot",false) and not next(hooks) and rc.activeSkin==skin
+        and rc.restyles==updates and live.changes==layout,"combat disable releases access without changing protected frames")
+    C:AfterCombat()
+    check(live.changes==layout,"cleanup waits until lockdown actually ends")
+    combat=false
+    C:AfterCombat()
+    check(rc.restyles==updates+1 and #cells==2 and #st.cols==2 and cells[1]==nameCell and cells[2]==foreignCell
+        and st.cols[2].colName=="foreign","cleanup restores the native skin and keeps other addons' live table data")
+    check(not head.cols[3].visible and not head.cols[4].visible and rowFrame.cols[4].text.value=="",
+        "cached headers and residual font strings do not remain visible")
+    combat=true
+    check(ns.Plugins:SetEnabled("loot",true) and next(hooks) and #st.cols==2,
+        "enabling in combat starts listening without resizing the vote frame")
+    combat=false
+    C:AfterCombat()
+    check(#cells==4 and #st.cols==4 and head.cols[3].visible and rowFrame.cols[4].visible,
+        "re-enabled columns reuse lib-st frames after combat")
+    assert(C:ToggleStyle())
+    local chosen={name="Picked in RCLC"}
+    rc.activeSkin=chosen
+    local granted=false
+    ns.Ranks={Can=function(_,permission) return permission~="plugin_loot" or granted end}
+    award(history(0),player)
+    check(#entries==308 and not C:OpenNative("history"),"rank revocation prevents writes and commands immediately")
+    ns.Plugins:RanksChanged()
+    check(not next(hooks) and #st.cols==2 and rc.activeSkin==chosen,
+        "rank revocation tears down integration without overriding a new native skin")
+    granted=true
+    ns.Plugins:RanksChanged()
+    check(next(hooks) and #st.cols==4,"regaining permission restores the selected integration once")
+    ns.Plugins:Stop()
+    ns.Ranks=nil
+    rc.GetActiveModule,rc.activeSkin=originalModule,skin
+end
+
+-- A foreign API may fail before or after changing state. Keep its own
+-- listener, original skin and base columns, even if a local hook fails too.
+do
+    vote.columns[previous.colName]=nil
+    local register,unregister,remove,update,stop=rc.RegisterMessage,rc.UnregisterMessage,
+        vote.RemoveColumn,rc.UpdateFrames,ns.Loot.StopRaidTracking
+    local foreign={}
+    hooks[foreign]="NativeHandler"
+    function rc.RegisterMessage(...)
+        register(...)
+        error("post-registration error")
+    end
+    ns.Plugins:Start()
+    check(C.enabled and not C.listener and next(hooks)==foreign and not next(hooks,foreign),
+        "a partial registration is undone without disabling local loot")
+    local fail=true
+    function rc.UnregisterMessage(...)
+        if fail then fail=false;error("temporary unregistration failure") end
+        unregister(...)
+    end
+    rc.RegisterMessage=register
+    C:Refresh()
+    function rc:UpdateFrames() error("unknown skin") end
+    check(not C:ToggleStyle() and not C:Styled() and rc.activeSkin==skin,"failed restyle rolls back the native skin")
+    rc.UpdateFrames=update
+    local retries=0
+    function vote:RemoveColumn(key)
+        retries=retries+1
+        if retries==1 then error("temporary column failure") end
+        remove(self,key)
+        error("failed after removal")
+    end
+    function ns.Loot:StopRaidTracking() error("tracker failed") end
+    ns.Plugins:Stop()
+    check(retries==2 and not C.listener and next(hooks)==foreign and not next(hooks,foreign)
+        and vote.columns.name and not vote.columns[previous.colName],
+        "independent cleanup survives temporary listener, layout and tracker failures")
+    hooks[foreign]=nil
+    rc.UnregisterMessage,vote.RemoveColumn,ns.Loot.StopRaidTracking=unregister,remove,stop
+end
 
 -- Cross the real GuildLoom data boundary as well. A live award and a later
 -- manual import of that same ID must produce exactly one export row.
@@ -242,5 +379,17 @@ check(ok and counts.imported==1 and counts.duplicates==1 and #ns.Loot:History()=
 local csv,_,total=ns.BiS:Export()
 check(total==2 and csv:find(row.id,1,true) and csv:find(custom.id,1,true)
     and csv:find(",3,true,",1,true) and not csv:find("private",1,true),"native IDs and award reasons reach export without notes")
+assert(ns.Plugins:SetEnabled("loot",false))
+ns.Plugins:Stop()
+local nativeChecks,adds,commands=0,vote.adds,#rc.commands
+function rc:IsEnabled() nativeChecks=nativeChecks+1;return true end
+timer=nil
+ns.Plugins:Start()
+ns.Plugins:Dispatch("OnAddonLoaded","RCLootCouncil")
+check(not C.enabled and not C.db and not next(hooks) and not timer and vote.adds==adds and nativeChecks==0,
+    "a saved opt-out leaves native RCLC completely alone on login and late load")
+rc:ChatCommand("open")
+check(#rc.commands==commands+1 and rc.commands[#rc.commands]=="open" and rc.activeSkin==skin,
+    "native voting commands and colors remain available independently")
 ns.Plugins:Stop()
 print("RCLootCouncil integration: "..checks.." checks passed (offline)")

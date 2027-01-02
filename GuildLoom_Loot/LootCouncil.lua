@@ -23,10 +23,17 @@ local function native()
     return rc
 end
 local function current(self)
-    return self.enabled and ns.Access:Active() and self.network==ns.db.network and self.player==ns.Access.name
+    return self.enabled and ns.Plugins:IsEnabled("loot") and ns.Access:Active()
+        and self.network==ns.db.network and self.player==ns.Access.name
 end
 local function permitted(self,action)
     return current(self) and ns.Loot:Can(action)
+end
+local function combat()
+    return InCombatLockdown and InCombatLockdown()
+end
+local function lootHook(method)
+    if ns.Loot and ns.Loot[method] then pcall(ns.Loot[method],ns.Loot) end
 end
 local function canVote(rc)
     -- Same visibility conditions as /rc open. A GuildLoom office alone
@@ -35,21 +42,21 @@ local function canVote(rc)
         and plain(rc.mldb.observe) and rc.mldb.observe) or (plain(rc.nnp) and rc.nnp)
 end
 function C:Available()
-    return native()~=nil
+    return current(self) and native()~=nil or false
 end
 function C:Open()
     return ns.LootUI:Open("history")
 end
 local commands={settings="config",council="council",history="history",voting="open"}
 function C:OpenNative(page)
-    local rc=native()
+    local rc=current(self) and native()
     if not rc then return nil,L["Enable RCLootCouncil for WoW Forever first."] end
-    if not current(self) or not commands[page] or
+    if not commands[page] or
         (page=="council" and not permitted(self,page)) or
         (page=="voting" and (not permitted(self,page) or not canVote(rc))) then
         return nil,L["You cannot open this RCLootCouncil page right now."]
     end
-    if InCombatLockdown and InCombatLockdown() then return nil,L["Open RCLootCouncil after combat."] end
+    if combat() then return nil,L["Open RCLootCouncil after combat."] end
     -- Let the native command handler enforce its own access checks.
     if not pcall(rc.ChatCommand,rc,commands[page]) then
         return nil,L["This version of RCLootCouncil could not open that page."]
@@ -72,7 +79,9 @@ end
 -- Append through RCLC's ColumnAPI. Inserting in the middle would shift
 -- existing native cells if the plugin is enabled during a live raid.
 local function lookup(self,kind,row)
-    if not row or not permitted(self,"voting") or not self.rc or not canVote(self.rc) then return "" end
+    if not row or not self.vote or not self.rc or not permitted(self,"voting")
+        or native()~=self.rc or not canVote(self.rc) then return "" end
+    if kind=="priority" and not ns.Plugins:IsEnabled("bis") then return "" end
     local name=character(row.name)
     if not name then return "" end
     local session=self.vote:GetCurrentSession()
@@ -97,26 +106,81 @@ local function column(kind,title,width)
         if slot and slot.colName==key then slot.value=value end
         return value
     end
-    local function draw(_,frame,data,_,_,realrow,index,show)
+    local function draw(_,frame,data,cols,_,realrow,index,show)
+        -- A cached callback must not overwrite a cell reassigned by lib-st.
+        if cols and (not cols[index] or cols[index].DoCellUpdate~=draw) then return end
         local ok,value=pcall(cell,data,realrow,index,show)
-        if frame and frame.text then frame.text:SetText(ok and value or "") end
+        if frame and frame.text then pcall(frame.text.SetText,frame.text,ok and value or "") end
     end
     return {colName=key,name=title,width=width,align="CENTER",DoCellUpdate=draw}
 end
 local columns={column("priority",L["Wishlist"],97),column("previous",L["Previous loot"],107)}
-local function updateColumn(vote,spec,add)
-    local found=vote:GetColumn(spec.colName)
-    if add then
-        if not found and vote:GetColumn("name") then vote:AddColumn(spec) end
-    elseif found and found.DoCellUpdate==spec.DoCellUpdate then
-        vote:RemoveColumn(spec.colName)
+-- RCLC 3.26.4 rebuilds the column definitions but keeps active candidate
+-- rows. Its lib-st also leaves the old header and row font strings visible.
+-- Keep the existing rows, selection and other addons' cell objects intact.
+local function syncCells(vote,key,index,add)
+    local st=vote.frame and vote.frame.st
+    if not index or not st or not st.cols then return end
+    local tail=add and index or #st.cols+1
+    local header=st.head and st.head.cols and st.head.cols[tail]
+    if header then
+        if add then header:Show() else header:Hide() end
     end
+    for _,row in ipairs(st.rows or {}) do
+        local cell=row.cols and row.cols[tail]
+        if cell then
+            if add then cell:Show() elseif cell.text then cell.text:SetText("") end
+        end
+    end
+    for _,row in ipairs(st.data or {}) do
+        local cells=row.cols
+        if cells and add and #cells+1==index then
+            cells[index]={colName=key,value=""}
+        elseif cells and not add and cells[index] and cells[index].colName==key then
+            table.remove(cells,index)
+        end
+    end
+    if add and st.Refresh then st:Refresh()
+    elseif index<tail and st.SortData then st:SortData() end
+end
+local function updateColumn(vote,spec,add)
+    local key=spec.colName
+    local found=vote:GetColumn(key)
+    if add then
+        if found or not vote:GetColumn("name") then return end
+    elseif not found or found.DoCellUpdate~=spec.DoCellUpdate then return end
+    local index=not add and vote.GetColumnIndex and vote:GetColumnIndex(key)
+    if add then pcall(vote.AddColumn,vote,spec) else pcall(vote.RemoveColumn,vote,key) end
+    -- A layout refresh can throw after the native API has already added or
+    -- removed the column. Inspect ownership again before touching any cells.
+    found=vote:GetColumn(key)
+    if add and found and found.DoCellUpdate==spec.DoCellUpdate then
+        syncCells(vote,key,vote.GetColumnIndex and vote:GetColumnIndex(key),true)
+    elseif not add and not found then
+        syncCells(vote,key,index,false)
+    else return false end
+    return true
+end
+-- Retry a transient failure once for idempotent native operations.
+local function retry(fn,...)
+    local ok,result=pcall(fn,...)
+    if not ok or result==false then pcall(fn,...) end
+end
+local function removeColumns(vote)
+    for i=#columns,1,-1 do retry(updateColumn,vote,columns[i],false) end
+end
+-- Only frame changes are deferred. Event listeners and access checks take
+-- effect immediately, even when the user turns the plugin off in combat.
+local pending
+local function later()
+    if not pending then pending={remove={},redraw={}} end
+    return pending
 end
 local function clearColumns(self)
     local vote=self.vote
     self.vote=nil
     if not vote then return end
-    for i=#columns,1,-1 do pcall(updateColumn,vote,columns[i],false) end
+    if combat() then later().remove[vote]=true else removeColumns(vote) end
 end
 -- Use the native skin interface only on request. Do not write into the
 -- user's saved RCLC profile or undo a skin chosen from its own options.
@@ -124,7 +188,7 @@ local function restore(self)
     local rc=self.rc
     if rc and self.skin and rc.activeSkin==self.skin then
         rc.activeSkin=self.originalSkin
-        pcall(rc.UpdateFrames,rc)
+        if combat() then later().redraw[rc]=true else retry(rc.UpdateFrames,rc) end
     end
     self.skin,self.originalSkin=nil,nil
 end
@@ -132,10 +196,11 @@ function C:Styled()
     return self.rc and self.skin and self.rc.activeSkin==self.skin or false
 end
 function C:ToggleStyle()
-    if not current(self) or not self.rc or not self.rc.UpdateFrames or type(self.rc.activeSkin)~="table" then
+    if not current(self) or not self.rc or native()~=self.rc or not self.rc.UpdateFrames
+        or type(self.rc.activeSkin)~="table" then
         return nil,L["This RCLootCouncil version cannot change colors."]
     end
-    if InCombatLockdown and InCombatLockdown() then return nil,L["Open RCLootCouncil after combat."] end
+    if combat() then return nil,L["Open RCLootCouncil after combat."] end
     if self:Styled() then restore(self);return true,L["Original RCLootCouncil colors restored."] end
     local p=ns.UI.Widgets.theme()
     local skin=ns.Copy(self.rc.activeSkin)
@@ -143,24 +208,27 @@ function C:ToggleStyle()
     skin.background="ChatFrameBackground"
     skin.border="Blizzard Tooltip"
     skin.edgeSize=ns.db.style=="classic" and 14 or 8
-    if skin.scrollTable then
+    if type(skin.scrollTable)=="table" then
         skin.scrollTable.background=skin.background
         skin.scrollTable.bgColor,skin.scrollTable.borderColor=ns.Copy(p.bg),ns.Copy(p.border)
     end
     self.skin,self.originalSkin=skin,self.rc.activeSkin
     self.rc.activeSkin=skin
-    if not pcall(self.rc.UpdateFrames,self.rc) then
+    local ok,result=pcall(self.rc.UpdateFrames,self.rc)
+    if not ok or result==false then
         restore(self)
         return nil,L["This RCLootCouncil version cannot change colors."]
     end
     return true,L["GuildLoom colors applied for this session."]
 end
+local function unlisten(self)
+    local receiver=self.listener
+    self.listener=nil
+    if receiver then retry(receiver.unregister,receiver,HISTORY_EVENT) end
+end
 local function detach(self)
+    unlisten(self)
     restore(self)
-    if self.listener then
-        pcall(self.listener.UnregisterMessage,self,HISTORY_EVENT)
-        self.listener=nil
-    end
     self.rc=nil
     clearColumns(self)
 end
@@ -198,8 +266,9 @@ local function recipient(self,name,names)
     if names then return names[key] end
     -- Live awards may include invited raiders from outside the guilds.
     if IsInRaid and IsInRaid() and GetRaidRosterInfo then
-        for i=1,math.min(40,GetNumGroupMembers()) do
-            local who=character(GetRaidRosterInfo(i))
+        for i=1,40 do
+            local ok,value=pcall(GetRaidRosterInfo,i)
+            local who=ok and character(value)
             if who and who:lower()==key then return true end
         end
     end
@@ -273,10 +342,10 @@ local function read(self,rc,counts)
     return rows
 end
 function C:ImportHistory()
-    local rc=native()
+    local rc=current(self) and native()
     if not rc then return nil,L["Enable RCLootCouncil for WoW Forever first."] end
     if not permitted(self,"import") then return nil,L["You cannot import loot history."] end
-    if InCombatLockdown and InCombatLockdown() then return nil,L["Import loot history after combat."] end
+    if combat() then return nil,L["Import loot history after combat."] end
     local counts={imported=0,duplicates=0,skipped=0}
     local ok,rows=pcall(read,self,rc,counts)
     if not ok or not rows then return nil,L["RCLootCouncil history is unavailable."] end
@@ -299,6 +368,7 @@ local function award(self,row,winner)
     local entry=normalize(name,row,GetServerTime())
     if entry then
         entry.issuer=self.player
+        lootHook("RefreshRaid")
         ns.Loot:Record(entry,"award")
     end
 end
@@ -313,20 +383,35 @@ function C:Refresh()
     if rc~=self.rc then detach(self) end
     if not rc then return end
     self.rc=rc
-    -- AceEvent's mixin functions accept a separate receiver. Never register
-    -- under RCLC's identity or replace its own handlers.
-    if not self.listener and rc.RegisterMessage and rc.UnregisterMessage then
-        if pcall(rc.RegisterMessage,self,HISTORY_EVENT,"OnLootHistory") then self.listener=rc end
+    -- One receiver per registration. A stale event from an old session can
+    -- never be delivered to a new one, even if a foreign unregister failed.
+    if not self.listener and type(rc.RegisterMessage)=="function" and type(rc.UnregisterMessage)=="function" then
+        local receiver={unregister=rc.UnregisterMessage}
+        function receiver:OnLootHistory(...)
+            if C.listener==self then C:OnLootHistory(...) end
+        end
+        self.listener=receiver
+        local ok,result=pcall(rc.RegisterMessage,receiver,HISTORY_EVENT,"OnLootHistory")
+        if not ok or result==false then unlisten(self) end
     end
+    if combat() then later();return end
     local ok,vote=pcall(rc.GetActiveModule,rc,"votingframe")
     if not ok or not plain(vote) or type(vote)~="table" or not vote.GetColumn or not vote.AddColumn
         or not vote.RemoveColumn then clearColumns(self);return end
     if self.vote~=vote then clearColumns(self) end
     self.vote=vote
     for _,spec in ipairs(columns) do
-        pcall(updateColumn,vote,spec,spec.colName~="GuildLoom_priority" or ns.BiS.enabled~=false)
+        retry(updateColumn,vote,spec,spec.colName~="GuildLoom_priority" or ns.Plugins:IsEnabled("bis"))
     end
     return true
+end
+function C:AfterCombat()
+    if not pending or combat() then return end
+    local work=pending
+    pending=nil
+    for vote in pairs(work.remove) do removeColumns(vote) end
+    for rc in pairs(work.redraw) do retry(rc.UpdateFrames,rc) end
+    if self.enabled then pcall(self.Refresh,self) end
 end
 function C:OnPluginsReady()
     self:Refresh()
@@ -338,16 +423,20 @@ function C:OnAddonLoaded(name)
     if name~="RCLootCouncil" or not self.enabled then return end
     -- RCLC's AceAddon initialization may run after our ADDON_LOADED handler.
     if C_Timer and C_Timer.After then
-        C_Timer.After(0,function() if self.enabled then self:Refresh() end end)
+        C_Timer.After(0,function() if self.enabled then pcall(self.Refresh,self) end end)
     else self:Refresh() end
 end
 function C:Enable()
     self.network,self.player=ns.db.network,ns.Access.name
+    lootHook("RefreshRaid")
+    lootHook("EnableTooltips")
     ns.Loot:Changed()
     return true
 end
 function C:Disable()
+    lootHook("StopRaidTracking")
     detach(self)
     self.network,self.player=nil,nil
+    lootHook("Changed")
 end
 ns.Plugins:Install(C)

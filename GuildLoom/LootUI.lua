@@ -5,7 +5,7 @@ local V={page=1}
 ns.LootUI=V
 
 local sections={
-    {"history",L["Loot history"]},{"stats",L["Loot statistics"]},{"rclc","RCLootCouncil"},
+    {"history",L["Loot history"]},{"stats",L["Loot statistics"]},{"reports",L["Raid reports"]},{"rclc","RCLootCouncil"},
     {"bis","That's My BiS"},{"import",L["Import lists"]},{"export",L["Export awards"]},
 }
 local filters={
@@ -17,7 +17,7 @@ local PER_PAGE=8
 local function enabled(tab)
     local council=ns.LootCouncil and ns.LootCouncil.enabled
     local bis=ns.BiS and ns.BiS.enabled
-    if tab=="history" or tab=="stats" or tab=="rclc" then return council end
+    if tab=="history" or tab=="stats" or tab=="rclc" or tab=="reports" then return council end
     if tab=="bis" or tab=="import" then return bis end
     if tab=="export" then return council and bis end
 end
@@ -101,7 +101,7 @@ end
 function V:CancelConfirm()
     if not self.confirm then return end
     self.confirm.label:SetText(self.confirm.original)
-    self.confirm=nil
+    self.confirm,self.audience=nil,nil
     message("")
 end
 local function confirm(b,description)
@@ -152,21 +152,31 @@ end
 local function buildList(f)
     local left=box(f,18,98,536,446)
     f.list=left
-    local field=box(left,14,14,464,30,"input")
-    f.search=edit(field,444,24,false)
+    local field=box(left,14,14,310,30,"input")
+    f.searchField=field
+    f.search=edit(field,290,24,false)
     f.search:SetPoint("TOPLEFT",10,-3)
     f.search:SetMaxLetters(96)
-    f.hint=label(field,"",10,7,444,12,"muted")
+    f.hint=label(field,"",10,7,290,12,"muted")
     f.search:SetScript("OnTextChanged",function()
         if V.changing then return end
         V:CancelConfirm()
         V.page,V.selected,V.itemID,V.player=1,nil,nil,nil
         V:Refresh()
     end)
-    f.clearSearch=button(left,"×",486,14,36,function() f.search:SetText("") end,"close")
+    f.clearSearch=button(left,"×",330,14,32,function() f.search:SetText("") end,"close")
+    f.group=button(left,L["Group alts"],370,14,152,function()
+        ns.Loot:SetGrouped(not ns.Loot:Grouped())
+        V.page,V.selected=1,nil
+        V:Refresh()
+    end,"tab")
     f.filters={}
     for i=1,5 do f.filters[i]=button(left,"",14+(i-1)*103,55,96,changeFilter,"tab") end
-    f.stats=label(left,"",15,61,506,14,"accent",true)
+    f.stats=label(left,"",15,61,306,14,"accent",true)
+    f.fair=button(left,L["Last 4 raids"],326,55,196,function()
+        V.fair,V.page,V.selected=not V.fair,1,nil
+        V:Refresh()
+    end,"tab")
     f.empty=label(left,"",44,202,448,14,"muted",false,58)
     f.empty:SetJustifyH("CENTER")
     left:EnableMouseWheel(true)
@@ -199,6 +209,25 @@ local function sharing(b)
     if not confirm(b,prompt) then return end
     if publishing then report(ns.Loot:Publish(kind)) else report(ns.Loot:Withdraw(kind)) end
 end
+local function audience()
+    local keys={}
+    for _,guild in ipairs(ns.db.guilds) do
+        if ns:Allows(guild,"loot","send") then keys[#keys+1]=guild end
+    end
+    return table.concat(keys,", ")
+end
+local function autoSync(b)
+    local sync=ns.LootSync
+    if sync:AutoHistory() then report(sync:SetAutoHistory(false));return end
+    local target=audience()
+    if target=="" then message(L["Enable loot sharing for a guild first."],true);return end
+    if V.confirm==b and V.audience~=target then V:CancelConfirm() end
+    if not confirm(b,string.format(L["Share all current and future awards and imports, including alts, with %s? Offline copies may remain. Click again to confirm."],target)) then
+        V.audience=target
+        return
+    end
+    report(sync:SetAutoHistory(true))
+end
 local function buildDetails(f)
     local d=box(f,568,98,350,446)
     f.details=d
@@ -218,6 +247,15 @@ local function buildDetails(f)
     d.policy=label(share,"",12,10,306,12,"muted",false,51)
     f.publish=button(share,L["Publish"],12,70,148,sharing,"primary")
     f.withdraw=button(share,L["Withdraw"],170,70,148,sharing,"danger")
+    f.auto=button(d,L["Auto-sync"],16,231,318,autoSync,"tab")
+end
+local function lastAward(item)
+    return item.last>0 and join(L["Last award"],date(item.last)) or L["No awards in these raids"]
+end
+local function observed(item)
+    if item.attended then
+        return V.sampled>0 and string.format(L["Seen in %d/%d raids"],item.attended,V.sampled) or L["Attendance unknown"]
+    end
 end
 
 local function details(f,item,events)
@@ -237,7 +275,9 @@ local function details(f,item,events)
     if item then
         if stats then
             add(awardCount(item.count))
-            add(join(L["Last award"],date(item.last)))
+            add(lastAward(item))
+            add(observed(item))
+            if item.offspec then add(L["Off-spec"].." · "..item.offspec) end
             if item.main and item.main~=item.name then add(join(L["Main character"],safe(item.main))) end
         else
             add(join(item.itemID and "#"..item.itemID,safe(item.class),safe(item.spec),item.offspec and L["Off-spec"]))
@@ -257,6 +297,13 @@ local function details(f,item,events)
     end
     d.info:SetText(table.concat(lines,"\n"))
     local can=ns.Loot:Can("publish")
+    local auto=not bis and ns.LootSync:AutoHistory()
+    f.auto:SetShown(not bis and (can or auto))
+    d.info:SetHeight(f.auto:IsShown() and 84 or 116)
+    if f.auto:IsShown() then
+        if V.confirm~=f.auto then f.auto.label:SetText(auto and L["Stop auto-sync"] or L["Enable auto-sync"]) end
+        W.skin(f.auto,"tab",auto)
+    end
     local published=ns.Loot:Published(bis and "bis" or "history")
     local policy=L["Publishing requires a main character with loot publication rights."]
     if can then
@@ -266,21 +313,27 @@ local function details(f,item,events)
         end
         policy=string.format(L["Publication audience · %d of %d guilds"],count,#ns.db.guilds)
     end
-    d.policy:SetText(policy.."\n"..(published and join(L["Published"],date(published)) or L["No active publication from this character."]))
-    if not can then V:CancelConfirm() end
-    enable(f.publish,can);enable(f.withdraw,can and published)
+    if not bis and ns.LootSync:AutoConfigured() and not auto then
+        d.policy:SetText(L["Your main will sync this character’s awards and imports when eligible."])
+    else
+        d.policy:SetText((auto and ns.LootSync:AutoStatus() or policy).."\n"..(published and join(L["Published"],date(published)) or L["No active publication from this character."]))
+    end
+    if not can or (V.confirm==f.auto and V.audience~=audience()) then V:CancelConfirm() end
+    enable(f.publish,can and not auto);enable(f.withdraw,can and published)
 end
 
 local function matches(r,q,selected,events)
-    if V.player and (not r.name or r.name:lower()~=V.player) then return false end
+    if V.player and (not r.name or r.name:lower()~=V.player) and
+        (V.tab=="bis" or not ns.Loot:Grouped() or ns.Loot:Identity(r.name):lower()~=ns.Loot:Identity(V.player):lower()) then return false end
     if V.itemID and r.itemID~=V.itemID then return false end
     local k=V.filter
     if V.tab=="bis" then
         if k~="all" and r.kind~=k then return false end
     elseif (k=="shared" and not r.shared) or (k=="local" and r.shared)
-        or (k=="mine" and r.name~=ns:PlayerName())
+        or (k=="mine" and ns.Loot:Identity(r.name):lower()~=ns.Loot:Identity(ns:PlayerName()):lower())
         or (k=="event" and (not selected or r.event~=selected)) then return false end
     if q=="" or V.itemID or V.player then return true end
+    if V.tab~="bis" and ns.Loot:Grouped() and ns.Loot:Identity(r.name):lower():find(q,1,true) then return true end
     local event=events[r.event]
     local search=table.concat({r.name or "",r.item or "",r.itemID or "",r.instance or "",r.boss or "",
         r.response or "",r.class or "",r.spec or "",event and event.title or "",r.issuer or ""}," ")
@@ -297,7 +350,7 @@ local function drawList(f,p)
     if not bis then
         events=ns.Loot:Events()
         for _,e in ipairs(events) do byID[e.id]=e end
-        selected=ns.Loot:SelectedEvent()
+        selected=ns.Loot:LinkedEvent()
         if V.filter=="event" and not selected then V.filter="all" end
     end
     local records=bis and ns.BiS:Rows(V.itemID) or ns.Loot:History()
@@ -305,7 +358,20 @@ local function drawList(f,p)
     -- filtered rows while paging or inspecting the same large wishlist.
     local cached=V.filtered
     local items
-    if bis and cached and cached.records==records and cached.filter==V.filter and cached.q==q and cached.player==V.player then
+    f.group:SetShown(not bis)
+    if not bis then W.skin(f.group,"tab",ns.Loot:Grouped()) end
+    f.fair:SetShown(stats)
+    if stats then W.skin(f.fair,"tab",V.fair) end
+    if stats and V.fair then
+        local players,raids,sampled=ns.Loot:Fairness()
+        V.sampled=sampled
+        f.stats:SetText(string.format(L["%d raids · %d with attendance"],raids,sampled))
+        f.hint:SetText(L["Find a player"])
+        items={}
+        for _,r in ipairs(players) do
+            if r.name:lower():find(q,1,true) then items[#items+1]=r end
+        end
+    elseif bis and cached and cached.records==records and cached.filter==V.filter and cached.q==q and cached.player==V.player then
         items=cached.items
     elseif V.filter=="all" and q=="" and not V.itemID then
         items=records
@@ -317,7 +383,7 @@ local function drawList(f,p)
         V.filtered=bis and {items=items,records=records,filter=V.filter,q=q,player=V.player} or nil
     end
     f.stats:SetShown(stats)
-    if stats then
+    if stats and not V.fair then
         local count=#items
         items=ns.Loot:Stats(items)
         f.stats:SetText(string.format(L["%d awards · %d players"],count,#items))
@@ -348,17 +414,105 @@ local function drawList(f,p)
             row.title:SetText(stats and safe(r.name) or itemName(r))
             row.value:SetText(stats and awardCount(r.count) or safe(r.name))
             local detail
-            if stats then detail=join(L["Last award"],date(r.last))
+            if stats then detail=join(observed(r),lastAward(r))
             elseif bis then detail=join(kinds[r.kind],r.rank and "#"..r.rank,safe(r.class),safe(r.spec),r.shared and L["Shared"])
             else detail=join(date(r.time),safe(r.boss),r.shared and L["Shared"]) end
             row.detail:SetText(detail)
         end
     end
     f.empty:SetShown(#items==0)
-    f.empty:SetText(#records==0 and (bis and L["No lists imported or shared yet."] or L["No awards recorded yet."]) or L["No matching entries."])
+    f.empty:SetText(stats and V.fair and L["No matching raid participants."] or #records==0 and (bis and L["No lists imported or shared yet."] or L["No awards recorded yet."]) or L["No matching entries."])
     f.list.count:SetText(string.format(L["%d entries"],#items))
     pageControls(f.list,pages)
     details(f,items[V.selected],events)
+end
+
+local function changeRaid(step)
+    V.raidIndex,V.page,V.raidID=V.raidIndex+step,1,nil
+    V:Refresh()
+end
+local function buildReports(f)
+    local nav=CreateFrame("Frame",nil,f.list)
+    nav:SetSize(508,74);nav:SetPoint("TOPLEFT",14,-14)
+    f.reportNav=nav
+    nav.prev=button(nav,"<",0,0,34,function() changeRaid(-1) end)
+    nav.next=button(nav,">",474,0,34,function() changeRaid(1) end)
+    nav.title=label(nav,"",42,5,424,16,"text",true)
+    nav.title:SetJustifyH("CENTER")
+    nav.date=label(nav,"",2,45,504,13,"accent")
+    nav.date:SetJustifyH("CENTER")
+    local d=box(f,568,98,350,446)
+    f.recap=d
+    label(d,L["Raid summary"],16,16,318,17,"text",true)
+    d.info=label(d,"",16,50,318,13,"muted",false,65)
+    local field=box(d,16,118,318,252,"input")
+    local scroll=CreateFrame("ScrollFrame",nil,field,"UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT",8,-7);scroll:SetSize(278,238)
+    local e=edit(scroll,274,238,true)
+    d.edit,d.scroll=e,scroll
+    scroll:SetScrollChild(e)
+    e:SetMaxLetters(2097153)
+    d.copy=button(d,L["Copy report"],16,394,318,function()
+        e:SetText(d.reportText);e:SetFocus();e:HighlightText()
+        message(L["Press Ctrl+C to copy."])
+    end,"primary")
+end
+local function drawReports(f,p)
+    local nav,d=f.reportNav,f.recap
+    local reports=ns.Loot:RaidReports()
+    if V.raidID then
+        for i,r in ipairs(reports) do if r.id==V.raidID then V.raidIndex=i;break end end
+    end
+    local index=math.max(1,math.min(#reports,V.raidIndex or 1))
+    local report=reports[index]
+    V.raidIndex,V.raidID=index,report and report.id
+    enable(nav.prev,index>1);enable(nav.next,index<#reports)
+    nav.title:SetText(report and safe(report.title) or L["Raid reports"])
+    nav.date:SetText(report and join(index.." / "..#reports,date(report.start),
+        report.inferred and L["Grouped by UTC day"] or report.members and not report.finish and L["In progress"]) or "")
+    local rows=report and report.rows or {}
+    local pages=math.ceil(#rows/PER_PAGE)
+    V.page=math.max(1,math.min(pages,V.page))
+    for i,row in ipairs(f.rows) do
+        local r=rows[(V.page-1)*PER_PAGE+i]
+        row.item=nil
+        row:SetShown(r~=nil)
+        if r then
+            W.stripe(row,i,false)
+            row.title:SetTextColor(unpack(p.text))
+            row.title:SetText(itemName(r))
+            row.value:SetText(safe(r.name))
+            row.detail:SetText(join(date(r.time),safe(r.boss),r.offspec and L["Off-spec"],r.shared and L["Shared"]))
+        end
+    end
+    f.empty:SetShown(#rows==0)
+    f.empty:SetText(report and L["No awards recorded yet."] or L["Enter a raid or import loot history to see reports."])
+    f.list.count:SetText(awardCount(#rows))
+    pageControls(f.list,pages)
+    enable(d.copy,report)
+    if d.last==report and d.grouped==ns.Loot:Grouped() then return end
+    d.last,d.grouped=report,ns.Loot:Grouped()
+    local lines={}
+    if report then
+        local seen,count={},0
+        for _,name in pairs(report.members or {}) do
+            local key=ns.Loot:Identity(name):lower()
+            if not seen[key] then seen[key]=true;count=count+1 end
+        end
+        local observed=count>0 and string.format(L["%d observed"],count) or L["Attendance unknown"]
+        local summary=join(awardCount(#rows),string.format(L["%d recipients"],#ns.Loot:Stats(rows)))
+        d.info:SetText(summary.."\n"..observed.."\n"..(report.inferred and L["Grouped by UTC day"] or date(report.finish)))
+        lines[1]=join(safe(report.title),date(report.start),report.inferred and L["Grouped by UTC day"])
+        lines[2]=summary
+        for i=#rows,1,-1 do
+            local r=rows[i]
+            local stamp=date(r.time)
+            if stamp:sub(1,10)==date(report.start):sub(1,10) then stamp=stamp:sub(12,16) end
+            lines[#lines+1]=join(stamp,safe(r.name).." - "..itemName(r),safe(r.boss),r.offspec and L["Off-spec"])
+        end
+    else d.info:SetText("") end
+    d.reportText=table.concat(lines,"\n")
+    d.edit:SetText(d.reportText);d.scroll:SetVerticalScroll(0)
 end
 
 local function changeEvent(step)
@@ -379,14 +533,27 @@ local function buildCouncil(f)
     f.council=c
     c.state=label(c,"",20,18,400,18,"text",true)
     c.description=label(c,"",20,59,400,13,"muted",false,66)
-    label(c,L["Open in RCLootCouncil"],20,155,400,14,"gold",true)
+    label(c,L["Open in RCLootCouncil"],20,119,400,14,"gold",true)
     c.native={}
     for i,entry in ipairs(native) do
-        local b=button(c,entry[2],20+((i-1)%2)*206,190+math.floor((i-1)/2)*44,194,launch)
+        local b=button(c,entry[2],20+((i-1)%2)*206,149+math.floor((i-1)/2)*38,194,launch)
         b.action=entry[1]
         c.native[entry[1]]=b
     end
-    label(c,L["Voting and council management use your existing raid permissions."],20,287,400,13,"muted",false,59)
+    label(c,L["Voting and council management use your existing raid permissions."],20,233,400,13,"muted",false,45)
+    local function toggle(b)
+        local db=ns.LootCouncil.db
+        db[b.key]=db[b.key]==false
+        if b.key~="historyTips" then ns.Loot:RefreshRaid() end
+        V:Refresh()
+    end
+    c.options={}
+    for i,pair in ipairs({{"trackRaids",L["Track attendance"]},{"autoRaid",L["Match calendar"]},{"historyTips",L["Item tooltips"]}}) do
+        local b=button(c,pair[2],20+((i-1)%2)*206,286+math.floor((i-1)/2)*40,194,toggle,"tab")
+        b.key,b.optionLabel=pair[1],pair[2]
+        c.options[b.key]=b
+    end
+    c.reports=button(c,L["Raid reports"],226,326,194,function() V:Show("reports") end)
     c.refresh=button(c,L["Refresh"],20,393,130,function()
         if ns.LootCouncil.Refresh then ns.LootCouncil:Refresh() end
         V:Refresh()
@@ -396,7 +563,7 @@ local function buildCouncil(f)
     end)
     local e=box(f,472,98,446,446)
     f.raid=e
-    label(e,L["Link a raid"],20,18,406,18,"text",true)
+    e.title=label(e,L["Link a raid"],20,18,406,18,"text",true)
     label(e,L["Link new awards to a raid. For scheduled raids, only awards from one hour before the pull to one hour after the end are imported."],20,59,406,13,"muted",false,66)
     e.prev=button(e,"<",20,148,34,function() changeEvent(-1) end)
     e.next=button(e,">",392,148,34,function() changeEvent(1) end)
@@ -406,7 +573,7 @@ local function buildCouncil(f)
     e.clear=button(e,L["Unlink raid"],20,208,195,function() report(ns.Loot:SelectEvent(nil)) end)
     e.filter=button(e,L["View raid loot"],230,208,196,function() V:Show("history",nil,nil,"event") end)
     label(e,L["Import history"],20,285,406,15,"gold",true)
-    label(e,L["Copy RCLootCouncil awards to local history. Review them before sharing."],20,319,406,13,"muted",false,54)
+    e.warning=label(e,"",20,319,406,13,"muted",false,54)
     e.load=button(e,L["Import history"],20,393,195,function()
         if ns.Loot:Can("import") and ns.LootCouncil:Available() then report(ns.LootCouncil:ImportHistory()) end
     end,"primary")
@@ -424,10 +591,21 @@ local function drawCouncil(f)
         enable(b,ready and (key=="settings" or key=="history" or ns.Loot:Can(key)))
     end
     local events=ns.Loot:Events()
-    local selected=findEvent(events,ns.Loot:SelectedEvent())
+    local db=ns.LootCouncil.db
+    for key,b in pairs(c.options) do
+        local permitted=key~="autoRaid" or db.trackRaids~=false
+        local active=permitted and db[key]~=false
+        b.label:SetText(b.optionLabel.." · "..(active and L["On"] or L["Off"]))
+        b:SetEnabled(permitted)
+        W.skin(b,"tab",active)
+    end
+    local live=ns.Loot:CurrentRaid()
+    e.title:SetText(live and join(L["Live raid"],safe(live.title)) or L["Link a raid"])
+    e.warning:SetText(ns.LootSync:AutoConfigured() and L["Your main will sync this character’s awards and imports when eligible."] or L["Copy RCLootCouncil awards to local history. Review them before sharing."])
+    local selected=findEvent(events,ns.Loot:LinkedEvent())
     e.current:SetText(#events>0 and eventLabel(selected) or L["No events available"])
     enable(e.prev,#events>0);enable(e.next,#events>0)
-    enable(e.clear,selected);enable(e.filter,selected)
+    enable(e.clear,ns.Loot:SelectedEvent());enable(e.filter,selected)
     enable(e.load,ready and ns.Loot:Can("import"))
 end
 
@@ -497,7 +675,7 @@ local function exportRows(s)
         if r.event then linked[r.event]=true end
         if V.exportID and r.event==V.exportID then items[#items+1]=r end
     end
-    local active=ns.Loot:SelectedEvent()
+    local active=ns.Loot:LinkedEvent()
     local events={}
     for _,event in ipairs(ns.Loot:Events()) do
         if linked[event.id] or event.id==active then events[#events+1]=event end
@@ -623,6 +801,10 @@ local function reset(f)
     discardPreview()
     V.csv,V.selected,V.itemID,V.player,V.filtered=nil,nil,nil,nil,nil
     V.exportID,V.exportEvents=nil,nil
+    V.fair,V.raidID,V.raidIndex,V.sampled=false,nil,1,nil
+    f.recap.last,f.recap.reportText=nil,nil
+    f.recap.edit:ClearFocus();f.recap.edit:SetText("")
+    f.recap.info:SetText("")
     f.search:ClearFocus();f.search:SetText("")
     f.transfer.edit:ClearFocus();f.transfer.edit:SetText("")
     f.transfer.scroll:SetVerticalScroll(0)
@@ -645,9 +827,9 @@ local function build()
     f.tabs={}
     for i,entry in ipairs(sections) do
         local tab=entry[1]
-        f.tabs[tab]=button(f,entry[2],18+(i-1)*151,54,145,function() V:Show(tab) end,"tab")
+        f.tabs[tab]=button(f,entry[2],18+(i-1)*129,54,125,function() V:Show(tab) end,"tab")
     end
-    buildList(f);buildDetails(f);buildCouncil(f);buildTransfer(f)
+    buildList(f);buildDetails(f);buildReports(f);buildCouncil(f);buildTransfer(f)
     f.message=label(f,"",20,551,895,13,"accent",false,42)
     f:RegisterEvent("UI_SCALE_CHANGED");f:RegisterEvent("DISPLAY_SIZE_CHANGED")
     f:SetScript("OnEvent",function() V:Refresh() end)
@@ -671,6 +853,7 @@ function V:Refresh()
         W.skin(f.loomBack,"button");W.skin(f.close,"close")
         f.icon:SetVertexColor(unpack(p.gold))
         f.search:SetFont(p.font,13,"")
+        f.recap.edit:SetFont(p.font,12,"")
         for b,role in pairs(self.boxes) do W.skin(b,role) end
         for _,info in ipairs(self.labels) do
             info[1]:SetTextColor(unpack(p[info[3]]))
@@ -686,17 +869,23 @@ function V:Refresh()
         if visible then
             if b.lootSlot~=slot then
                 b.lootSlot=slot
-                b:ClearAllPoints();b:SetPoint("TOPLEFT",18+slot*151,-54)
+                b:ClearAllPoints();b:SetPoint("TOPLEFT",18+slot*129,-54)
             end
             W.skin(b,"tab",tab==section[1]);slot=slot+1
         end
     end
     local list=tab=="history" or tab=="stats" or tab=="bis"
     local transfer=tab=="import" or tab=="export"
-    f.list:SetShown(list);f.details:SetShown(list)
+    f.list:SetShown(list or tab=="reports");f.details:SetShown(list)
+    f.searchField:SetShown(list);f.clearSearch:SetShown(list)
+    f.reportNav:SetShown(tab=="reports");f.recap:SetShown(tab=="reports")
     f.raid:SetShown(tab=="rclc");f.council:SetShown(tab=="rclc")
     f.transfer:SetShown(transfer);f.review:SetShown(transfer)
     if list then drawList(f,p)
+    elseif tab=="reports" then
+        for _,b in ipairs(f.filters) do b:Hide() end
+        f.group:Hide();f.fair:Hide();f.stats:Hide()
+        drawReports(f,p)
     elseif transfer then drawTransfer(f,p)
     else drawCouncil(f) end
 end
@@ -707,7 +896,7 @@ function V:Show(tab,query,itemID,filter)
     reset(f)
     self.tab,self.page,self.itemID,self.filter=tab,1,itemID,filter or "all"
     if query and not itemID and query~="" then self.player=query:lower() end
-    if tab=="export" then self.exportID=ns.Loot:SelectedEvent() end
+    if tab=="export" then self.exportID=ns.Loot:LinkedEvent() end
     self.changing=true
     f.search:SetText(query or "")
     self.changing=nil

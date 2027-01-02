@@ -4,6 +4,14 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Raid loot on 1.21.0
+
+- [ ] Upgrade a 1.20.1 main and an alt with saved awards. Check grouping and automatic publication are initially off. Verify existing access, history, BiS lists and publications.
+- [ ] Match a raid event on English and German clients. Try two simultaneous entries, a manual choice, a wipe, a reload and sparse raid slots. Check attendee counts against actual online participants inside the instance.
+- [ ] Confirm automatic sharing on the master looter's authorized main with two home guilds and leave a third excluded. Award items during a large transfer. Compare recipients after login, disconnect, late join, re-import, rank changes, route changes and withdrawal. Test an older recipient.
+- [ ] Disable Loot before login and during voting, both in and out of combat. Use native voting, awards, history, another addon's columns and a custom skin. Check for taint, errors, leftover columns, outbound loot messages and duplicate callbacks after reactivation.
+- [ ] Check the last four raids, actual alt recipients, item tooltips with BiS toggled, multi-page report copy and CSV on both languages and styles. Check that the summary stays local.
+
 ## Solo membership
 
 - [ ] Save an owner from another guild as a contact. Log out the owner, reload on a member, wait six minutes and repeat on a guildless alt. Check that the chat draft opens, access is retained and no automatic whisper error appears.

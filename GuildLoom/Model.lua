@@ -202,7 +202,9 @@ function M:SetMain(name,value)
         end
     end
     if target and not mains[full:lower()] then local n=0;for _ in pairs(mains) do n=n+1 end;if n>=1000 then return nil,L["Up to 1,000 main character links per network."] end end
-    mains[full:lower()]=target;ns:Changed();return true
+    mains[full:lower()]=target
+    if ns.Loot and ns.Loot.LinksChanged then ns.Loot:LinksChanged() end
+    ns:Changed();return true
 end
 function M:DisplayName(name)
     local full=ns:CanonicalName(name);if not full then return tostring(name or "") end

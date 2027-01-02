@@ -37,7 +37,7 @@ Tests: tests/ui.lua, tests/locale.lua
 | GL-RANKS | Network hierarchy, delegation, permission gates, policy sync and appearance | `tests/ranks.lua`, `tests/rank-ui.lua`, `tests/rank-features.lua`, `tests/ui.lua`, `tests/officer-sync.lua` |
 | GL-REPORTS | Member reports, improvement suggestions, delegated inbox, delivery, diagnostics and manual copy | `tests/access-feedback.lua`, `tests/feedback-delivery.lua`, `tests/suggestions.lua`, `tests/network-reports.lua`, `tests/inbox-ui.lua`, `tests/reports.lua`, `tests/report-ui.lua` |
 | GL-PLUGINS | Module isolation, network lifecycle and optional EllesmereUI settings | `tests/plugins.lua`, `tests/plugins-ui.lua`, `tests/plugin-navigation.lua`, `tests/games-plugin.lua`, `tests/services-plugins.lua`, `tests/loot-ui.lua` |
-| GL-LOOT | Native RCLootCouncil, raid history, voting columns and officer snapshots | `tests/loot-council.lua`, `tests/loot-sync.lua` |
+| GL-LOOT | Native RCLootCouncil, automatic history sync, voting columns, attendance, grouped statistics and reports | `tests/loot-council.lua`, `tests/loot-sync.lua`, `tests/raid-tracker.lua`, `tests/loot-insights.lua`, `tests/loot-ui.lua` |
 | GL-BIS | Local wishlist import, tooltips and assignment export | `tests/bis.lua`, `tests/loot-ui.lua` |
 | GL-OFFI | New officer logins, local preference, preview and compatible partner sync | `tests/officer-sync.lua`, `tests/transport.lua`, `tests/ui.lua`, `scripts/verify-release.mjs` |
 | GL-EMOJI | Chat rendering, drafts, picker and sprite order | `tests/emoji.lua`, `tests/emoji-ui.lua`, `tests/chatguard.lua`, `scripts/emoji-atlas.mjs --check` |
