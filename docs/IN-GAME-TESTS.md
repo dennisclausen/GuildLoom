@@ -1,5 +1,11 @@
 # In-game verification
 
+## Single roll display on 1.22.1
+
+- [ ] On Forever 71619, test one drop and a batch of five. Scroll the GuildLoom HUD, click through the native window's previous position and confirm a queued item can take over a released slot.
+- [ ] Cancel a bind confirmation, then retry. Toggle **Hide WoW roll windows** off and on during a roll. Disable the plugin mid-roll and check native controls, including mouseover tooltips.
+- [ ] Confirm gamepad, transmog, bonus rolls and master loot remain available. Try with and without a separate loot addon.
+
 ## Loot rolls on 1.22.0
 
 - [ ] Update all ten folders on Forever 71619. Verify both experimental modules start off on a fresh install and a saved explicit Loot choice survives. Enable only Loot rolls. Check `/guildloom rolltest` in Classic and Modern, drag, scroll, lock, scale and use bindings. Verify the journal stays empty.

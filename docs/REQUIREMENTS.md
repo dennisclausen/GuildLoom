@@ -1,5 +1,9 @@
 # GuildLoom requirements
 
+## Version 1.22.1
+
+- **GL-ROLLS, GL-UI, GL-PLUGINS** – Suppress duplicate native group roll windows by default only when the HUD can handle the corresponding roll. Restore input and visibility on fallback, slot reuse and plugin shutdown. Preserve WoW's queue and confirmations.
+
 ## Version 1.22.0
 
 - **GL-ROLLS, GL-UI, GL-PLUGINS** – Offer optional native group loot with manual actions, independent expiry warnings, local free rolls, member statistics, run recaps and a safe preview. Keep the default loot frames available.

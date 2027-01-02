@@ -1,5 +1,4 @@
--- Forever 1.60.1 (71619). Observe the game's loot events independently of
--- Blizzard's frames. The only action here is a player's explicit roll.
+-- Forever 1.60.1 (71619). The only roll action is a player's explicit choice.
 local _,private=...
 local ns,R=private.ns,private.R
 if not R then return end
@@ -82,11 +81,13 @@ local function itemInfo(link,icon,name,quality,count)
         quality=integer(quality,0,8) and quality or 1,amount=integer(count,1,999999) and count or 1}
 end
 local function rollInfo(id)
-    local ok,icon,name,count,quality,bop,need,greed,de=pcall(GetLootRollItemInfo,id)
+    local ok,icon,name,count,quality,bop,need,greed,de,_,_,_,_,transmog=pcall(GetLootRollItemInfo,id)
     if not ok or not integer(quality,0,8) then return end
     local info=itemInfo(read(GetLootRollItemLink,id),icon,name,quality,count)
     if info then
         info.canNeed,info.canGreed,info.canDE=safe(need)==true,safe(greed)==true,safe(de)==true
+        info.keepBlizzard=safe(transmog)==true or (issecretvalue and
+            (issecretvalue(transmog) or issecretvalue(need) or issecretvalue(greed) or issecretvalue(de)))
         info.bop,info.rollID,info.master=safe(bop)==true,id,false
         return info
     end
@@ -115,6 +116,16 @@ local function start(id,duration,handle)
     openRoll(rec,now)
 end
 local choices={pass=0,need=1,greed=2,de=3}
+-- The native window is the fallback whenever the HUD cannot submit a vote.
+function R:CanReplaceRoll(d)
+    if not state or not d or d.demo or d.master or d.reason or d.keepBlizzard
+        or type(RollOnLoot)~="function" or type(GetLootRollItemInfo)~="function"
+        or self.live[d.key]~=d then return false end
+    local rec=state.rolls[d.rollID]
+    return rec and rec.key==d.key and not rec.cancelled and rec.ends>GetTime()
+        and integer(read(GetLootRollTimeLeft,d.rollID),1,3600000)
+        and itemID(read(GetLootRollItemLink,d.rollID))==d.itemID
+end
 local function roll(drop,choice)
     if not state or not R:Active() or not drop or R.live[drop.key]~=drop or not choices[choice] then return end
     if drop.master or drop.demo or drop.picked or drop.reason or drop.pending and drop.pending>GetTime() then return end
@@ -134,6 +145,10 @@ end
 function R:NativeRoll(drop,choice)
     local ok,sent=pcall(roll,drop,choice)
     if ok and sent then return true end
+    if self.SyncRollFrames and drop and self.live and self.live[drop.key]==drop then
+        drop.keepBlizzard=true
+        self:SyncRollFrames()
+    end
     return nil,ns.L["Use the Blizzard loot window for this roll."]
 end
 

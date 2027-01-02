@@ -33,7 +33,7 @@ Tests: tests/ui.lua, tests/locale.lua
 
 | ID | Behavior | Relevant checks |
 | --- | --- | --- |
-| GL-ROLLS | Group loot, master loot, personal result sharing, local rolls, odds and BiS | `tests/rolls-native.lua`, `tests/rolls-hud.lua`, `tests/rolls-sync.lua`, `tests/rolls-journal.lua` |
+| GL-ROLLS | Group loot, native popups, master loot, personal result sharing, local rolls, odds and BiS | `tests/rolls-native.lua`, `tests/rolls-hud.lua`, `tests/rolls-windows.lua`, `tests/rolls-sync.lua`, `tests/rolls-journal.lua` |
 | GL-READER | Channel isolation, chat reader, guild cache, scoped retention, names and explicit native actions | `tests/chat-ui.lua`, `tests/chat-actions.lua`, `tests/chat-people.lua`, `tests/chat-inbox.lua`, `tests/chat-archive.lua` |
 | GL-RANKS | Network hierarchy, delegation, permission gates, policy sync and appearance | `tests/ranks.lua`, `tests/rank-ui.lua`, `tests/rank-features.lua`, `tests/ui.lua`, `tests/officer-sync.lua` |
 | GL-REPORTS | Member reports, improvement suggestions, delegated inbox, delivery, diagnostics and manual copy | `tests/access-feedback.lua`, `tests/feedback-delivery.lua`, `tests/suggestions.lua`, `tests/network-reports.lua`, `tests/inbox-ui.lua`, `tests/reports.lua`, `tests/report-ui.lua` |

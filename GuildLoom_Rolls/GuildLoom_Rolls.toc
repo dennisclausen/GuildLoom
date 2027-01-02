@@ -17,6 +17,7 @@ Rolls.lua
 Native.lua
 Sync.lua
 Insights.lua
+RollWindows.lua
 RollHUD.lua
 RollUI.lua
 Plugin.lua
