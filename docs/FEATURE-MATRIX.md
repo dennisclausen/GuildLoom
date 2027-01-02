@@ -1,5 +1,12 @@
 # GuildLoom feature matrix and acceptance checks
 
+## Version 1.20.1
+
+| Area | Offline evidence | Live check |
+| --- | --- | --- |
+| Solo membership | [Owner absence](../tests/solo.lua), [channel recovery](../tests/transport.lua) | Reload on a guildless alt, reconnect two members and check for stale whispers. |
+| Invitations | [Issuer status](../tests/guild-join.lua) | Bring the issuer back during the redemption window. Verify a single confirmation. |
+
 ## Version 1.20.0
 
 | Area | Offline evidence | Live check |

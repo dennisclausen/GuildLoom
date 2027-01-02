@@ -1,4 +1,4 @@
-# Solo membership checks after 1.20.0
+# 1.20.1 test results
 
 The [solo simulation](../tests/solo.lua) runs production login, transport and plugin code with simulated WoW APIs. The member plays on Forever EU PvP, Horde, with a saved contact in another guild. The table counts outgoing addon whispers to the absent owner over 315 simulated seconds. WoW determines which, if any, produce a visible error.
 
@@ -7,11 +7,13 @@ The [solo simulation](../tests/solo.lua) runs production login, transport and pl
 | 1.7.0 | 0 | 23 | 10 | 21 |
 | 1.8.0, 1.14.2, 1.17.0, 1.18.0 | 0 | 2 | 10 | 11 |
 | 1.20.0 | 0 | 2 | 11 | 11 |
-| Local fix | 0 | 0 | 0 | 0 |
+| 1.20.1 | 0 | 0 | 0 | 0 |
 
 The [transport tests](../tests/transport.lua) also cover a stale row at initial login, when no departure has been observed. That row still gets an initial probe and one retry in the same interval. [Invitation tests](../tests/guild-join.lua) cover a known offline issuer, a late return and an issuer outside the local guild roster.
 
-Both Lua 5.1 suites passed 6,790 counted checks each. Mixed-version tests passed in both directions for 12 older releases. The 13-client simulation reached a complete 1,000-character roster in 127 simulated seconds. [Live verification](IN-GAME-TESTS.md#solo-membership) remains pending.
+Review uncovered a reconnect failure when both clients briefly saw only themselves. After the fix, the two clients reconnected automatically without a new join notification. A separate simulation kept a stale row visible for 625 seconds after an explicit leave without sending another request. A real join restored the route.
+
+Both Lua 5.1 suites passed 6,794 counted checks each on source and on the extracted release ZIP. All 84 runtime files matched the workspace. Mixed-version tests passed in both directions for 13 older releases, including 1.20.0. The 13-client simulation reached a complete 1,000-character roster in 127 simulated seconds. [Live verification](IN-GAME-TESTS.md#solo-membership) remains pending.
 
 # 1.20.0 test results
 

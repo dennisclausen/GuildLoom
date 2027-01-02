@@ -1,7 +1,7 @@
 {
   "name": "guildloom-checks",
   "private": true,
-  "version": "1.20.0",
+  "version": "1.20.1",
   "description": "Offline development checks; not required by the WoW addon",
   "scripts": {
     "check": "node scripts/check.mjs && node scripts/check-locales.mjs && node scripts/emoji-atlas.mjs --check",

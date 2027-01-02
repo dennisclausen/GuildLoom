@@ -8,6 +8,7 @@ The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build
 
 - [ ] Save an owner from another guild as a contact. Log out the owner, reload on a member, wait six minutes and repeat on a guildless alt. Check that the chat draft opens, access is retained and no automatic whisper error appears.
 - [ ] Reconnect the owner. Verify automatic roster updates. Disconnect without logging out and watch for stale routes or repeated errors. Repeat while chat is restricted.
+- [ ] Check that both players reconnect when their channel lists recover, even if neither client receives another join event.
 - [ ] Join a second member without the owner online. Exchange messages and verify that the two members can synchronize directly. Test manual Connect with both contacts online.
 - [ ] Redeem a personal invitation while the issuer is marked offline in the same guild. Verify that joining waits for confirmation and succeeds if the issuer returns within the minute.
 

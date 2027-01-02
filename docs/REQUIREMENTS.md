@@ -1,5 +1,10 @@
 # GuildLoom requirements
 
+## Version 1.20.1
+
+- **GL-AUTO** – Avoid background whispers to unconfirmed saved contacts. Distinguish explicit departures from temporary gaps in channel data. Reconnect automatically when a previously missing player appears.
+- **GL-ACCESS** – Defer personal and guest claims while the guild reports the issuer offline. Keep the original confirmation, scope and expiration checks.
+
 ## Version 1.20.0
 
 - **GL-READER, GL-UI** – Provide one accessible window with eight destinations, individual drafts, unread counts, search, history navigation, filtered copy and a context-specific roster. Support a binding and direct entry from the roster or hub.
