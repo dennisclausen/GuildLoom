@@ -1,5 +1,13 @@
 # In-game verification
 
+## Loot rolls on 1.22.0
+
+- [ ] Update all ten folders on Forever 71619. Verify both experimental modules start off on a fresh install and a saved explicit Loot choice survives. Enable only Loot rolls. Check `/guildloom rolltest` in Classic and Modern, drag, scroll, lock, scale and use bindings. Verify the journal stays empty.
+- [ ] With two English and German clients, roll on two identical group drops, cancel a bind confirmation, retry, pass and disenchant. Check the last ten seconds, the result, native frames and a disable mid-roll. Try free rolls with different ranges. Confirm no automatic vote, blocked action or Lua error.
+- [ ] Add a personal wish and import a priority list. Verify previous winners, departed members and players outside the raid. Check the different odds for Need and Greed and the absence of percentages for master loot.
+- [ ] With three clients, keep one non-participant outside the group. Verify locally observed group results stay private. Have one character confirm sharing and inspect the third client's journal. Repeat after changing receive routes, switching to an alt, disabling the plugin and returning.
+- [ ] Let the actual master looter opt in to announcements and open a boss. Verify matching items appear only for eligible raid members, even with repeated opens. Deliver an award after the HUD expires and check group changes clear the watch. Play one encounter with RCLootCouncil running independently.
+
 **Live testing is still pending.** Each unchecked item describes a test to run. Offline tests cannot establish which APIs are available on the live client, whether chat is delivered, how secret values and taint behave, which faction boundaries apply or how the interface renders.
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.

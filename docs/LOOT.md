@@ -1,6 +1,8 @@
 # Raid loot and plugins
 
-Install all eight [suite folders](PLUGINS.md) together. RCLootCouncil remains an optional separate addon.
+Install all ten [suite folders](PLUGINS.md) together. RCLootCouncil remains an optional separate addon.
+
+For group roll buttons, personal wishlists and live master-loot notices, enable [Loot rolls](ROLLS.md) separately. It works while the RCLootCouncil module is off. Its per-character result sharing has its own consent controls.
 
 Open **Plugins** in the network hub or type `/guildloom plugins`. Enable **Loot (experimental)** to use the integration. It starts off. **That's My BiS** stays enabled independently. Alts share settings and records on the same account, game environment, faction and network. Guests have no plugin access.
 

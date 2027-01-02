@@ -8,7 +8,7 @@
 ## Notes: Organize applications, decisions and the local guild ledger.
 ## Notes-deDE: Bewerbungen, Entscheidungen und die lokale Gildenkasse verwalten.
 ## Author: Dennis Clausen
-## Version: 1.21.1
+## Version: 1.22.0
 ## Dependencies: GuildLoom
 ## X-Target-Build: 71619
 ## X-GuildLoom-Plugin: management

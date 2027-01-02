@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 local L = ns.L
-ns.VERSION = "1.21.1"
+ns.VERSION = "1.22.0"
 ns.PREFIX = "GLM4"
 ns.TARGET_BUILD = 71619
 -- Version 0.4 uses this literal to identify generated recipe batches on the

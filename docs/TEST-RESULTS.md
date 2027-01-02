@@ -1,4 +1,10 @@
-# 1.21.1 test results
+# 1.22.0 test results
+
+- Both native Lua 5.1 suites passed 7,338 counted checks per language from source and again from the extracted release ZIP. All 94 installation files matched the workspace. Static checks covered 142 Lua files and 1,503 localization pairs. The offline key generator and emoji checks passed.
+- [Native](../tests/rolls-native.lua), [HUD](../tests/rolls-hud.lua), [sync](../tests/rolls-sync.lua) and [journal](../tests/rolls-journal.lua) tests contributed 353 checks per run. They cover delayed outcomes, two identical drops, a cancelled confirmation, free rolls, opt-in and withdrawal, character changes, receipt deduplication and experimental modules running independently.
+- Thirty mixed-version cases passed across 15 GL4 releases. Closed network, roster and hub simulations passed. The journal and settings were previewed with simulated clients. [Live verification on build 71619](IN-GAME-TESTS.md#loot-rolls-on-1220) is pending.
+
+# 1.21.1 local test results
 
 - Both Lua 5.1 suites passed 6,985 counted checks each from source and again from the extracted ZIP. All 86 installation files matched the workspace. Static checks covered 131 Lua files and 1,437 localization pairs. Offline previews of the plugin manager reported no layout warnings in either language across four themes.
 - [Adapter tests](../tests/loot-council.lua) verify zero native RCLootCouncil access before opt-in. [Sync tests](../tests/loot-sync.lua) verify that a default-off client ignores offers without requesting or storing history, then catches up after activation. [Plugin tests](../tests/plugins.lua) cover saved data and the EllesmereUI toggle.

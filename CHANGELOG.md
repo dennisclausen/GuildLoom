@@ -1,6 +1,11 @@
 # Changelog
 
-## 1.21.1 – 2027-01-02
+## 1.22.0 – 2027-01-02
+
+- Add **Loot rolls** as an independent, experimental plugin. Enable it in `/guildloom plugins`, try `/guildloom rolltest` and open the journal with `/guildloom rolls`.
+- Show live choices, expiry warnings, master loot, BiS alerts and conditional roll odds. Review observed results, statistics, manual rolls and run recaps.
+- Keep other players' observed results local. Each character can opt in to sharing their own latest 64 results and separately to announcing master loot to eligible raid members.
+- Include the previously unreleased 1.21.1 changes below.
 
 - **GL-LOOT, GL-PLUGINS** – Loot (experimental) now starts off. Use `/guildloom plugins` to enable it per network. Existing explicit on and off choices, stored awards and sharing settings are preserved. Previously automatic activation alone no longer starts the integration.
 - **GL-PRIVACY, GL-UI** – Before opt-in GuildLoom leaves RCLootCouncil untouched and skips raid tracking, loot tooltips and history transfers. That's My BiS remains independent.

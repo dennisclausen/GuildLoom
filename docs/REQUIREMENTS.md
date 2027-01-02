@@ -1,6 +1,12 @@
 # GuildLoom requirements
 
-## Version 1.21.1
+## Version 1.22.0
+
+- **GL-ROLLS, GL-UI, GL-PLUGINS** – Offer optional native group loot with manual actions, independent expiry warnings, local free rolls, member statistics, run recaps and a safe preview. Keep the default loot frames available.
+- **GL-ROLLS, GL-PRIVACY, GL-ACCESS** – Keep observations local. Allow each character to share only their own outcomes with eligible players in confirmed guilds. Verify current master and raid membership for separate live drop notices.
+- **GL-ROLLS, GL-BIS, GL-LOOT** – Combine local wishes, enabled imports and available previous awards. Distinguish conditional dice odds from incomplete master-loot interest.
+
+## Version 1.21.1 (included in 1.22.0)
 
 - **GL-LOOT, GL-PLUGINS, GL-PRIVACY, GL-UI** – Mark Loot as experimental. Only start its RCLootCouncil adapter, raid tracking and history sync after explicit per-network activation. Preserve saved choices, data and independent BiS functionality.
 

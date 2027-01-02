@@ -1,13 +1,13 @@
 # GuildLoom plugins
 
-[Set up automatic updates in WowUp](../README.md#install-or-update) for the whole suite. For manual installs, close WoW and extract the `-forever.zip` asset from the [latest release](https://github.com/dennisclausen/guildloom/releases/latest) into `_forever_/Interface/AddOns/`. Keep the nine folders side by side. Install the same version of all nine together, including when upgrading from a single-folder release. Leave your saved variables in `WTF` untouched.
+[Set up automatic updates in WowUp](../README.md#install-or-update) for the whole suite. For manual installs, close WoW and extract the `-forever.zip` asset from the [latest release](https://github.com/dennisclausen/guildloom/releases/latest) into `_forever_/Interface/AddOns/`. Keep the ten folders side by side. Install the same version of all ten together, including when upgrading from a single-folder release. Leave your saved variables in `WTF` untouched.
 
 ## Where to switch a plugin
 
-1. **WoW → AddOns → GuildLoom** controls which folders the client loads. Expand the GuildLoom group to see the eight plugins. Keep the parent enabled. Reload after changing a native setting. If a folder is missing, reinstall the complete ZIP with the client closed.
+1. **WoW → AddOns → GuildLoom** controls which folders the client loads. Expand the GuildLoom group to see the nine plugins. Keep the parent enabled. Reload after changing a native setting. If a folder is missing, reinstall the complete ZIP with the client closed.
 2. **GuildLoom → Plugins** or `/guildloom plugins` controls the loaded plugins for your membership. Search by name or feature, or choose a category. Alts on the same account and network share these switches. A compatible EllesmereUI also exposes the loaded modules in its settings.
 
-The in-game switches take effect immediately. **Loot (experimental)** starts off. Its folder can be checked in WoW while the integration stays inactive inside GuildLoom. The other seven plugins keep their existing defaults. The **Bugs & suggestions** switch applies to your whole WoW account so local error capture also respects it before joining a network. WoW's loading choices take precedence. Switching a feature off preserves its records and personal settings. Access and guild sharing rules still apply. Guests cannot manage plugins.
+The in-game switches take effect immediately. **Loot (experimental)** and **Loot rolls (experimental)** start off independently. Their folders can be checked in WoW while both stay inactive inside GuildLoom. The other seven plugins keep their existing defaults. The **Bugs & suggestions** switch applies to your whole WoW account so local error capture also respects it before joining a network. WoW's loading choices take precedence. Switching a feature off preserves its records and personal settings. Access and guild sharing rules still apply. Guests cannot manage plugins.
 
 ![English Modern plugin manager, offline rendering](plugins.png)
 
@@ -17,6 +17,7 @@ The in-game switches take effect immediately. **Loot (experimental)** starts off
 | --- | --- | --- |
 | `GuildLoom` | Access, profiles, chat, roster, HUD, calendar, groups, notices, ranks, titles, requests, map and settings | `/guildloom` |
 | `GuildLoom_Loot` | Award history and [RCLootCouncil integration](LOOT.md) | `/guildloom loot` |
+| `GuildLoom_Rolls` | [Group rolls, master loot notices, personal BiS alerts and statistics](ROLLS.md) | `/guildloom rolls` |
 | `GuildLoom_BiS` | That's My BiS wishlists, priorities and notes | `/guildloom bis` |
 | `GuildLoom_Polls` | Polls, votes and results | `/guildloom polls` |
 | `GuildLoom_Management` | Guild applications, decisions and the local ledger | `/guildloom management` |
