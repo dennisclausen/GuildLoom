@@ -5,7 +5,7 @@ GuildLoom connects up to 32 guilds in the same region, game mode and faction thr
 
 [Set up automatic updates](#install-or-update) · [Latest release](https://github.com/dennisclausen/GuildLoom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.19.0** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md) is pending.
+**Version 1.20.0** targets WoW Forever 1.60.1, build 71619, interface 16001. It includes the [network ranks](#network-ranks) developed for 1.19.0, a [chat reader](#chat-reader) and direct party invitations. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
@@ -46,6 +46,7 @@ The roster and [welcome guide](docs/modern-guide.png) are offline previews with 
 | Join your guild's existing network | Log in on your main. [Choose a network offered by your guild](#join-an-existing-network) or paste a private `GL4.` invitation. |
 | Set up the network for everyone | [One organizer creates it](#create-a-network). [Invite one representative per partner guild](#add-a-partner-guild) to help other members join. |
 | Chat with both guilds | Type `/bund Hello :wave:`, then press Enter in the opened chat editor. `/g` stays in your guild. |
+| Read and reply in one window | Type `/guildloom chat` or select **Network chat** from the roster. Open `/guildloom guild` for your own guild. |
 | See who is online | Hover over the count near the minimap or type `/guildloom`. Bind the main window under **Key Bindings → AddOns → GuildLoom**. |
 | Change the look or mute the officer alert | Right-click the HUD or type `/guildloom settings`, make your changes and click **Save**. |
 | Suggest an improvement | Type `/guildloom suggest` and check the [recipient](#choose-who-receives-suggestions) before sending. |
@@ -64,7 +65,7 @@ If you close the guide or select **Set up later**, it stops opening automaticall
 
 ### Join an existing network
 
-Log in on the character you want as your membership main. **Already a member?** Keep your current setup. Updating to 1.19.0 requires no new invitation.
+Log in on the character you want as your membership main. **Already a member?** Keep your current setup. Updating to 1.20.0 requires no new invitation.
 
 - **Guild discovery** lets you join without typing a key. With **All members can help** enabled, one online network member in your own WoW guild is enough. Check the network name, owner and offering character in the guide, then select **Join network**. Use the arrows to compare offers. If nothing appears, try **Access → Join → Join via guild**.
 - **[Automatic access](#automatic-guild-access)** works when guild leadership has placed a marker in **Guild Information**. The designated issuer can sign you in automatically. If that character is unavailable, you may see an offer for the same network that you can accept yourself.
@@ -151,6 +152,19 @@ Use the shortcuts at the end of the guide to open the roster, start a chat draft
 
 ## Chat and commands
 
+### Chat reader
+
+Open **Network hub → Chat rooms** or type `/guildloom chat`. You can bind **Toggle GuildLoom chat** in WoW's AddOns key bindings. The original chat tabs and shortcuts still work.
+
+![Offline preview of the chat reader with network, guild and personal channels](.previews/07-chat.png)
+
+- **Choose a destination** on the left. Network chat, group finder and trade use three separate GuildLoom channels. Select **Join** to connect to an additional channel. Guild and officer chat belong to your current WoW guild. Party, raid and character whispers have their own destinations. The reader never forwards messages between them.
+- **Read and reply** in the middle. Search by sender or text. The mouse wheel scrolls through messages. New arrivals leave your reading position intact until you jump to the latest messages. **Copy history** includes just the filtered results. Use **Clear** twice to remove this local history. Type a message and press Enter or select **Send**. If your client requires the WoW editor, check its destination and press Enter there.
+- **Choose a character** on the right. Click a name to open a private conversation. Each whisper recipient has a separate draft. Click the person-plus icon once for a direct party invitation. Right-click a player for the roster menu. In the guild view, **Show offline** includes offline characters made available by WoW. The officer view lists your guild, without determining who can read officer chat.
+- **Catch up** with up to 100 guild messages already available in WoW's local guild cache. Use **Refresh** in the guild view if the cache loaded late. GuildLoom keeps live messages in memory for the session. A separate **Save history** option in Network chat retains the next 200 network messages on this character, rolling off the oldest entries. It starts off. Disable it to erase the stored copy. No server supplies messages sent to the network while you were offline. See [retention and permissions](docs/ACCESS.md#chat-reader).
+
+### Native chat
+
 ![Modern chat preview showing the network, group and trade labels and native input](docs/chat-preview.png)
 
 This offline preview models EllesmereUI Chat 10.2.8 with **Shortened Channel Names** on. Keep that setting enabled to see **[G‘schichten]** or your own label on new messages. With shortening off or in the default WoW chat, the clickable label includes the channel number. Your WoW guild color applies to new network messages and drafts. Group and trade labels retain separate accents.
@@ -185,6 +199,8 @@ Type `/loom Hello` or `/bund Hello` and press Enter to run the command. The nati
 | `/guildloom loot` | `/guildloom beute` | Open raid history, statistics and RCLootCouncil |
 | `/guildloom bis` | `/guildloom tmb` | Inspect priorities, import lists and export awards |
 | `/loom` | `/bund` | Network chat |
+| `/guildloom chat` | `/guildloom rooms` | Open or close the chat reader |
+| `/guildloom guild` | `/guildloom gilde` | Read your native guild chat |
 | `/loomgroup` | `/bundgruppe` | Group finder chat |
 | `/loomtrade` | `/bundhandel` | Trade and profession chat, subject to access |
 | `/guildloom emoji` | `/guildloom emojis` | Show or hide the emoji picker |

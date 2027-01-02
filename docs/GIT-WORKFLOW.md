@@ -33,6 +33,7 @@ Tests: tests/ui.lua, tests/locale.lua
 
 | ID | Behavior | Relevant checks |
 | --- | --- | --- |
+| GL-READER | Channel isolation, chat reader, guild cache, scoped retention, names and explicit native actions | `tests/chat-ui.lua`, `tests/chat-actions.lua`, `tests/chat-people.lua`, `tests/chat-inbox.lua`, `tests/chat-archive.lua` |
 | GL-RANKS | Network hierarchy, delegation, permission gates, policy sync and appearance | `tests/ranks.lua`, `tests/rank-ui.lua`, `tests/rank-features.lua`, `tests/ui.lua`, `tests/officer-sync.lua` |
 | GL-REPORTS | Member reports, improvement suggestions, delegated inbox, delivery, diagnostics and manual copy | `tests/access-feedback.lua`, `tests/feedback-delivery.lua`, `tests/suggestions.lua`, `tests/network-reports.lua`, `tests/inbox-ui.lua`, `tests/reports.lua`, `tests/report-ui.lua` |
 | GL-PLUGINS | Module isolation, network lifecycle and optional EllesmereUI settings | `tests/plugins.lua`, `tests/plugins-ui.lua`, `tests/plugin-navigation.lua`, `tests/games-plugin.lua`, `tests/services-plugins.lua`, `tests/loot-ui.lua` |

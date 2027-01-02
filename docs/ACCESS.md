@@ -1,5 +1,15 @@
 # Guild network access and privacy
 
+## Chat reader
+
+The [reader](../README.md#chat-reader) observes messages delivered to the active character during a GuildLoom membership. It does not subscribe to Blizzard Communities streams or update their read markers. The optional guild cache adapter checks the current guild, stream type and client restrictions. Unavailable data produces an empty archive. No officer archive is queried.
+
+By default GuildLoom keeps up to 200 rows per destination in memory. Native chat, including whispers and officer messages, is never saved by this reader. A guild change clears guild and officer conversations, a native rank change clears the officer view, and a group change clears the relevant party and raid context. Only an explicit **Send** or Enter action submits a message. The recipient for whispers is the actual character, independent of display names.
+
+**Save history** is an opt-in for the main GuildLoom channel for a non-guest member. It records new sender names, text and timestamps in that character's local `GuildLoomAccess` membership. SavedVariables are plain text. Anyone who can read the local files or their backups may see these messages. Turning the option off removes the stored copy from the active profile. It does not erase backups, other people's copies or history managed by WoW or another addon. **Clear** affects the reader's local history only.
+
+Party invitations from the player menu and the reader call WoW's native invitation action for the clicked character. WoW still enforces group authority. There is no automatic retry and no guild or network invitation. Eligibility checks for group requests and scheduled events remain separate.
+
 ## Network ranks
 
 Open [Ranks and permissions](../README.md#network-ranks) on the network owner's membership main. The owner defines the rank list. Delegates can request individual assignments while connected directly to the owner. The owner's addon rechecks both the old and new rank, the delegate's permissions and the policy revision before committing. A delegate cannot promote themselves or manage peers or superiors.

@@ -4,6 +4,15 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Chat and direct invitations on 1.20.0
+
+- [ ] Upgrade from 1.18.0. Open the reader from a binding, the network roster, **Chat rooms** and `/guildloom guild`. Switch themes and locales, check scaling and return with Back. Verify the Privat tab and EllesmereUI settings remain unchanged.
+- [ ] Send one message to each destination with two guilds online. Confirm the guild, officer, group and whisper recipients using a second account. Verify a native message never reaches the network. Test leader messages and raid warnings. Reorder channels and repeat.
+- [ ] Search player and message text, scroll up, receive another line and jump back to the latest message. Try an item link and emoji. Check a restricted client hands off a draft only when appropriate. Check the original text survives an unsuccessful submission.
+- [ ] Compare the guild reader with the native Communities view before and after the cache becomes available. Check duplicate lines, a guild change, loss of officer access and leaving a group. Verify a new audience cannot inherit a sensitive draft.
+- [ ] Enable **Save history** on one character and reload. Check another character remains separate. Disable saving and reload. Verify native channels are absent from GuildLoom storage and old local history is removed.
+- [ ] Click the invitation icon for a character with a two-part name without the addon. Confirm exactly one group invitation, no native draft, no guild invitation and no chat output suggesting Enter. Test combat, a full group, unavailable privileges and rejection.
+
 ## Network ranks on 1.19.0
 
 - [ ] Upgrade an existing GL4 network and an officer from 1.18.0. Confirm the old channel, contacts, officer privileges, titles, profile and keys remain usable. Check an existing officer has no new delegation rights by default.

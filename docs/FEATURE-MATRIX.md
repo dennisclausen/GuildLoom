@@ -1,5 +1,14 @@
 # GuildLoom feature matrix and acceptance checks
 
+## Version 1.20.0
+
+| Area | Offline evidence | Live check |
+| --- | --- | --- |
+| Chat reader | [Window](../tests/chat-ui.lua), [contacts](../tests/chat-people.lua) | Open from the binding, hub and roster. Verify unread badges, scroll position, filters and Back with two guilds. |
+| Channel separation | [Inbox](../tests/chat-inbox.lua), [guild cache](../tests/chat-archive.lua) | Confirm native officer, group and whisper traffic stays private across membership, character and group changes. |
+| Chat delivery | [Routes](../tests/chat-actions.lua) | Check numbered channel changes, native sends, a restricted editor and accented two-part names. |
+| Direct invitations | [Player menu](../tests/ui.lua), [chat list](../tests/chat-ui.lua) | Invite a character who has no addon. Confirm one party invitation and an unchanged chat editor. |
+
 ## Version 1.19.0
 
 | Area | Offline evidence | Live check |

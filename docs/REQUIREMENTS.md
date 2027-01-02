@@ -1,5 +1,11 @@
 # GuildLoom requirements
 
+## Version 1.20.0
+
+- **GL-READER, GL-UI** – Provide one accessible window with eight destinations, individual drafts, unread counts, search, history navigation, filtered copy and a context-specific roster. Support a binding and direct entry from the roster or hub.
+- **GL-ACCESS, GL-PRIVACY, GL-RANKS** – Keep native and network routes separate. Honor current guild, group, rank and channel restrictions. Save network chat only on a per-character opt-in. Never forward a native message.
+- **GL-SUITE, GL-UI** – Issue one direct native party invitation from an explicit player action. Preserve separate event and request checks. Never replace another chat draft.
+
 ## Version 1.19.0
 
 - **GL-RANKS** – Let the network owner define, name, reorder, customize and retire ranks independently of WoW guild ranks. Allow one rank per membership main across all guilds, with safe inheritance for alts. Keep title text separate. Record the actor and time for changes.

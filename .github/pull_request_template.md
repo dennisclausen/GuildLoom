@@ -8,6 +8,8 @@
 
 | Requirement | Commit | Tests and observed results |
 | --- | --- | --- |
+| GL-READER | | |
+| GL-RANKS | | |
 | GL-REPORTS | | |
 | GL-PLUGINS | | |
 | GL-LOOT | | |
