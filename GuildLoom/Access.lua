@@ -603,9 +603,18 @@ end
 function A:Claim()
     local t=self.pending
     if not validPending(self,t) then return end
-    local proof=mac(t.key,"claim/"..t.id.."/"..t.nonce)
-    if not send(table.concat({"J",t.id,t.nonce,proof},"|"),t.issuer) then self.problem=L["Waiting for a connection to redeem the invitation."] end
     t.nextTry=now()+8
+    t.issuerOffline=not t.auto and ns.GuildJoin and ns.GuildJoin:IssuerOffline(t.issuer,t.account.home)
+    if t.issuerOffline then
+        -- Keep the original deadline and nonce. WoW reports failed addon
+        -- whispers to offline players as ordinary chat errors.
+        self.problem=nil
+        return false
+    end
+    local proof=mac(t.key,"claim/"..t.id.."/"..t.nonce)
+    local sent=send(table.concat({"J",t.id,t.nonce,proof},"|"),t.issuer)
+    self.problem=not sent and L["Waiting for a connection to redeem the invitation."] or nil
+    return sent
 end
 -- Once a player cancels, a delayed confirmation must no longer grant access.
 function A:CancelClaim(reason)
@@ -685,7 +694,7 @@ function A:Join(code,automatic)
     a.guest=f[1]=="guest"
     self.pending={auto=automatic,issuer=f[6],account=a,key=f[12],nonce=nonce(),id=id,started=now()}
     self.problem=nil
-    self:Claim()
+    if not self:Claim() then return self.pending~=nil,self:Status() end
     return true,L["Request sent. The issuer must be online to confirm the first login."]
 end
 
@@ -1407,6 +1416,9 @@ function A:OnEvent(event,...)
     if event=="PLAYER_ENTERING_WORLD" and self.verified and not self.session and not self.loading then
         self:Restore()
         if ns.AccessUI then ns.AccessUI:Refresh() end
+    elseif event=="GUILD_ROSTER_UPDATE" and self.pending and self.pending.issuerOffline then
+        -- Coalesce bursts but catch a returning issuer shortly before expiry.
+        self.pending.nextTry=math.min(self.pending.nextTry,now()+.5)
     elseif event=="CHAT_MSG_ADDON" then
         local prefix,message,distribution,sender=...
         if plain(prefix) and prefix==self.PREFIX then self:Receive(message,distribution,sender) end

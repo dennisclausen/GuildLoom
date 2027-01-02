@@ -295,6 +295,51 @@ do
     world:Advance(6)
     check(locked.broadcast,"discovery resumes after the chat restriction ends")
 end
+-- A manual invitation needs the original issuer's confirmation. A missing
+-- roster row is not a logout, but a known offline issuer must not be probed.
+for _,kind in ipairs({"personal","guest"}) do
+    local world,client,owner=setup(kind=="personal" and "enUS" or "deDE")
+    local names={owner.full,"Nora West"}
+    local code=assert(owner.ns.Access:Invite(kind,names[2],1,true,true))
+    local saved=owner:logout()
+    local recruit=client(names[2],owner.guild,nil,names)
+    local a=recruit.ns.Access
+    local info=recruit.e.GetGuildRosterInfo
+    recruit.e.GetGuildRosterInfo=function(i)
+        if i==1 then return names[1].."-HiddenShard","Member",4,42,"Mage","","","",false,0,"MAGE" end
+        return info(i)
+    end
+    local ok,message=a:Join(code)
+    check(ok and a.pending and message==recruit.ns.L["Redeeming invitation. The issuer must be online."],
+        kind.." waits without claiming that the request was sent")
+    world:Advance(22)
+    check(not a:Active() and count(world,recruit,owner,"J")==0,kind.." skips all retries to an offline issuer")
+    if kind=="guest" then
+        world:Advance(39)
+        check(not a.pending and not a:Active() and count(world,recruit,owner,"J")==0,
+            "waiting for a guest issuer never extends the one-minute deadline")
+        assert(a:Join(code))
+    else
+        world:Advance(36) -- The next regular retry would be after the deadline.
+    end
+    owner=client(names[1],owner.guild,saved,names)
+    recruit.e.GetGuildRosterInfo=info
+    recruit:event("GUILD_ROSTER_UPDATE")
+    world:Advance(10)
+    check(a:Active() and a:Role()==(kind=="guest" and "guest" or "member")
+        and count(world,recruit,owner,"J")==1,kind.." resumes once and still requires a genuine response")
+end
+do
+    local world,client,owner=setup("enUS")
+    for _,guild in ipairs({owner.guild,"ZDF Fernsehgarten"}) do
+        local name=guild==owner.guild and "Nora East" or "Nora South"
+        local recruit=client(name,guild)
+        assert(recruit.ns.Access:Join(assert(owner.ns.Access:Invite("personal",name))))
+        check(count(world,recruit,owner,"J")==1,"missing and cross-guild issuers are not considered offline")
+        world:Advance(5)
+        check(recruit.ns.Access:Active(),"an issuer outside the roster can still confirm a personal invitation")
+    end
+end
 -- A pinned officer can be offline or playing without the addon. In either
 -- case a regular helper can offer only the pinned network after confirmation.
 for _,online in ipairs({false,true}) do
