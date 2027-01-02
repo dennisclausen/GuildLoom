@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.20.1 – 2027-01-02
+
+- **GL-AUTO** – Stop sending background requests to saved contacts without evidence that they are online. Use **Connect** to try an unconfirmed contact manually. Restore connections automatically when channel lists recover after a temporary gap.
+- **GL-AUTO** – Stop sending updates to departed players when WoW misses a logout. Back off when a channel entry does not respond.
+- **GL-ACCESS** – Wait to redeem personal and guest invitations when your guild roster shows the issuer offline. The original one-minute deadline and confirmation requirement still apply. Existing memberships and reusable keys keep working without the owner online.
+
 ## 1.20.0 – 2027-01-02
 
 - **GL-READER, GL-UI** – Open the new chat reader from the roster, network hub, a key binding, `/guildloom chat` or `/guildloom guild`. Search conversations, follow unread counts, copy filtered results and select a character to whisper.

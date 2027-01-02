@@ -5,7 +5,7 @@ GuildLoom connects up to 32 guilds in the same region, game mode and faction thr
 
 [Set up automatic updates](#install-or-update) · [Latest release](https://github.com/dennisclausen/GuildLoom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.20.0** targets WoW Forever 1.60.1, build 71619, interface 16001. It includes the [network ranks](#network-ranks) developed for 1.19.0, a [chat reader](#chat-reader) and direct party invitations. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md) is pending.
+**Version 1.20.1** targets WoW Forever 1.60.1, build 71619, interface 16001. It reduces failed whispers to offline contacts and reconnects players when channel lists recover. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
@@ -65,7 +65,7 @@ If you close the guide or select **Set up later**, it stops opening automaticall
 
 ### Join an existing network
 
-Log in on the character you want as your membership main. **Already a member?** Keep your current setup. Updating to 1.20.0 requires no new invitation.
+Log in on the character you want as your membership main. **Already a member?** Keep your current setup. Updating to 1.20.1 requires no new invitation.
 
 - **Guild discovery** lets you join without typing a key. With **All members can help** enabled, one online network member in your own WoW guild is enough. Check the network name, owner and offering character in the guide, then select **Join network**. Use the arrows to compare offers. If nothing appears, try **Access → Join → Join via guild**.
 - **[Automatic access](#automatic-guild-access)** works when guild leadership has placed a marker in **Guild Information**. The designated issuer can sign you in automatically. If that character is unavailable, you may see an offer for the same network that you can accept yourself.
@@ -318,7 +318,8 @@ One authorized character per guild must be online and sharing for a complete ros
 | The invitation is waiting | Personal and guest invitations need both the issuer and the named character online. Wait up to 60 seconds. Closing the form cancels the local request. |
 | My guild has no offers | Ask the owner to check both discovery switches and connect to a member of your guild. Keep that member online in your guild and try **Access → Join → Join via guild**. Check **Guild Information** for an outdated or duplicate marker. You can also use a private invitation. |
 | A gold line appears under the count | Open **Settings → Chat & status** or `/guildloom diagnose`. Check the last update for each guild. Allow time for large lists. Check **Enable network data sharing** and `/guildloom privacy` on both sides. |
-| The other guild never appears | Verify both players are in the same network, region, game mode and faction. Each guild needs an online reporter. Add each other under **Settings → Contacts**, one full character name per line. Save and try `/guildloom connect`. |
+| I am the only one online | Your saved membership and network chat work without the owner. Zero peers is normal. Only guilds with an online reporter have a current roster. |
+| The other guild never appears | Verify both players are in the same network, region, game mode and faction. Save an online reporter under **Settings → Contacts**, one full character name per line. Use `/guildloom connect` while both of you are online. Only this manual check tries saved contacts whose presence WoW cannot confirm. |
 | Chat is missing | Check the selected chat tab, free channel slots and any WoW restrictions. After a rejected join, use `/guildloom connect` to try again. Open group and trade rooms separately. Use `/bund` without text to recover a waiting draft. |
 | A newly unblocked alt cannot sign in | Sign in on the main while the issuer is online so the updated rule can arrive, then try the alt again. |
 

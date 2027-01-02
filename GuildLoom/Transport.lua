@@ -62,7 +62,6 @@ function T:PeerLeft(name)
     for _,contact in ipairs(ns.db.contacts or {}) do
         if contact:lower()==key then self.contactRetry[key]=now()+CONTACT_RETRY;break end
     end
-    if self.pausedPeers then self.pausedPeers[name]=nil end
 end
 function T:PeerArrived(name)
     local key=name:lower()
@@ -255,13 +254,37 @@ function T:Publish(target)
     end
 end
 
+-- A disconnect can lose both the addon's logout and WoW's leave notice.
+-- Only retire a route we have actually seen in this channel, after two
+-- complete observations. Some clients can only ever see their own name.
+local function reconcileChannel(self,seen,stamp)
+    for name,p in pairs(self.peers) do
+        local key=name:lower()
+        if seen[key] then
+            p.inChannel,p.missingSince=true,nil
+        elseif p.inChannel or (self.lastChannelRows and self.lastChannelRows[key]) then
+            p.inChannel=true
+            if not p.missingSince or p.last>p.missingSince then
+                p.missingSince=stamp
+            elseif stamp-p.missingSince>=DISCOVERY_INTERVAL then
+                -- A temporary cache gap can affect both players at once.
+                -- Reserve stale-row suppression for an actual logout.
+                self.contactRetry[key]=nil
+                ns.Access:Drop(name)
+            end
+        end
+    end
+    self.lastChannelRows=seen
+end
+
 function T:ChannelMembers(request,mains)
     if not ns.db.shareRoster or blocked() or not connectedChannel() or not GetNumDisplayChannels or not GetChannelDisplayInfo then return end
     local stamp = now()
-    if not ownName() or stamp < (self.scoutAfter or 0) then return end
+    local me=ownName()
+    if not me or stamp < (self.scoutAfter or 0) then return end
+    me=me:lower()
     if not request and stamp < (self.nextChannelScan or 0) then return end
     self.nextChannelScan = stamp + DISCOVERY_INTERVAL
-    self.channelListAvailable=false
     mains=mains or connectedMains()
     local total = GetNumDisplayChannels()
     if not plain(total) or not integer(total, 0, 200) then return end
@@ -281,24 +304,37 @@ function T:ChannelMembers(request,mains)
             self.missingChannelRows = not members or members == 0
             if members and members > 0 and active ~= false and C_ChatInfo and C_ChatInfo.GetChannelRosterInfo then
                 local cursor, probes = ((self.discoveryCursor or 1) - 1) % members + 1, 0
-                local hasOthers=false
+                local seen={}
                 for _ = 1, math.min(members, DISCOVERY_SLOTS) do
-                    local member = C_ChatInfo.GetChannelRosterInfo(displayIndex, cursor)
-                    member = normalize(member)
-                    if not member then self.missingChannelRows = true end
-                    if member and member ~= ownName() then
-                        hasOthers=true
-                        if not self.peers[member] and candidate(self,member,mains,stamp) then
+                    local member = normalize(C_ChatInfo.GetChannelRosterInfo(displayIndex, cursor))
+                    if not member then
+                        self.missingChannelRows = true
+                    else
+                        local key=member:lower()
+                        seen[key]=true
+                        local peer=self.peers[member]
+                        if peer then
+                            -- Even a partial scan can establish presence.
+                            peer.inChannel,peer.missingSince=true,nil
+                        elseif self.departed[key] then
+                            -- A cached row cannot undo a logout. A join,
+                            -- message or handshake clears the backoff.
+                            self.departed[key]=stamp+PEER_TTL
+                        elseif key~=me and stamp>=(self.contactRetry[key] or 0)
+                            and candidate(self,member,mains,stamp) then
                             -- Leave the cursor on an unsent candidate when the
                             -- budget or queue is full. Later rows cannot starve.
                             if probes >= DISCOVERY_PROBES or not ns.Access:Probe(member) then break end
                             probes = probes + 1
+                            -- Unknown rows may already be stale at login.
+                            -- Retry once for packet loss, then back off.
+                            self.contactRetry[key]=stamp+(self.contactRetry[key] and CONTACT_RETRY or 20)
                         end
                     end
                     cursor = cursor % members + 1
                     self.discoveryCursor = cursor
                 end
-                self.channelListAvailable = hasOthers and not self.missingChannelRows
+                if seen[me] and count(seen)==members then reconcileChannel(self,seen,stamp) end
             end
             return
         end
@@ -308,23 +344,25 @@ end
 function T:Discover(request,manual)
     if not ns.db.shareRoster or blocked() then return end
     local stamp=now()
-    if stamp<(self.scoutAfter or 0) then return end
+    if not manual and stamp<(self.scoutAfter or 0) then return end
     local mains=connectedMains()
     self:ChannelMembers(request,mains)
-    -- Contacts are a fallback for clients with unavailable or self-only
-    -- channel lists. Never retry a blind whisper on every discovery scan.
-    if manual or not self.channelListAvailable or not connectedChannel() then
+    -- A saved name is not proof of presence. When the channel list is
+    -- unavailable, only try an unconfirmed contact on explicit Connect.
+    local roster=self.localGuild and ns.Model.snapshots[self.localGuild:lower()]
+    local online=roster and roster.source=="local" and stamp-roster.time<40 and roster.byName
+    if manual or online then
         for i,contact in ipairs(ns.db.contacts or {}) do
             if i>MAX_CONTACTS then break end
             local key=contact:lower()
-            if not self.peers[contact] and stamp>=(self.contactRetry[key] or 0)
+            if (manual or online[key]) and not self.peers[contact] and stamp>=(self.contactRetry[key] or 0)
                 and candidate(self,contact,mains,stamp) and ns.Access:Probe(contact) then
                 self.contactRetry[key]=stamp+CONTACT_RETRY
             end
         end
     end
-    for name in pairs(self.peers) do
-        if candidate(self,name,mains,stamp) then ns.Access:Probe(name) end
+    for name,p in pairs(self.peers) do
+        if not p.missingSince and candidate(self,name,mains,stamp) then ns.Access:Probe(name) end
     end
 end
 
@@ -457,8 +495,7 @@ function T:Tick()
     if not restricted and ns.NetworkReports and ns.NetworkReports.running then ns.NetworkReports:Tick(stamp) end
     if not restricted and ns.LootSync and ns.LootSync.running then ns.LootSync:Tick(stamp) end
     if restricted and not self.wasBlocked then
-        self.wasBlocked, self.pausedPeers = true, {}
-        for name, peer in pairs(self.peers) do self.pausedPeers[name] = peer.guild end
+        self.wasBlocked = true
         -- A paused transfer can outlive its observation. Restart complete fresh
         -- transactions on recovery instead of replaying an obsolete queue.
         self.queue, self.queuedFrames = {}, 0
@@ -467,11 +504,8 @@ function T:Tick()
         self.wasBlocked = false
         self.localRows, self.lastRequest = nil, nil
         self.nextRoster, self.nextDiscovery, self.nextChannelScan, self.nextSend = 0, 0, 0, 0
-        local mains=connectedMains()
-        for name in pairs(self.pausedPeers or {}) do
-            if candidate(self,name,mains,stamp) then ns.Access:Probe(name) end
-        end
-        self.pausedPeers = nil
+        -- Re-read online names before probing. A pre-lockdown endpoint
+        -- may have logged out while WoW suppressed channel events.
     end
     self:Pump(stamp)
     if stamp < (self.nextMaintenance or 0) then return end
@@ -480,6 +514,9 @@ function T:Tick()
     for name, peer in pairs(self.peers) do if stamp - peer.last > PEER_TTL then self.peers[name] = nil end end
     for name, rate in pairs(self.inbound) do if stamp - rate.start > 60 then self.inbound[name] = nil end end
     for key,untilTime in pairs(self.departed) do if stamp>=untilTime then self.departed[key]=nil end end
+    for key,retry in pairs(self.contactRetry) do
+        if stamp-retry>=CONTACT_RETRY then self.contactRetry[key]=nil end
+    end
     ns.Model:Expire(stamp)
     if not restricted then
         if not connectedChannel() then self:JoinChannel() end
@@ -521,12 +558,12 @@ function T:Reconfigure(old)
     self.pendingChat=nil
     if old and old.channel ~= ns.db.channel and LeaveChannelByName then LeaveChannelByName(old.channel) end
     self.peers, self.queue, self.inbound, self.queuedFrames = {}, {}, {}, 0
-    self.departed,self.contactRetry,self.channelListAvailable,self.offlineGuild={},{},nil,nil
+    self.departed,self.contactRetry,self.offlineGuild={},{},nil
     self.localRows, self.localGuild = nil, nil
     self.lastRequest, self.nextRoster, self.nextPublish = nil, 0, 0
     self.lastChannelID, self.requestedDisplay, self.requestedAt = nil, nil, nil
     self.nextDiscovery, self.nextChannelScan, self.discoveryCursor, self.channelMemberCount = 0, 0, 1, nil
-    self.missingChannelRows, self.pausedPeers, self.wasBlocked = nil, nil, nil
+    self.missingChannelRows, self.wasBlocked, self.lastChannelRows = nil, nil, nil
     self.problem, self.sendProblem, self.queueProblem = nil, nil, nil
     self.publishCursor = 1
     self.scoutAfter = now() + 2

@@ -28,19 +28,24 @@ local function marker()
     if info:find("[GuildLoom:",start+1,true) or not hex(id,16) or ns:CanonicalName(name)~=name then return false end
     return id,name
 end
-local function roster(name,members)
+local function roster(name,members,offline)
     if not GetNumGuildMembers or not GetGuildRosterInfo then return false end
     local n=GetNumGuildMembers()
     if not plain(n) or type(n)~="number" or n<1 or n>5000 then return false end
     for i=1,n do
         local member,_,_,_,_,_,_,_,online=GetGuildRosterInfo(i)
-        if plain(member) and plain(online) and online then
+        if plain(member) and plain(online) and ((offline and online==false) or (not offline and online)) then
             local canonical=ns:CanonicalName(member)
             if same(canonical,name) then return true end
             if members and canonical then members[canonical:lower()]=true end
         end
     end
     return false
+end
+-- A manual invitation also works across guilds. Only an explicit offline
+-- flag in the issuer's own guild is evidence to defer a private claim.
+function G:IssuerOffline(name,home)
+    return same(guild(),home) and roster(name,nil,true)
 end
 
 function G:Marker()
