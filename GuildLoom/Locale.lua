@@ -495,7 +495,7 @@ if GetLocale and GetLocale() == "deDE" then
         ["Using WoW channel names"] = "WoW zeigt die normalen Kanalnamen an",
         ["Hi!"] = "Hallo!",
         ["Your invitation sets up guilds and channels. The network name and appearance apply only to you. Manage membership and keys under Access."] = "Die Einladung richtet Gilden und Kanäle ein. Verbundname und Darstellung gelten nur für dich. Mitglieder und Schlüssel verwaltest du unter Zugang.",
-        ["Missing a guild? Check Chat & status. You can also add an online member from that guild here. Both players should add each other."] = "Fehlt eine Gilde? Prüfe Chat & Status. Du kannst hier auch ein Mitglied dieser Gilde eintragen, das gerade online ist. Tragt euch gegenseitig ein.",
+        ["Missing a guild? Save an online contact from that guild, then use Connect while you are both online."] = "Fehlt eine Gilde? Speichere einen Kontakt aus dieser Gilde und klicke auf Verbinden, wenn ihr beide online seid.",
         ["Another chat is open. Close it and retry the room command."] = "Eine andere Chateingabe ist offen. Schließe sie und wiederhole den Kanalbefehl.",
         -- Officer login alerts
         ["Play “Achtung!” on officer login"] = "„Achtung!“ bei Offiziers-Login",

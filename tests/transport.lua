@@ -306,8 +306,8 @@ do
         "the next peer verification retries once after a failed announcement")
 end
 
--- A configured contact can start mutual authentication without a full
--- channel roster. A second member needs its own permissions and connection.
+-- Connect can start mutual authentication without a full channel roster.
+-- A second member needs its own permissions and connection.
 do
     local world = worldNew(false)
     local roster = { row("Aaron Story"), row("Zora Story") }
@@ -315,6 +315,7 @@ do
     local z = world:Add("Zora Story", "stories", roster)
     local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden"), row("No Addon Garden") })
     world:Start()
+    a.ns.Transport:Connect()
     world:Advance(10)
     check(a.ns.Access:Peer(b.full) and b.ns.Access:Peer(a.full),"one contact can start reciprocal authentication")
     check(modelCount(a,b.guild)==2 and modelCount(b,a.guild)==2,"authenticated contacts exchange full snapshots")
@@ -322,6 +323,7 @@ do
     local config = z.ns.Copy(z.ns.db)
     config.contacts = { b.full }
     check(z.ns:ApplyConfig(config), "a new contact must be a valid configuration")
+    z.ns.Transport:Connect()
     world:Advance(15)
     check(z.ns.Access:Peer(b.full) and modelCount(z,b.guild)==2, "adding a contact establishes a separate route")
     b.roster[1].level=45
@@ -388,11 +390,35 @@ do
     local stale="Missing Friend-TestRealm"
     local a=w:Add("Me","stories",{row("Me")},{stale})
     w:Start()
-    w:Advance(90)
-    check(sentTo(w,a,stale)==1,"a blind contact fallback never repeats every few seconds")
+    w:Advance(315)
+    check(sentTo(w,a,stale)==0,"a saved name alone never triggers a background whisper")
     a.ns.Transport:Connect()
-    w:Advance(2)
-    check(sentTo(w,a,stale)==2,"explicit reconnect can retry a contact when the roster is unavailable")
+    w:Advance(315)
+    check(sentTo(w,a,stale)==1,"explicit reconnect can try an unconfirmed contact once")
+end
+do
+    local w=worldNew(false)
+    local list={row("Me"),row("Friend")}
+    local a=w:Add("Me","stories",list,{"Friend-TestRealm"})
+    local b=w:Add("Friend","stories",list)
+    w:Start();w:Advance(70)
+    check(a.ns.Access:Peer(b.full) and b.ns.Access:Peer(a.full),
+        "online guild contacts still connect automatically even with self-only channel lists")
+end
+do
+    local w=worldNew(true)
+    local a=w:Add("Me","stories",{row("Me")})
+    local b=w:Add("Friend","ZDF Fernsehgarten",{row("Friend")})
+    b.active=false -- Stale WoW row at login, no prior leave event.
+    w:Start();w:Advance(315)
+    check(sentTo(w,a,b.full)==2,"an unanswered channel row backs off after one retry")
+    b.active=true
+    a.ns.Transport:OnEvent("CHAT_MSG_CHANNEL_JOIN","",b.full,nil,nil,nil,nil,nil,7,a.ns.db.channel)
+    w:Advance(5)
+    check(a.ns.Access:Peer(b.full),"a real arrival bypasses backoff for an unanswered row")
+    a.rosterReadyAt=w.now+30
+    w:Advance(20)
+    check(a.ns.Access:Peer(b.full),"unreadable channel rows cannot establish a departure")
 end
 do
     local w=worldNew(true)
@@ -431,6 +457,7 @@ do
     local a = world:Add("Alice Story", "stories", { row("Alice Story") }, { "Birgit Garden-TestRealm" })
     local b = world:Add("Birgit Garden", "ZDF Fernsehgarten", { row("Birgit Garden") }, { a.full })
     world:Start()
+    a.ns.Transport:Connect()
     world:Advance(20)
     local initial = a.ns.Model.snapshots[b.guild:lower()]
     check(initial and #initial.rows == 1, "malformed-packet test requires an established foreign snapshot")
@@ -748,6 +775,7 @@ do
         end
     end
     world:Start()
+    a.ns.Transport:Connect()
     world:Advance(4)
     check(a.ns.Access.online[b.full:lower()] and not a.ns.Access:Peer(b.full),"missing confirmation leaves a pending peer")
     check(not next(a.ns.Transport.peers) and not next(b.ns.Transport.peers),"neither half-open endpoint may publish a roster")
