@@ -1,5 +1,10 @@
 # GuildLoom requirements
 
+## Version 1.22.2
+
+- **GL-UI, GL-OFFI** – Keep the minimal HUD at 24 units high. Distinguish complete and partial coverage, make roster rows easier to follow and give officer arrivals a single gold pulse.
+- **GL-ROLLS, GL-UI** – Prioritize actionable rolls, collapse completed and master loot rows outside the pointer and keep Classic layout, native confirmations and plugin preferences intact.
+
 ## Version 1.22.1
 
 - **GL-ROLLS, GL-UI, GL-PLUGINS** – Suppress duplicate native group roll windows by default only when the HUD can handle the corresponding roll. Restore input and visibility on fallback, slot reuse and plugin shutdown. Preserve WoW's queue and confirmations.

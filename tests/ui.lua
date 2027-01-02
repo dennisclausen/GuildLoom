@@ -210,6 +210,8 @@ for _,style in ipairs({"modern","classic"}) do
     hud.mouseOver=true;hud.scripts.OnEnter(hud);ui:Refresh()
     check(hud.alpha==1 and hud.width==width and hud.height==24 and ui.hover:IsShown()
         and ui.hover.title:GetText():find(networkName,1,true),style.." hover reveals the name at full opacity without resizing the button")
+    check(hud.wash:IsShown()==(style=="modern") and not hud.live:IsShown() and ui.hover.art:IsShown()==(style=="modern")
+        and ui.hover.count:IsShown()==(style=="modern"),style.." no fresh indicator when incomplete and no modern art in Classic")
     hud.mouseOver=false;hud.scripts.OnLeave(hud)
     check(hud.alpha==.60 and not ui.hover:IsShown(),style.." leaving the HUD returns it to idle")
     ns.db.label=string.rep("W",48);ui:Refresh()
@@ -329,7 +331,9 @@ do
     check(passes==1,"a fresh hover builds the roster only once")
     ns.Model.RosterRows=prior
 end
-check(ui.window.title:GetText()==networkName.."  ·  31 online" and ui.hover.title:GetText()==ui.window.title:GetText(),
+check(ui.window.title:GetText()==networkName.."  ·  31 online" and
+    (ns.db.style=="modern" and ui.hover.title:GetText()==networkName and ui.hover.count:GetText()=="31 online"
+    or ns.db.style=="classic" and ui.hover.title:GetText()==ui.window.title:GetText()),
     "hover and roster share the full network name and current count")
 check(#ui.hover.rows==14 and ui.hover.footer:GetText():find(string.format(ns.L["%d more · Scroll for more players · Right-click for actions"],17),1,true),"hover preview is bounded")
 check(ui.hover.headers[2].point[4]==199 and ui.hover.rows[1].level.point[4]==185,"hover headers use explicit column anchors")
@@ -626,6 +630,7 @@ for _,style in ipairs({"modern","classic"}) do
         style.." losing an empty report changes only coverage, not the player count or HUD width")
     populate(20,20);ui:ShowHover();local counts=shownGuilds()
     check(not ui.hud.pending:IsShown() and ui.hud.count:GetText()=="40",style.." complete reports clear the HUD warning")
+    check(ui.hud.live:IsShown()==(style=="modern"),style.." complete coverage enables the modern live dot")
     check(not ui.hover.coverage:IsShown() and not ui.hover.pending:IsShown(),style.." complete reports remove the extra explanation")
     UIParent:SetSize(480,380);ui.hud.scripts.OnEvent(ui.hud,"DISPLAY_SIZE_CHANGED")
     for _,frame in ipairs({ui.window,ui.hover}) do
@@ -642,6 +647,8 @@ for _,style in ipairs({"modern","classic"}) do
     check(counts.stories==2 and counts["ZDF Fernsehgarten"]==12,style.." spare hover slots go to remaining guild")
     populate(20,20);assert(model:SetFavorite("S Player 20",true));ui.hover:Hide();ui:ShowHover()
     check(ui.hover.rows[1].item.name=="S Player 20-ForeverPvE" and ui.hover.rows[3].item.name=="S Player 03-ForeverPvE",style.." favorite precedes same-zone players within guild")
+    check(ui.hover.rows[1].star:IsShown()==(style=="modern") and not ui.hover.rows[3].star:IsShown(),
+        style.." star artwork follows the favorite only in the modern roster")
     if style=="modern" then check(ui.hover.rows[1].name:GetText():find("ForeverPvE",1,true)==nil and ui.hover.rows[1].guild:GetText()=="S","modern hover uses short guild tag and hides own realm") end
     local oldName=ui.hover.rows[1].playerName
     ui.hover.rows[1].mouseOver=true

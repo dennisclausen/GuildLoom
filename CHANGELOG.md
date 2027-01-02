@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.22.2 – 2027-01-02
+
+- Refresh Horizon, Obsidian and Ember with a subtle live indicator, more space between roster rows and a compact arrival card. Officers get a brief gold glow. Classic keeps its original layout.
+- Give active loot rolls clearer actions and a highlighted countdown. Master loot and results take less space, with layout changes deferred while the pointer is over the HUD.
+
 ## 1.22.1 – 2027-01-02
 
 - When Loot rolls is enabled, hide duplicate WoW group roll popups by default. The HUD still supports scrolling through simultaneous drops. Switch off **Hide WoW roll windows** under `/guildloom rolls` → **Settings** to see both.

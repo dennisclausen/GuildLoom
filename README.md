@@ -5,7 +5,7 @@ GuildLoom connects up to 32 guilds in the same region, game mode and faction thr
 
 [Set up automatic updates](#install-or-update) · [Latest release](https://github.com/dennisclausen/GuildLoom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.22.1** targets WoW Forever 1.60.1, build 71619, interface 16001. Try [Loot rolls](docs/ROLLS.md) for group loot, BiS alerts and a searchable roll journal. Both this plugin and the [RCLootCouncil integration](docs/LOOT.md) are experimental and opt-in. The [full suite](docs/PLUGINS.md) ships in one ZIP with nine optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md) is pending.
+**Version 1.22.2** targets WoW Forever 1.60.1, build 71619, interface 16001. Try [Loot rolls](docs/ROLLS.md) for group loot, BiS alerts and a searchable roll journal. Both this plugin and the [RCLootCouncil integration](docs/LOOT.md) are experimental and opt-in. The [full suite](docs/PLUGINS.md) ships in one ZIP with nine optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
@@ -65,7 +65,7 @@ If you close the guide or select **Set up later**, it stops opening automaticall
 
 ### Join an existing network
 
-Log in on the character you want as your membership main. **Already a member?** Keep your current setup. Updating to 1.22.1 requires no new invitation.
+Log in on the character you want as your membership main. **Already a member?** Keep your current setup. Updating to 1.22.2 requires no new invitation.
 
 - **Guild discovery** lets you join without typing a key. With **All members can help** enabled, one online network member in your own WoW guild is enough. Check the network name, owner and offering character in the guide, then select **Join network**. Use the arrows to compare offers. If nothing appears, try **Access → Join → Join via guild**.
 - **[Automatic access](#automatic-guild-access)** works when guild leadership has placed a marker in **Guild Information**. The designated issuer can sign you in automatically. If that character is unavailable, you may see an offer for the same network that you can accept yourself.
@@ -288,9 +288,11 @@ Local guild alerts work with roster sharing off. For another guild, you need an 
 
 ## Roster and HUD
 
-<img src="docs/compact-hud.png" width="540" alt="Offline preview of the Modern and Classic counters at rest, on hover and in Edit Mode">
+<img src="docs/modern-hud.png" width="974" alt="Obsidian HUD with the compact and full counters, arrival cards, roster and optional loot rolls">
 
-The HUD starts beside the minimap. A **gold line under the count** means the total is incomplete. Hover to see which guilds are **waiting** for an update. A reported zero means nobody was online. The line clears when every guild has reported within the last three minutes. The button uses 60% opacity until you hover. Left-click for the roster or right-click for settings.
+*Offline preview with sample players and placeholder item icons. The top row compares different states of the same HUD.*
+
+The HUD starts beside the minimap. A **gold line under the count** means the total is incomplete. Hover to see which guilds are **waiting** for an update. A reported zero means nobody was online. When all guilds have reported within three minutes, the line clears and modern themes show a **mint dot**. The button uses 60% opacity until you hover. Left-click for the roster or right-click for settings.
 
 After the first fresh guild report, new arrivals slide in beside the HUD with their name in their class color. Officers and guild leaders get a gold crown and stars. Simultaneous logins share one notification. In `/guildloom settings`, use **Preview animation** to see the officer effect without playing a sound. Clear **Animate logins on the HUD** and save to turn it off independently of **Achtung!**
 

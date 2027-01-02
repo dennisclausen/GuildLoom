@@ -263,6 +263,9 @@ do
     tick(f,.25)
     check(f.alpha==1 and f.point[2]==hud and f.point[1]=="RIGHT" and f.point[5]==0,
         "a right-side HUD has a visible inward-facing arrival")
+    check(f.wash:IsShown() and f.glow:IsShown() and f:GetWidth()<192 and f:GetHeight()==46,
+        "short modern announcements stay compact with a soft icon highlight")
+    local memberGlow=f.glow.alpha
     tick(f,3)
     check(not f:IsShown() and not f.scripts.OnUpdate,"fade-out releases all idle updates")
     local leader={name="Sun Leader-TestRealm",class="MAGE",officer=true}
@@ -288,12 +291,25 @@ do
     tick(f,.4)
     check(f.point[1]=="LEFT" and f.stars[1]:IsShown() and f.crown:GetWidth()>22,
         "the officer has a golden crown animation with sparks")
+    local peak=f.glow.alpha
+    check(peak>memberGlow,"an officer's crown receives a stronger entrance glow")
     local duration=f.duration
     observe(old,snapshot(102,"Sun Watch",ordinary),102)
     check(f.officer and f.count==3 and f.elapsed==.4 and f.duration==duration,
         "a rapid burst only changes the count and does not restart the animation")
     tick(f,1)
     check(not f.stars[1]:IsShown() and not f.stars[3]:IsShown(),"one short star burst")
+    check(f.glow.alpha<peak,"the glow settles with the crown without a loop")
+    ns.db.style="classic"
+    ns.UI:Refresh()
+    tick(f,.01)
+    check(not f.wash:IsShown() and not f.glow:IsShown() and f:GetWidth()==192 and f.lineInset==6,
+        "switching to Classic during an arrival restores the original card")
+    ns.db.style="modern"
+    ns.UI:Refresh()
+    tick(f,.01)
+    check(f.wash:IsShown() and f.glow:IsShown() and not f.stars[1]:IsShown() and f.count==3,
+        "switching back restores the accents without restarting the arrival")
     do
         tick(f,2)
         local original,sounds=ns.Ranks,0

@@ -47,6 +47,8 @@ local function run(theme,locale)
     check(first.texture.texture==201 and first.amount:GetText()=="3" and first.title:GetText()==a.item,"Icon, quantity and item")
     check(first.tag:GetText()=="BiS" and first.context:GetText():find("1 in 2",1,true),"Priority and estimated chances")
     check(first.time:GetText()=="0:30" and first.fill:GetWidth()==306,"Initial countdown")
+    check(first.spark:IsShown()==(style=="modern") and first.tip:IsShown()==(style=="modern")
+        and f.wash:IsShown()==(style=="modern"),"Modern countdown highlights stay out of Classic")
     check(need.label:GetText():find("1",1,true) and not second.buttons.need:IsEnabled() and not second.buttons.de:IsVisible(),"Vote count and eligible actions")
     first.item.scripts.OnEnter(first.item)
     local text=table.concat(tip.lines," ")
@@ -60,6 +62,18 @@ local function run(theme,locale)
     check(tip.shown,"Does not dismiss another addon's tooltip")
     r:TickHUD(world.time)
     check(first.drop==d and second.drop==a,"Sort order resumes after leaving")
+    check((first:GetHeight()<second:GetHeight())==(style=="modern") and not first.spark:IsShown()
+        and first.track:IsShown()==(style=="classic"),"Only modern read-only rows collapse and omit the time track")
+    if style=="modern" then
+        local compact=f:GetHeight()
+        second.scripts.OnEnter(second)
+        ns.db.style="classic";r:DrawHUD()
+        check(f:GetHeight()==compact and not f.wash:IsShown() and not second.tip:IsShown(),
+            "An earlier result cannot move a hovered target during a theme change")
+        second.scripts.OnLeave(second);r:TickHUD(world.time)
+        check(f:GetHeight()==compact+15,"Classic spacing returns after the pointer exits")
+        ns.db.style=style;r:DrawHUD()
+    end
     list={a,b,d,g}
     r:DrawHUD()
     check(f.next:IsVisible() and f.next:IsEnabled() and not f.prev:IsEnabled(),"Overflow controls")
@@ -80,6 +94,17 @@ local function run(theme,locale)
     first.scripts.OnLeave(first)
     r:TickHUD(world.time)
     check(first.drop==a,"Gap reclaimed on exit")
+    if style=="modern" then
+        local expanded=f:GetHeight()
+        second.scripts.OnEnter(second)
+        a.winner="Mia"
+        r:DrawHUD()
+        check(f:GetHeight()==expanded and first.result:IsVisible() and second.drop==b and not first.track:IsShown(),
+            "Finishing the top roll keeps the next action under the pointer")
+        second.scripts.OnLeave(second);r:TickHUD(world.time)
+        check(f:GetHeight()==expanded-15 and first.mark:IsVisible(),"Result compacts after the pointer leaves")
+        a.winner=nil;r:DrawHUD()
+    end
     world.time=world.time+23
     r:TickHUD(world.time)
     local alpha=first.fill.alpha
