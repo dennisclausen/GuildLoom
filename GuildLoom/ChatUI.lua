@@ -250,9 +250,10 @@ function V:Messages(list)
         last=1
         for i,r in ipairs(list) do if r.serial==self.anchor then last=i;break end end
     end
-    local query=ns.Trim(f.search:GetText())
-    local atEnd=last==total and query==""
-    if atEnd and total>0 then I:MarkRead(self.room,self.target) end
+    local raw=f.search:GetText()
+    local query=plain(raw) and ns.Trim(raw) or ""
+    local atEnd=plain(raw) and last==total and query==""
+    if atEnd and total>0 and not f.export:IsShown() then I:MarkRead(self.room,self.target) end
     local today=clock(GetServerTime(),true)
     local used,n=0,0
     local function fit(i)
@@ -385,7 +386,8 @@ local function hint()
     local join=network[id] and not connected and not ns.ChatGuard:IsLocked()
     local writable=can and not V.confirm
     f.send.label:SetText(join and L["Join"] or L["Send"])
-    f.send:SetEnabled((writable and ns.Trim(f.input:GetText())~="") or join or false)
+    local draft=f.input:GetText()
+    f.send:SetEnabled((writable and plain(draft) and ns.Trim(draft)~="") or join or false)
     f.emoji:SetEnabled(writable and ns.db.chatEmoji or false)
     local message=V.message or why or L["Enter to send · Click a name to whisper"]
     f.status:SetText(safe(message))
@@ -454,9 +456,12 @@ local function copyView(f)
     scroll:SetScrollChild(e)
     local measure=label(x,"",0,0,550,13);measure:SetWordWrap(true);measure:Hide()
     x.measure=measure
-    e:SetScript("OnTextChanged",function() measure:SetText(e:GetText()) end)
+    e:SetScript("OnTextChanged",function()
+        local text=e:GetText()
+        measure:SetText(plain(text) and text or "")
+    end)
     e:SetScript("OnEscapePressed",function() x:Hide() end)
-    x:SetScript("OnHide",function() e:ClearFocus();e:SetText("") end)
+    x:SetScript("OnHide",function() e:ClearFocus();e:SetText("");V.dirty=true end)
     wheel(scroll,function(d)
         scroll:SetVerticalScroll(math.max(0,math.min(scroll:GetVerticalScrollRange(),scroll:GetVerticalScroll()-d*40)))
     end)
@@ -524,7 +529,7 @@ function V:Select(id,target)
     closeComposer()
     self.room,self.target,self.offset,self.anchor=id,target,0,nil
     if not stillValid(id) or nativeGuild(id) and self.guild~=who() then self.drafts[id]=nil end
-    self.guild=who()
+    self.guild,self.context=who(),I:Revision(id)
     self.message,self.issue,self.confirm=nil,nil,nil
     f.clear.label:SetText(L["Clear"])
     f.search:SetText("");f.find:SetText("")
@@ -557,6 +562,12 @@ function V:OnEvent(event)
     for _,id in ipairs({"guild","officer","party","raid"}) do
         if not stillValid(id) then dropDraft(id) end
     end
+    -- Exports and filters belong to an audience even without a draft.
+    -- Clear them before drawing any part of the next conversation.
+    if visible() and self.context~=I:Revision(self.room) then
+        self:Select(self.room,self.target)
+        return
+    end
     if nativeGuild(self.room) then self.guild=who() end
     self.peopleDirty,self.dirty=true,true
 end
@@ -573,18 +584,20 @@ function V:Reset()
     end
     self.room,self.target,self.anchor,self.offset="all",nil,nil,0
     self.drafts,self.revisions,self.lookup,self.offline={},{},{},false
-    self.guild,self.guildKey,self.guildRank,self.confirm=nil,nil,nil,nil
+    self.guild,self.context,self.confirm=nil,nil,nil
 end
 local function update(f,elapsed)
     V.tick=(V.tick or 0)+elapsed
     if V.tick<.12 then return end
     V.cycle=(V.cycle or 0)+V.tick;V.tick=0
     if not ns.Access:Active() then V:Reset();return end
+    if V.context~=I:Revision(V.room) then V:Select(V.room,V.target);return end
     if V.palette~=W.theme() then layout(f);V.dirty,V.peopleDirty=true,true end
     if V.cycle>=1 then
         V.cycle=0
         if V.confirm and GetTime()>V.confirm then cancel() end
         local _,_,connected=A:Status(V.room,V.target)
+        if not connected and f.export:IsShown() then f.export:Hide() end
         if V.connected~=connected or V.locked~=ns.ChatGuard:IsLocked() then
             V.connected,V.locked=connected,ns.ChatGuard:IsLocked()
             V.peopleDirty,V.dirty=true,true
@@ -659,9 +672,11 @@ function V:Create()
         ns.Emoji:Toggle(b,function(code)
             if not visible() or key~=draftID() then return end
             local e=f.input
-            if #e:GetText()+#code>255 then status(L["There is not enough room in this chat draft."],true);return end
+            local text=e:GetText()
+            if not plain(text) then return end
+            if #text+#code>255 then status(L["There is not enough room in this chat draft."],true);return end
             e:SetFocus()
-            if e.Insert then e:Insert(code) else e:SetText(e:GetText()..code) end
+            if e.Insert then e:Insert(code) else e:SetText(text..code) end
         end)
     end)
     f.emoji:SetHeight(39)
