@@ -734,6 +734,7 @@ function S:Create()
     button(c,"×",26,856,-15,function() f:Hide(); if S.copy then S.copy:Hide() end end,"close")
     f.tabs={}; for i,tab in ipairs(tabs) do local id=tab.id; f.tabs[id]=button(c,tab.label,139,18+((i-1)%6)*143,-78-math.floor((i-1)/6)*31,function()
         if id=="craft" and ns.NetworkUI then ns.NetworkUI:Open("craft")
+        elseif id=="rooms" and ns.ChatUI then ns.ChatUI:Open()
         else S:ShowTab(id) end
     end) end
     f.left=surface("Frame",c); f.left:SetPoint("TOPLEFT",18,-146); f.left:SetSize(548,520)
@@ -799,6 +800,7 @@ function S:Create()
     f:Hide(); self:ShowTab(self.tab)
 end
 function S:Toggle(tab)
+    if tab=="rooms" and ns.ChatUI then ns.ChatUI:Open();return end
     self:Create(); if not self.window then return end
     if not tab and not self.window:IsShown() and not self:AllowedTab() and self:AllowedTab("groups") then tab="groups" end
     if tab and byID[tab] then self:ShowTab(tab)

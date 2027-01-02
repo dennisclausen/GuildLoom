@@ -57,6 +57,12 @@ local function insert(code)
     return true
 end
 local function choose(entry)
+    if E.reader then
+        local insertCode=E.reader
+        E.picker:Hide()
+        insertCode(entry.code)
+        return
+    end
     local ok,result=pcall(insert,entry.code)
     if not ok or result==nil then
         ns:Print(L["Open a GuildLoom chat draft first. Other chats are left untouched."])
@@ -121,7 +127,7 @@ local function createPicker()
     f.hint:SetText(L["Click to insert a shortcode. Press Enter in chat to send."])
     return f
 end
-function E:Toggle(owner)
+function E:Toggle(owner,reader)
     if self.picker and self.picker:IsShown() then self.picker:Hide();return end
     if ns.UI:DialogOpen() then return end
     if not ns.db.chatEmoji then ns:Print(L["Enable chat emoji in GuildLoom settings."]);return end
@@ -130,6 +136,8 @@ function E:Toggle(owner)
     ns.UI:DismissPopups()
     self.picker=self.picker or createPicker()
     local f=self.picker
+    self.reader=reader
+    f:SetScript("OnHide",function() E.reader=nil end)
     f:ClearAllPoints()
     if owner then f:SetPoint("BOTTOMLEFT",owner,"TOPLEFT",0,4)
     else f:SetPoint("CENTER",UIParent,"CENTER",0,0) end

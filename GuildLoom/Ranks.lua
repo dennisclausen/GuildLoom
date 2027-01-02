@@ -215,6 +215,7 @@ function R:Log(actor,text)
     log[101]=nil
 end
 function R:Refresh()
+    if ns.ChatUI then ns.ChatUI.peopleDirty,ns.ChatUI.dirty=true,true end
     if ns.Plugins and ns.Plugins.RanksChanged then ns.Plugins:RanksChanged() end
     local t=ns.Transport
     if t then

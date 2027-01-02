@@ -32,6 +32,10 @@ Transport.lua
 Features.lua
 Community.lua
 Activities.lua
+ChatArchive.lua
+ChatInbox.lua
+ChatActions.lua
+ChatPeople.lua
 Services.lua
 Network.lua
 PrivateChat.lua
@@ -44,6 +48,7 @@ HUDArrival.lua
 PluginUI.lua
 LootUI.lua
 EmojiUI.lua
+ChatUI.lua
 SuiteUI.lua
 RankUI.lua
 EventPicker.lua

@@ -14,6 +14,7 @@ function M:PersonalRow(name,home,main,role,level,class,zone,status)
     local label=role=="guest" and L["Guest"] or (name==main and L["Guildless"] or string.format(L["Alt · %s"],self:DisplayName(main)))
     self.individuals[name:lower()]={name=name,guild=home,main=main,level=level,class=class,zone=zone,status=status,
         affiliation=label,guest=role=="guest",source="individual",reporter=name,time=nowValue()}
+    if ns.ChatUI then ns.ChatUI.peopleDirty=true end
     ns:Changed()
 end
 function M:Replace(guild, rows, reporter, now, source)
@@ -38,6 +39,7 @@ function M:Replace(guild, rows, reporter, now, source)
     local previous=self.snapshots[guild:lower()]
     local current={guild=guild, rows=clean, byName=seen, reporter=tostring(reporter or ""), time=nowValue(now), source=source}
     self.snapshots[guild:lower()]=current
+    if ns.ChatUI then ns.ChatUI.peopleDirty=true end
     ns:Changed()
     return true, previous, current
 end
@@ -81,7 +83,10 @@ function M:Expire(now)
     for _, snapshot in pairs(self.snapshots) do
         if not snapshot.expired and now-snapshot.time >= self.TTL then snapshot.expired,changed = true,true end
     end
-    if changed then ns:Changed() end
+    if changed then
+        if ns.ChatUI then ns.ChatUI.peopleDirty=true end
+        ns:Changed()
+    end
 end
 function M:Rows(search, guildFilter, now, unsorted)
     now, search = nowValue(now), tostring(search or ""):lower()

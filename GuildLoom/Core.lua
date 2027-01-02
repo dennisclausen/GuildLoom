@@ -337,6 +337,7 @@ function ns:ApplyConfig(candidate)
         if self.Services then self.Services:Reconfigure() end
         if self.Network then self.Network:Reset() end
     end
+    if self.ChatUI then self.ChatUI.peopleDirty,self.ChatUI.dirty=true,true end
     self:Changed()
     return true, connectionChanged
 end

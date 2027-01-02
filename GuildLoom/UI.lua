@@ -501,6 +501,7 @@ function UI:Present(frame)
         elseif not returning and (current==self.window or current==self.settingsFallback or current==self.settings
             or ns.PluginUI and current==ns.PluginUI.window
             or ns.RankUI and current==ns.RankUI.window
+            or ns.ChatUI and current==ns.ChatUI.window
             or ns.InboxUI and current==ns.InboxUI.window
             or ns.SuiteUI and current==ns.SuiteUI.window or ns.NetworkUI and current==ns.NetworkUI.window) then
             history[#history+1]=current
@@ -1156,7 +1157,9 @@ local function createMain()
     f.guildSummary:SetHeight(35)
     f.guildSummary:SetWordWrap(true)
     f.roster=button(f,L["Network roster"],184,9,-92,function() UI:ResetFilters() end)
-    f.chat=button(f, L["Network chat"], 122, 20, -534, function() ns.Transport:OpenChat("") end)
+    f.chat=button(f, L["Network chat"], 122, 20, -534, function()
+        if ns.ChatUI then ns.ChatUI:Open("all") else ns.Transport:OpenChat("") end
+    end)
     if ns.Emoji then f.emoji=ns.Emoji:Button(f,148,-534) end
     f.connect=button(f, L["Connect"], 112, 190, -534, function() ns.Transport:Connect() end)
     f.settings=button(f, L["Settings"], 122, 312, -534, function() UI:OpenSettings() end)

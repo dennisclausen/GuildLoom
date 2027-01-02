@@ -2,4 +2,7 @@
     <Binding name="GUILDLOOM_TOGGLE" header="GUILDLOOM" category="ADDONS">
         GuildLoom_ToggleMain();
     </Binding>
+    <Binding name="GUILDLOOM_READER" category="ADDONS">
+        GuildLoom_ToggleReader();
+    </Binding>
 </Bindings>
