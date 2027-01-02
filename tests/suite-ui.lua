@@ -102,9 +102,9 @@ local function action(caption,allowDisabled)
     end end;error("Missing action: "..caption)
 end
 local function value(i,text) S.controls[i].edit:SetText(text) end
-S:Toggle("office");value(1,"Guild Friend");value(2,"Organisator");action(ns.L["Assign office"])
+S:Toggle("office");value(1,"Guild Friend");value(2,"Organisator");action(ns.L["Assign title"])
 check(#F:List("OFFICE")==1,"office form creates real record")
-check(S.window.title:GetText()==ns.L["Offices"] and S.window.status:GetText():find(ns.db.label,1,true),"section title and network in hub header")
+check(S.window.title:GetText()==ns.L["Titles"] and S.window.status:GetText():find(ns.db.label,1,true),"section title and network in hub header")
 check(S.window.content.point[4]>0 and S.window:GetWidth()*S.window.scale<=UIParent:GetWidth()-24
     and S.window:GetHeight()*S.window.scale<=UIParent:GetHeight()-24,"modern hub with sidebar fits a small display")
 do
@@ -123,7 +123,7 @@ check(ns:ApplyConfig(renamed) and S.window.status:GetText():find("Another networ
     and F.store==previousStore and #F:List("OFFICE")==1,"live title change leaves shared data intact")
 S.window.rows[1].scripts.OnClick(S.window.rows[1]);value(2,"Raidleitung");action(ns.L["Save changes"])
 check(F:List("OFFICE")[1].fields[2]=="Raidleitung","owned office update reaches domain API")
-rank=5;S:Refresh();check(not action(ns.L["Assign office"],true):IsEnabled(),"ordinary native rank cannot assign offices");rank=0
+rank=5;S:Refresh();check(action(ns.L["Assign title"],true):IsEnabled(),"network owner can assign titles even at a low WoW rank");rank=0
 S:ShowTab("applications");value(1,"stories");value(2,"Ich möchte dabei sein");value(3,"Heiler");action(ns.L["Apply to guild"])
 check(#F:List("APPLICATION")==1 and invited==nil,"application never auto-invites")
 S.window.rows[1].scripts.OnClick(S.window.rows[1]);action(ns.L["Accept"])

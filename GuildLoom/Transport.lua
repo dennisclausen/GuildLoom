@@ -245,7 +245,7 @@ function T:Publish(target)
                 return
             end
             local rows=self.localRows
-            if p.role=="guest" or not ns:Allows(p.home,"zone","send") then rows=ns.RosterSync:WithoutZones(rows) end
+            if p.role=="guest" or not ns.Access:PeerCan(name,"zone") or not ns:Allows(p.home,"zone","send") then rows=ns.RosterSync:WithoutZones(rows) end
             if not ns.RosterSync:Send(self.localGuild,rows,generated,name,key) then
                 if not target then self.publishCursor=index end
                 self.nextPublish=now()+4
@@ -374,6 +374,7 @@ function T:EditorFree()
 end
 
 function T:FlushChat(automatic)
+    if self.pendingChat and ns.Ranks and not ns.Ranks:Can("chat") then self.pendingChat=nil;return false end
     local draft, id = self.pendingChat, connectedChannel()
     if not draft or not id or draft.channel ~= ns.db.channel then return false end
     -- A new whisper may have taken focus during a slash command or reconnect.
@@ -399,6 +400,7 @@ end
 
 function T:OpenChat(text,delayed)
     if not ns.Access:Can("chat") then return false end
+    if ns.Ranks and not ns.Ranks:Can("chat") then ns:Print(L["Your rank cannot write in network chat."]);return false end
     text = text or ""
     if text == "" and self.pendingChat and self.pendingChat.channel == ns.db.channel then text = self.pendingChat.text end
     self.pendingChat = { text = text, channel = ns.db.channel, expires = now() + 120 }

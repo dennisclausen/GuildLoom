@@ -5,7 +5,7 @@ local unpack = unpack or table.unpack
 local S = { tab="office", offset=0, selected={}, controls={} }
 ns.SuiteUI = S
 local tabs={
-    {id="office",label=L["Offices"],kind="OFFICE"},{id="rooms",label=L["Chat rooms"]},
+    {id="office",label=L["Titles"],kind="OFFICE"},{id="rooms",label=L["Chat rooms"]},
     {id="applications",label=L["Applications"],kind="APPLICATION"},{id="ledger",label=L["Ledger"],kind="LEDGER"},
     {id="map",label=L["Map"]},{id="games",label=L["Games"],kind="GAME"},
     {id="notice",label=L["Notice board"],kind="NOTICE"},{id="events",label=L["Events"],kind="EVENT"},{id="craft",label=L["Crafting"],kind="CRAFT"},
@@ -107,10 +107,10 @@ function S:ShowCopy(title,value)
     self.copyCategory=self:TabCategory();self.copyRecord=self:Selection()
 end
 local definitions={
-    office={fields={L["Player (full name)"],L["Office / title"]},hint=L["Only your guild master can assign network offices to members of your guild."]},
+    office={fields={L["Player (full name)"],L["Title / responsibility"]},hint=L["Titles describe responsibilities. They grant no permissions. Your network rank controls who can assign titles."]},
     rooms={fields={L["Message (optional)"]},hint=L["Officer chat stays within your guild. Group and trade chat use WoW channels."]},
     applications={fields={L["Target guild"],L["Private note"],L["Preferred role"],L["Candidate to add"]},hint=L["Applications and decisions stay on this device. You need guild permissions to invite players."]},
-    ledger={fields={L["Amount (+/- gold or g/s/c)"],L["Reason"],L["Reference (optional)"]},hint=L["Local ledger only. No bank balance or gold transfers. Guild ranks 0 and 1 can post entries. To correct an entry, post a reversal."]},
+    ledger={fields={L["Amount (+/- gold or g/s/c)"],L["Reason"],L["Reference (optional)"]},hint=L["Local ledger only. Your network rank controls posting. No gold changes hands. Correct an entry with a reversal."]},
     map={fields={},hint=L["Zones come from recent reports. Only available maps can open. Exact positions and layers are unknown."]},
     games={fields={},hint=""},notice={fields={L["Notice"]},hint=L["Share notices with the network. You can edit and delete your own posts."]},
     events={fields={L["Title"],L["Pull (UTC)"],L["Meeting point"],L["My role (Tank/Healer/DPS/Flex)"],L["Public RSVP note"],L["Character to invite"]},hint=L["Set times in UTC. Invites are sent only when you click."]},
@@ -344,6 +344,7 @@ function S:RefreshDetails()
     f.detailTitle:SetText(L["No entry selected"]); f.detailOwner:SetText(""); f.detailSource:SetText("")
     f.detailText:SetText(L["Select an entry on the left or use the form."]); f.detailChild:SetHeight(68)
     local recordKind=byID[self.tab].kind
+    local mayWrite=not recordKind or ns.Features:CanPublish(recordKind)
     f.sharing:SetText(ns.SharingLabel and ns:SharingLabel(recordKind) or ((recordKind=="APPLICATION" or recordKind=="LEDGER") and L["Local only"] or L["Shared according to your network settings"]))
     local detailKey=self.tab..":"..tostring(selected and (selected.id or selected.zone) or "")
     if detailKey~=self.detailKey then f.detailScroll:SetVerticalScroll(0); self.detailKey=detailKey end
@@ -357,9 +358,10 @@ function S:RefreshDetails()
         self:SetActions({});return
     end
     f.formScroll:SetShown(#definitions[self.tab].fields>0)
+    if not mayWrite then f.sharing:SetText(L["Your network rank does not allow this action."]) end
     if selected and selected.kind then self:RecordDetails(selected) end
     if self.tab=="office" then
-        add(L["Assign office"],function() local v=values(); S:Action(function() return ns.Features:AssignOffice(v[1],v[2]) end,L["Office assigned."]) end,ns.Features:CanManage(guild))
+        add(L["Assign title"],function() local v=values(); S:Action(function() return ns.Features:AssignOffice(v[1],v[2]) end,L["Title assigned."]) end,ns.Features:CanManage(guild))
     elseif self.tab=="rooms" then
         local room=selected
         f.sharing:SetText(room and room.id=="officer" and L["Your guild's officer chat"] or L["WoW channel with network password · WoW manages access"])
@@ -374,12 +376,12 @@ function S:RefreshDetails()
         end,room~=nil)
     elseif self.tab=="applications" then
         add(L["Apply to guild"],function() local v=values(); S:Action(function() return ns.Features:Apply(v[1],v[2],v[3]) end,L["Application saved locally. No data was sent."]) end)
-        add(L["Add candidate"],function() local v=values(); S:Action(function() return ns.Features:AddCandidate(v[4],v[1],v[2],v[3]) end,L["Candidate saved locally."]) end,ns.Features:CanInvite(guild))
-        local target=selected and selected.fields[2]; local mayDecide=selected~=nil and ns.Features:CanInvite(target)
+        add(L["Add candidate"],function() local v=values(); S:Action(function() return ns.Features:AddCandidate(v[4],v[1],v[2],v[3]) end,L["Candidate saved locally."]) end,ns.Features:CanRecruit(guild))
+        local target=selected and selected.fields[2]; local mayDecide=selected~=nil and ns.Features:CanRecruit(target)
         add(L["Accept"],function() if selected then S:Action(function() return ns.Features:Decide(selected.id,"accepted",values()[2]) end,L["Application accepted. Send the invite separately."]) end end,mayDecide)
         add(L["Decline"],function() if selected then S:Action(function() return ns.Features:Decide(selected.id,"rejected",values()[2]) end,L["Application declined."]) end end,mayDecide)
         add(L["Withdraw"],function() if selected then S:Action(function() return ns.Features:Decide(selected.id,"withdrawn",values()[2]) end,L["Application withdrawn."]) end end,own(selected) or false)
-        add(L["Invite player"],function() if selected then S:Action(function() return ns.Features:Invite(selected.fields[1]) end,L["Guild invite requested."]) end end,mayDecide)
+        add(L["Invite player"],function() if selected then S:Action(function() return ns.Features:Invite(selected.fields[1]) end,L["Guild invite requested."]) end end,mayDecide and ns.Features:CanInvite(target))
         add(string.format(L["Status: %s"],applicationStates[self.applicationFilter or "all"]),function()
             local states={"all","pending","accepted","rejected","withdrawn"};local index=1;for i,state in ipairs(states) do if state==S.applicationFilter then index=i end end
             S.applicationFilter=states[index%#states+1];S.offset=0;S:Refresh()
@@ -420,15 +422,15 @@ function S:RefreshDetails()
         end
         add(L["New game"],function() S:Action(function() return ns.Activities:NewGame() end,L["Started a new local game."]) end)
         add(L["Copy game results"],function() S:ShowCopy(L["Tic-tac-toe – self-reported results"],ns.Features:ExportCSV("GAME")) end)
-    elseif self.tab=="notice" then add(L["Post notice"],function() S:Action(function() return ns.Features:PostNotice(values()[1]) end,L["Notice saved. Sharing follows the settings shown."]) end)
+    elseif self.tab=="notice" then add(L["Post notice"],function() S:Action(function() return ns.Features:PostNotice(values()[1]) end,L["Notice saved. Sharing follows the settings shown."]) end,mayWrite)
     elseif self.tab=="events" then
         if self.editingEvent then
             add(L["Save changes"],function() S:SaveEvent(selected) end,
-                selected and selected.id==self.editingEvent and own(selected) or false)
+                mayWrite and selected and selected.id==self.editingEvent and own(selected) or false)
         else
-            add(L["Create event"],function() S:SaveEvent() end)
+            add(L["Create event"],function() S:SaveEvent() end,mayWrite)
         end
-        add(L["New event"],function() S:ShowTab("events");S.controls[1].edit:SetFocus() end)
+        add(L["New event"],function() S:ShowTab("events");S.controls[1].edit:SetFocus() end,mayWrite)
         if selected then
             local attendance=ns.Features:EventRoster(selected.id);local lines={}
             for _,r in ipairs(attendance.players) do lines[#lines+1]=r.owner.." · "..(attendanceStates[r.fields[2]] or r.fields[2]).." · "..r.fields[3]..(r.fields[4]~="" and " · "..r.fields[4] or "") end
@@ -438,22 +440,22 @@ function S:RefreshDetails()
         for _,entry in ipairs({{L["Attend"],"yes"},{L["Decline event"],"no"},{L["Maybe"],"maybe"}}) do local status=entry[2]
             add(entry[1],function() if selected then local v=values();S:Action(function() return ns.Features:RespondEvent(selected.id,status,v[4],v[5]) end,L["RSVP saved."]) end end,selected~=nil)
         end
-        add(L["Invite attendee"],function() if selected then S:Action(function() return ns.Features:InviteEvent(selected.id,values()[6]) end,L["Group invite requested."]) end end,own(selected) and ns.Features:CanLeadGroup() or false)
+        add(L["Invite attendee"],function() if selected then S:Action(function() return ns.Features:InviteEvent(selected.id,values()[6]) end,L["Group invite requested."]) end end,mayWrite and own(selected) and ns.Features:CanLeadGroup() or false)
         add(L["Copy RSVPs"],function() if selected then local out={};for _,r in ipairs(ns.Features:EventRoster(selected.id).players) do out[#out+1]=r.owner..";"..r.fields[2]..";"..r.fields[3]..";"..r.fields[4] end;S:ShowCopy(L["Event – reported RSVPs"],table.concat(out,"\n")) end end,selected~=nil)
     elseif self.tab=="groups" then
         for _,entry in ipairs({{L["Looking for group"],"looking"},{L["Looking for more"],"need"}}) do local mode=entry[2]
-            add(entry[1],function() local v=values();S:Action(function() return ns.Features:PostGroup(mode,v[1],v[2],v[3],v[4],v[5]) end,L["Group listing saved."]) end)
+            add(entry[1],function() local v=values();S:Action(function() return ns.Features:PostGroup(mode,v[1],v[2],v[3],v[4],v[5]) end,L["Group listing saved."]) end,mayWrite)
         end
         add(L["Send request"],function() if selected then local v=values();S:Action(function() return ns.Features:RequestGroup(selected.id,v[2],v[5]) end,L["Request saved with the sharing settings shown. No one was invited."]) end end,selected~=nil and not own(selected))
         add(L["My requests"],function() S:ShowTab("requests") end)
-        add(L["Close listing"],function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,L["Group listing closed."]) end end,own(selected) or false)
+        add(L["Close listing"],function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,L["Group listing closed."]) end end,mayWrite and own(selected) or false)
     elseif self.tab=="requests" then
-        local group=selected and ns.Features:Find(selected.fields[1]);local mayRespond=selected~=nil and own(group) or false
+        local group=selected and ns.Features:Find(selected.fields[1]);local mayRespond=selected~=nil and own(group) and ns.Features:CanPublish("GROUP") or false
         add(L["Confirm"],function() if selected then S:Action(function() return ns.Features:RespondGroup(selected.id,true,values()[1]) end,L["Request confirmed. Send the invite separately."]) end end,mayRespond)
         add(L["Decline"],function() if selected then S:Action(function() return ns.Features:RespondGroup(selected.id,false,values()[1]) end,L["Request declined."]) end end,mayRespond)
         add(L["Withdraw"],function() if selected then S:Action(function() return ns.Features:WithdrawGroup(selected.id) end,L["Request withdrawn."]) end end,own(selected) or false)
         local me=ns.Features:Self();local mayInvite=selected and group and ns.Features:RequestState(selected.id)=="accepted" and ((group.fields[1]=="need" and own(group)) or (group.fields[1]=="looking" and selected.owner==me))
-        add(L["Invite to group"],function() if selected then S:Action(function() return ns.Features:InviteGroup(selected.id) end,L["WoW group invite requested."]) end end,mayInvite and ns.Features:CanLeadGroup() or false)
+        add(L["Invite to group"],function() if selected then S:Action(function() return ns.Features:InviteGroup(selected.id) end,L["WoW group invite requested."]) end end,mayInvite and ns.Features:CanPublish("GROUP") and ns.Features:CanLeadGroup() or false)
     elseif self.tab=="polls" then
         local result=selected and ns.Features:PollResults(selected.id)
         if selected then
@@ -461,15 +463,15 @@ function S:RefreshDetails()
             for i,option in ipairs(result.options) do lines[#lines+1]=string.format(L["%d. %s · Votes %d"],i,option.label,option.count) end
             f.detailSource:SetText(string.format(L["Character votes reported: %d · %s"],result.total,result.closed and L["closed"] or L["open"]));f.detailText:SetText(display(table.concat(lines,"\n")));f.detailChild:SetHeight(math.max(68,f.detailText:GetStringHeight()+8))
         end
-        add(L["Create poll"],function() local v=values();local options={};for option in (v[2]..";"):gmatch("(.-);") do options[#options+1]=ns.Trim(option) end;S:Action(function() return ns.Features:CreatePoll(v[1],options,v[3]) end,L["Poll created."]) end)
+        add(L["Create poll"],function() local v=values();local options={};for option in (v[2]..";"):gmatch("(.-);") do options[#options+1]=ns.Trim(option) end;S:Action(function() return ns.Features:CreatePoll(v[1],options,v[3]) end,L["Poll created."]) end,mayWrite)
         add(L["Vote"],function() if selected then S:Action(function() return ns.Features:CastVote(selected.id,values()[4]) end,L["Vote saved."]) end end,selected~=nil and not result.closed)
         add(L["Copy results"],function() if selected then local result=ns.Features:PollResults(selected.id);local out={selected.fields[1],string.format(L["Votes reported: %d"],result.total)};for _,option in ipairs(result.options) do out[#out+1]=option.label..": "..option.count end;S:ShowCopy(L["Poll"],table.concat(out,"\n")) end end,selected~=nil)
-        add(L["Delete poll"],function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,L["Poll deleted."]) end end,own(selected) or false)
+        add(L["Delete poll"],function() if selected then S:Action(function() return ns.Features:Delete(selected.id) end,L["Poll deleted."]) end end,mayWrite and own(selected) or false)
     elseif self.tab=="craft" then add(L["Post offer"],function()
         local v=values()
         if ns.Trim(v[2]):sub(1,#ns.RECIPE_PREFIX)==ns.RECIPE_PREFIX then return S:Message(L["Please remove the reserved recipe marker from your offer."],true) end
         S:Action(function() return ns.Features:OfferCraft(v[1],v[2]) end,L["Crafting listing saved. Sharing follows the settings shown."])
-    end)
+    end,mayWrite)
         add(L["Recipes & scan"],function() if ns.NetworkUI then ns.NetworkUI:Toggle("craft") end end)
     end
     local editable=self.tab=="office" or self.tab=="notice" or self.tab=="craft"
@@ -480,14 +482,14 @@ function S:RefreshDetails()
             S:Action(function()
                 return ns.Features:Update(selected.id,fields)
             end,L["Entry updated."])
-        end,own(selected) or false)
+        end,mayWrite and own(selected) or false)
     end
     if editable or self.tab=="events" then
         add(L["Delete my entry"],function()
             if selected and S:Action(function() return ns.Features:Delete(selected.id) end,L["Your entry was deleted."]) and S.tab=="events" then
                 S:ShowTab("events");S:Message(L["Your entry was deleted."])
             end
-        end,own(selected) or false)
+        end,mayWrite and own(selected) or false)
     end
     if selected and selected.kind and #actions<6 and self.tab~="games" then
         add(L["Copy details"],function()
@@ -550,7 +552,7 @@ function S:Layout(theme,modern)
     end
     for frame,role in pairs(self.surfaces) do W.skin(frame,role,frame.focused) end
     f.title:SetFont(modern and theme.heading or theme.font,modern and 25 or 22,"")
-    place(f.title,modern and 20 or 18,modern and 9 or 18,f.plugins and 475 or (modern and 655 or 730))
+    place(f.title,modern and 20 or 18,modern and 9 or 18,f.ranks and 358 or f.plugins and 475 or (modern and 655 or 730))
     place(f.status,20,modern and 44 or 49,700)
     f.status:SetFont(theme.font,modern and 12 or 11,"")
     if modern then
@@ -649,6 +651,7 @@ function S:Refresh()
     if showChess then ns.ChessUI:RefreshLauncher(f.chess) end
     if f.plugins then
         f.plugins:SetShown(ns.Plugins:Active())
+        if f.ranks then f.ranks:SetShown(ns.Access:Role()~="guest") end
         f.loot:SetShown(ns.Plugins:Active() and ns.LootCouncil and ns.LootCouncil.enabled or false)
     end
     f.title:SetText(modern and byID[self.tab].label or L["Network hub"])
@@ -731,6 +734,7 @@ function S:Create()
     button(c,"×",26,856,-15,function() f:Hide(); if S.copy then S.copy:Hide() end end,"close")
     f.tabs={}; for i,tab in ipairs(tabs) do local id=tab.id; f.tabs[id]=button(c,tab.label,139,18+((i-1)%6)*143,-78-math.floor((i-1)/6)*31,function()
         if id=="craft" and ns.NetworkUI then ns.NetworkUI:Open("craft")
+        elseif id=="rooms" and ns.ChatUI then ns.ChatUI:Open()
         else S:ShowTab(id) end
     end) end
     f.left=surface("Frame",c); f.left:SetPoint("TOPLEFT",18,-146); f.left:SetSize(548,520)
@@ -780,6 +784,7 @@ function S:Create()
     end
     f.message=label(c,12,20,-681,860,true); f.message:SetHeight(30)
     if ns.Plugins then
+        if ns.RankUI then f.ranks=button(c,L["Ranks"],106,399,-13,function() ns.RankUI:Open("ranks") end,"primary") end
         f.loot=button(c,L["Loot"],104,513,-13,function() ns.Plugins:Open("loot") end)
         f.plugins=button(c,L["Plugins"],110,625,-13,function() ns.Plugins:Open() end)
     end
@@ -795,6 +800,7 @@ function S:Create()
     f:Hide(); self:ShowTab(self.tab)
 end
 function S:Toggle(tab)
+    if tab=="rooms" and ns.ChatUI then ns.ChatUI:Open();return end
     self:Create(); if not self.window then return end
     if not tab and not self.window:IsShown() and not self:AllowedTab() and self:AllowedTab("groups") then tab="groups" end
     if tab and byID[tab] then self:ShowTab(tab)

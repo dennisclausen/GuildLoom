@@ -14,6 +14,7 @@ function M:PersonalRow(name,home,main,role,level,class,zone,status)
     local label=role=="guest" and L["Guest"] or (name==main and L["Guildless"] or string.format(L["Alt · %s"],self:DisplayName(main)))
     self.individuals[name:lower()]={name=name,guild=home,main=main,level=level,class=class,zone=zone,status=status,
         affiliation=label,guest=role=="guest",source="individual",reporter=name,time=nowValue()}
+    if ns.ChatUI then ns.ChatUI.peopleDirty=true end
     ns:Changed()
 end
 function M:Replace(guild, rows, reporter, now, source)
@@ -38,6 +39,7 @@ function M:Replace(guild, rows, reporter, now, source)
     local previous=self.snapshots[guild:lower()]
     local current={guild=guild, rows=clean, byName=seen, reporter=tostring(reporter or ""), time=nowValue(now), source=source}
     self.snapshots[guild:lower()]=current
+    if ns.ChatUI then ns.ChatUI.peopleDirty=true end
     ns:Changed()
     return true, previous, current
 end
@@ -81,16 +83,21 @@ function M:Expire(now)
     for _, snapshot in pairs(self.snapshots) do
         if not snapshot.expired and now-snapshot.time >= self.TTL then snapshot.expired,changed = true,true end
     end
-    if changed then ns:Changed() end
+    if changed then
+        if ns.ChatUI then ns.ChatUI.peopleDirty=true end
+        ns:Changed()
+    end
 end
 function M:Rows(search, guildFilter, now, unsorted)
     now, search = nowValue(now), tostring(search or ""):lower()
     local rows, seen = {}, {}
     if not ns.Access:Can("roster") then return rows end
+    local showZone=ns.Access:Can("zone")
     for k,row in pairs(self.individuals) do
         if now-row.time<110 and (not guildFilter or guildFilter=="" or guildFilter==row.guild) and
-            (search=="" or (row.name.." "..row.guild.." "..row.main.." "..row.zone):lower():find(search,1,true)) then
+            (search=="" or (row.name.." "..row.guild.." "..row.main.." "..(showZone and row.zone or "")):lower():find(search,1,true)) then
             local copy=ns.Copy(row)
+            if not showZone then copy.zone="" end
             copy.age=math.max(0,now-row.time)
             rows[#rows+1]=copy;seen[k]=true
         end
@@ -99,9 +106,10 @@ function M:Rows(search, guildFilter, now, unsorted)
         if now-snapshot.time < self.TTL and (not guildFilter or guildFilter=="" or guildFilter==snapshot.guild) then
             for _, row in ipairs(snapshot.rows) do
                 local key = row.name:lower()
-                if not seen[key] and (search == "" or (row.name .. " " .. row.guild .. " " .. row.zone):lower():find(search,1,true)) then
+                if not seen[key] and (search == "" or (row.name .. " " .. row.guild .. " " .. (showZone and row.zone or "")):lower():find(search,1,true)) then
                     seen[key] = true
                     local c = ns.Copy(row)
+                    if not showZone then c.zone="" end
                     c.source, c.reporter, c.age = snapshot.source,snapshot.reporter,math.max(0,now-snapshot.time)
                     rows[#rows+1] = c
                 end

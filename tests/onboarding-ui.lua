@@ -26,7 +26,7 @@ for _,locale in ipairs({"enUS","deDE"}) do
     assert(p:IsShown() and p.discover and not p.revoke and p.names:GetText()=="Oak\nAsh\nFir")
     assert(p.helpers and p.assist:IsEnabled() and p.assist.label:GetText()==ns.L["All members can help"])
     click(p.assist);click(p.save)
-    assert(not a.account.memberDiscovery and a.account.discovery and p.assist.label:GetText()==ns.L["Officers only"])
+    assert(not a.account.memberDiscovery and a.account.discovery and p.assist.label:GetText()==ns.L["Invite permission"])
     click(p.assist);click(p.save)
     assert(a.account.memberDiscovery and a.account.discovery and a.key==key and a.account.id==id)
     p.names:SetText("Oak\nFir\nPine, Inc")

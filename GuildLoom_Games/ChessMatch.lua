@@ -25,6 +25,7 @@ end
 local function peer(name)
     local p=A:Peer(name)
     if p and p.name~=A.name and A:Can("other") and A:PeerCan(name,"other")
+        and (not ns.Plugins or not ns.Plugins.Permitted or ns.Plugins:Permitted("games",p.name))
         and ns:Allows(p.home,"other","send") and ns:Allows(p.home,"other","receive") then return p end
 end
 function M:Opponents()

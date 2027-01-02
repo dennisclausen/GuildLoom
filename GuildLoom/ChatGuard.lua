@@ -15,10 +15,14 @@ local function locked()
 end
 local function channelID(name)
     if not name or not GetChannelName then return end
-    local id=GetChannelName(name)
-    if plain(id) and type(id)=="number" and id>0 then return id end
+    local ok,id,actual=pcall(GetChannelName,name)
+    if not ok or not plain(id) or not plain(actual) then return end
+    if actual and actual~="" and (type(actual)~="string" or actual:lower()~=name:lower()) then return end
+    if type(id)=="number" and id>0 then return id end
 end
 local function can(room)
+    -- The primary channel also discovers peers. Closing it would lock a
+    -- read-only member out of future permission updates from the owner.
     return rights[room] and ns.Access:Active() and ns.Access:Can("chat")
         and (room=="all" or ns.Access:Can(rights[room]))
 end

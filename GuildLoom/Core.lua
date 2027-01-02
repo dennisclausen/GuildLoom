@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 local L = ns.L
-ns.VERSION = "1.18.0"
+ns.VERSION = "1.20.0"
 ns.PREFIX = "GLM4"
 ns.TARGET_BUILD = 71619
 -- Version 0.4 uses this literal to identify generated recipe batches on the
@@ -12,7 +12,7 @@ ns.DEFAULTS = {
     channel = "GuildLoomSetup", guilds = { L["Guild"] },
     contacts = {}, style = "modern", theme = "horizon", locked = true, scale = 1, hud = true,
     shareRoster = true, hudAnchor = "minimap", sharing = {}, chatTab = 0, chatTabName = "", chatCopies = {}, chatEmoji = true, officerSound = true,
-    compactChat = true, chatLabel = "", displayNameOnly = false, compactHUD = true, fadeHUD = true, loginAnimations = true,
+    compactChat = true, chatLabel = "", displayNameOnly = false, showChatRanks = false, compactHUD = true, fadeHUD = true, loginAnimations = true,
     position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = -180 },
 }
 
@@ -106,6 +106,22 @@ function ns:PlayerName()
         elseif not name:find(" ",1,true) then name=name.." "..second end
     end
     return self:CanonicalName(name)
+end
+-- A click on a character invites that character, including players who
+-- do not run GuildLoom. Event and request eligibility is checked by the
+-- organizer's workflow before it calls this same native action.
+function ns:InviteToParty(name)
+    local full=self:CanonicalName(name)
+    local me=self:PlayerName()
+    if full and me and full:lower()==me:lower() then return nil,L["You cannot invite yourself."] end
+    if not full or (InCombatLockdown and InCombatLockdown()) then
+        return nil,L["To invite someone, leave combat and check your group permissions and the character name."]
+    end
+    local invite=C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
+    if not invite then return nil,L["WoW group invitations are unavailable."] end
+    local ok,result=pcall(invite,full)
+    if not ok or protected(result) or result==false then return nil,L["WoW rejected the group invitation."] end
+    return true
 end
 function ns:IsMemberGuild(guild)
     return self:GuildName(guild)~=nil
@@ -227,6 +243,7 @@ function ns:ValidateConfig(candidate)
     c.chatCopies=copies
     if c.compactChat==nil then c.compactChat=true end
     if c.displayNameOnly==nil then c.displayNameOnly=false end
+    if c.showChatRanks==nil then c.showChatRanks=false end
     if c.chatLabel==nil then c.chatLabel="" end
     c.chatLabel=self:ChatLabel(c.chatLabel)
     if not c.chatLabel then return nil,L["Use up to 16 characters for the chat label. Avoid brackets, colons, percent signs and vertical bars."] end
@@ -252,7 +269,7 @@ function ns:ValidateConfig(candidate)
     if c.compactHUD==nil then c.compactHUD=self.DEFAULTS.compactHUD end
     if c.fadeHUD==nil then c.fadeHUD=self.DEFAULTS.fadeHUD end
     if c.loginAnimations==nil then c.loginAnimations=self.DEFAULTS.loginAnimations end
-    for _, k in ipairs({ "locked", "hud", "compactHUD", "fadeHUD", "loginAnimations", "shareRoster", "chatEmoji", "compactChat", "displayNameOnly", "officerSound" }) do
+    for _, k in ipairs({ "locked", "hud", "compactHUD", "fadeHUD", "loginAnimations", "shareRoster", "chatEmoji", "compactChat", "displayNameOnly", "showChatRanks", "officerSound" }) do
         if type(c[k]) ~= "boolean" then return nil, string.format(L["Invalid option: %s"],k) end
     end
     local p = c.position
@@ -274,6 +291,7 @@ function ns:Changed()
     if self.UI and self.UI.Refresh then self.UI:Refresh() end
     if self.SuiteUI and self.SuiteUI.window then self.SuiteUI:Refresh() end
     if self.NetworkUI then self.NetworkUI:Refresh() end
+    if self.RankUI and self.RankUI.window then self.RankUI:Refresh() end
     local loot=self.LootUI
     if loot and loot.window and loot.window:IsShown() then loot:Refresh() end
     local standings=self.ChessStandingsUI
@@ -319,6 +337,7 @@ function ns:ApplyConfig(candidate)
         if self.Services then self.Services:Reconfigure() end
         if self.Network then self.Network:Reset() end
     end
+    if self.ChatUI then self.ChatUI.peopleDirty,self.ChatUI.dirty=true,true end
     self:Changed()
     return true, connectionChanged
 end

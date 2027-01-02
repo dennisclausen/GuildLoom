@@ -130,7 +130,7 @@ for _,p in ipairs({palettes.obsidian,palettes.ember}) do
 end
 local iconIDs={
     roster=0, members=0, community=1, settings=2, access=3, chat=4, join=5, create=6, invite=7,
-    rotate=8, leave=9, help=10, office=11, rooms=12, applications=13, ledger=14, map=15,
+    rotate=8, leave=9, help=10, office=11, crown=11, rooms=12, applications=13, ledger=14, map=15,
     games=16, notice=17, events=18, craft=19, groups=20, requests=21, polls=22, privacy=23,
     profile=24, pvp=25, stats=26, search=27, refresh=28, star=29, connect=30, close=31,
     track=32, thumb=33, up=34, down=35, check=36, arrow=37, online=38, guide=10, diagnose=4,
@@ -391,7 +391,7 @@ local function makeMovable(frame)
 end
 
 UI.Widgets={surface=surface,text=text,button=button,movable=makeMovable,theme=theme,fit=fit,
-    shell=shell,skin=skin,rail=rail,stripe=stripe,icon=icon}
+    shell=shell,skin=skin,rail=rail,stripe=stripe,icon=icon,glyph=glyph}
 
 -- A swatch uses its own palette, including when switching back to Classic.
 -- The check mark distinguishes the current choice without relying on color.
@@ -500,6 +500,8 @@ function UI:Present(frame)
             history={}
         elseif not returning and (current==self.window or current==self.settingsFallback or current==self.settings
             or ns.PluginUI and current==ns.PluginUI.window
+            or ns.RankUI and current==ns.RankUI.window
+            or ns.ChatUI and current==ns.ChatUI.window
             or ns.InboxUI and current==ns.InboxUI.window
             or ns.SuiteUI and current==ns.SuiteUI.window or ns.NetworkUI and current==ns.NetworkUI.window) then
             history[#history+1]=current
@@ -525,6 +527,7 @@ function UI:Back(frame)
     if previous==self.settings then self:OpenSettings();return end
     self:Present(previous)
     if ns.NetworkUI and previous==ns.NetworkUI.window then ns.NetworkUI:Refresh() end
+    if ns.RankUI and previous==ns.RankUI.window then ns.RankUI:Refresh() end
 end
 
 local function whisper(name)
@@ -855,6 +858,7 @@ local function createHUD()
     hud:SetScript("OnEvent", function()
         fit(UI.window);fit(UI.settingsFallback);fit(UI.personalEditor);fit(UI.playerMenu);fit(UI.profile)
         fit(ns.NetworkUI and ns.NetworkUI.window)
+        fit(ns.RankUI and ns.RankUI.window)
         fit(ns.AccessUI and ns.AccessUI.window)
         fit(ns.SuiteUI and ns.SuiteUI.window)
         fit(ns.Emoji and ns.Emoji.picker)
@@ -938,6 +942,9 @@ function UI:PlayerTooltip(owner,item)
         local line=version and string.format(L["GuildLoom · Version %s"],safe(version)) or L["GuildLoom · Version unknown"]
         GameTooltip:AddLine(line,color[1],color[2],color[3])
     end
+    local rank=ns.Ranks and ns.Ranks:Label(item.name)
+    if rank then GameTooltip:AddLine(string.format(L["Network rank · %s"],rank),.8,.85,.9,true) end
+    if item.zone and item.zone~="" then GameTooltip:AddLine(safe(item.zone),.8,.85,.9,true) end
     if item.nickname then GameTooltip:AddLine(string.format(L["Display name · %s"],safe(item.nickname)),.8,.85,.9,true) end
     if item.displayMain then GameTooltip:AddLine(string.format(L["Chosen main · %s"],safe(item.displayMain)),.8,.85,.9,true) end
     if item.affiliation then GameTooltip:AddLine(string.format(L["Network role · %s"],safe(item.affiliation)),.8,.85,.9,true) end
@@ -950,11 +957,9 @@ function UI:PlayerTooltip(owner,item)
     GameTooltip:AddLine(L["Left-click to whisper · Right-click for actions"],.36,.88,.74);GameTooltip:Show()
 end
 function UI:InvitePlayer(name)
-    local full=ns:CanonicalName(name);if not full then return end
-    local open=ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
-    if not open then ns:Print(L["Chat input is unavailable."]);return end
-    open("/invite "..full,DEFAULT_CHAT_FRAME)
-    ns:Print(L["Group invite ready. Press Enter to send it."])
+    local ok,reason=ns:InviteToParty(name)
+    if not ok then ns:Print(reason) end
+    return ok,reason
 end
 function UI:EditPersonal(name,kind)
     if not self.personalEditor then
@@ -1074,7 +1079,9 @@ local function createMain()
     f.reset=button(f,L["Reset filters"],124,616,-107,function()
         UI:ResetFilters()
     end)
-    local headers = { { L["PLAYER"], 22, 234,"name" }, { "LVL", 263, 49,"level" }, { L["GUILD"], 322, 184,"guild" }, { L["ZONE"], 512, 198,"zone" } }
+    local headers = { { L["PLAYER"], 22, 234,"name" }, { "LVL", 263, 49,"level" }, { L["GUILD"], 322, 137,"guild" }, { L["ZONE"], 580, 130,"zone" } }
+    f.rankHeader=text(f,12,"TOPLEFT",465,-148,110)
+    f.rankHeader:SetText(L["RANK"])
     f.headers={}
     for _, h in ipairs(headers) do
         local key=h[4]
@@ -1098,8 +1105,10 @@ local function createMain()
         row.addonBadge:SetTexture(MEDIA.."GuildLoom.tga")
         row.addonBadge:Hide()
         row.level = text(row, 12, "LEFT", 243, 0, 48)
-        row.guild = text(row, 12, "LEFT", 302, 0, 181)
-        row.zone = text(row, 12, "LEFT", 492, 0, 203)
+        row.guild = text(row, 12, "LEFT", 302, 0, 135)
+        row.rankIcon = icon(row,"members",14,"LEFT",445,0)
+        row.rank = text(row, 12, "LEFT", 463, 0, 90)
+        row.zone = text(row, 12, "LEFT", 560, 0, 135)
         row:SetScript("OnEnter", function(self)
             self.highlight:SetColorTexture(1, 1, 1, 0.09)
             if theme().tones then stripe(self,i,true) end
@@ -1148,7 +1157,9 @@ local function createMain()
     f.guildSummary:SetHeight(35)
     f.guildSummary:SetWordWrap(true)
     f.roster=button(f,L["Network roster"],184,9,-92,function() UI:ResetFilters() end)
-    f.chat=button(f, L["Network chat"], 122, 20, -534, function() ns.Transport:OpenChat("") end)
+    f.chat=button(f, L["Network chat"], 122, 20, -534, function()
+        if ns.ChatUI then ns.ChatUI:Open("all") else ns.Transport:OpenChat("") end
+    end)
     if ns.Emoji then f.emoji=ns.Emoji:Button(f,148,-534) end
     f.connect=button(f, L["Connect"], 112, 190, -534, function() ns.Transport:Connect() end)
     f.settings=button(f, L["Settings"], 122, 312, -534, function() UI:OpenSettings() end)
@@ -1222,7 +1233,9 @@ local function layoutRoster(f)
     at(f.dash,554,y+6);at(f.maxLevel.container,566,y)
     at(f.reset,616,y)
     skin(f.reset,wide and "quiet" or "button")
-    for key,x in pairs({name=22,level=263,guild=322,zone=512}) do
+    at(f.rankHeader,465,wide and 168 or 148)
+    f.rankHeader:SetTextColor(unpack(wide and p.muted or p.gold))
+    for key,x in pairs({name=22,level=263,guild=322,zone=580}) do
         local b=f.headers[key];at(b,x,wide and 161 or 141)
         move(b.label,wide and "LEFT" or "CENTER",b,wide and 2 or 0,0)
         b.label:SetJustifyH(wide and "LEFT" or "CENTER")
@@ -1314,6 +1327,20 @@ function UI:RefreshRows()
             row.name:SetTextColor(color and color.r or theme().text[1], color and color.g or theme().text[2], color and color.b or theme().text[3])
             row.level:SetText(tostring(item.level or "?"))
             row.guild:SetText(safe(item.affiliation or item.guild))
+            local rank=ns.Ranks and ns.Ranks:For(item.name)
+            row.rank:SetText(rank and safe(rank.name) or "")
+            row.rankIcon:SetShown(not not rank)
+            if rank then
+                -- Cache just the visual appearance on the twelve recycled
+                -- rows. Membership is still looked up on every refresh.
+                if row.rankHex~=rank.color or row.rankSymbol~=rank.icon then
+                    local rgb=tonumber(rank.color,16)
+                    row.rankHex,row.rankSymbol=rank.color,rank.icon
+                    row.rankTint={math.floor(rgb/65536)/255,math.floor(rgb/256)%256/255,rgb%256/255}
+                    glyph(row.rankIcon,rank.icon,row.rankTint)
+                end
+                row.rank:SetTextColor(unpack(row.rankTint))
+            end
             row.zone:SetText(safe(item.zone ~= "" and item.zone or L["Unknown"]))
             row.zone:SetTextColor(unpack(item.sameZone and theme().accent or theme().text))
         end
@@ -1420,7 +1447,8 @@ local function createProfile()
     end
     local title=caption(L["My profile"],21,16)
     title:SetWidth(290)
-    local subtitle=caption(L["One profile for all your characters in this network."],12,46)
+    local subtitle=caption(L["One profile for all your characters in this network."],12,41)
+    f.rank=caption("",12,58)
     button(f,L["Access"],110,332,-16,function() ns.AccessUI:Open() end)
     button(f,"×",26,452,-16,function() f:Hide() end)
     local edit=input(f,L["Display name (optional, up to 20 characters)"],22,-78,456,30)
@@ -1447,7 +1475,7 @@ local function createProfile()
         local name=chat:SenderLabel(a.name,nickname,f.selected,player,ns.db.displayNameOnly,class)
         local color=chat:Color("all")
         local label=ns.db.compactChat and "|cff"..color.."["..safe(chat:Label("all")).."]|r " or ""
-        f.preview:SetText(previewLine(label,name,chat:LevelText(currentLevel),color))
+        f.preview:SetText(previewLine(label..chat:RankTag(a.name),name,chat:LevelText(currentLevel),color))
         local shared=false
         if a:Can("roster") then
             for _,guild in ipairs(ns.db.guilds) do
@@ -1457,6 +1485,13 @@ local function createProfile()
         f.message:SetText(shared and L["Roster sharing includes your display name and chosen main. Your access and permissions stay the same."]
             or L["Only you can see your profile while roster sharing is unavailable."])
         f.message:SetTextColor(unpack(theme().muted))
+    end
+    function f:RefreshRank()
+        local label=ns.Ranks and ns.Ranks:Label(ns.Access.name)
+        if self.rankLabel==label then return end
+        self.rankLabel=label
+        self.rank:SetText(label and string.format(L["Network rank · %s"],label) or "")
+        preview()
     end
     local perPage=3
     f.choices={}
@@ -1531,6 +1566,7 @@ local function createProfile()
     f:SetScript("OnHide",function()
         UI:DismissPopups()
         f.network,f.characters,f.selected=nil,nil,nil
+        f.rankLabel=nil;f.rank:SetText("")
         edit:ClearFocus();edit:SetText("")
         f.preview:SetText("")
     end)
@@ -1568,6 +1604,7 @@ local function createProfile()
     f:SetScript("OnShow",function()
         local saved,selected=ns.Access:Profile()
         f.network,f.selected=ns.db.network,selected
+        f:RefreshRank()
         edit:SetText(saved or "")
         f:RefreshCharacters()
     end)
@@ -1656,8 +1693,9 @@ local function createSettings()
         GameTooltip:Show()
     end)
     fields.displayNameOnly:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end end)
-    local contactsHint=text(c,11,"TOPLEFT",18,-261,290)
-    contactsHint:SetWordWrap(true);contactsHint:SetHeight(59)
+    fields.showChatRanks=checkbox(c,L["Show network ranks in chat"],18,-263)
+    local contactsHint=text(c,11,"TOPLEFT",18,-286,290)
+    contactsHint:SetWordWrap(true);contactsHint:SetHeight(43)
     contactsHint:SetText(L["Missing a guild? Check Chat & status. You can also add an online member from that guild here. Both players should add each other."])
     panel.chatPreview=text(c,12,"TOPLEFT",326,-178,290)
     panel.chatPreview:SetHeight(52)
@@ -1676,15 +1714,16 @@ local function createSettings()
         local channel=compact and ("|cff"..color.."["..prefix..safe(label).."]|r ") or (L["Using WoW channel names"].."\n")
         local sender,level="|cff3FC7EBMira|r",""
         if chat then
+            channel=channel..chat:RankTag(ns.Access.name)
             sender=chat:SenderLabel("Mira","Hansi",nil,sender,fields.displayNameOnly:GetChecked(),"MAGE")
             level=chat:LevelText(19)
         end
         panel.chatPreview:SetText(previewLine(channel,sender,level,color))
     end
-    local hint = text(c, 11, "TOPLEFT", 18, -326, 598)
+    local hint = text(c, 11, "TOPLEFT", 18, -330, 598)
     hint:SetWordWrap(true)
     hint:SetText(L["Keep access keys private. Never include them in WoW chat, public profiles, screenshots or bug reports."])
-    hint:SetHeight(45)
+    hint:SetHeight(36)
     local themeLabel=text(c,12,"TOPLEFT",18,-367,402)
     themeLabel:SetText(L["Theme"])
     panel.themes=UI.Widgets.themePicker(c,18,-387,393,function(style,id)
@@ -1703,6 +1742,11 @@ local function createSettings()
     fields.chatEmoji = checkbox(c, L["Show emoji in GuildLoom chat"], 18, -498)
     fields.compactChat = checkbox(c, L["Short channel names"], 326, -498)
     fields.compactChat:SetScript("OnClick",function(self) self:Restyle();previewChat() end)
+    fields.showChatRanks:SetScript("OnClick",function(self)
+        ns.db.showChatRanks=not not self:GetChecked()
+        self:Restyle()
+        previewChat()
+    end)
     fields.displayNameOnly:SetScript("OnClick",function(self)
         -- Chat reads this account-wide preference on each new line. Leave
         -- the rest of the form as a draft until the user chooses Save.
@@ -1729,7 +1773,7 @@ local function createSettings()
     end)
     fields.officerSound:SetScript("OnEnter",function(self)
         GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
-        GameTooltip:AddLine(L["The alert covers guild leaders and officers across the network. You can preview it even when alerts are off."],1,1,1,true)
+        GameTooltip:AddLine(L["Network ranks can override the default officer alert. Turn this off to mute all login sounds. Preview still works."],1,1,1,true)
         GameTooltip:Show()
     end)
     fields.officerSound:SetScript("OnLeave",function() GameTooltip:Hide() end)
@@ -1842,6 +1886,7 @@ local function createSettings()
         fields.chatEmoji:SetChecked(ns.db.chatEmoji)
         fields.compactChat:SetChecked(ns.db.compactChat ~= false)
         fields.displayNameOnly:SetChecked(ns.db.displayNameOnly==true)
+        fields.showChatRanks:SetChecked(ns.db.showChatRanks==true)
         panel.labelNetwork=ns.db.network
         fields.chatLabel:SetText(ns.db.chatLabel or "")
         fields.officerSound:SetChecked(ns.db.officerSound ~= false)
@@ -1896,6 +1941,7 @@ function UI:Refresh()
     if not self.hud or not ns.db then return end
     if self.profile and self.profile:IsShown() and
         (self.profile.network~=ns.db.network or not ns.Access:Active()) then self.profile:Hide() end
+    if self.profile and self.profile:IsShown() then self.profile:RefreshRank() end
     if self.network and self.network~=ns.db.network then
         if self.hover then self.hover:Hide() end
         if self.playerMenu then self.playerMenu:Hide() end

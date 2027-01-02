@@ -22,6 +22,7 @@ end
 function A:OpenRoom(room,value)
     value=value or ""
     if not ns.Access:Active() then return nil,L["No active network membership."] end
+    if room~="officer" and ns.Ranks and not ns.Ranks:Can("chat") then return nil,L["Your rank cannot write in network chat."] end
     if ns.ChatGuard:IsLocked() then return nil,L["WoW has paused chat."] end
     if room=="all" then return ns.Transport:OpenChat(value) end
     local prefix,target
@@ -62,7 +63,7 @@ function A:OnEvent(event,...)
     local room=event=="CHAT_MSG_OFFICER" and "officer" or ns.ChatGuard:JoinedRoom(channelID,base)
     if room=="officer" then
         if not officerAllowed() then return end
-    elseif not room or not ns.ChatGuard:Ready(room) then return end
+    elseif not room or not ns.ChatGuard:Ready(room) or (ns.Ranks and ns.Ranks:Muted(sender)) then return end
     self.history[room]=self.history[room] or {};local history=self.history[room]
     table.insert(history,1,{name=sender:sub(1,96),text=message:sub(1,1000),time=now()})
     if #history>100 then table.remove(history) end

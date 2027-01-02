@@ -5,7 +5,10 @@ local initialized, started = false, false
 local events = { "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "GUILD_ROSTER_UPDATE",
     "PLAYER_GUILD_UPDATE", "CHAT_MSG_ADDON", "CHAT_MSG_CHANNEL", "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_OFFICER", "CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE", "CHANNEL_UI_UPDATE",
     "CHANNEL_ROSTER_UPDATE", "CHANNEL_COUNT_UPDATE", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED",
-    "PLAYER_LEVEL_UP", "PLAYER_FLAGS_CHANGED", "PLAYER_REGEN_ENABLED" }
+    "PLAYER_LEVEL_UP", "PLAYER_FLAGS_CHANGED", "PLAYER_REGEN_ENABLED",
+    "CHAT_MSG_GUILD", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_PARTY",
+    "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING",
+    "GROUP_JOINED", "GROUP_LEFT", "GROUP_ROSTER_UPDATE" }
 -- Profession events are owned by the Crafting plugin, separate from chat.
 function ns:WatchProfessions(enable)
     local operation=enable and frame.RegisterEvent or frame.UnregisterEvent
@@ -19,6 +22,10 @@ local live=false
 local pendingSlash
 function ns:AccessChanged(active)
     pendingSlash=nil
+    if ns.ChatUI then ns.ChatUI:Reset() end
+    if ns.ChatInbox then
+        if active then ns.ChatInbox:Start() else ns.ChatInbox:Reset() end
+    end
     if ns.ChatStyle then ns.ChatStyle:RefreshEditor() end
     if ns.Emoji then ns.Emoji:Close() end
     if ns.Model then ns.Model:Reset() end
@@ -28,7 +35,7 @@ function ns:AccessChanged(active)
         if ns.Services then ns.Services:Reconfigure() end
         if ns.Network then ns.Network:Reset() end
         if ns.Activities then ns.Activities:Reconfigure() end
-        for _,module in pairs({ns.UI,ns.SuiteUI,ns.NetworkUI,ns.ChessStandingsUI}) do
+        for _,module in pairs({ns.UI,ns.SuiteUI,ns.NetworkUI,ns.ChessStandingsUI,ns.RankUI}) do
             if module.window then module.window:Hide() end
             if module.copy then module.copy:Hide() end
         end
@@ -102,6 +109,8 @@ frame:SetScript("OnEvent",function(_,event,...)
         if started then
             if event=="UPDATE_CHAT_WINDOWS" and ns.ChatStyle then ns.ChatStyle:WatchFrames() end
             if event=="PLAYER_LOGOUT" then
+                if ns.ChatUI then ns.ChatUI:Reset() end
+                if ns.ChatInbox then ns.ChatInbox:Reset() end
                 if ns.Plugins then ns.Plugins:Stop() end
                 pendingSlash=nil
                 if ns.AccessUI.ClearSecrets then ns.AccessUI:ClearSecrets() end
@@ -139,6 +148,8 @@ frame:SetScript("OnEvent",function(_,event,...)
             end
             if ns.Services then ns.Services:OnEvent(event,...) end
             if ns.Activities then ns.Activities:OnEvent(event,...) end
+            if ns.ChatInbox and event~="PLAYER_LOGOUT" then ns.ChatInbox:OnEvent(event,...) end
+            if ns.ChatUI then ns.ChatUI:OnEvent(event) end
         end
     end
 end)
@@ -152,6 +163,10 @@ local function ready()
 end
 BINDING_HEADER_GUILDLOOM = "GuildLoom"
 BINDING_NAME_GUILDLOOM_TOGGLE = L["Toggle the GuildLoom main window"]
+BINDING_NAME_GUILDLOOM_READER = L["Toggle GuildLoom chat"]
+function GuildLoom_ToggleReader()
+    if ready() and ns.ChatUI then ns.ChatUI:Toggle() end
+end
 function GuildLoom_ToggleMain()
     if ready() then ns.UI:Toggle() end
 end
@@ -208,6 +223,12 @@ SlashCmdList.GUILDLOOM = function(text)
         ns.Welcome:Open();return
     end
     if started and (command=="access" or command=="zugang") then ns.AccessUI:Open();return end
+    if started and ns.RankUI and (command=="ranks" or command=="raenge" or command=="ränge") then
+        if not ns.Access:Active() then ns.AccessUI:Open()
+        elseif ns.Access:Role()=="guest" then ns:Print(L["Access restricted"])
+        else ns.RankUI:Open("ranks") end
+        return
+    end
     if started and (command=="profile" or command=="profil") then ns.UI:OpenProfile();return end
     if not ready() then return end
     local id=pluginCommands[command]
@@ -231,7 +252,8 @@ SlashCmdList.GUILDLOOM = function(text)
     elseif ns.Plugins and command=="plugins" then ns.Plugins:Open()
     elseif ns.Plugins and (command=="management" or command=="polls") then ns.Plugins:Open(command)
     elseif command == "suite" then if ns.SuiteUI then ns.SuiteUI:Toggle() end
-    elseif command == "rooms" then if ns.SuiteUI then ns.SuiteUI:Toggle("rooms") end
+    elseif (command=="chat" or command=="rooms") and ns.ChatUI then ns.ChatUI:Toggle()
+    elseif (command=="guild" or command=="gilde") and ns.ChatUI then ns.ChatUI:Open("guild")
     elseif (command=="leaderboard" or command=="rangliste") and ns.ChessStandingsUI then ns.ChessStandingsUI:Open()
     elseif (command=="chess" or command=="schach") and ns.ChessUI then ns.ChessUI:Open()
     elseif command=="events" and ns.SuiteUI then ns.SuiteUI:Toggle("events")
@@ -242,7 +264,7 @@ SlashCmdList.GUILDLOOM = function(text)
         ns:Print(L["HUD position and size reset."])
     elseif command == "status" then ns:Print(ns:Status())
     else
-        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|plugins|bug|suggest|reports|errors|loot|bis|suite|polls|management|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|private|connect|refresh|status|reset]"])
+        ns:Print(L["/loom [message] – Press Enter to send. /guildloom [welcome|show|profile|access|ranks|plugins|bug|suggest|reports|errors|loot|bis|suite|polls|management|chat|guild|rooms|emoji|events|games|chess|leaderboard|map|settings|privacy|craft|stats|pvp|diagnose|private|connect|refresh|status|reset]"])
     end
 end
 SLASH_GUILDLOOMGROUP1="/loomgroup"

@@ -178,6 +178,20 @@ do
     check(extra.hooks==1 and extra.lines==2 and replacement.lines==1 and second.latest==same,
         "reusing a mirror leaves the old frame alone without adding a second hook")
     check(ends(deliver(cf,{body=aliasLine}),aliasLine),"replayed display names keep a single color and level")
+    do
+        local original=ns.Ranks
+        ns.Ranks=setmetatable({Label=function(_,name) if name==c.full then return "|cff40cceeRaid lead|r" end end},
+            {__index=original})
+        check(not ns.db.showChatRanks and ends(deliver(cf,{body=raw}),aliasLine),"rank tags default to off")
+        ns.db.showChatRanks=true
+        local tagged="|h [|cff40cceeRaid lead|r] "..aliasLine:sub(4)
+        check(ends(deliver(native,{body=raw}),tagged) and ends(deliver(cf,{body=raw}),tagged) and ends(mirror.latest,tagged),
+            "rank tags preserve native and mirrored links, level, player color and message body")
+        check(ends(deliver(cf,{body=tagged}),tagged),"replayed chat shows the rank only once")
+        check(ends(deliver(cf,{body=raw,sender="Someone Else"}),raw),"rank tags never claim a mismatched player link")
+        ns.db.showChatRanks=false
+        ns.Ranks=original
+    end
     level=60
     check(ends(deliver(cf,{body=raw}),"|h "..aliasLink..": "..payload),"max level stays hidden in display name only mode")
     level=19

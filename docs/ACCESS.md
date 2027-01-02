@@ -1,5 +1,23 @@
 # Guild network access and privacy
 
+## Chat reader
+
+The [reader](../README.md#chat-reader) observes messages delivered to the active character during a GuildLoom membership. It does not subscribe to Blizzard Communities streams or update their read markers. The optional guild cache adapter checks the current guild, stream type and client restrictions. Unavailable data produces an empty archive. No officer archive is queried.
+
+By default GuildLoom keeps up to 200 rows per destination in memory. Native chat, including whispers and officer messages, is never saved by this reader. A guild change clears guild and officer conversations, a native rank change clears the officer view, and a group change clears the relevant party and raid context. Only an explicit **Send** or Enter action submits a message. The recipient for whispers is the actual character, independent of display names.
+
+**Save history** is an opt-in for the main GuildLoom channel for a non-guest member. It records new sender names, text and timestamps in that character's local `GuildLoomAccess` membership. SavedVariables are plain text. Anyone who can read the local files or their backups may see these messages. Turning the option off removes the stored copy from the active profile. It does not erase backups, other people's copies or history managed by WoW or another addon. **Clear** affects the reader's local history only.
+
+Party invitations from the player menu and the reader call WoW's native invitation action for the clicked character. WoW still enforces group authority. There is no automatic retry and no guild or network invitation. Eligibility checks for group requests and scheduled events remain separate.
+
+## Network ranks
+
+Open [Ranks and permissions](../README.md#network-ranks) on the network owner's membership main. The owner defines the rank list. Delegates can request individual assignments while connected directly to the owner. The owner's addon rechecks both the old and new rank, the delegate's permissions and the policy revision before committing. A delegate cannot promote themselves or manage peers or superiors.
+
+GuildLoom 1.19.0 adds optional `GLA4` messages of type `Z`. The owner sends rank definitions and explicit membership assignments to authenticated non-guest contacts while data sharing is active. These records include membership names. Treat them as shared data even when a client's roster view is restricted. A member can request a refresh but cannot publish the policy. Only a complete, validated update from the current owner session can replace a saved revision. Members keep the latest revision they received and use compatibility defaults until their first update. The owner stores the most recent 100 changes locally. Other clients retain their local update history.
+
+Ranks govern cooperating GuildLoom clients. An offline member can retain earlier permissions until the next direct owner connection. Older or modified addons and the native WoW channel do not enforce this policy. GuildLoom can filter a confirmed currently connected sender, but cannot impose a server mute. Removing a right cannot erase received records or invalidate a copied key. Use the existing block and key rotation controls when removing access. Native guild actions still require WoW permission.
+
 ## Plugin availability
 
 A [plugin setting](PLUGINS.md) controls local availability. Network membership, guild policies and sharing checks still apply. Disabling a plugin preserves saved data. It cannot revoke records already received by other members. WoW must load the corresponding child addon before the in-game setting can take effect.
@@ -24,7 +42,7 @@ The plugin keeps up to 20 sent or pending entries and 80 received reports in loc
 
 The [loot plugins](LOOT.md) keep local lists, awards and received copies in GuildLoomPersonal by environment, faction and network. Disabling a plugin retains its local data. Guests have no plugin storage access. Only install third-party plugins you trust. They run in WoW's shared Lua environment.
 
-Importing a list and recording an award do not publish them. A network officer or administrator must confirm each snapshot. A snapshot includes the entire eligible local category for this network, including other characters and potentially visiting raiders. It excludes votes, notes and response text. The GLML1 addon whispers use the current peer session, role and guild sharing checks. They do not provide end-to-end encryption or a central source of truth. Recipients can retain or copy anything they receive.
+Importing a list and recording an award do not publish them. A membership main with permission to publish loot and BiS lists must confirm each snapshot. A snapshot includes the entire eligible local category for this network, including other characters and potentially visiting raiders. It excludes votes, notes and response text. The GLML1 addon whispers use the current peer session, role and guild sharing checks. They do not provide end-to-end encryption or a central source of truth. Recipients can retain or copy anything they receive.
 
 Withdraw **before** disabling a route. Recipients need to connect with the publisher to receive a withdrawal. Changing the filters, clearing local lists or editing the original RCLootCouncil award does not update a published copy. Review the manual CSV export separately before sharing it with the website.
 
@@ -36,7 +54,7 @@ New players can use the [welcome guide](../README.md#first-login) or open `/guil
 
 **Guild discovery** lets an unjoined character ask their WoW guild for offers. The guild addon query contains only a temporary request identifier. An eligible character in that guild replies by addon whisper with the network ID, name, owner and guild count. Check the offering character and owner with your guild before choosing **Join network**. Anyone can create a separate network with the same name. Even a single offer needs your approval. GuildLoom can retry with another helper for the same selected network.
 
-**Member assistance** in 1.17.0 lets an active network member, including a guilded alt, respond to a guildmate's request when the owner allows it. The logged-in characters must belong to the same listed WoW guild. A stored home guild or a profile's display main cannot substitute for current guild membership. Guests and guildless characters cannot act as helpers. Only network officers and the owner can issue manual invitations, publish a marker or block members.
+**Member assistance** in 1.17.0 lets an active network member, including a guilded alt, respond to a guildmate's request when the owner allows it. The logged-in characters must belong to the same listed WoW guild. A stored home guild or a profile's display main cannot substitute for current guild membership. Guests and guildless characters cannot act as helpers. Manual invitations and markers require invitation rights. Blocking requires a separate permission.
 
 **[Automatic guild access](../README.md#automatic-guild-access)** is opt-in per guild. Guild leadership can pin one issuer and network ID in WoW's **Guild Information**. The public marker contains no credentials. Anyone who can edit that text can change the designation. Only the named issuer can complete automatic sign-in. A malformed or duplicate marker prevents discovery until corrected. Removing the marker ends automatic sign-in. Existing members keep their credentials.
 
@@ -56,8 +74,8 @@ On Forever, [realm names can be empty](https://wowforeveraddons.com/articles/rea
 
 The owner can edit **Access → Guilds** without rotating credentials. Keep the owner's home and current guilds in the list.
 
-- **New networks** enable **Guild discovery** and **All members can help** by default. Choose **Officers only** to limit discovery offers to the owner and network officers. Turning off discovery also disables member assistance. Manual invitations and automatic sign-in through a valid marker remain available.
-- **Existing networks** retain their discovery setting. Member assistance starts off. To enable it, turn on **Guild discovery**, switch **Officers only** to **All members can help** and select **Save changes**. Update the owner and helpers to 1.17.0. A 1.16.0 client can still use the original officer discovery flow.
+- **New networks** enable **Guild discovery** and **All members can help** by default. Choose **Invite permission** to limit discovery offers to ranks with invitation rights. Turning off discovery also disables member assistance. Manual invitations and automatic sign-in through a valid marker remain available.
+- **Existing networks** retain their discovery setting. Member assistance starts off. To enable it, turn on **Guild discovery**, switch **Invite permission** to **All members can help** and select **Save changes**. Update the owner and helpers to 1.17.0. A 1.16.0 client can still use the original officer discovery flow.
 - **Partner guilds** need [one connected member each](../README.md#add-a-partner-guild). If they already belong to the network, connect directly to the owner with sharing enabled to receive the new settings. A new representative first needs an invitation. The representative can remain an ordinary member.
 
 After a guild offer or an automatic marker join, the new member can help the next player in that same guild before meeting the owner. If the issuer knows of any blocks or the optional permission message is lost, membership still works but the new helper must first sync with the owner. With active blocks, the owner sends the rules before enabling assistance. A missing rule can delay permission until a later connection.

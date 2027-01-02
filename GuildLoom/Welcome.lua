@@ -227,7 +227,7 @@ function W:Build(v,surface,label,button)
         W[id]=button(box,action,19,138,356,function() W.path=id;W:Go("options") end)
     end
     path("join",24,L["I want to join"],
-        L["Look for an offer from a guildmate or use a private invitation key from an officer."],
+        L["Look for an offer from a guildmate or use a private invitation key."],
         L["Join a network"])
     path("create",440,L["I organize the network"],
         L["Choose a name and your guilds. GuildLoom prepares a private key while you move your mouse."],

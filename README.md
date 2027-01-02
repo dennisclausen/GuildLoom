@@ -5,7 +5,7 @@ GuildLoom connects up to 32 guilds in the same region, game mode and faction thr
 
 [Set up automatic updates](#install-or-update) · [Latest release](https://github.com/dennisclausen/GuildLoom/releases/latest) · [Access and security](docs/ACCESS.md) · [Changelog](CHANGELOG.md)
 
-**Version 1.18.0** targets WoW Forever 1.60.1, build 71619, interface 16001. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md) is pending.
+**Version 1.20.0** targets WoW Forever 1.60.1, build 71619, interface 16001. It includes the [network ranks](#network-ranks) developed for 1.19.0, a [chat reader](#chat-reader) and direct party invitations. The [full suite](docs/PLUGINS.md) ships in one ZIP with eight optional plugins grouped under GuildLoom. Existing GL4 memberships and settings remain valid. [Live verification](docs/IN-GAME-TESTS.md) is pending.
 
 GuildLoom uses English by default. German WoW clients (`deDE`) display German automatically. Both Classic and Modern follow the client language. Guild and network names stay as entered. See [chat emoji](#chat-emoji) for shortcode handling. A zone or recipe name supplied by another player's client may appear in that player's language.
 
@@ -46,6 +46,7 @@ The roster and [welcome guide](docs/modern-guide.png) are offline previews with 
 | Join your guild's existing network | Log in on your main. [Choose a network offered by your guild](#join-an-existing-network) or paste a private `GL4.` invitation. |
 | Set up the network for everyone | [One organizer creates it](#create-a-network). [Invite one representative per partner guild](#add-a-partner-guild) to help other members join. |
 | Chat with both guilds | Type `/bund Hello :wave:`, then press Enter in the opened chat editor. `/g` stays in your guild. |
+| Read and reply in one window | Type `/guildloom chat` or select **Network chat** from the roster. Open `/guildloom guild` for your own guild. |
 | See who is online | Hover over the count near the minimap or type `/guildloom`. Bind the main window under **Key Bindings → AddOns → GuildLoom**. |
 | Change the look or mute the officer alert | Right-click the HUD or type `/guildloom settings`, make your changes and click **Save**. |
 | Suggest an improvement | Type `/guildloom suggest` and check the [recipient](#choose-who-receives-suggestions) before sending. |
@@ -64,7 +65,7 @@ If you close the guide or select **Set up later**, it stops opening automaticall
 
 ### Join an existing network
 
-Log in on the character you want as your membership main. **Already a member?** Keep your current setup. Updating to 1.18.0 requires no new invitation.
+Log in on the character you want as your membership main. **Already a member?** Keep your current setup. Updating to 1.20.0 requires no new invitation.
 
 - **Guild discovery** lets you join without typing a key. With **All members can help** enabled, one online network member in your own WoW guild is enough. Check the network name, owner and offering character in the guide, then select **Join network**. Use the arrows to compare offers. If nothing appears, try **Access → Join → Join via guild**.
 - **[Automatic access](#automatic-guild-access)** works when guild leadership has placed a marker in **Guild Information**. The designated issuer can sign you in automatically. If that character is unavailable, you may see an offer for the same network that you can accept yourself.
@@ -97,15 +98,15 @@ Open `/guildloom access` → **Guilds** on the owner character. Keep the owner's
 
 ![Guild settings and member assistance in Ember](.previews/03-guilds.png)
 
-- **Upgrading an existing network?** Keep your membership and keys. To allow ordinary members to help, turn on **Guild discovery**, then switch **Officers only** to **All members can help**. Save and connect to at least one member of each partner guild. Upgrading preserves your discovery setting and leaves member assistance off until you enable it.
-- **All members can help** allows a network member on a character in the same listed guild to offer access, including a guilded alt. Guests and guildless characters cannot help. Only the owner and network officers can issue keys or block members. Choose **Officers only** to restrict offers to them. Turning off discovery also turns off member assistance. Existing [guild markers](#automatic-guild-access) keep working.
+- **Upgrading an existing network?** Keep your membership and keys. To allow ordinary members to help, turn on **Guild discovery**, then switch **Invite permission** to **All members can help**. Save and connect to at least one member of each partner guild. Upgrading preserves your discovery setting and leaves member assistance off until you enable it.
+- **All members can help** allows a network member on a character in the same listed guild to offer access, including a guilded alt. Guests and guildless characters cannot help. Issuing keys and blocking members require separate rank permissions. Choose **Invite permission** to restrict offers to members who can issue keys. Turning off discovery also turns off member assistance. Existing [guild markers](#automatic-guild-access) keep working.
 - **Pause on departure** starts off. Enable this [membership check](docs/ACCESS.md#guild-settings) to pause access when a membership main leaves all participating guilds.
 
 Select **Save changes**. Confirm a second time when removing a guild or enabling the pause. The network, chat channel and credentials stay intact. Update everyone to 1.17.0 for member assistance. Members receive settings changes when they connect directly to the owner with data sharing enabled. Issue fresh invitations for newly added guilds.
 
 ### One key for all participating guilds
 
-1. On the administrator or a network officer character, open `/guildloom access` → **Invite** → **Reusable guild key**.
+1. On a membership main with invitation rights, open `/guildloom access` → **Invite** → **Reusable guild key**.
 2. Select **Create reusable key** → **Show and copy** and press Ctrl+C. Send the entire `GL4.` invitation privately outside WoW. A chat message may truncate it. Never send the 64-digit master key.
 3. Each recipient opens **Join** on a character in any listed guild and pastes the same key. The issuer can be offline. If WoW is still loading guild information, leave the panel open for 20 seconds. First-time players without a guild need personal invitations.
 
@@ -113,7 +114,7 @@ Select **Save changes**. Confirm a second time when removing a guild or enabling
 
 Use a guild marker for a fully automatic first sign-in. Both the issuer and new member need 1.8.0 or later. A marker takes precedence over offers from other networks.
 
-1. Choose the network administrator or a network officer in that guild. If needed, the owner can select a confirmed main under **Access → Members → Promote to officer**. This grants invitation and blocking rights.
+1. Choose a membership main with invitation rights in that guild. The owner can assign a suitable rank under **Ranks → Members**.
 2. On that character open **Invite → Reusable guild key → Automatic guild access**. Use **Select marker** and Ctrl+C. Have guild leadership paste just that public marker into WoW's **Guild Information**. Keep the rest of the guild text intact. Only one marker per guild is supported.
 3. While the named issuer is online, GuildLoom checks the guild roster on both clients and privately redeems a personal invitation. A new member's first guild character becomes their membership main. Normal sharing settings apply.
 4. Removing the marker stops automatic sign-ins. Discovery can then offer networks for members to choose. Replace the marker after a key rotation or a change of issuer. **Leave** opts out of guild sign-in in that game environment. **Join via guild** allows a retry.
@@ -128,13 +129,41 @@ Use a guild marker for a fully automatic first sign-in. Both the issuer and new 
 | Personal invitation | Bound to `First Last` on Forever. A guildless main can join. Both characters must be online to redeem | Single use. Includes the account's alts |
 | Guest invitation | Bound to one character. The issuer must be online to redeem | 24 hours, seven days or unlimited. Chat and group finder, with optional roster and events. No alt access |
 
-The creator is the administrator and can promote confirmed members to officers. Officers may issue invitations and block members. Alts and guests have no administrative privileges. Network roles do not change WoW guild permissions.
+The creator owns the network. By default, the Officer rank can issue invitations and block members. The owner can change these permissions independently. Alts and guests have no administrative privileges. Network roles do not change WoW guild permissions.
+
+### Network ranks
+
+Open **Network hub → Ranks** or enter `/guildloom ranks`. Each member has one network rank, even across guilds. WoW guild promotions, custom titles and the display main in a profile have no effect on these permissions.
+
+1. On the network owner's main, select **New rank** or edit a preset. There are seven initial ranks and room for up to 16. A new rank starts with a copy of the current default.
+2. Select **Permissions**. For example, give a raid organizer **Create events** and **Create groups**, leave **Issue invitations** and **Block members** off, and choose which plugins they can use. Under **Appearance & alerts**, choose an icon, color, animation and sound. Select **Save changes**.
+3. Open **Members**, find a known main, choose the rank and click **Assign rank**. Alts inherit the rank and ordinary feature rights. Administration and ledger entries require the actual membership main. Guests keep the limits in their invitation.
+4. To delegate assignments, move the delegate's rank above the ranks it should manage and enable **Assign lower ranks**. The delegate must hold every permission of both the old and new rank. The owner's main must be online to validate the change automatically. Check **Change history** for the actor and time.
+
+Changing the default preserves the ranks of known members. The default cannot have administrative powers. Choose a different default before deleting a rank. Members of a deleted rank fall back to the default. Owner, Officer, Member and Guest remain available for compatibility. Only Owner and Guest have fixed permissions.
+
+Roster and profile badges identify members' ranks. Enable **Show network ranks in chat** under Settings for a local chat badge. Personal alert mutes take precedence. Update all participants and connect to the owner with data sharing enabled to receive policy changes. See [sync and enforcement limits](docs/ACCESS.md#network-ranks).
+
+![Offline preview of rank permissions for a raid organizer](.previews/06-ranks.png)
 
 ### After setup
 
 Use the shortcuts at the end of the guide to open the roster, start a chat draft, explore the network hub or adjust your settings. Your permissions still apply. You can replay the guide from the welcome button in Settings or with `/guildloom welcome` without re-entering your key or replacing your membership.
 
 ## Chat and commands
+
+### Chat reader
+
+Open **Network hub → Chat rooms** or type `/guildloom chat`. You can bind **Toggle GuildLoom chat** in WoW's AddOns key bindings. The original chat tabs and shortcuts still work.
+
+![Offline preview of the chat reader with network, guild and personal channels](.previews/07-chat.png)
+
+- **Choose a destination** on the left. Network chat, group finder and trade use three separate GuildLoom channels. Select **Join** to connect to an additional channel. Guild and officer chat belong to your current WoW guild. Party, raid and character whispers have their own destinations. The reader never forwards messages between them.
+- **Read and reply** in the middle. Search by sender or text. The mouse wheel scrolls through messages. New arrivals leave your reading position intact until you jump to the latest messages. **Copy history** includes just the filtered results. Use **Clear** twice to remove this local history. Type a message and press Enter or select **Send**. If your client requires the WoW editor, check its destination and press Enter there.
+- **Choose a character** on the right. Click a name to open a private conversation. Each whisper recipient has a separate draft. Click the person-plus icon once for a direct party invitation. Right-click a player for the roster menu. In the guild view, **Show offline** includes offline characters made available by WoW. The officer view lists your guild, without determining who can read officer chat.
+- **Catch up** with up to 100 guild messages already available in WoW's local guild cache. Use **Refresh** in the guild view if the cache loaded late. GuildLoom keeps live messages in memory for the session. A separate **Save history** option in Network chat retains the next 200 network messages on this character, rolling off the oldest entries. It starts off. Disable it to erase the stored copy. No server supplies messages sent to the network while you were offline. See [retention and permissions](docs/ACCESS.md#chat-reader).
+
+### Native chat
 
 ![Modern chat preview showing the network, group and trade labels and native input](docs/chat-preview.png)
 
@@ -170,12 +199,15 @@ Type `/loom Hello` or `/bund Hello` and press Enter to run the command. The nati
 | `/guildloom loot` | `/guildloom beute` | Open raid history, statistics and RCLootCouncil |
 | `/guildloom bis` | `/guildloom tmb` | Inspect priorities, import lists and export awards |
 | `/loom` | `/bund` | Network chat |
+| `/guildloom chat` | `/guildloom rooms` | Open or close the chat reader |
+| `/guildloom guild` | `/guildloom gilde` | Read your native guild chat |
 | `/loomgroup` | `/bundgruppe` | Group finder chat |
 | `/loomtrade` | `/bundhandel` | Trade and profession chat, subject to access |
 | `/guildloom emoji` | `/guildloom emojis` | Show or hide the emoji picker |
 | `/guildloom welcome` | `/guildloom help`, `/guildloom setup`, `/guildloom hilfe` | Open or replay the welcome guide |
 | `/guildloom access` | `/guildloom zugang` | Join, create, invite, manage members, rotate keys or leave |
 | `/guildloom profile` | `/guildloom profil` | Choose your display name and main, or open Access if you have yet to join |
+| `/guildloom ranks` | `/guildloom raenge` | View ranks, edit permissions as owner or assign a rank to a member |
 
 Use `/guildloom` alone to toggle the roster. Add one of these subcommands after it.
 
@@ -240,6 +272,8 @@ Network, group finder and trade channels display up to 16 icons per message. Fam
 The artwork is local. Older versions, clients with emoji disabled and **Copy history** retain the text. Guild, officer, whisper and unrelated channels are unchanged. To turn this feature off, uncheck **Show emoji in GuildLoom chat** in `/guildloom settings` and save.
 
 ### Officer login sound
+
+The following detection rules apply to automatic alerts. In 1.19.0 the owner can override the sound and animation separately for each network rank. These visual and audio preferences never grant permissions.
 
 When a guild leader or officer comes online, GuildLoom plays the short German call **“Achtung!”** through WoW's sound effects. The sound is enabled by default. In `/guildloom settings`, clear **Play “Achtung!” on officer login** and click **Save** to mute it on this account. **Preview sound** works even with the alert switched off and respects the WoW sound settings.
 

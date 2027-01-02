@@ -51,6 +51,7 @@ function C:Allowed(kind,fields)
             if not request or request.kind~="REQUEST" or request.deleted or request.fields[1]~=g.id or request.fields[2]~="pending" then return nil,L["Missing original request."] end
             if state=="withdrawn" then
                 if not same(request.owner,me) then return nil,L["You can only withdraw your own request."] end
+            elseif not F:CanPublish("GROUP") then return nil,L["Your network rank does not allow this action."]
             elseif not same(g.owner,me) then return nil,L["Only the listing author can accept or decline requests."]
             elseif F:RequestState(request.id)=="withdrawn" then return nil,L["This request has been withdrawn."]
             elseif state=="accepted" and (tonumber(g.fields[5])<=now() or (F:GroupState(g.id).free<1 and F:RequestState(request.id)~="accepted")) then return nil,L["The group is full or the listing has expired."] end
@@ -169,15 +170,10 @@ function F:GroupState(groupID)
 end
 function F:InviteParty(name,category)
     name=ns:CanonicalName(name)
-    if not ns.Access:Can(category or "groups")
+    if not self:CanPublish(category=="events" and "EVENT" or "GROUP") or not ns.Access:Can(category or "groups")
         or not ns.Access:PeerCan(name,category or "groups") then return nil,L["You do not have permission to send this group invitation."] end
-    local me=self:Self();if same(name,me) then return nil,L["You cannot invite yourself."] end
-    if not name or not self:CanLeadGroup() or (InCombatLockdown and InCombatLockdown()) then return nil,L["To invite someone, leave combat and check your group permissions and the character name."] end
-    local invite=C_PartyInfo and C_PartyInfo.InviteUnit or InviteUnit
-    if not invite then return nil,L["WoW group invitations are unavailable."] end
-    local ok,result=pcall(invite,name)
-    if not ok or result==false then return nil,L["WoW rejected the group invitation."] end
-    return true
+    if not self:CanLeadGroup() then return nil,L["To invite someone, leave combat and check your group permissions and the character name."] end
+    return ns:InviteToParty(name)
 end
 function F:InviteGroup(requestID)
     local request=self:Find(requestID);local me=self:Self()

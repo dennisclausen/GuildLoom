@@ -24,6 +24,7 @@ local function valid(p)
 end
 local function eligible(p,direction)
     return p and p.chess~=false and enabled() and A:PeerCan(p.name,"other")
+        and (not ns.Plugins or not ns.Plugins.Permitted or ns.Plugins:Permitted("games",p.name))
         and p.main:lower()~=A.account.main:lower() and ns:Allows(p.home,"other",direction)
 end
 local function changed()

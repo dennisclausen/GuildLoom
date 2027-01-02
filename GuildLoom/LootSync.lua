@@ -1,4 +1,4 @@
--- Optional, officer-published snapshots. Only the publisher can serve a
+-- Optional snapshots published by authorized mains. Only the publisher can serve a
 -- snapshot. Recipients ask for missing data and commit complete lists only.
 local _,ns=...
 local L,A=ns.L,ns.Access
@@ -84,7 +84,7 @@ function S:Rows(kind)
     local senders={}
     for key,b in pairs(store.inbox) do
         if type(b)=="table" and type(b.rows)=="table" and type(b.owner)=="string" and key==b.owner:lower()
-            and type(b.version)=="number" and (a.owner==b.owner or a.officers[key]) and not a.blocked[key]
+            and type(b.version)=="number" and ns.Loot:Publisher(b.owner,kind) and not a.blocked[key]
             and ns:Allows(b.home,"loot","receive") then senders[#senders+1]=b end
     end
     table.sort(senders,function(a,b)
@@ -146,8 +146,9 @@ local function authorized(kind,name,send)
     if not db(kind) or not ns.Plugins:Active() or not ns.db.shareRoster then return end
     local peer=A:Peer(name)
     if not peer or not A:PeerCan(name,"other") then return end
+    if ns.Plugins.Permitted and not ns.Plugins:Permitted(kind=="history" and "loot" or "bis",name) then return end
     if not send then
-        if A:PeerCan(name,"invite") and ns:Allows(peer.home,"loot","receive") then return peer end
+        if ns.Loot:Publisher(name,kind) and ns:Allows(peer.home,"loot","receive") then return peer end
     elseif ns.Loot:Can("publish") and ns:Allows(peer.home,"loot","send") then
         local copy=localCopy(kind)
         if copy and copy.audience[peer.home:lower()] then return copy end
@@ -207,7 +208,7 @@ local function inboxFor(store)
     local a=A.account
     for key,b in pairs(store.inbox) do
         if type(b)~="table" or type(b.owner)~="string" or key~=b.owner:lower()
-            or (a.owner~=b.owner and not a.officers[key]) or a.blocked[key]
+            or not ns.Loot:Publisher(b.owner) or a.blocked[key]
             or type(b.rows)~="table" or not next(b.rows) or not int(b.version,9999999999) then
             store.inbox[key]=nil
         end

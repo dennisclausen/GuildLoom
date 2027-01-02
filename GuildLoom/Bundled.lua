@@ -4,7 +4,8 @@ local _,ns=...
 local L,P=ns.L,ns.Plugins
 local folders={}
 local function declare(id,addon,order,category,title,description)
-    local m=P:Register(id,{addon=addon,order=order,category=category,title=title,description=description,installed=false})
+    local m=P:Register(id,{addon=addon,order=order,category=category,title=title,description=description,
+        permission="plugin_"..id,installed=false})
     folders[addon]=m
     return m
 end
@@ -34,7 +35,9 @@ function GuildLoom_BundledPlugin(addon)
 end
 local kinds={GAME="games",CRAFT="craft",HELP="pvp",APPLICATION="management",
     DECISION="management",LEDGER="management",POLL="polls",VOTE="polls"}
-function P:AllowsKind(kind)
+function P:AllowsKind(kind,peer)
     local id=kinds[kind]
-    return not id or self:IsEnabled(id)
+    if not id then return true end
+    if peer then return self:Permitted(id,peer) end
+    return self:IsEnabled(id)
 end

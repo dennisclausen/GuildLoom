@@ -4,6 +4,24 @@
 
 The initial guilds play Horde on EU PvP. The target is WoW Forever 1.60.1, build 71619, interface 16001. Record the actual output of `GetBuildInfo()` before each run.
 
+## Chat and direct invitations on 1.20.0
+
+- [ ] Upgrade from 1.18.0. Open the reader from a binding, the network roster, **Chat rooms** and `/guildloom guild`. Switch themes and locales, check scaling and return with Back. Verify the Privat tab and EllesmereUI settings remain unchanged.
+- [ ] Send one message to each destination with two guilds online. Confirm the guild, officer, group and whisper recipients using a second account. Verify a native message never reaches the network. Test leader messages and raid warnings. Reorder channels and repeat.
+- [ ] Search player and message text, scroll up, receive another line and jump back to the latest message. Try an item link and emoji. Check a restricted client hands off a draft only when appropriate. Check the original text survives an unsuccessful submission.
+- [ ] Compare the guild reader with the native Communities view before and after the cache becomes available. Check duplicate lines, a guild change, loss of officer access and leaving a group. Verify a new audience cannot inherit a sensitive draft.
+- [ ] Enable **Save history** on one character and reload. Check another character remains separate. Disable saving and reload. Verify native channels are absent from GuildLoom storage and old local history is removed.
+- [ ] Click the invitation icon for a character with a two-part name without the addon. Confirm exactly one group invitation, no native draft, no guild invitation and no chat output suggesting Enter. Test combat, a full group, unavailable privileges and rejection.
+
+## Network ranks on 1.19.0
+
+- [ ] Upgrade an existing GL4 network and an officer from 1.18.0. Confirm the old channel, contacts, officer privileges, titles, profile and keys remain usable. Check an existing officer has no new delegation rights by default.
+- [ ] Open `/guildloom ranks` on an owner main with a low WoW guild rank. Create a rank, move it above Member and set custom permissions, icon and alerts. Assign a main in the other guild. Change that player's native guild rank and verify GuildLoom permissions stay the same.
+- [ ] Verify the roster, tooltip, profile and optional chat badge after a reload and on a guildless alt. Check that the alt cannot issue keys, block, delegate, assign titles, publish loot or post to the ledger. Test the local sound and animation switches independently.
+- [ ] Grant a delegate lower-rank assignments. Try assigning a peer, a higher rank and a permission the delegate lacks. Check the owner history for a valid assignment. Disconnect the owner, try again and verify the clear offline message. Reconnect and verify convergence.
+- [ ] Revoke zone, roster, chat, event and plugin permissions during use. Try slash commands, numbered sends, the hub and an existing draft. Re-enable the plugin and check saved local options. Verify guest invitation limits survive. Repeat in English and German with both UI styles.
+- [ ] Change the default and invite a new main. Confirm established members keep their ranks. Retire a custom rank, verify affected members return to the default and compare all clients after reconnecting directly with the owner.
+
 ## Crafting on 1.18.0
 
 - [ ] Use two accounts in one guild and a third in a partner guild. Scan a personal profession with all groups expanded. Verify the preview against the client and confirm nothing arrives remotely until **Share list → Confirm**. Test linked windows, uncached items and recipes with no crafted item.
@@ -267,7 +285,7 @@ The following archive documents earlier behavior. Where a step conflicts with in
 - [ ] Set up a third guild with a code. Invalid input and an edited preview should never apply automatically. Chat tab preferences and notes stay local.
 - [ ] Disable zone and roster sharing independently for each guild and direction. The blocked fields should stay absent on the tested route after a reporter change. Use fictional applications, notes and ledger entries only. Older versions could redistribute previously received content, and other guild clients can report independently.
 - [ ] Check the other client before and after a relog. Applications, decisions, ledger entries, private notes, main associations and favorites must stay local. Keep group requests and polls within the permitted audience.
-- [ ] With 20 + 20 and 2 + 20 players online, inspect the first 14 hover rows in both Classic and Modern. Expect 7 + 7 and 2 + 12 respectively. Up to 14 active guilds should each receive one slot. With more guilds, reach every guild using the mouse wheel. Check favorites, the current zone, Forever surnames, other realms and combined filters. A refresh must preserve the player under the cursor and the target of an open context menu. A group invitation from the roster menu should create an `/invite` draft that only Enter sends.
+- [ ] With 20 + 20 and 2 + 20 players online, inspect the first 14 hover rows in both Classic and Modern. Expect 7 + 7 and 2 + 12 respectively. Up to 14 active guilds should each receive one slot. With more guilds, reach every guild using the mouse wheel. Check favorites, the current zone, Forever surnames, other realms and combined filters. A refresh must preserve the player under the cursor and the target of an open context menu. Click **Invite to group** once. Expect one native party invitation to the captured character and no chat draft. Test a player without GuildLoom, a rejected invitation and an unavailable API.
 - [ ] In **Looking for group** and **Looking for more**, send, accept, decline and withdraw requests. Acceptance should leave the actual invitation to the authorized player. Check expiry and available slots. Create a raid in UTC with a duration. Sign up on two clients with different roles, change a response and check the summary. Test changing a vote and closing a poll. Votes and notes can identify the author.
 - [ ] Open your own profession window. Compare learned, unlearned and hidden recipes with the local preview. Depending on the API, hidden learned recipes may also appear. Verify that an unpublished list stays off the second client until you choose **Share list → Confirm**. Reject linked profession windows belonging to other players. If the API is unavailable, manual crafting search should still work.
 - [ ] Confirm a map ping and a PvP help request. Verify that only clicking the relevant row sets a waypoint. Receiving or canceling a ping should leave the waypoint unchanged. The message should disappear after 120 seconds. Check zone-sharing restrictions and chat lockdown.
