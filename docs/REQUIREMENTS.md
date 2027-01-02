@@ -1,5 +1,11 @@
 # GuildLoom requirements
 
+## Version 1.21.0
+
+- **GL-LOOT, GL-PRIVACY, GL-ACCESS** – Allow an authorized main to opt into automatic history updates within a fixed network and guild audience. Recheck permissions before sending. Keep imports, alt participation and withdrawal transparent. Leave BiS publication separate.
+- **GL-LOOT, GL-UI, GL-BIS** – Detect raids, link unique calendar matches, compare the last four raids, optionally group alts, show item history and copy an end-of-raid report. Keep attendance local and retain original recipients for history and export.
+- **GL-PLUGINS, GL-LOOT** – Stop integration immediately when disabled or revoked, clean up only GuildLoom UI extensions and preserve native RCLootCouncil behavior through combat, reloads and reactivation.
+
 ## Version 1.20.1
 
 - **GL-AUTO** – Avoid background whispers to unconfirmed saved contacts. Distinguish explicit departures from temporary gaps in channel data. Reconnect automatically when a previously missing player appears.

@@ -8,7 +8,7 @@
 ## Notes: Track raid loot and show wishlists and previous awards in RCLootCouncil.
 ## Notes-deDE: Raidbeute erfassen und bisherige Vergaben im RCLootCouncil anzeigen.
 ## Author: Dennis Clausen
-## Version: 1.20.1
+## Version: 1.21.0
 ## Dependencies: GuildLoom
 ## OptionalDeps: RCLootCouncil
 ## X-Target-Build: 71619

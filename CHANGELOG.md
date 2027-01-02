@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.21.0 – 2027-01-02
+
+- **GL-LOOT, GL-PRIVACY** – Enable automatic loot history sync once on an authorized main. GuildLoom sends current and future awards, including imports and alts, to the confirmed guilds. New networks and upgrades start with automatic sharing off. BiS publication stays manual.
+- **GL-LOOT, GL-UI** – Detect raid instances, match an unambiguous calendar entry, track attendance locally and open a copyable report with `/guildloom recap`. Compare the last four raids, including participants with no loot.
+- **GL-LOOT, GL-BIS** – Group linked characters in your own view and see recent awards in item tooltips alongside enabled BiS priorities. History, reports and CSV keep actual recipients.
+- **GL-PLUGINS** – Disabling Loot detaches its RCLootCouncil listener, cancels transfers and restores owned UI changes. Combat-sensitive cleanup waits until combat ends.
+
 ## 1.20.1 – 2027-01-02
 
 - **GL-AUTO** – Stop sending background requests to saved contacts without evidence that they are online. Use **Connect** to try an unconfirmed contact manually. Restore connections automatically when channel lists recover after a temporary gap.

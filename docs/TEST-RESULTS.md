@@ -1,3 +1,11 @@
+# 1.21.0 test results
+
+- Both Lua 5.1 suites passed 6,961 counted checks each from source and again from the extracted Forever ZIP. All 86 installation files matched the workspace. Static checks covered 131 Lua files, 1,436 localization pairs, version metadata, key bindings and emoji sprites. The offline key generator test passed.
+- [Sync](../tests/loot-sync.lua) covers confirmed destinations, late joins, mixed transfer formats, interrupted updates, plugin and rank changes, guildless alts, withdrawal, network isolation and 1,000-row histories. Oversized histories now keep the newest complete rows within the 144 KiB limit. Another drop during a running transfer reached the receiving client without duplicates.
+- [RCLootCouncil](../tests/loot-council.lua) covers sparse raid slots, deferred combat cleanup, failed native APIs, foreign columns, stale callbacks and re-enabling. [Tracking](../tests/raid-tracker.lua) and [reports](../tests/loot-insights.lua) cover ambiguous schedules, overlapping teams, mixed-language instances, real recipients, chained main links, local attendance and tooltip opt-out. The six loot and BiS suites passed 567 checks per run.
+- Forty simulated views covered history, sharing confirmation, four-raid statistics, reports and RCLootCouncil settings in both locales across four themes. There were no remaining layout warnings. These are offline previews with synthetic data.
+- The upgrade check passed both host directions for 14 versions from 0.4.0 through 1.20.1. The 13-client, 1,000-character simulation reached a complete roster in 127 simulated seconds. [Live verification on build 71619](IN-GAME-TESTS.md#raid-loot-on-1210) remains pending.
+
 # 1.20.1 test results
 
 The [solo simulation](../tests/solo.lua) runs production login, transport and plugin code with simulated WoW APIs. The member plays on Forever EU PvP, Horde, with a saved contact in another guild. The table counts outgoing addon whispers to the absent owner over 315 simulated seconds. WoW determines which, if any, produce a visible error.
